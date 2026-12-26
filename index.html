@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0c1714">
-  <meta name="description" content="Magnat Kaucji — zabawny idle clicker, w którym z jednego okienka budujesz finansowe imperium kaucji.">
-  <title>Magnat Kaucji — idle clicker</title>
+  <meta name="description" content="Magnat Kaucji — zabawny idle clicker o zwrotach opakowań kaucyjnych. Z jednego pojemnika na butelki zbuduj sieć butelkomatów, sortowni i centrów zwrotów.">
+  <title>Magnat Kaucji — idle clicker o zwrotach butelek</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -16,17 +16,17 @@
         <div class="brand-mark" aria-hidden="true"><span>MK</span></div>
         <div class="brand-text">
           <h1>Magnat <span>Kaucji</span></h1>
-          <p>Towarzystwo Ubezpieczeń Nadziei · od 2026</p>
+          <p>System zwrotu opakowań „Szklany Obieg” · od 2026</p>
         </div>
       </div>
 
       <div class="market" aria-hidden="true">
-        <span class="market-label">Rynek kaucji</span>
-        <span class="market-item">KAC <b>4,20 zł</b> <i>▲ 12,4%</i></span>
+        <span class="market-label">Rynek opakowań</span>
+        <span class="market-item">Butelka <b>1,00 zł</b> <i>▲ 12,4%</i></span>
         <span class="market-sep"></span>
-        <span class="market-item">Zaufanie <b>100%</b></span>
+        <span class="market-item">Zwroty <b>100%</b></span>
         <span class="market-sep"></span>
-        <span class="market-item">Kaucja <b>bezcenna</b></span>
+        <span class="market-item">Kaucja <b>w obiegu</b></span>
       </div>
 
       <div class="top-actions">
@@ -42,50 +42,58 @@
 
     <main class="game">
       <!-- LEWA STRONA: BIURO GŁÓWNE -->
-      <section class="hero-panel" id="heroPanel" aria-label="Biuro główne">
+      <section class="hero-panel" id="heroPanel" aria-label="Punkt zwrotu">
         <div class="hero-top">
           <div class="hero-balance">
             <div class="eyebrow"><span class="live-dot"></span> Stan kasy</div>
             <div class="balance" aria-live="off"><span id="cashValue">0</span><span class="unit">zł</span></div>
             <div class="cash-sub">
               <span class="pill pill-income"><span data-icon="chart"></span><span id="incomeDisplay">+0 zł/s</span></span>
-              <span class="pill pill-boost" id="boostPill" hidden><span data-icon="bolt"></span><span id="boostText">×3 · 30 s</span></span>
+              <span class="pill pill-boost" id="boostPill" hidden><span id="boostPillIcon" data-icon="bolt"></span><span id="boostText">×3 · 30 s</span></span>
+              <span class="pill pill-surge" id="surgePill" hidden><span data-icon="bolt"></span><span id="surgeText">Klik ×7 · 12 s</span></span>
+              <span class="pill pill-crowd" id="crowdPill" hidden><span data-icon="megaphone"></span><span id="crowdText">×5 · 15 s</span></span>
             </div>
           </div>
           <div class="rank-wrap">
-            <div class="rank-badge"><span data-icon="award"></span><span id="rankBadgeName">Praktykant</span></div>
-            <div class="rank-next" id="rankNextText">Następna ranga: Kasjer</div>
+            <div class="rank-badge"><span data-icon="award"></span><span id="rankBadgeName">Zbieracz butelek</span></div>
+            <div class="rank-next" id="rankNextText">Następna ranga: Zbieracz kapsli</div>
           </div>
         </div>
 
         <div class="rank-track" aria-label="Postęp rangi">
-          <div class="rank-track-head"><span id="rankCurName">Praktykant</span><span id="rankProgressText">0 / 1 000 zł</span></div>
+          <div class="rank-track-head"><span id="rankCurName">Zbieracz butelek</span><span id="rankProgressText">0 / 1 000 zł</span></div>
           <div class="progress progress-dark"><span id="rankProgressBar"></span></div>
         </div>
 
         <div class="stage" id="stage">
           <div class="stage-rays" aria-hidden="true"></div>
           <div class="starter-tip" id="starterTip">
-            <span data-icon="pointer"></span> Kliknij pieczęć, aby przyjąć kaucję
+            <span data-icon="pointer"></span> Kliknij zsyp, aby przyjąć butelkę
+          </div>
+
+          <div class="combo-pill" id="comboPill" hidden aria-live="off">
+            <span class="combo-icon" data-icon="flame"></span>
+            <span class="combo-copy"><strong id="comboText">Seria ×1,00</strong><small id="comboSub">0 kliknięć</small></span>
+            <span class="combo-bar"><i id="comboBar"></i></span>
           </div>
 
           <div class="memo memo-left" aria-hidden="true">
-            <span class="memo-kicker">Kwit kasowy · nr 0001</span>
+            <span class="memo-kicker">Kupon zwrotu · nr 0001</span>
             <div class="memo-lines"><i></i><i></i><i></i></div>
             <div class="memo-stamp">PRZYJĘTO</div>
-            <span class="memo-sign">— Kasa Główna</span>
+            <span class="memo-sign">— Punkt zwrotu</span>
           </div>
 
           <div class="memo memo-right" aria-hidden="true">
-            <span class="memo-kicker">Kurs zaufania</span>
+            <span class="memo-kicker">Zwrotność opakowań</span>
             <strong>100%</strong>
             <svg viewBox="0 0 120 34" class="memo-chart"><path d="M2 27 20 22 36 25 54 14 72 18 90 7 118 3"/><circle cx="118" cy="3" r="3"/></svg>
-            <span class="memo-note">Kaucja zawsze wraca.*</span>
+            <span class="memo-note">Butelka zawsze wraca.*</span>
           </div>
 
           <div class="click-wrap" id="clickWrap">
             <div class="clicker-halo" aria-hidden="true"></div>
-            <button class="clicker" id="clicker" type="button" aria-label="Przyjmij kaucję">
+            <button class="clicker" id="clicker" type="button" aria-label="Przyjmij butelkę (zwrot opakowania)">
               <svg class="seal" viewBox="0 0 340 340" aria-hidden="true">
                 <defs>
                   <radialGradient id="sealGold" cx="36%" cy="28%" r="82%">
@@ -120,45 +128,64 @@
                   <circle cx="296" cy="170" r="4.5"/><circle cx="259" cy="259" r="4.5"/><circle cx="170" cy="296" r="4.5"/><circle cx="81" cy="259" r="4.5"/>
                   <circle cx="44" cy="170" r="4.5"/><circle cx="81" cy="81" r="4.5"/><circle cx="170" cy="44" r="4.5"/><circle cx="259" cy="81" r="4.5"/>
                 </g>
-                <text class="seal-ring-text"><textPath href="#arcTop" startOffset="50%" text-anchor="middle">MAGNAT KAUCJI ★ KASA GŁÓWNA</textPath></text>
-                <text class="seal-ring-text seal-ring-text--bottom"><textPath href="#arcBottom" startOffset="50%" text-anchor="middle">PRZYJMIJ · ZABEZPIECZ · ZARABIAJ</textPath></text>
+                <text class="seal-ring-text"><textPath href="#arcTop" startOffset="50%" text-anchor="middle">MAGNAT KAUCJI ★ PUNKT ZWROTU</textPath></text>
+                <text class="seal-ring-text seal-ring-text--bottom"><textPath href="#arcBottom" startOffset="50%" text-anchor="middle">PRZYJMIJ · ZWRÓĆ · ZARABIAJ</textPath></text>
                 <g class="seal-coin">
                   <circle cx="170" cy="88" r="19" fill="#13251f" stroke="#f8df9b" stroke-width="2"/>
                   <text x="170" y="96" text-anchor="middle">zł</text>
                 </g>
                 <text x="170" y="135" text-anchor="middle" class="seal-top">PRZYJMIJ</text>
-                <text x="170" y="179" text-anchor="middle" class="seal-main">KAUCJĘ</text>
+                <text x="170" y="179" text-anchor="middle" class="seal-main">ZWROT</text>
                 <path d="M103 195h34M203 195h34" stroke="#3d2a0b" stroke-width="1.5" opacity=".65"/>
                 <path d="m170 189 3.6 4-3.6 4-3.6-4 3.6-4Z" fill="#3d2a0b" opacity=".8"/>
-                <text x="170" y="222" text-anchor="middle" class="seal-gain" id="clickerGain">+ 1 zł</text>
+                <text x="170" y="222" text-anchor="middle" class="seal-gain" id="clickerGain">+ 2 zł</text>
                 <text x="170" y="242" text-anchor="middle" class="seal-sub">ZA KLIKNIĘCIE</text>
               </svg>
             </button>
             <div class="float-layer" id="floatLayer" aria-hidden="true"></div>
+            <div class="auto-chip" id="autoChip" hidden><span data-icon="clock"></span> Butelkomat 1/s</div>
           </div>
 
-          <button class="golden-client" id="goldenClient" type="button" hidden aria-label="Złap Klienta z walizką">
-            <span class="golden-icon"><span data-icon="briefcase"></span></span>
-            <span class="golden-copy"><strong>Klient z walizką!</strong><small>Złap, zanim zniknie</small></span>
+          <button class="golden-client" id="goldenClient" type="button" hidden aria-label="Złap Klienta z siatką butelek">
+            <span class="golden-icon"><span id="goldenIcon" data-icon="bag"></span></span>
+            <span class="golden-copy"><strong id="goldenTitle">Klient z siatką butelek!</strong><small id="goldenSub">Złap, zanim zniknie</small></span>
             <span class="golden-timer"><i id="goldenTimerBar"></i></span>
+          </button>
+        </div>
+
+        <div class="power-bar" id="powerBar" role="group" aria-label="Aktywne zdolności">
+          <button class="power" type="button" data-ability="surge" id="ability-surge" aria-label="Szturm butelek">
+            <span class="power-icon" data-icon="bolt"></span>
+            <span class="power-copy"><strong><span class="power-full">Szturm butelek</span><span class="power-short">Szturm</span></strong><small class="js-ability-status">Zablokowane</small></span>
+            <span class="power-cd"><i class="js-ability-bar"></i></span>
+          </button>
+          <button class="power" type="button" data-ability="crowd" id="ability-crowd" aria-label="Tłum klientów">
+            <span class="power-icon" data-icon="megaphone"></span>
+            <span class="power-copy"><strong><span class="power-full">Tłum klientów</span><span class="power-short">Tłum</span></strong><small class="js-ability-status">Zablokowane</small></span>
+            <span class="power-cd"><i class="js-ability-bar"></i></span>
+          </button>
+          <button class="power" type="button" data-ability="advance" id="ability-advance" aria-label="Zaliczka">
+            <span class="power-icon" data-icon="coins"></span>
+            <span class="power-copy"><strong><span class="power-full">Zaliczka</span><span class="power-short">Zaliczka</span></strong><small class="js-ability-status">Gotowe</small></span>
+            <span class="power-cd"><i class="js-ability-bar"></i></span>
           </button>
         </div>
 
         <div class="hero-stats">
           <div class="stat"><span>Za kliknięcie</span><strong id="clickPowerDisplay">1 zł</strong></div>
           <div class="stat"><span>Mnożnik</span><strong id="multiplierDisplay">×1,00</strong></div>
-          <div class="stat"><span>Kaucje łącznie</span><strong id="totalEarnedDisplay">0 zł</strong></div>
+          <div class="stat"><span>Zwroty łącznie</span><strong id="totalEarnedDisplay">0 zł</strong></div>
           <div class="stat stat-hint"><span>Wskazówka</span><strong>Klikaj lub SPACJA</strong></div>
         </div>
 
-        <p class="hero-footnote">* Instytucja zaufania publicznego. Kaucja nigdy nie ginie. W razie wątpliwości patrz punkt 1.</p>
+        <p class="hero-footnote">* Każda butelka wraca do obiegu. Kaucja też. W razie wątpliwości przeczytaj etykietę.</p>
       </section>
 
-      <!-- PRAWA STRONA: KSIĘGA IMPERIUM -->
-      <section class="ledger-panel" aria-label="Księga imperium">
-        <div class="tabs" role="tablist" aria-label="Księga imperium">
+      <!-- PRAWA STRONA: KSIĘGA ZWROTÓW -->
+      <section class="ledger-panel" aria-label="Księga zwrotów">
+        <div class="tabs" role="tablist" aria-label="Księga zwrotów">
           <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="invest" id="tabBtn-invest" aria-controls="tab-invest">
-            <span data-icon="invest"></span><span class="tab-label">Inwestycje</span><span class="tab-badge" id="badge-invest" hidden>0</span>
+            <span data-icon="invest"></span><span class="tab-label">Punkty</span><span class="tab-badge" id="badge-invest" hidden>0</span>
           </button>
           <button class="tab" type="button" role="tab" aria-selected="false" data-tab="upgrades" id="tabBtn-upgrades" aria-controls="tab-upgrades">
             <span data-icon="upgrade"></span><span class="tab-label">Ulepszenia</span><span class="tab-badge" id="badge-upgrades" hidden>0</span>
@@ -166,20 +193,23 @@
           <button class="tab" type="button" role="tab" aria-selected="false" data-tab="prestige" id="tabBtn-prestige" aria-controls="tab-prestige">
             <span data-icon="ipo"></span><span class="tab-label">Prestiż</span><span class="tab-badge tab-badge--gold" id="badge-prestige" hidden>!</span>
           </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="contracts" id="tabBtn-contracts" aria-controls="tab-contracts">
+            <span data-icon="scroll"></span><span class="tab-label">Zadania</span><span class="tab-badge tab-badge--gold" id="badge-contracts" hidden>!</span>
+          </button>
           <button class="tab" type="button" role="tab" aria-selected="false" data-tab="trophies" id="tabBtn-trophies" aria-controls="tab-trophies">
             <span data-icon="trophy"></span><span class="tab-label">Trofea</span><span class="tab-badge" id="badge-trophies" hidden>0</span>
           </button>
         </div>
 
         <div class="tab-body">
-          <!-- INWESTYCJE -->
+          <!-- PUNKTY ZWROTU -->
           <section class="tab-pane" id="tab-invest" role="tabpanel" aria-labelledby="tabBtn-invest">
             <div class="pane-head">
               <div>
-                <h2>Twoje punkty poboru</h2>
-                <p>Każda inwestycja zarabia za Ciebie — nawet gdy odpoczywasz.</p>
+                <h2>Twoje punkty zwrotu</h2>
+                <p>Każdy pojemnik, butelkomat i sortownia przyjmują butelki za Ciebie — nawet gdy odpoczywasz.</p>
               </div>
-              <div class="buy-modes" role="group" aria-label="Ilość kupowanych inwestycji">
+              <div class="buy-modes" role="group" aria-label="Ilość kupowanych punktów zwrotu">
                 <button type="button" class="buy-mode is-active" data-mode="1" aria-pressed="true">×1</button>
                 <button type="button" class="buy-mode" data-mode="10" aria-pressed="false">×10</button>
                 <button type="button" class="buy-mode" data-mode="max" aria-pressed="false">MAX</button>
@@ -192,10 +222,10 @@
           <section class="tab-pane" id="tab-upgrades" role="tabpanel" aria-labelledby="tabBtn-upgrades" hidden>
             <div class="pane-head">
               <div>
-                <h2>Ulepszenia imperium</h2>
-                <p>Jednorazowe inwestycje. Działają do końca rundy.</p>
+                <h2>Ulepszenia sieci zwrotów</h2>
+                <p>Jednorazowe modernizacje. Działają do końca rundy.</p>
               </div>
-              <span class="pane-chip" id="upgradeCounter">0 / 0</span>
+              <span class="pane-chip" id="upgradeCounter">0 / 25</span>
             </div>
             <div class="pane-scroll" id="upgradeScroll"></div>
           </section>
@@ -204,16 +234,16 @@
           <section class="tab-pane" id="tab-prestige" role="tabpanel" aria-labelledby="tabBtn-prestige" hidden>
             <div class="pane-head">
               <div>
-                <h2>Giełda Kaucji</h2>
-                <p>Sprzedaj imperium, zachowaj doświadczenie i zbuduj je jeszcze większe.</p>
+                <h2>Giełda Zwrotów</h2>
+                <p>Sprzedaj sieć zwrotów, zachowaj doświadczenie i zbuduj ją jeszcze większą.</p>
               </div>
             </div>
             <div class="pane-scroll" id="prestigeScroll">
               <div class="ipo-hero">
                 <div class="ipo-hero-copy">
                   <span class="ipo-kicker">Oferta publiczna · IPO</span>
-                  <h3>Zamień imperium<br>na <em>akcje</em>.</h3>
-                  <p>Każda akcja daje <strong>+5% wpływów na zawsze</strong>. Wszystko, co wypracujesz po emisji, liczy się od nowa — tylko z większym rozmachem.</p>
+                  <h3>Zamień sieć zwrotów<br>na <em>akcje</em>.</h3>
+                  <p>Każda akcja daje <strong>+4% wpływów na zawsze</strong>. Wszystko, co wypracujesz po emisji, liczy się od nowa — tylko z większym rozmachem.</p>
                 </div>
                 <div class="ipo-art" aria-hidden="true">
                   <svg viewBox="0 0 170 130">
@@ -250,7 +280,67 @@
               </div>
 
               <button class="ipo-btn" id="btnPrestige" type="button" disabled>Zablokowane do 1 mln zł</button>
-              <p class="ipo-formula">Akcje z emisji = 8 × √(wpływy w rundzie ÷ 1 mln zł). Przy pierwszej emisji możesz zdobyć 8 akcji.</p>
+              <p class="ipo-formula">Akcje z emisji = 5 × √(wpływy w rundzie ÷ 1 mln zł). Złote kapsle = 2 × √(wpływy w rundzie ÷ 1 mln zł).</p>
+
+              <div class="seal-shop" id="sealShop">
+                <div class="seal-wallet">
+                  <div class="seal-wallet-icon" aria-hidden="true"><span data-icon="cap"></span></div>
+                  <div class="seal-wallet-copy">
+                    <span class="seal-kicker">Złote Kapsle</span>
+                    <strong><span id="sealBalance">0</span> <small>do wydania</small></strong>
+                    <span class="seal-wallet-note">Rada Nadzorcza · przywileje działają na zawsze, także po kolejnym IPO</span>
+                  </div>
+                  <span class="pane-chip pane-chip--gold" id="perkCounter">0 / 23</span>
+                </div>
+                <div class="section-title"><h3>Rada Nadzorcza</h3><span>Wydawaj kapsle na trwałe przywileje</span></div>
+                <div class="perk-list" id="perkList"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ZADANIA -->
+          <section class="tab-pane" id="tab-contracts" role="tabpanel" aria-labelledby="tabBtn-contracts" hidden>
+            <div class="pane-head">
+              <div>
+                <h2>Centrum zadań</h2>
+                <p>Zlecenia rynkowe, wyzwania dnia i tygodnia oraz cele rozwoju. Odbieraj nagrody i pnij się po szczeblach kaucyjnej kariery.</p>
+              </div>
+              <span class="pane-chip pane-chip--gold" id="contractsCounter">Brak gotowych</span>
+            </div>
+            <div class="pane-scroll" id="contractsScroll">
+              <div class="daily-card" id="dailyCard">
+                <div class="daily-icon" aria-hidden="true"><span data-icon="gift"></span></div>
+                <div class="daily-copy">
+                  <span class="daily-kicker">Codzienna premia</span>
+                  <strong id="dailyTitle">Dzienna zbiórka gotowa</strong>
+                  <small id="dailySub">Odbierz bonus raz na 20 godzin.</small>
+                </div>
+                <button class="daily-btn" id="btnDaily" type="button">Odbierz</button>
+                <span class="daily-progress" aria-hidden="true"><i id="dailyBar"></i></span>
+              </div>
+
+              <div class="task-section">
+                <div class="section-title"><h3>Zlecenia rynkowe</h3><span id="contractsNote">6 aktywnych zleceń</span></div>
+                <div class="contract-list" id="contractList"></div>
+              </div>
+
+              <div class="task-section">
+                <div class="section-title"><h3>Wyzwania dnia</h3><span id="dailyQuestsNote">3 zadania · reset co 20 godz.</span></div>
+                <div class="contract-list quest-list" id="dailyQuestList"></div>
+              </div>
+
+              <div class="task-section">
+                <div class="section-title"><h3>Wyzwania tygodnia</h3><span id="weeklyQuestsNote">3 zadania · reset co tydzień</span></div>
+                <div class="contract-list quest-list" id="weeklyQuestList"></div>
+              </div>
+
+              <div class="task-section">
+                <div class="section-title"><h3>Cele rozwoju</h3><span id="goalCounter">0 / 53 odebranych</span></div>
+                <div class="goal-filters" id="goalFilters" role="group" aria-label="Filtruj cele rozwoju"></div>
+                <div class="contract-list goal-list" id="goalList"></div>
+              </div>
+
+              <p class="tasks-foot">Zlecenia wracają w trudniejszych poziomach, wyzwania resetują się automatycznie, a cele rozwoju można odebrać tylko raz. Każda nagroda trafia od razu do kasy.</p>
             </div>
           </section>
 
@@ -259,7 +349,7 @@
             <div class="pane-head">
               <div>
                 <h2>Gabinet trofeów</h2>
-                <p>Każde trofeum to <strong>+2% wpływów</strong> — na zawsze.</p>
+                <p>Każde trofeum to <strong>+1% wpływów</strong> — na zawsze.</p>
               </div>
               <span class="pane-chip pane-chip--gold" id="trophyBonusChip">+0%</span>
             </div>
@@ -268,22 +358,22 @@
                 <div class="trophy-seal" aria-hidden="true"><span data-icon="crown"></span></div>
                 <div class="trophy-rank-copy">
                   <span class="trophy-kicker">Aktualna ranga</span>
-                  <strong id="trophyRankName">Praktykant</strong>
-                  <span id="trophyRankNote">Pierwsze kroki za okienkiem.</span>
+                  <strong id="trophyRankName">Zbieracz butelek</strong>
+                  <span id="trophyRankNote">Pierwszy zwrot za rogiem. Każda butelka się liczy.</span>
                 </div>
-                <div class="trophy-rank-count"><strong id="trophyCount">0 / 17</strong><span>trofeów</span></div>
+                <div class="trophy-rank-count"><strong id="trophyCount">0 / 25</strong><span>trofeów</span></div>
               </div>
 
               <div class="trophy-stats">
                 <div><span>Kliknięcia</span><strong id="statClicks">0</strong></div>
                 <div><span>Inwestycje</span><strong id="statBuildings">0</strong></div>
                 <div><span>Ulepszenia</span><strong id="statUpgrades">0</strong></div>
-                <div><span>Klienci z walizką</span><strong id="statGolden">0</strong></div>
-                <div><span>Krytyczne kaucje</span><strong id="statCrits">0</strong></div>
-                <div><span>W imperium</span><strong id="statTime">0 s</strong></div>
+                <div><span>Klienci z opakowaniami</span><strong id="statGolden">0</strong></div>
+                <div><span>Krytyczne zwroty</span><strong id="statCrits">0</strong></div>
+                <div><span>W grze</span><strong id="statTime">0 s</strong></div>
               </div>
 
-              <div class="section-title"><h3>Trofea</h3><span id="trophyUnlockedNote">0 z 17 zdobytych</span></div>
+              <div class="section-title"><h3>Trofea</h3><span id="trophyUnlockedNote">0 z 25 zdobytych</span></div>
               <div class="trophy-grid" id="trophyGrid"></div>
             </div>
           </section>
@@ -291,7 +381,7 @@
 
         <footer class="ledger-foot">
           <span class="save-state" id="saveState"><i></i> Autozapis włączony</span>
-          <span class="ledger-no">Księga nr <b id="ledgerNo">0001</b> · Kasa Główna</span>
+          <span class="ledger-no">Księga nr <b id="ledgerNo">0001</b> · Rejestr zwrotów</span>
         </footer>
       </section>
     </main>
@@ -302,7 +392,7 @@
   <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
 
   <noscript>
-    <div class="noscript">Magnat Kaucji potrzebuje włączonego JavaScriptu, aby przyjmować kaucje.</div>
+    <div class="noscript">Magnat Kaucji potrzebuje włączonego JavaScriptu, aby przyjmować butelki i liczyć kaucję.</div>
   </noscript>
   <script src="game.js"></script>
 </body>
