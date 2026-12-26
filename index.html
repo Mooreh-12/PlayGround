@@ -85,20 +85,25 @@ try{let s=JSON.parse(localStorage.getItem('moonfall-save'));if(s){state={...stat
 function resize(){const d=devicePixelRatio||1;W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
 const world={t:0,trees:[],slimes:[],orbs:[],leaves:[]};
 const ATTACK_RANGE=72;
+const maps=[
+  {name:'Las Szeptów',ground:'#718052',path:'#9e9568',mob:'Szlam',icon:'🟢',npc:'Eryn Ziółkarka',req:1,monsterLevel:1},
+  {name:'Błotnisty Bród',ground:'#69734a',path:'#867954',mob:'Bagnowy żuk',icon:'🪲',npc:'Strażnik Borowik',req:4,monsterLevel:5},
+  {name:'Skażone Wzgórza',ground:'#62664d',path:'#8d8063',mob:'Górski ghul',icon:'👹',npc:'Kapłanka Avera',req:8,monsterLevel:9}
+];
 function rand(a,b){return a+Math.random()*(b-a)}
 for(let i=0;i<38;i++)world.trees.push({x:rand(0,W||1200),y:rand(95,(H||700)-70),s:rand(.8,1.35),phase:rand(0,6)});
 function addSlime(){
   const map=maps[state.map];
-  const hp=28+state.level*4+state.map*8;
+  const level=map.monsterLevel+Math.floor(Math.random()*3);
+  const hp=22+level*7;
   world.slimes.push({
     x:rand(170,W-120||100),y:rand(150,H-110||500),
     r:rand(14,19),hp,maxHp:hp,speed:rand(8,16),phase:rand(0,6),hit:0,
-    name:map.mob,icon:map.icon,type:state.map
+    name:map.mob,icon:map.icon,type:state.map,level
   });
 }
 for(let i=0;i<14;i++)addSlime();
 let keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' ','w','a','s','d'].includes(e.key.toLowerCase())&&document.activeElement===document.body)e.preventDefault()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-const maps=[{name:'Las Szeptów',ground:'#718052',path:'#9e9568',mob:'Szlam',icon:'🟢',npc:'Eryn Ziółkarka'},{name:'Błotnisty Bród',ground:'#69734a',path:'#867954',mob:'Bagnowy żuk',icon:'🪲',npc:'Strażnik Borowik'},{name:'Skażone Wzgórza',ground:'#62664d',path:'#8d8063',mob:'Górski ghul',icon:'👹',npc:'Kapłanka Avera'}];
 function xpNeeded(){return 100+(state.level-1)*70}function attackPower(){return state.damage+(state.equipment.weapon?.power||0)+(state.equipment.armor?.power||0)}
 function draw(){ctx.clearRect(0,0,W,H);world.t=world.t+.016;
   // map-specific floor
@@ -141,6 +146,7 @@ function hitTarget(){
   if(paused)return;
   const s=findNearestTarget();
   if(!s){toast('Brak celu w zasięgu bliskiego ataku');return}
+  if(s.level>state.level){toast('Za silny przeciwnik · wymagany poz. '+s.level);world.orbs.push({x:s.x,y:s.y-20,text:'Zbyt silny!',life:1,color:'#cc6a57'});return}
   let dmg=Math.round(attackPower()*(.85+Math.random()*.3));let crit=Math.random()<.12;if(crit)dmg*=2;
   s.hp-=dmg;s.hit=crit?1:.5;
   world.orbs.push({x:s.x,y:s.y-20,text:(crit?'KRYTYK ':'')+dmg,life:.8,color:crit?'#ffd37a':'#fff0bd'});
@@ -188,6 +194,7 @@ $('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'▶':'�
 $('#skill1').onclick=()=>{
   if(paused)return;const s=findNearestTarget();
   if(!s){toast('Brak celu w zasięgu bliskiego ataku');return}
+  if(s.level>state.level){toast('Za silny przeciwnik · wymagany poz. '+s.level);world.orbs.push({x:s.x,y:s.y-20,text:'Zbyt silny!',life:1,color:'#cc6a57'});return}
   let dmg=attackPower()*(1.5+.15*state.skills.Power);s.hp-=dmg;s.hit=.8;
   world.orbs.push({x:s.x,y:s.y-20,text:'-'+Math.round(dmg),life:.9,color:'#f3af67'});
   if(s.hp<=0)kill(s);
