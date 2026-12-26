@@ -52,15 +52,20 @@
 
     <section class="sheet" id="heroSheet">
       <div class="sheet-head"><button class="close-sheet">×</button><h2>Bohater</h2></div>
+      <div class="utility-row">
+        <button class="utility-btn" id="dailyBtn"><span>🎁</span><div><b>Nagroda dnia</b><small id="dailyStatus">Dostępna</small></div></button>
+        <button class="utility-btn" id="ascensionBtn"><span>⟲</span><div><b>Ascension</b><small id="ascensionStatus">Wymaga fazy 25</small></div></button>
+      </div>
       <div class="upgrade-grid">
-        <button class="upgrade" data-upgrade="attack"><span>⚔</span><div><b>Siła</b><small id="attackLevel">Poziom 1</small></div><strong id="attackCost">25</strong></button>
-        <button class="upgrade" data-upgrade="health"><span>♥</span><div><b>Zdrowie</b><small id="healthLevel">Poziom 1</small></div><strong id="healthCost">25</strong></button>
-        <button class="upgrade" data-upgrade="crit"><span>✦</span><div><b>Szansa krytyczna</b><small id="critLevel">Poziom 1</small></div><strong id="critCost">40</strong></button>
+        <button class="upgrade" data-upgrade="attack"><span>⚔</span><div><b>Siła</b><small id="attackLevel">Poziom 1</small></div><strong class="cost" id="attackCost">25</strong><em class="max-btn" data-max="attack">MAX</em></button>
+        <button class="upgrade" data-upgrade="health"><span>♥</span><div><b>Zdrowie</b><small id="healthLevel">Poziom 1</small></div><strong class="cost" id="healthCost">25</strong><em class="max-btn" data-max="health">MAX</em></button>
+        <button class="upgrade" data-upgrade="crit"><span>✦</span><div><b>Szansa krytyczna</b><small id="critLevel">Poziom 1</small></div><strong class="cost" id="critCost">40</strong><em class="max-btn" data-max="crit">MAX</em></button>
       </div>
     </section>
 
     <section class="sheet" id="inventorySheet">
-      <div class="sheet-head"><button class="close-sheet">×</button><h2>Ekwipunek</h2></div>
+      <div class="sheet-head"><button class="close-sheet">×</button><h2>Skarby i ekwipunek</h2></div>
+      <div class="treasures" id="treasureGrid"></div>
       <div class="inventory" id="inventoryGrid"></div>
     </section>
 
