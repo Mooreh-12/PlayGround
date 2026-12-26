@@ -2,62 +2,57 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Dawne Królestwo — MMORPG 2D</title>
-<style>
-:root{--ink:#2d2116}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#16140f;font-family:Georgia,"Times New Roman",serif;color:var(--ink);touch-action:none}canvas{display:block;width:100%;height:100%;image-rendering:auto}
-#top{position:absolute;left:12px;top:10px;width:310px;pointer-events:none}.barbox{height:26px;border:3px solid #4b3521;border-radius:4px;background:#1b1711;box-shadow:0 2px 5px #0009;margin:3px 0;overflow:hidden}.barbox span{display:block;height:100%;transition:width .25s}.hp span{background:linear-gradient(#d95b4e,#8e1d1b)}.xp span{background:linear-gradient(#68badd,#26749a)}.level{float:right;margin-top:-42px;margin-right:-42px;width:42px;height:42px;border:3px solid #4b3521;border-radius:50%;background:#d5b35c;text-align:center;line-height:36px;font-weight:bold;font-size:20px;text-shadow:0 1px #fff}
-#nameplate{position:absolute;left:50%;transform:translateX(-50%);top:14px;color:#fff;text-align:center;text-shadow:2px 2px 2px #000;font-size:18px;pointer-events:none}#nameplate small{display:block;color:#dcbf75;font-size:12px}
-#quest{position:absolute;right:14px;top:14px;width:260px;background:#1b211ce8;border:3px solid #b49756;color:#eee5c7;padding:10px 12px;font-size:13px;border-radius:3px;box-shadow:0 4px 12px #0009}#quest b{color:#f2ce70}.track{height:5px;background:#111;margin-top:7px}.track i{display:block;height:100%;background:#74a84b;width:0}
-#skills{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:7px}.skill{pointer-events:auto;width:68px;height:68px;border:3px solid #8b7448;border-radius:7px;background:linear-gradient(135deg,#b4a071,#685735);box-shadow:0 3px 8px #000b;color:white;text-align:center;padding:3px;cursor:pointer;position:relative}.skill.off{filter:grayscale(1);opacity:.65}.skill .icon{font-size:28px;height:32px}.skill small{font-size:11px;text-shadow:1px 1px #000}.skill .cd{position:absolute;inset:0;background:#000b;border-radius:4px;display:none;align-items:center;justify-content:center;font-size:21px}
-#pad{display:none;position:absolute;bottom:95px;left:18px;width:130px;height:130px;border-radius:50%;background:#ffffff12;border:2px solid #ffffff22}#stick{position:absolute;width:56px;height:56px;border-radius:50%;background:#d7c69688;border:2px solid #fff6;left:37px;top:37px}
-#chat{position:absolute;left:12px;bottom:14px;width:300px;height:86px;background:#1a1712bd;border:2px solid #66583a;border-radius:4px;color:#ddd;padding:7px;font-size:12px;overflow:hidden;pointer-events:none}#chat b{color:#efca76}#loot{position:absolute;left:50%;bottom:105px;transform:translateX(-50%);color:#fff;text-align:center;text-shadow:2px 2px #000;font-weight:bold}
-#menu{position:absolute;inset:0;background:#0d0d0cce;display:flex;align-items:center;justify-content:center;z-index:20}#card{width:min(760px,92vw);max-height:90vh;overflow:auto;background:linear-gradient(135deg,#e9d79e,#baa264);border:5px solid #4a3824;border-radius:8px;box-shadow:0 12px 40px #000;padding:24px;text-align:center}#card h1{margin:0 0 4px;font-size:34px}#card p{margin:5px 0 16px}.classes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.cls{border:3px solid #725a38;border-radius:6px;background:#f4e4ae;padding:10px 6px;cursor:pointer;transition:.15s}.cls:hover,.cls.sel{background:#fff3bd;transform:translateY(-3px);border-color:#b78530}.cls div{font-size:36px}.cls b{display:block;font-size:16px}.cls small{display:block;margin-top:3px;height:31px}.start{margin-top:16px;border:3px solid #60421e;border-radius:5px;background:#9b3025;color:#fff;padding:10px 35px;font-size:20px;font-family:inherit;cursor:pointer}
-@media(max-width:700px){#quest{width:190px;font-size:11px}#top{width:210px}#chat{display:none}.skill{width:54px;height:54px}.skill .icon{font-size:22px}.skill small{font-size:9px}#pad{display:block}.classes{grid-template-columns:repeat(2,1fr)}#card{padding:14px}#nameplate{top:64px}}
-</style></head>
+<title>Dawne Królestwa — MMORPG</title>
+<link rel="stylesheet" href="style.css">
+</head>
 <body>
-<canvas id="c"></canvas>
-<div id="top"><div class="barbox hp"><span id="hpbar" style="width:100%"></span></div><div class="barbox xp"><span id="xpbar" style="width:0%"></span></div><div class="level" id="level">1</div></div>
-<div id="nameplate"><span id="charname">Bohater</span><small id="charclass">Klasa</small></div>
-<div id="quest"><b>KRWAWE ZAPŁODNIENIE</b><br><span id="qtext">Pokonaj wilki: 0/5</span><div class="track"><i id="qtrack"></i></div></div>
-<div id="chat"><b>[Okręg] Strażnik:</b> Wilki znów opadły lasami.<br><b>[Handlarz]</b> Kupuję rudy i skóry.<br><b>[System]</b> Witaj w Królestwie!</div>
-<div id="skills"><button class="skill" data-i="0"><div class="icon">⚔</div><small>Cios</small><div class="cd" id="cd0"></div></button><button class="skill" data-i="1"><div class="icon">🛡</div><small>Tarza</small><div class="cd" id="cd1"></div></button><button class="skill" data-i="2"><div class="icon">✨</div><small>Wskr.</small><div class="cd" id="cd2"></div></button><button class="skill" data-i="3"><div class="icon">💥</div><small>Spec.</small><div class="cd" id="cd3"></div></button></div>
-<div id="pad"><div id="stick"></div></div><div id="loot"></div>
-<div id="menu"><div id="card"><h1>Dawne Królestwo</h1><p>Wybierz drogę bohatera i ruszaj w świat</p><div class="classes"><div class="cls sel" data-c="0"><div>⚔</div><b>WOJOWNIK</b><small>Mocny i wytrzymały</small></div><div class="cls" data-c="1"><div>🏹</div><b>ŁOWCA</b><small>Szybkie strzały</small></div><div class="cls" data-c="2"><div>🔥</div><b>MAG</b><small>Potężna magia</small></div><div class="cls" data-c="3"><div>☠</div><b>ZABÓJCA</b><small>Ciosy z cienia</small></div><div class="cls" data-c="4"><div>⛓</div><b>PALADYN</b><small>Święta tarcza</small></div><div class="cls" data-c="5"><div>🌿</div><b>DRUID</b><small>Siła natury</small></div></div><button class="start" id="start">WEJDŹ DO ŚWIATA</button></div></div>
-<script>
-const c=document.getElementById('c'),ctx=c.getContext('2d');let W,H,chosen=0,running=false,last=0;
-const classes=[['Wojownik','⚔',110,18],['Łowca','🏹',85,22],['Mag','🔥',70,28],['Zabójca','☠',80,25],['Paladyn','⛓',120,17],['Druid','🌿',95,20]];
-let player={x:500,y:430,r:15,hp:100,maxhp:100,level:1,xp:0,next:70,face:1,inv:{skóry:0,rudy:0},kills:0};let mobs=[],particles=[],floaters=[],keys={},joy={x:0,y:0};
-function resize(){W=c.width=innerWidth;H=c.height=innerHeight}addEventListener('resize',resize);resize();
-for(let i=0;i<12;i++)mobs.push({x:180+Math.random()*1200,y:130+Math.random()*650,r:14,hp:38,maxhp:38,type:i%4===0?'dzik':'wilk',alive:true,respawn:0,homeX:0,homeY:0});
-for(const m of mobs){m.homeX=m.x;m.homeY=m.y}
-document.querySelectorAll('.cls').forEach(e=>e.onclick=()=>{chosen=+e.dataset.c;document.querySelectorAll('.cls').forEach(x=>x.classList.remove('sel'));e.classList.add('sel')});
-document.getElementById('start').onclick=()=>{const cl=classes[chosen];player.maxhp=cl[2];player.hp=cl[2];document.getElementById('charname').textContent=['Ardian','Silvar','Pyra','Nyx','Aurel','Moss'][chosen];document.getElementById('charclass').textContent=cl[0]+' • Poziom 1';document.getElementById('menu').style.display='none';running=true};
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if('1234'.includes(e.key))useSkill(+e.key-1)});addEventListener('keyup',e=>keys[e.key.toLower()]=false);
-document.querySelectorAll('.skill').forEach(b=>b.onclick=()=>useSkill(+b.dataset.i));
-const pad=document.getElementById('pad'),stick=document.getElementById('stick');let dragging=false;pad.addEventListener('pointerdown',e=>{dragging=true;pad.setPointerCapture(e.pointerId)});pad.addEventListener('pointermove',e=>{if(!dragging)return;let r=pad.getBoundingRect(),x=e.clientX-r.left-65,y=e.clientY-r.top-65,d=Math.hypot(x,y)||1,n=Math.min(d,45);joy.x=x/d*n/45;joy.y=y/d*n/45;stick.style.transform=`translate(${joy.x*45}px,${joy.y*45}px)`});pad.addEventListener('pointerup',()=>{dragging=false;joy.x=joy.y=0;stick.style.transform=''});
-const cooldown=[0,0,0,0];
-function useSkill(i){if(!running||cooldown[i]>0)return;let cl=classes[chosen],range=i===1?0:i===3?95:75,dmg=[cl[3]*1.1,cl[3]*.3,0,cl[3]*1.8][i];cooldown[i]=[1.2,5,8,12][i];
- if(i===2){let heal=Math.round(player.maxhp*.25);player.hp=Math.min(player.maxhp,player.hp+heal);floaters.push({x:player.x,y:player.y-30,t:'+'+heal,life:1,color:'#72df72'});return}
- let best=null,bd=1e9;for(const m of mobs)if(m.alive){let d=Math.hypot(m.x-player.x,m.y-player.y);if(d<=(i===3?95:75)&&d<bd){bd=d;best=m}}
- if(best){best.hp-=Math.round(dmg);player.face=best.x>player.x?1:-1;for(let k=0;k<9;k++)particles.push({x:best.x+(Math.random()-5)*16,y:best.y+(Math.random()-5)*16,vx:(Math.random()-5)*2,vy:-Math.random()*2,life:.5,color:i===2?'#9cf':'#e8b04b'});floaters.push({x:best.x,y:best.y-22,t:'-'+Math.round(dmg),life:.8,color:'#fff'});if(best.hp<=0)kill(best)}else{floaters.push({x:player.x,y:player.y-30,t:'Brak celu',life:.7,color:'#cbb'}}}
-function kill(m){m.alive=false;m.respawn=5;player.kills++;player.xp+=18+Math.round(Math.random()*8);player.inv[m.type==='wilk'?'skóry':'rudy']++;document.getElementById('loot').textContent=m.type==='wilk'?'+ Skóra wilka':' + Futro dzika';setTimeout(()=>document.getElementById('loot').textContent='',1100);document.getElementById('qtext').textContent='Pokonaj wilki: '+Math.min(player.kills,5)+'/5';document.getElementById('qtrack').style.width=Math.min(player.kills/5*100,100)+'%';if(player.xp>=player.next){player.xp-=player.next;player.next=Math.round(player.next*1.35);player.level++;player.maxhp+=12;player.hp=player.maxhp;document.getElementById('level').textContent=player.level;document.getElementById('charclass').textContent=classes[chosen][0]+' • Poziom '+player.level;floaters.push({x:player.x,y:player.y-45,t:'POZIOM '+player.level,life:1.5,color:'#ffd75e'}}}
-function update(dt){if(!running)return;for(let i=0;i<4;i++)if(cooldown[i]>0){cooldown[i]-=dt;if(cooldown[i]<=0){cooldown[i]=0;let el=document.getElementById('cd'+i);el.style.display='none'}else{let el=document.getElementById('cd'+i);el.style.display='flex';el.textContent=Math.ceil(cooldown[i])}}let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y,d=Math.hypot(dx,dy)||1;if(d>1){dx/=d;dy/=d}player.x=Math.max(22,Math.min(W-22,player.x+dx*175*dt));player.y=Math.max(80,Math.min(H-100,player.y+dy*175*dt));if(dx)player.face=dx>0?1:-1;
- for(const m of mobs){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.maxhp;m.x=m.homeX;m.y=m.homeY}continue}let md=Math.hypot(player.x-m.x,player.y-m.y);if(md<220){let vx=(player.x-m.x)/(md||1),vy=(player.y-m.y)/(md||1);m.x+=vx*26*dt;m.y+=vy*26*dt;if(md<29){player.hp-=12*dt;if(player.hp<=0){player.hp=player.maxhp;player.x=500;player.y=430;floaters.push({x:player.x,y:player.y-35,t:'Wskrzeszenie',life:1.2,color:'#fff'}}}}}
- for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.life-=dt}particles=particles.filter(p=>p.life>0);for(const f of floaters)f.life-=dt;floaters=floaters.filter(f=>f.life>0);document.getElementById('hpbar').style.width=(player.hp/player.maxhp*100)+'%';document.getElementById('xpbar').style.width=(player.xp/player.next*100)+'%'}
-function tree(x,y,s=1){ctx.fillStyle='#5d3d20';ctx.fillRect(x-4*s,y-12*s,8*s,22*s);ctx.fillStyle='#315b28';ctx.beginPath();ctx.arc(x,y-15*s,18*s,0,7);ctx.fill();ctx.fillStyle='#487333';ctx.beginPath();ctx.arc(x-10*s,y-19*s,12*s,0,7);ctx.fill()} 
-function rock(x,y){ctx.fillStyle='#77705d';ctx.beginPath();ctx.ellipse(x,y,13,8,0,0,7);ctx.fill();ctx.fillStyle='#aaa493';ctx.beginPath();ctx.ellipse(x-4,y-3,7,4,0,0,7);ctx.fill()}
-function drawCharacter(x,y,face,cl){ctx.save();ctx.translate(x,y);ctx.scale(face,1);ctx.fillStyle='#3b2c20';ctx.fillRect(-11,8,8,10);ctx.fillRect(3,8,8,10);ctx.fillStyle=chosen===2?'#5b2a92':chosen===1?'#3e7040':chosen===3?'#25242b':chosen===4?'#b6a04d':chosen===5?'#4f8c3d':'#8c2d25';ctx.beginPath();ctx.moveTo(-13,-5);ctx.lineTo(13,-5);ctx.lineTo(10,11);ctx.lineTo(-10,11);ctx.closePath();ctx.fill();ctx.fillStyle='#d7b38a';ctx.beginPath();ctx.arc(0,-13,9,0,7);ctx.fill();ctx.fillStyle='#3a2920';ctx.fillRect(-9,-19,18,5);ctx.fillStyle='#6f4328';ctx.fillRect(-10,-15,5,8);ctx.fillRect(5,-15,5,8);ctx.fillStyle='#c8a85d';ctx.fillRect(-16,-2,3,13);ctx.restore()}
-function drawMob(m){ctx.save();ctx.translate(m.x,m.y);ctx.fillStyle=m.type==='wilk'?'#68705f':'#6b4b32';ctx.beginPath();ctx.ellipse(0,0,15,11,-.2,0,7);ctx.fill();ctx.fillStyle='#34382f';ctx.beginPath();ctx.moveTo(-8,-9);ctx.lineTo(-13,-18);ctx.lineTo(-3,-12);ctx.moveTo(8,-9);ctx.lineTo(13,-18);ctx.lineTo(3,-12);ctx.fill();ctx.fillStyle='#111';ctx.fillRect(10,-4,2,2);ctx.fillStyle='#55211b';ctx.fillRect(-10,-18,20,3);ctx.fillStyle='#44120e';ctx.fillRect(-12,-22,24,3);ctx.restore()}
-function draw(){ctx.fillStyle='#718349';ctx.fillRect(0,0,W,H);ctx.globalAlpha=.12;ctx.fillStyle='#536a35';for(let x=-50;x<W+50;x+=80)for(let y=-50;y<H+50;y+=80){ctx.beginPath();ctx.arc(x+(y%160),y,38,0,7);ctx.fill()}ctx.globalAlpha=1;
- // road
-ctx.fillStyle='#a79b75';ctx.beginPath();ctx.moveTo(W*.38,-20);ctx.bezierCurveTo(W*.42,180,W*.65,280,W*.58,H+20);ctx.lineTo(W*.72,H+20);ctx.bezierCurveTo(W*.79,300,W*.58,150,W*.53,-20);ctx.fill();ctx.strokeStyle='#cbbb88';ctx.lineWidth=3;ctx.stroke();
- // village houses
-for(const h of [[110,190],[220,120],[760,115],[920,180],[1100,120]]){ctx.fillStyle='#7b5a38';ctx.fillRect(h[0],h[1],75,52);ctx.fillStyle='#5b3924';ctx.beginPath();ctx.moveTo(h[0]-8,h[1]);ctx.lineTo(h[0]+37,h[1]-32);ctx.lineTo(h[0]+83,h[1]);ctx.fill();ctx.fillStyle='#b68b50';ctx.fillRect(h[0]+30,h[1]+24,16,28)}
- for(let i=0;i<26;i++)tree((i*137+35)% (W+100),(i*83+70)% (H+40),.65+(i%3)*.15);for(let i=0;i<8;i++)rock((i*213+70)%W,(i*131+250)%H);
- // NPC
-ctx.fillStyle='#efe1b2';ctx.fillRect(490,330,20,35);ctx.fillStyle='#315f75';ctx.beginPath();ctx.arc(500,322,11,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px Georgia';ctx.textAlign='center';ctx.fillText('Strażnik Elmar',500,305);
-for(const m of mobs)if(m.alive){drawMob(m);ctx.fillStyle='#55200f';ctx.fillRect(m.x-13,m.y-28,26,4);ctx.fillStyle='#bd3a2c';ctx.fillRect(m.x-13,m.y-28,26*(m.hp/m.maxhp),4)}
- drawCharacter(player.x,player.y,player.face,chosen);for(const p of particles){ctx.globalAlpha=p.life*2;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)}ctx.globalAlpha=1;for(const f of floaters){ctx.globalAlpha=Math.min(1,f.life*2);ctx.fillStyle=f.color;ctx.font='bold 15px Georgia';ctx.textAlign='center';ctx.fillText(f.t,f.x,f.y)}ctx.globalAlpha=1;
-}
-function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
-</script></body></html>
+<div id="game-shell">
+  <header id="topbar">
+    <div class="brand"><div class="crest">DK</div><div><b>DAWNE KRÓLESTWA</b><small>WORLD OF ILLUMINA</small></div></div>
+    <div id="clock">Czas: <span id="time">18:42</span></div>
+  </header>
+  <main id="stage">
+    <aside id="left-panel" class="panel">
+      <div id="char-card">
+        <canvas id="portrait" width="72" height="72"></canvas>
+        <div><h3 id="char-name">Ardian</h3><small id="char-class">Rycerz • Poziom <b id="level">1</b></small></div>
+      </div>
+      <div class="bars">
+        <div><label>Zdrowie</label><div class="bar hp"><i id="hpbar"></i><span id="hptext">100 / 100</span></div></div>
+        <div><label>Mana</label><div class="bar mp"><i id="mpbar"></i><span id="mptext">70 / 70</span></div></div>
+        <div><label>Doświadczenie</label><div class="bar xp"><i id="xpbar"></i><span id="xptext">0 / 120</span></div></div>
+      </div>
+      <div class="stats-grid">
+        <span>Siła <b id="stat-str">12</b></span><span>Zręczność <b id="stat-agl">8</b></span>
+        <span>Inteligencja <b id="stat-int">5</b></span><span>Obrona <b id="stat-def">4</b></span>
+      </div>
+      <div class="tabs"><button class="active" data-tab="skills">UMIEJĘTNOŚCI</button><button data-tab="bag">PLECAK</button></div>
+      <div id="skills-list"></div>
+      <div id="bag-list" hidden></div>
+    </aside>
+    <section id="world-wrap">
+      <canvas id="world" width="960" height="640"></canvas>
+      <div id="zone-title"><span>KROLINA</span><small>Polana Początku</small></div>
+      <div id="combat-log"></div>
+      <div id="toast"></div>
+      <div id="joystick"><i></i></div>
+    </section>
+    <aside id="right-panel" class="panel">
+      <h3>AKTUALNE ZADANIA</h3>
+      <div class="quest"><span class="quest-icon">!</span><div><b>Pierwsza walka</b><small>Pokonaj wilki: <i id="quest-count">0 / 5</i></small><div class="quest-bar"><i id="questbar"></i></div></div></div>
+      <h3>POBLIŻE MOBY</h3>
+      <div id="mobs-list"></div>
+      <div id="minimap-wrap"><canvas id="minimap" width="220" height="150"></canvas></div>
+    </aside>
+  </main>
+  <nav id="actionbar">
+    <button id="attack" class="action"><kbd>1</kbd><canvas width="52" height="52"></canvas><span>Atak</span></button>
+    <button id="skill1" class="action"><kbd>2</kbd><canvas width="52" height="52"></canvas><span>Uderzenie</span></button>
+    <button id="skill2" class="action"><kbd>3</kbd><canvas width="52" height="52"></canvas><span>Moc</span></button>
+    <button id="pot" class="action"><kbd>4</kbd><canvas width="52" height="52"></canvas><span>Eliksir</span></button>
+  </nav>
+</div>
+<div id="class-modal"><div class="modal-card"><h2>WYBIERZ DROGĘ</h2><p>Każda klasa posiada unikalne umiejętności i styl walki.</p><div id="class-grid"></div></div></div>
+<script src="game.js"></script>
+</body>
+</html>
