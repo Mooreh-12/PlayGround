@@ -58,7 +58,15 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.que
 document.getElementById('attack').onclick=attack;document.getElementById('skill1').onclick=()=>skill(1);document.getElementById('skill2').onclick=()=>skill(2);document.getElementById('pot').onclick=pot;
 window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='1')attack();if(e.key==='2')skill(1);if(e.key==='3')skill(2);if(e.key==='4')pot()});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 cv.addEventListener('mousemove',e=>{let r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*W;mouse.y=(e.clientY-r.top)/r.height*H});cv.addEventListener('click',e=>{let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;let found=mobs.filter(m=>m.dead<=0).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];target=found&&Math.hypot(found.x-x,found.y-y)<35?found:null});
-const joy={active:false,dx:0,dy:0},joyel=document.getElementById('joystick');joyel.addEventListener('pointerdown',e=>{joy.active=true;joyel.setPointerCapture(e.pointerId);moveJoy(e)});joyel.addEventListener('pointermove',moveJoy);joyel.addEventListener('pointerup',()=>{joy.active=false;joy.dx=joy.dy=0;joyel.querySelector('i').style.transform=''});function moveJoy(e){if(!joy.active)return;let r=joyel.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy);dx=Math.max(-30,Math.min(30,dx));dy=Math.max(-30,Math.min(30,dy));joyel.querySelector('i').style.transform=`translate(${dx}px,${dy}px)`;joy.dx=dx/30;joy.dy=dy/30}
+const joy={active:false,dx:0,dy:0,pointerId:null},joyel=document.getElementById('joystick');
+function resetJoy(){joy.active=false;joy.pointerId=null;joy.dx=0;joy.dy=0;const knob=joyel.querySelector('i');if(knob)knob.style.transform='translate(0px, 0px)'}
+joyel.addEventListener('pointerdown',e=>{e.preventDefault();resetJoy();joy.active=true;joy.pointerId=e.pointerId;joyel.setPointerCapture(e.pointerId);moveJoy(e)});
+joyel.addEventListener('pointermove',moveJoy);
+joyel.addEventListener('pointerup',e=>{if(joy.pointerId!==e.pointerId)return;resetJoy()});
+joyel.addEventListener('pointercancel',resetJoy);
+joyel.addEventListener('lostpointercapture',resetJoy);
+window.addEventListener('blur',resetJoy);
+function moveJoy(e){if(!joy.active||joy.pointerId!==e.pointerId)return;e.preventPreventDefault?.();let r=joyel.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,deadZone=7,max=30,l=Math.hypot(dx,dy);if(l<deadZone){dx=0;dy=0}else{if(l>max){dx=dx/l*max;dy=dy/l*max}}joyel.querySelector('i').style.transform=`translate(${dx}px,${dy}px)`;joy.dx=l<deadZone?0:dx/max;joy.dy=l<deadZone?0:dy/max}
 setupClasses();spawnMobs();drawWorld();requestAnimationFrame(update);
 setInterval(()=>{if(selected&&player.mp<player.maxMp){player.mp=Math.min(player.maxMp,player.mp+2)}},1000);
 const observer=new MutationObserver(()=>drawPortrait());observer.observe(document.getElementById('class-modal'),{attributes:true,attributeFilter:['style']});
