@@ -18,9 +18,15 @@
 </head><body>
 <div id="hud"><div id="brand">POGOŃ<small>SOSNOWIEC • 3D</small></div><div id="stats"><span id="time">12:40</span><span id="cash">520 PLN</span></div><canvas id="minimap"></canvas><div id="task"><b>Zadanie</b><div id="mission">Jedź na znacznik</div></div><div id="speed"><span id="speedv">0</span><small>KM/H</small></div><div id="enter">E — wejście / wyjście</div></div>
 <div id="controls"><div id="joystick"><div id="stick"></div></div><button id="pedal">GAZ</button></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+window.addEventListener('error',e=>console.error('Błąd gry:',e.error||e.message));
+window.addEventListener('unhandledrejection',e=>console.error('Nieobsłużona obietnica:',e.reason));
 
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc7df);scene.fog=new THREE.Fog(0x9fc7df,230,520);
 const camera=new THREE.PerspectiveCamera(56,innerWidth/innerHeight,.1,1000);
