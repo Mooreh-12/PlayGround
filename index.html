@@ -33,7 +33,25 @@
     <div id="prompt" class="prompt"><b>E</b><span>Podnieś</span></div>
     <div id="toast" class="toast"></div>
 
-    <button id="interact" class="interact" aria-label="Interakcja">E</button>
+    <div id="tutorial" class="tutorial">
+      <div class="tutorial-card">
+        <button id="tutorialClose" aria-label="Zamknij tutorial">×</button>
+        <span class="tutorial-icon">♻</span>
+        <div><small>PIERWSZA MISJA</small><strong>Zbierz opakowania i idź do maszyny</strong></div>
+      </div>
+      <div id="routeArrow" class="route-arrow">↑</div>
+      <div class="route-label">MASZYNA</div>
+    </div>
+
+    <div id="mobileControls" class="mobile-controls" aria-label="Sterowanie dotykowe">
+      <div class="dpad">
+        <button data-key="w" class="up" aria-label="Góra">▲</button>
+        <button data-key="a" class="left" aria-label="Lewo">◀</button>
+        <button data-key="s" class="down" aria-label="Dół">▼</button>
+        <button data-key="d" class="right" aria-label="Prawo">▶</button>
+      </div>
+      <button id="interact" class="interact" aria-label="Interakcja">E</button>
+    </div>
     <div class="controls"><span><b>W</b><b>A</b><b>S</b><b>D</b></span><small>Ruch</small></div>
   </div>
   <script src="app.js"></script>
