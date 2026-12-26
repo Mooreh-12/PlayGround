@@ -84,10 +84,19 @@ let state={level:1,xp:0,hp:100,maxHp:100,coins:34,kills:0,quest:0,questClaimed:f
 try{let s=JSON.parse(localStorage.getItem('moonfall-save'));if(s){state={...state,...s,inventory:s.inventory||state.inventory,skills:{...state.skills,...s.skills}}}}catch(e){}
 function resize(){const d=devicePixelRatio||1;W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
 const world={t:0,trees:[],slimes:[],orbs:[],leaves:[]};
+const ATTACK_RANGE=72;
 function rand(a,b){return a+Math.random()*(b-a)}
 for(let i=0;i<38;i++)world.trees.push({x:rand(0,W||1200),y:rand(95,(H||700)-70),s:rand(.8,1.35),phase:rand(0,6)});
-function addSlime(){world.slimes.push({x:rand(170,W-120||100),y:rand(150,H-110||500),r:rand(13,18),hp:28+state.level*4,maxHp:28+state.level*4,speed:rand(8,16),phase:rand(0,6),hit:0})}
-for(let i=0;i<5;i++)addSlime();
+function addSlime(){
+  const map=maps[state.map];
+  const hp=28+state.level*4+state.map*8;
+  world.slimes.push({
+    x:rand(170,W-120||100),y:rand(150,H-110||500),
+    r:rand(14,19),hp,maxHp:hp,speed:rand(8,16),phase:rand(0,6),hit:0,
+    name:map.mob,icon:map.icon,type:state.map
+  });
+}
+for(let i=0;i<14;i++)addSlime();
 let keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' ','w','a','s','d'].includes(e.key.toLowerCase())&&document.activeElement===document.body)e.preventDefault()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 const maps=[{name:'Las Szeptów',ground:'#718052',path:'#9e9568',mob:'Szlam',icon:'🟢',npc:'Eryn Ziółkarka'},{name:'Błotnisty Bród',ground:'#69734a',path:'#867954',mob:'Bagnowy żuk',icon:'🪲',npc:'Strażnik Borowik'},{name:'Skażone Wzgórza',ground:'#62664d',path:'#8d8063',mob:'Górski ghul',icon:'👹',npc:'Kapłanka Avera'}];
 function xpNeeded(){return 100+(state.level-1)*70}function attackPower(){return state.damage+(state.equipment.weapon?.power||0)+(state.equipment.armor?.power||0)}
@@ -106,13 +115,63 @@ function draw(){ctx.clearRect(0,0,W,H);world.t=world.t+.016;
   // character
   let px=W*.47+player.x,py=H*.58+player.y+Math.sin(world.t*2)*2;ctx.save();ctx.translate(px,py);ctx.fillStyle='#55352a';ctx.beginPath();ctx.ellipse(0,16,14,5,0,0,7);ctx.fill();ctx.fillStyle='#ded5b5';ctx.beginPath();ctx.ellipse(0,-2,9,11,0,0,7);ctx.fill();ctx.fillStyle='#7e3d2d';ctx.fillRect(-7,7,14,13);ctx.fillStyle='#e0b06e';ctx.beginPath();ctx.arc(0,-14,8,0,7);ctx.fill();ctx.fillStyle='#3b3029';ctx.beginPath();ctx.arc(0,-17,9,Math.PI,7);ctx.fill();ctx.fillStyle='#9d9b78';ctx.fillRect(-12,-23,24,5);ctx.restore();
   // slimes
-  world.slimes.forEach((s,i)=>{if(s.hp<=0)return;s.phase+=.016;s.x+=Math.sin(s.phase)*s.speed*.016;s.y+=Math.cos(s.phase*.7)*s.speed*.012;if(s.x<150)s.x=150;if(s.x>W-50)s.x=W-50;if(s.y<130)s.y=130;if(s.y>H-60)s.y=H-60;ctx.save();ctx.translate(s.x,s.y);ctx.fillStyle='#566f3d';ctx.beginPath();ctx.ellipse(0,7,s.r,s.r*.55,0,0,7);ctx.fill();ctx.fillStyle=s.hit?'#fff7d9':'#76a95a';ctx.beginPath();ctx.arc(0,0,s.r,Math.PI,0);ctx.lineTo(s.r,s.r*.5);ctx.quadraticCurveTo(0,s.r*1.2,-s.r,s.r*.5);ctx.fill();ctx.fillStyle='#26311e';ctx.beginPath();ctx.arc(-5,-2,2,0,7);ctx.arc(5,-2,2,0,7);ctx.fill();ctx.fillStyle='#4e3b30';ctx.fillRect(-s.r,-s.r-9,s.r*2,4);ctx.fillStyle='#8c3e32';ctx.fillRect(-s.r,-s.r-9,(s.r*2)*Math.max(0,s.hp/s.maxHp),4);ctx.restore();s.hit=Math.max(0,s.hit-.05)});
+  world.slimes.forEach((s,i)=>{if(s.hp<=0)return;
+    s.phase+=.016;s.x+=Math.sin(s.phase)*s.speed*.016;s.y+=Math.cos(s.phase*.7)*s.speed*.012;
+    if(s.x<150)s.x=150;if(s.x>W-50)s.x=W-50;if(s.y<130)s.y=130;if(s.y>H-60)s.y=H-60;
+    ctx.save();ctx.translate(s.x,s.y);
+    ctx.fillStyle='#26311eaa';ctx.beginPath();ctx.ellipse(0,12,s.r*1.05,5,0,0,7);ctx.fill();
+    ctx.fillStyle=s.hit?'#fff7d9':(s.type===0?'#76a95a':s.type===1?'#5d7a45':'#846477');
+    ctx.beginPath();ctx.arc(0,2,s.r,Math.PI,0);ctx.lineTo(s.r,s.r*.7);ctx.quadraticCurveTo(0,s.r*1.25,-s.r,s.r*.7);ctx.fill();
+    ctx.fillStyle='#26311e';ctx.beginPath();ctx.arc(-5,-1,2,0,7);ctx.arc(5,-1,2,0,7);ctx.fill();
+    ctx.font=`${s.r*1.05}px sans-serif`;ctx.textAlign='center';ctx.fillText(s.icon,0,-s.r*.45);
+    ctx.textAlign='left';ctx.fillStyle='#4e3b30';ctx.fillRect(-s.r,-s.r-13,s.r*2,4);
+    ctx.fillStyle=s.hit?'#ffd37a':'#8c3e32';ctx.fillRect(-s.r,-s.r-13,(s.r*2)*Math.max(0,s.hp/s.maxHp),4);
+    ctx.restore();s.hit=Math.max(0,s.hit-.05)});
   // floating text / orbs
   world.orbs.forEach((o,i)=>{o.y-=18*.016;o.life-=.016;ctx.globalAlpha=Math.max(0,o.life);ctx.fillStyle=o.color||'#fff';ctx.font='bold 15px Georgia';ctx.fillText(o.text,o.x,o.y);ctx.globalAlpha=1});world.orbs=world.orbs.filter(o=>o.life>0);
 }
 function loop(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(!paused&&!$('#offline').classList.contains('open')){let kx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),ky=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);let mx=joystick.active?joystick.x:kx,my=joystick.active?joystick.y:ky;if(mx||my){let len=Math.hypot(mx,my)||1;player.x+=mx/len*170*dt*(1+state.agility*.04);player.y+=my/len*170*dt*(1+state.agility*.04);player.x=Math.max(-W*.38,Math.min(W*.38,player.x));player.y=Math.max(-H*.42,Math.min(H*.34,player.y))}world.t+=dt;draw();saveTimer+=dt;if(saveTimer>5){save();saveTimer=0}}else draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
-function hitTarget(){if(paused)return;let targets=world.slimes.filter(s=>s.hp>0).sort((a,b)=>Math.hypot(a.x-(W*.47+player.x),a.y-(H*.58+player.y))-Math.hypot(b.x-(W*.47+player.x),b.y-(H*.58+player.y)));if(!targets.length)return;let s=targets[0];let dmg=Math.round(attackPower()*(.85+Math.random()*.3));let crit=Math.random()<.12;if(crit)dmg*=2;s.hp-=dmg;s.hit=crit?1:.5;world.orbs.push({x:s.x,y:s.y-20,text:(crit?'KRYTYK ':'' )+dmg,life:.8,color:crit?'#ffd37a':'#fff0bd'});if(s.hp<=0){kill(s)}}
-function kill(s){state.kills++;state.quest++;let coin=Math.floor(rand(3,8));let xp=Math.floor(rand(12,18));state.coins+=coin;gainXp(xp);world.orbs.push({x:s.x,y:s.y-5,text:'+'+coin+' ◉',life:1.2,color:'#dfc36e'});lootMessage('Pokonano szlamę · +' + xp + ' PD');setTimeout(()=>{let i=world.slimes.indexOf(s);if(i>=0)world.slimes.splice(i,1);addSlime()},900);if(state.quest>=10&&!state.questClaimed){state.questClaimed=true;state.coins+=50;lootMessage('Zadanie ukończone · +50 monet');toast('Zadanie ukończone!')}update()}
+function getPlayerPosition(){return{x:W*.47+player.x,y:H*.58+player.y}}
+function findNearestTarget(){
+  const p=getPlayerPosition();
+  const targets=world.slimes.filter(s=>s.hp>0).map(s=>({...s,distance:Math.hypot(s.x-p.x,s.y-p.y)})).sort((a,b)=>a.distance-b.distance);
+  return targets[0]&&targets[0].distance<=ATTACK_RANGE?targets[0]:null;
+}
+function hitTarget(){
+  if(paused)return;
+  const s=findNearestTarget();
+  if(!s){toast('Brak celu w zasięgu bliskiego ataku');return}
+  let dmg=Math.round(attackPower()*(.85+Math.random()*.3));let crit=Math.random()<.12;if(crit)dmg*=2;
+  s.hp-=dmg;s.hit=crit?1:.5;
+  world.orbs.push({x:s.x,y:s.y-20,text:(crit?'KRYTYK ':'')+dmg,life:.8,color:crit?'#ffd37a':'#fff0bd'});
+  if(s.hp<=0)kill(s);
+}
+function rollLoot(s){
+  const roll=Math.random();
+  let item=null;
+  if(roll<0.22){
+    item={name:'Lśniący odłamek',icon:'💎',rarity:'Niezwykły',power:2+(state.map),slot:'armor'};
+  }else if(roll<0.38){
+    item={name:'Miedziany miecz',icon:'🗡️',rarity:'Zwykły',power:2+state.map,slot:'weapon'};
+  }else if(roll<0.50){
+    item={name:'Skórzana tarczka',icon:'🛡️',rarity:'Zwykły',power:1+state.map,slot:'armor'};
+  }else if(roll<0.58){
+    item={name:'Szmaragdowa klinga',icon:'⚔️',rarity:'Rzadka',power:7+state.map*2,slot:'weapon'};
+  }
+  if(item){
+    state.inventory.push(item);lootMessage('Zdobyto: '+item.name+' ['+item.rarity+']');
+  }
+}
+function kill(s){
+  state.kills++;state.quest++;
+  let coin=Math.floor(rand(3,8));let xp=Math.floor(rand(12,18));
+  state.coins+=coin;gainXp(xp);rollLoot(s);
+  world.orbs.push({x:s.x,y:s.y-5,text:'+'+coin+' ◉',life:1.2,color:'#dfc36e'});
+  lootMessage('Pokonano '+s.name+' · +' + xp + ' PD');
+  setTimeout(()=>{let i=world.slimes.indexOf(s);if(i>=0)world.slimes.splice(i,1);if(world.slimes.length<14)addSlime()},900);
+  if(state.quest>=10&&!state.questClaimed){state.questClaimed=true;state.coins+=50;lootMessage('Zadanie ukończone · +50 monet');toast('Zadanie ukończone!')}
+  update();
+}
 function gainXp(n){state.xp+=n;while(state.xp>=xpNeeded()){state.xp-=xpNeeded();state.level++;state.maxHp+=12;state.hp=state.maxHp;state.damage+=2;state.defense+=1;toast('Poziom '+state.level+'! Siła i obrona wzrosły');}}
 function lootMessage(t){let el=document.createElement('div');el.className='lootmsg';el.textContent=t;$('#loot').appendChild(el);setTimeout(()=>el.remove(),6000)}
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').classList.remove('show'),1800)}
@@ -125,8 +184,16 @@ function save(){state.lastSeen=Date.now();localStorage.setItem('moonfall-save',J
 function checkOffline(){let saved=state.lastSeen||Date.now(),elapsed=Math.min(8*3600,Math.max(0,(Date.now()-saved)/1000));if(elapsed>300){let coins=Math.floor(elapsed/360),xp=Math.floor(elapsed/900);if(coins||xp){$('#offlinetext').textContent=`Twój bohater zgromadził ${coins} monet i ${xp} PD podczas ${Math.floor(elapsed/60)} min. nieobecności.`;$('#offline').classList.add('open');$('#collect').dataset.coins=coins;$('#collect').dataset.xp=xp}}}
 $('#collect').onclick=()=>{state.coins+=+$('#collect').dataset.coins;gainXp(+$('#collect').dataset.xp);$('#offline').classList.remove('open');update();save();toast('Nagrody offline odebrane')};
 $$('.navbtn').forEach(b=>b.onclick=()=>{let id=b.dataset.panel,p=$('#'+id);let was=p.classList.contains('open');$$('.panel.open').forEach(x=>{if(x!==p)x.classList.remove('open')});p.classList.toggle('open',!was);if(id==='shop')renderShop();if(id==='skills')renderSkills();if(id==='journal')$('#journaltext').innerHTML=`<b>Rozdział I · Stara Gaj</b><br>Pokonuj szlamy i zbieraj monety dla wędrownego kupca.<br><br><b>Postęp odkrywcy</b><br>Pokonane szlamy: ${state.kills}<br>Poziom: ${state.level}<br>Najwyższy bonus: ${state.damage}`});$$('.close').forEach(b=>b.onclick=()=>b.closest('.panel').classList.remove('open'));
-$('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'▶':'Ⅱ';toast(paused?'Gra wstrzymana':'Przygoda wznowiona')};$('#skill1').onclick=()=>{if(paused)return;let targets=world.slimes.filter(s=>s.hp>0);if(!targets.length)return;let s=targets[0];let dmg=attackPower()*(1.5+.15*state.skills.Power);s.hp-=dmg;s.hit=.8;world.orbs.push({x:s.x,y:s.y-20,text:'-'+Math.round(dmg),life:.9,color:'#f3af67'});if(s.hp<=0)kill(s)};$('#skill2').onclick=()=>{state.hp=Math.min(state.maxHp,state.hp+25+state.skills.Heal*10);world.orbs.push({x:W*.47,y:H*.58-25,text:'+'+(25+state.skills.Heal*10),life:.9,color:'#85ca78'});update();toast('Uzdrowiono')};
-canvas.addEventListener('pointerdown',e=>{if(paused)return;let r=canvas.getBoundingRect?.()||canvas.getBoundingClientRect();let x=e.clientX-r.left,y=e.clientY-r.top;let target=world.slimes.find(s=>Math.hypot(s.x-x,s.y-y)<35);if(target)hitTarget();else hitTarget()});
+$('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'▶':'Ⅱ';toast(paused?'Gra wstrzymana':'Przygoda wznowiona')};
+$('#skill1').onclick=()=>{
+  if(paused)return;const s=findNearestTarget();
+  if(!s){toast('Brak celu w zasięgu bliskiego ataku');return}
+  let dmg=attackPower()*(1.5+.15*state.skills.Power);s.hp-=dmg;s.hit=.8;
+  world.orbs.push({x:s.x,y:s.y-20,text:'-'+Math.round(dmg),life:.9,color:'#f3af67'});
+  if(s.hp<=0)kill(s);
+};
+$('#skill2').onclick=()=>{let heal=25+state.skills.Heal*10;state.hp=Math.min(state.maxHp,state.hp+heal);world.orbs.push({x:W*.47,y:H*.58-25,text:'+'+heal,life:.9,color:'#85ca78'});update();toast('Uzdrowiono')};
+canvas.addEventListener('pointerdown',e=>{if(paused)return;hitTarget()});
 setInterval(()=>{if(paused||$('#offline').classList.contains('open'))return;if(world.slimes.length&&Math.random()<.018){let s=world.slimes[Math.floor(Math.random()*world.slimes.length)];if(s){state.hp-=Math.max(1,2+state.level*.35);world.orbs.push({x:W*.47,y:H*.58-20,text:'-'+Math.ceil(2+state.level*.35),life:.8,color:'#cc6a57'});if(state.hp<=0){state.hp=state.maxHp;state.coins=Math.max(0,state.coins-5);toast('Pokonano cię! Stracono 5 monet');lootMessage('Gaj przywrócił cię do bezpieczeństwa')}}update()}},500);
 renderShop();renderSkills();update();checkOffline();
 </script>
