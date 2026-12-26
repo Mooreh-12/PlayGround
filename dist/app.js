@@ -3,7 +3,7 @@ let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
 const WORLD_W=2200,WORLD_H=1400;
 function resize(){W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}resize();addEventListener('resize',resize);
 
-const state={x:1100,y:840,coins:0,bottle:0,can:0,xp:0,level:1,mission:0,near:null,bonus:false,owned:{bench:0,tree:0,bin:0},cameraX:0,cameraY:0};
+const state={x:1100,y:840,coins:0,bottle:0,can:0,xp:0,level:1,mission:0,near:null,bonus:false,owned:{bench:0,tree:0,bin:0},cameraX:0,cameraY:0,machineInside:false};
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')interact()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
 const machine={x:1650,y:360};
@@ -26,12 +26,29 @@ function drawWorld(){
  for(let i=0;i<180;i++){const x=seeded(i)*WORLD_W,y=seeded(i+400)*WORLD_H;if(Math.abs(y-755)<70||Math.abs(x-1120)<70)continue;ctx.fillStyle=i%2?'#73b95d':'#96d47d';ctx.beginPath();ctx.arc(x,y,2+(i%3),0,7);ctx.fill()}
  // budynki i miejsca
  roundRect(280,410,260,150,16,'#f1d2a2');roundRect(280,390,260,42,10,'#b64d54');ctx.fillStyle='#72bed0';ctx.fillRect(320,480,85,65);
- roundRect(machine.x-115,machine.y-75,230,150,14,'#b8c8b0');roundRect(machine.x-78,machine.y-45,156,105,10,'#e8eee1');roundRect(machine.x-55,machine.y-28,70,70,8,'#3f8f67');roundRect(machine.x-49,machine.y-22,58,26,5,'#b7ed39');
+ drawMachine();
  roundRect(820,250,220,80,10,'#f1c87d');ctx.fillStyle='#6f4d34';ctx.fillRect(840,270,180,14);ctx.fillRect(840,300,180,14);
  roundRect(1880,930,230,110,18,'#719d70');for(let i=0;i<3;i++)roundRect(1900+i*67,950,54,70,8,i===0?'#5d8fc1':i===1?'#e4bd4b':'#55a66c');
  roundRect(420,1050,300,130,20,'#a66f45');for(let i=0;i<9;i++)ellipse(448+i*29,1115+(i%2)*20,20,28,i%2?'#efc454':'#69ad58');
  drawTrees();drawDecor();items.forEach(drawItem);drawPlayer();
  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+
+function drawMachine(){
+ const pulse=.5+Math.sin(performance.now()/260)*.5;
+ ctx.save();ctx.translate(machine.x,machine.y);
+ // Wyraźna strefa wejścia wskazuje miejsce automatycznego oddawania.
+ ctx.beginPath();ctx.ellipse(0,82,116,24,0,0,Math.PI*2);ctx.fillStyle=`rgba(183,237,57,${.2+pulse*.16})`;ctx.fill();
+ ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.setLineDash([10,7]);ctx.beginPath();ctx.ellipse(0,82,112,21,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+ ctx.shadowColor='rgba(23,32,53,.28)';ctx.shadowBlur=12;ctx.shadowOffsetY=7;
+ roundRect(-122,-78,244,160,20,'#172035');ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ roundRect(-114,-70,228,144,15,'#e9f4dc');roundRect(-102,-58,204,28,9,'#b7ed39');
+ ctx.fillStyle='#172035';ctx.font='bold 15px Trebuchet MS, Arial';ctx.textAlign='center';ctx.fillText('PUNKT EKO — AUTOMAT',0,-39);
+ roundRect(-78,-20,156,82,12,'#3f8f67');roundRect(-67,-10,134,34,7,'#b7ed39');
+ ctx.fillStyle='#172035';ctx.font='bold 12px Trebuchet MS, Arial';ctx.fillText('ODDAJ OPAKOWANIA',0,12);
+ roundRect(31,30,35,20,6,'#d9f2ff');ctx.fillStyle='#fff';ctx.fillRect(36,34,25,5);
+ ctx.fillStyle='#172035';ctx.font='bold 10px Trebuchet MS, Arial';ctx.fillText('WEJDŹ, ABY ODDAĆ',0,91);
+ ctx.restore();
 }
 
 function drawTrees(){for(const p of [{x:2040,y:290},{x:520,y:250},{x:1950,y:540},{x:150,y:730}]){ellipse(p.x,p.y,82,88,'#3d9a59');ellipse(p.x-30,p.y-20,52,55,'#57ac64');ellipse(p.x+35,p.y-35,58,62,'#63b76b');ctx.fillStyle='#71543a';ctx.fillRect(p.x-10,p.y+50,20,70)}}
@@ -46,12 +63,15 @@ function update(){
  const now=performance.now();for(const it of items){if(it.taken&&now-it.respawn>18000){it.taken=false}}
  state.near=null;
  for(const it of items){if(!it.taken&&dist(state,it)<42){state.near={kind:'item',item:it};break}}
- if(!state.near&&dist(state,machine)<170&&(state.bottle+state.can)>0)state.near={kind:'machine'};
- updateTutorialArrow();document.getElementById('prompt').classList.toggle('show',!!state.near);document.getElementById('prompt').querySelector('span').textContent=state.near?.kind==='machine'?'Oddaj opakowania':state.near?.item?.type==='can'?'Podnieś puszkę':'Podnieś butelkę';
+ const insideMachine=Math.abs(state.x-machine.x)<126&&Math.abs(state.y-machine.y)<84;
+ if(insideMachine&&(state.bottle+state.can)>0)depositItems();
+ state.machineInside=insideMachine;
+ updateTutorialArrow();document.getElementById('prompt').classList.toggle('show',!!state.near);document.getElementById('prompt').querySelector('span').textContent=state.near?.kind==='machine'?'Wejdź na automat — oddaje sam':state.near?.item?.type==='can'?'Podnieś puszkę':'Podnieś butelkę';
  drawWorld();requestAnimationFrame(update)
 }
 
-function interact(){if(!state.near)return;if(state.near.kind==='item'){const it=state.near.item;if(!it.taken&&(state.bottle+state.can)<12){it.taken=true;it.respawn=performance.now();if(it.type==='bottle')state.bottle++;else state.can++;state.mission++;updateUI();toast(it.type==='bottle'?'+1 butelka':' +1 puszka')}}else if(state.near.kind==='machine'){const n=state.bottle+state.can;if(n){const reward=n*(state.bonus?18:15);state.coins+=reward;state.bottle=0;state.can=0;state.xp+=n*10;while(state.xp>=100){state.xp-=100;state.level++}updateUI();toast(`Oddano ${n} — +${reward} monet`);confetti()}}}
+function depositItems(){const n=state.bottle+state.can;if(!n)return;const reward=n*(state.bonus?18:15);state.coins+=reward;state.bottle=0;state.can=0;state.xp+=n*10;while(state.xp>=100){state.xp-=100;state.level++}updateUI();toast(`Automat: oddano ${n} — +${reward} monet`);confetti()}
+function interact(){if(!state.near)return;if(state.near.kind==='item'){const it=state.near.item;if(!it.taken&&(state.bottle+state.can)<12){it.taken=true;it.respawn=performance.now();if(it.type==='bottle')state.bottle++;else state.can++;state.mission++;updateUI();toast(it.type==='bottle'?'+1 butelka':' +1 puszka')}}else if(state.near.kind==='machine')depositItems()}
 document.getElementById('interact').addEventListener('pointerdown',interact);
 
 function updateUI(){document.getElementById('bottleCount').textContent=state.bottle;document.getElementById('canCount').textContent=state.can;document.getElementById('coins').textContent=state.coins;document.getElementById('level').textContent=state.level;document.getElementById('xpBar').style.width=state.xp+'%';document.getElementById('capacity').textContent=(state.bottle+state.can)+' / 12';const goal=10,progress=Math.min(state.mission,goal);document.getElementById('missionProgress').textContent=progress+' / '+goal;document.getElementById('missionBar').style.width=(progress/goal*100)+'%';if(progress>=goal){document.getElementById('missionTitle').textContent='Zadanie ukończone!';document.getElementById('missionIcon').textContent='✓'}}
