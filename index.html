@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1714">
+  <meta name="description" content="Magnat Kaucji — zabawny idle clicker, w którym z jednego okienka budujesz finansowe imperium kaucji.">
+  <title>Magnat Kaucji — idle clicker</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span>MK</span></div>
+        <div class="brand-text">
+          <h1>Magnat <span>Kaucji</span></h1>
+          <p>Towarzystwo Ubezpieczeń Nadziei · od 2026</p>
+        </div>
+      </div>
+
+      <div class="market" aria-hidden="true">
+        <span class="market-label">Rynek kaucji</span>
+        <span class="market-item">KAC <b>4,20 zł</b> <i>▲ 12,4%</i></span>
+        <span class="market-sep"></span>
+        <span class="market-item">Zaufanie <b>100%</b></span>
+        <span class="market-sep"></span>
+        <span class="market-item">Kaucja <b>bezcenna</b></span>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnSound" class="icon-btn" type="button" aria-label="Wyłącz dźwięk" title="Dźwięk">
+          <span data-icon="volume"></span>
+        </button>
+        <button id="btnHelp" class="btn-help" type="button" aria-label="Jak grać">
+          <span data-icon="question"></span>
+          <span class="btn-help-label">Jak grać</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="game">
+      <!-- LEWA STRONA: BIURO GŁÓWNE -->
+      <section class="hero-panel" id="heroPanel" aria-label="Biuro główne">
+        <div class="hero-top">
+          <div class="hero-balance">
+            <div class="eyebrow"><span class="live-dot"></span> Stan kasy</div>
+            <div class="balance" aria-live="off"><span id="cashValue">0</span><span class="unit">zł</span></div>
+            <div class="cash-sub">
+              <span class="pill pill-income"><span data-icon="chart"></span><span id="incomeDisplay">+0 zł/s</span></span>
+              <span class="pill pill-boost" id="boostPill" hidden><span data-icon="bolt"></span><span id="boostText">×3 · 30 s</span></span>
+            </div>
+          </div>
+          <div class="rank-wrap">
+            <div class="rank-badge"><span data-icon="award"></span><span id="rankBadgeName">Praktykant</span></div>
+            <div class="rank-next" id="rankNextText">Następna ranga: Kasjer</div>
+          </div>
+        </div>
+
+        <div class="rank-track" aria-label="Postęp rangi">
+          <div class="rank-track-head"><span id="rankCurName">Praktykant</span><span id="rankProgressText">0 / 1 000 zł</span></div>
+          <div class="progress progress-dark"><span id="rankProgressBar"></span></div>
+        </div>
+
+        <div class="stage" id="stage">
+          <div class="stage-rays" aria-hidden="true"></div>
+          <div class="starter-tip" id="starterTip">
+            <span data-icon="pointer"></span> Kliknij pieczęć, aby przyjąć kaucję
+          </div>
+
+          <div class="memo memo-left" aria-hidden="true">
+            <span class="memo-kicker">Kwit kasowy · nr 0001</span>
+            <div class="memo-lines"><i></i><i></i><i></i></div>
+            <div class="memo-stamp">PRZYJĘTO</div>
+            <span class="memo-sign">— Kasa Główna</span>
+          </div>
+
+          <div class="memo memo-right" aria-hidden="true">
+            <span class="memo-kicker">Kurs zaufania</span>
+            <strong>100%</strong>
+            <svg viewBox="0 0 120 34" class="memo-chart"><path d="M2 27 20 22 36 25 54 14 72 18 90 7 118 3"/><circle cx="118" cy="3" r="3"/></svg>
+            <span class="memo-note">Kaucja zawsze wraca.*</span>
+          </div>
+
+          <div class="click-wrap" id="clickWrap">
+            <div class="clicker-halo" aria-hidden="true"></div>
+            <button class="clicker" id="clicker" type="button" aria-label="Przyjmij kaucję">
+              <svg class="seal" viewBox="0 0 340 340" aria-hidden="true">
+                <defs>
+                  <radialGradient id="sealGold" cx="36%" cy="28%" r="82%">
+                    <stop offset="0" stop-color="#fdeab2"/>
+                    <stop offset=".4" stop-color="#efc565"/>
+                    <stop offset=".8" stop-color="#c88f2c"/>
+                    <stop offset="1" stop-color="#986417"/>
+                  </radialGradient>
+                  <radialGradient id="sealDark" cx="50%" cy="32%" r="80%">
+                    <stop offset="0" stop-color="#244238"/>
+                    <stop offset=".65" stop-color="#11241e"/>
+                    <stop offset="1" stop-color="#09130f"/>
+                  </radialGradient>
+                  <linearGradient id="sealRim" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#ffe9a8"/>
+                    <stop offset=".45" stop-color="#c89334"/>
+                    <stop offset="1" stop-color="#7d5211"/>
+                  </linearGradient>
+                  <path id="arcTop" d="M 26 170 A 144 144 0 0 1 314 170"/>
+                  <path id="arcBottom" d="M 27 170 A 143 143 0 0 0 313 170"/>
+                </defs>
+                <circle cx="170" cy="170" r="167" fill="url(#sealDark)" stroke="url(#sealRim)" stroke-width="4"/>
+                <circle cx="170" cy="170" r="160" fill="none" stroke="#e8b84b" stroke-width="3" stroke-dasharray="1.8 10.766" opacity=".55"/>
+                <circle cx="170" cy="170" r="127" fill="url(#sealRim)"/>
+                <circle cx="170" cy="170" r="122" fill="url(#sealGold)"/>
+                <circle cx="170" cy="170" r="113" fill="none" stroke="#5e3d0c" stroke-opacity=".45" stroke-width="1.5"/>
+                <circle cx="170" cy="170" r="106" fill="none" stroke="#fff3c4" stroke-opacity=".45" stroke-width="1.2"/>
+                <g opacity=".22" stroke="#5d3d0d" stroke-width="1.2">
+                  <path d="M170 60v35M170 245v35M60 170h35M245 170h35M92 92l25 25M223 223l25 25M248 92l-25 25M117 223l-25 25"/>
+                </g>
+                <g fill="#0e1e19" stroke="#f0c96b" stroke-width="2">
+                  <circle cx="296" cy="170" r="4.5"/><circle cx="259" cy="259" r="4.5"/><circle cx="170" cy="296" r="4.5"/><circle cx="81" cy="259" r="4.5"/>
+                  <circle cx="44" cy="170" r="4.5"/><circle cx="81" cy="81" r="4.5"/><circle cx="170" cy="44" r="4.5"/><circle cx="259" cy="81" r="4.5"/>
+                </g>
+                <text class="seal-ring-text"><textPath href="#arcTop" startOffset="50%" text-anchor="middle">MAGNAT KAUCJI ★ KASA GŁÓWNA</textPath></text>
+                <text class="seal-ring-text seal-ring-text--bottom"><textPath href="#arcBottom" startOffset="50%" text-anchor="middle">PRZYJMIJ · ZABEZPIECZ · ZARABIAJ</textPath></text>
+                <g class="seal-coin">
+                  <circle cx="170" cy="88" r="19" fill="#13251f" stroke="#f8df9b" stroke-width="2"/>
+                  <text x="170" y="96" text-anchor="middle">zł</text>
+                </g>
+                <text x="170" y="135" text-anchor="middle" class="seal-top">PRZYJMIJ</text>
+                <text x="170" y="179" text-anchor="middle" class="seal-main">KAUCJĘ</text>
+                <path d="M103 195h34M203 195h34" stroke="#3d2a0b" stroke-width="1.5" opacity=".65"/>
+                <path d="m170 189 3.6 4-3.6 4-3.6-4 3.6-4Z" fill="#3d2a0b" opacity=".8"/>
+                <text x="170" y="222" text-anchor="middle" class="seal-gain" id="clickerGain">+ 1 zł</text>
+                <text x="170" y="242" text-anchor="middle" class="seal-sub">ZA KLIKNIĘCIE</text>
+              </svg>
+            </button>
+            <div class="float-layer" id="floatLayer" aria-hidden="true"></div>
+          </div>
+
+          <button class="golden-client" id="goldenClient" type="button" hidden aria-label="Złap Klienta z walizką">
+            <span class="golden-icon"><span data-icon="briefcase"></span></span>
+            <span class="golden-copy"><strong>Klient z walizką!</strong><small>Złap, zanim zniknie</small></span>
+            <span class="golden-timer"><i id="goldenTimerBar"></i></span>
+          </button>
+        </div>
+
+        <div class="hero-stats">
+          <div class="stat"><span>Za kliknięcie</span><strong id="clickPowerDisplay">1 zł</strong></div>
+          <div class="stat"><span>Mnożnik</span><strong id="multiplierDisplay">×1,00</strong></div>
+          <div class="stat"><span>Kaucje łącznie</span><strong id="totalEarnedDisplay">0 zł</strong></div>
+          <div class="stat stat-hint"><span>Wskazówka</span><strong>Klikaj lub SPACJA</strong></div>
+        </div>
+
+        <p class="hero-footnote">* Instytucja zaufania publicznego. Kaucja nigdy nie ginie. W razie wątpliwości patrz punkt 1.</p>
+      </section>
+
+      <!-- PRAWA STRONA: KSIĘGA IMPERIUM -->
+      <section class="ledger-panel" aria-label="Księga imperium">
+        <div class="tabs" role="tablist" aria-label="Księga imperium">
+          <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="invest" id="tabBtn-invest" aria-controls="tab-invest">
+            <span data-icon="invest"></span><span class="tab-label">Inwestycje</span><span class="tab-badge" id="badge-invest" hidden>0</span>
+          </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="upgrades" id="tabBtn-upgrades" aria-controls="tab-upgrades">
+            <span data-icon="upgrade"></span><span class="tab-label">Ulepszenia</span><span class="tab-badge" id="badge-upgrades" hidden>0</span>
+          </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="prestige" id="tabBtn-prestige" aria-controls="tab-prestige">
+            <span data-icon="ipo"></span><span class="tab-label">Prestiż</span><span class="tab-badge tab-badge--gold" id="badge-prestige" hidden>!</span>
+          </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="trophies" id="tabBtn-trophies" aria-controls="tab-trophies">
+            <span data-icon="trophy"></span><span class="tab-label">Trofea</span><span class="tab-badge" id="badge-trophies" hidden>0</span>
+          </button>
+        </div>
+
+        <div class="tab-body">
+          <!-- INWESTYCJE -->
+          <section class="tab-pane" id="tab-invest" role="tabpanel" aria-labelledby="tabBtn-invest">
+            <div class="pane-head">
+              <div>
+                <h2>Twoje punkty poboru</h2>
+                <p>Każda inwestycja zarabia za Ciebie — nawet gdy odpoczywasz.</p>
+              </div>
+              <div class="buy-modes" role="group" aria-label="Ilość kupowanych inwestycji">
+                <button type="button" class="buy-mode is-active" data-mode="1" aria-pressed="true">×1</button>
+                <button type="button" class="buy-mode" data-mode="10" aria-pressed="false">×10</button>
+                <button type="button" class="buy-mode" data-mode="max" aria-pressed="false">MAX</button>
+              </div>
+            </div>
+            <div class="building-list pane-scroll" id="buildingList"></div>
+          </section>
+
+          <!-- ULEPSZENIA -->
+          <section class="tab-pane" id="tab-upgrades" role="tabpanel" aria-labelledby="tabBtn-upgrades" hidden>
+            <div class="pane-head">
+              <div>
+                <h2>Ulepszenia imperium</h2>
+                <p>Jednorazowe inwestycje. Działają do końca rundy.</p>
+              </div>
+              <span class="pane-chip" id="upgradeCounter">0 / 0</span>
+            </div>
+            <div class="pane-scroll" id="upgradeScroll"></div>
+          </section>
+
+          <!-- PRESTIŻ -->
+          <section class="tab-pane" id="tab-prestige" role="tabpanel" aria-labelledby="tabBtn-prestige" hidden>
+            <div class="pane-head">
+              <div>
+                <h2>Giełda Kaucji</h2>
+                <p>Sprzedaj imperium, zachowaj doświadczenie i zbuduj je jeszcze większe.</p>
+              </div>
+            </div>
+            <div class="pane-scroll" id="prestigeScroll">
+              <div class="ipo-hero">
+                <div class="ipo-hero-copy">
+                  <span class="ipo-kicker">Oferta publiczna · IPO</span>
+                  <h3>Zamień imperium<br>na <em>akcje</em>.</h3>
+                  <p>Każda akcja daje <strong>+5% wpływów na zawsze</strong>. Wszystko, co wypracujesz po emisji, liczy się od nowa — tylko z większym rozmachem.</p>
+                </div>
+                <div class="ipo-art" aria-hidden="true">
+                  <svg viewBox="0 0 170 130">
+                    <g fill="none" stroke="currentColor" stroke-linecap="round">
+                      <circle cx="124" cy="48" r="30" stroke-width="1.4" opacity=".5"/>
+                      <circle cx="124" cy="48" r="22" stroke-width="1.4" opacity=".8"/>
+                      <path d="M124 32v16l11 7" stroke-width="2"/>
+                      <path d="M10 108 48 86l24 10 34-42 20 12 26-38" stroke-width="3"/>
+                      <path d="M136 28h16v16" stroke-width="2.4"/>
+                      <path d="M10 108h152" stroke-width="1.2" opacity=".5"/>
+                    </g>
+                    <g fill="currentColor">
+                      <circle cx="48" cy="86" r="4"/><circle cx="72" cy="96" r="4"/><circle cx="106" cy="54" r="4"/><circle cx="126" cy="66" r="4"/>
+                      <path d="m152 14 4.2 9 9.8 1.3-7.2 6.9 1.8 9.7-8.6-4.7-8.7 4.7 1.7-9.7-7.2-6.9 9.9-1.3L152 14Z" opacity=".95"/>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="ipo-stats">
+                <div class="ipo-stat"><span>Twoje akcje</span><strong id="pShares">0</strong></div>
+                <div class="ipo-stat"><span>Premia z akcji</span><strong id="pBonus">×1,00</strong></div>
+                <div class="ipo-stat"><span>Udane emisje</span><strong id="pRounds">0</strong></div>
+              </div>
+
+              <div class="ipo-offer">
+                <div class="ipo-offer-top">
+                  <span class="ipo-offer-label">Następna emisja</span>
+                  <strong id="pGain">0 akcji</strong>
+                </div>
+                <p id="pDesc">Zbierz 1 mln zł wpływów w tej rundzie, aby wejść na giełdę.</p>
+                <div class="progress"><span id="pProgress"></span></div>
+                <div class="progress-meta"><span id="pPercent">0%</span><span id="pNeed">Brakuje 1 mln zł</span></div>
+              </div>
+
+              <button class="ipo-btn" id="btnPrestige" type="button" disabled>Zablokowane do 1 mln zł</button>
+              <p class="ipo-formula">Akcje z emisji = 8 × √(wpływy w rundzie ÷ 1 mln zł). Przy pierwszej emisji możesz zdobyć 8 akcji.</p>
+            </div>
+          </section>
+
+          <!-- TROFEA -->
+          <section class="tab-pane" id="tab-trophies" role="tabpanel" aria-labelledby="tabBtn-trophies" hidden>
+            <div class="pane-head">
+              <div>
+                <h2>Gabinet trofeów</h2>
+                <p>Każde trofeum to <strong>+2% wpływów</strong> — na zawsze.</p>
+              </div>
+              <span class="pane-chip pane-chip--gold" id="trophyBonusChip">+0%</span>
+            </div>
+            <div class="pane-scroll" id="trophiesScroll">
+              <div class="trophy-rank">
+                <div class="trophy-seal" aria-hidden="true"><span data-icon="crown"></span></div>
+                <div class="trophy-rank-copy">
+                  <span class="trophy-kicker">Aktualna ranga</span>
+                  <strong id="trophyRankName">Praktykant</strong>
+                  <span id="trophyRankNote">Pierwsze kroki za okienkiem.</span>
+                </div>
+                <div class="trophy-rank-count"><strong id="trophyCount">0 / 17</strong><span>trofeów</span></div>
+              </div>
+
+              <div class="trophy-stats">
+                <div><span>Kliknięcia</span><strong id="statClicks">0</strong></div>
+                <div><span>Inwestycje</span><strong id="statBuildings">0</strong></div>
+                <div><span>Ulepszenia</span><strong id="statUpgrades">0</strong></div>
+                <div><span>Klienci z walizką</span><strong id="statGolden">0</strong></div>
+                <div><span>Krytyczne kaucje</span><strong id="statCrits">0</strong></div>
+                <div><span>W imperium</span><strong id="statTime">0 s</strong></div>
+              </div>
+
+              <div class="section-title"><h3>Trofea</h3><span id="trophyUnlockedNote">0 z 17 zdobytych</span></div>
+              <div class="trophy-grid" id="trophyGrid"></div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="ledger-foot">
+          <span class="save-state" id="saveState"><i></i> Autozapis włączony</span>
+          <span class="ledger-no">Księga nr <b id="ledgerNo">0001</b> · Kasa Główna</span>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+  <div class="modal-root" id="modalRoot" hidden></div>
+  <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+
+  <noscript>
+    <div class="noscript">Magnat Kaucji potrzebuje włączonego JavaScriptu, aby przyjmować kaucje.</div>
+  </noscript>
+  <script src="game.js"></script>
+</body>
+</html>
