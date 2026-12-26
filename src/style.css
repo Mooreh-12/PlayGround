@@ -338,6 +338,90 @@ svg {
   font-weight: 700;
 }
 
+/* ───────────── Minimapa ───────────── */
+#minimap {
+  position: absolute;
+  top: 106px;
+  right: 22px;
+  width: 214px;
+  z-index: 4;
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(155deg, #0f6266, #0a454a);
+  box-shadow: 0 5px 0 rgba(10, 50, 53, 0.25), 0 14px 26px rgba(8, 42, 45, 0.16);
+  pointer-events: none;
+}
+
+.minimap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px 5px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 12px;
+  letter-spacing: 1.3px;
+  color: #fff8e7;
+  line-height: 1.1;
+}
+
+.minimap-head b {
+  color: var(--lime);
+  font-weight: 700;
+}
+
+#minimap-count {
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  color: #c9ebe3;
+  white-space: nowrap;
+}
+
+#minimap-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 224 / 184;
+  border-top: 2px solid rgba(8, 47, 50, 0.65);
+  border-bottom: 2px solid rgba(8, 47, 50, 0.65);
+  background: #8ccf6f;
+}
+
+.minimap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px 8px;
+  padding: 5px 6px 6px;
+  font-size: 8.5px;
+  color: #d6ebe5;
+  letter-spacing: 0.15px;
+  line-height: 1;
+}
+
+.minimap-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.mm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #082f32;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.mm-dot.bottle { background: #37c8ff; }
+.mm-dot.can { background: #ff8a4d; }
+.mm-dot.gold { background: #ffd23f; }
+.mm-dot.machine { background: #c8f23c; border-radius: 3px; }
+
 /* ───────────── Toasts, banner, floating numbers ───────────── */
 #toasts {
   position: absolute;
@@ -1137,7 +1221,17 @@ body.muted .round-fab .sound-off { display: block; color: #b44738; }
 .theme-backpack .pip.filled { background: #ff5f52; border-color: #c54137; }
 .theme-shoes .pip.filled { background: #2d7ee2; border-color: #1f5cae; }
 .theme-magnet .pip.filled { background: #0f9f91; border-color: #0b766c; }
-.theme-premium .pip.filled { background: #f0a51a; border-color: #b87810; }
+.theme-premium .pip.filled { background: #f0a51a; border-color: #b87810; } 
+.theme-lucky .upgrade-icon {
+  background: linear-gradient(145deg, #fff0a8, #ffb52e);
+  color: #6a4600;
+}
+.theme-robot .upgrade-icon {
+  background: linear-gradient(145deg, #9ff5e8, #22b7a5);
+  color: #053f3f;
+}
+.theme-lucky .pip.filled { background: #ffb52e; border-color: #b87810; }
+.theme-robot .pip.filled { background: #22b7a5; border-color: #0d7c71; }
 
 .upgrade-desc {
   margin: 0;
@@ -1671,6 +1765,31 @@ body.muted .round-fab .sound-off { display: block; color: #b44738; }
   }
 
   .bag-sub {
+    display: none;
+  }
+
+  #minimap {
+    top: 122px;
+    right: 10px;
+    width: 126px;
+    border-width: 2px;
+    border-radius: 15px;
+    box-shadow: 0 3px 0 rgba(10, 50, 53, 0.22), 0 8px 16px rgba(8, 42, 45, 0.14);
+    z-index: 7;
+  }
+
+  .minimap-head {
+    padding: 4px 7px 3px;
+    font-size: 8.5px;
+    letter-spacing: 0.8px;
+  }
+
+  #minimap-count {
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+
+  .minimap-legend {
     display: none;
   }
 

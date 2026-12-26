@@ -9,13 +9,19 @@ import * as THREE from 'three';
 import {
   createWorld, MACHINE_POS, MACHINE_PAD, KIOSK_PAD, INTAKE_POS, PLAYER_START,
 } from './world.js';
+import {
+  BOUNDS as MAP_BOUNDS, PLAZA as MAP_PLAZA, POND as MAP_POND, PATHS as MAP_PATHS,
+  PARK_CENTERS as MAP_PARKS, BUILDINGS as MAP_BUILDINGS, BUILDING_PALETTES, STREET_GRID,
+} from './mapLayout.js';
 import { createPlayer } from './player.js';
+import { createRobot } from './robot.js';
 import { PickupManager } from './pickups.js';
 import { SoundFX } from './audio.js';
 import { createPackagingMesh } from './items.js';
 import {
   SAVE_KEY, UPGRADES, UPGRADE_BY_ID, defaultState, formatMoney, formatGrosze,
   plural, capacityOf, itemValueOf, pickupRadiusOf, speedOf, maxLevel, PLAYER_RADIUS,
+  GOLD_MULTIPLIER, doubleChanceOf, robotSpeedOf, robotCapacityOf,
 } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -54,19 +60,25 @@ const els = {
   loader: $('loader'),
   errorScreen: $('error-screen'),
   errorText: $('error-text'),
+  minimap: $('minimap'),
+  minimapCanvas: $('minimap-canvas'),
+  minimapCount: $('minimap-count'),
 };
 
-const UPGRADE_ICON = { backpack: 'bag', shoes: 'bolt', magnet: 'magnet', premium: 'coin' };
+const UPGRADE_ICON = {
+  backpack: 'bag', shoes: 'bolt', magnet: 'magnet', premium: 'coin', lucky: 'lucky', robot: 'robot',
+};
 const mobileQuery = window.matchMedia('(max-width: 820px)');
 
 // ───────────────────────── Persistent state ─────────────────────────
-function loadState() {
+function readSave() {
   const base = defaultState();
+  const result = { state: base, inventory: [], hasProgress: false };
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return base;
+    if (!raw) return result;
     const data = JSON.parse(raw);
-    if (!data || typeof data !== 'object') return base;
+    if (!data || typeof data !== 'object') return result;
     const num = (v, fallback = 0) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : fallback);
     base.money = num(data.money, 0);
     for (const def of UPGRADES) {
@@ -78,21 +90,78 @@ function loadState() {
     base.stats.cans = num(data.stats?.cans);
     base.stats.earned = num(data.stats?.earned);
     base.stats.bestBag = num(data.stats?.bestBag);
+    base.stats.golden = num(data.stats?.golden);
+    base.stats.robotDeposited = num(data.stats?.robotDeposited);
     base.muted = Boolean(data.muted);
+    result.hasProgress = base.money > 0
+      || base.stats.collected > 0
+      || base.stats.deposited > 0
+      || Object.values(base.upgrades).some((lvl) => lvl > 0)
+      || (Array.isArray(data.inventory) && data.inventory.length > 0);
+    // Zapisz też zawartość plecaka (butelki/puszki), żeby postęp nie przepadał po odświeżeniu.
+    if (Array.isArray(data.inventory)) {
+      const capacity = capacityOf(base);
+      result.inventory = data.inventory
+        .filter((type) => ['bottle', 'can', 'bottle-gold', 'can-gold'].includes(type))
+        .slice(0, capacity);
+    }
   } catch {
-    return defaultState();
+    return { state: defaultState(), inventory: [], hasProgress: false };
   }
-  return base;
+  return result;
 }
 
-let state = loadState();
+const loadedSave = readSave();
+let state = loadedSave.state;
+
+let saveTimer = 0;
+let savePending = false;
 
 function saveState() {
+  // W trakcie opróżniania plecaka nie nadpisujemy zapisu niepełnym stanem.
+  if (depositing) return;
+  if (saveTimer) {
+    window.clearTimeout(saveTimer);
+    saveTimer = 0;
+  }
+  savePending = false;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, inventory: inv.slice() }));
   } catch {
     /* private mode or full storage — the game still works for this session */
   }
+}
+
+function requestSave(delay = 220) {
+  savePending = true;
+  if (saveTimer) return;
+  saveTimer = window.setTimeout(() => {
+    saveTimer = 0;
+    if (savePending) saveState();
+  }, delay);
+}
+
+// ───────────────────────── Przedmioty (złote ×15) ─────────────────────────
+function isGoldenItem(item) {
+  return String(item).endsWith('-gold');
+}
+
+function itemBaseType(item) {
+  return String(item).startsWith('bottle') ? 'bottle' : 'can';
+}
+
+function makeInventoryItem(type, golden) {
+  return golden ? `${type}-gold` : type;
+}
+
+function itemWorth(item) {
+  return itemValueOf(state) * (isGoldenItem(item) ? GOLD_MULTIPLIER : 1);
+}
+
+function inventoryValue(items = inv) {
+  let total = 0;
+  for (const item of items) total += itemWorth(item);
+  return total;
 }
 
 // ───────────────────────── HUD helpers ─────────────────────────
@@ -173,9 +242,12 @@ function toast(text, tone = '', icon = 'check', duration = 2700) {
   }, duration);
 }
 
-function showSummary(count, total) {
+function showSummary(count, total, { doubled = false } = {}) {
+  const kicker = els.summaryBanner.querySelector('.summary-copy small');
+  if (kicker) kicker.textContent = doubled ? 'SZCZĘŚLIWY KAUCIOMAT • WYPŁATA ×2!' : 'WRZUCONO DO KAUCIOMATU';
+  els.summaryBanner.classList.toggle('doubled', doubled);
   els.summaryItems.textContent = `${count} ${pluralize(count, 'opakowanie', 'opakowania', 'opakowań')}`;
-  els.summaryAmount.textContent = `+${formatMoney(total)}`;
+  els.summaryAmount.textContent = doubled ? `+${formatMoney(total)} ×2` : `+${formatMoney(total)}`;
   els.summaryBanner.classList.remove('show');
   void els.summaryBanner.offsetWidth;
   els.summaryBanner.classList.add('show');
@@ -238,15 +310,17 @@ function updatePromptForContext() {
   if (nearTarget === 'machine') {
     if (inv.length > 0) {
       const n = inv.length;
-      const total = n * itemValueOf(state);
+      const total = inventoryValue();
+      const goldCount = inv.filter(isGoldenItem).length;
+      const goldTag = goldCount > 0 ? ` <b>(${goldCount} złote ×15)</b>` : '';
       setPrompt(
-        `machine-${n}-${itemValueOf(state)}`,
+        `machine-${n}-${total}-${goldCount}`,
         'prompt-action',
-        `<kbd>E</kbd><span>Oddaj <b>${n}</b> ${pluralize(n, 'opakowanie', 'opakowania', 'opakowań')} <span class="prompt-money">+${formatMoney(total)}</span></span>`,
+        `<kbd>E</kbd><span>Oddaj <b>${n}</b> ${pluralize(n, 'opakowanie', 'opakowania', 'opakowań')}${goldTag} <span class="prompt-money">+${formatMoney(total)}</span></span>`,
       );
-      setTouchAction(`machine-${n}-${itemValueOf(state)}`, 'action-machine', 'ODDAJ', `+${formatMoney(total)}`);
+      setTouchAction(`machine-${n}-${total}-${goldCount}`, 'action-machine', 'ODDAJ', `+${formatMoney(total)}`);
     } else {
-      setPrompt('machine-empty', 'prompt-idle', '<span class="prompt-icons"><svg><use href="#i-recycle"/></svg></span><span>Kauciomat czeka — najpierw zbierz butelki i puszki</span>');
+      setPrompt('machine-empty', 'prompt-idle', '<span class="prompt-icons"><svg><use href="#i-recycle"/></svg></span><span>Kauciomat czeka — wróć z butelkami i puszkami</span>');
       hideTouchAction();
     }
     return;
@@ -272,7 +346,7 @@ function updatePromptForContext() {
   setPrompt(
     'idle',
     'prompt-idle',
-    `${promptHtmlIconsBottleCan()}<span>Zbieraj butelki i puszki — podejdź bliżej, aby je zgarnąć</span>`,
+    `${promptHtmlIconsBottleCan()}<span>Zbieraj butelki i puszki — podejdź do kauciomatu, aby je oddać</span>`,
   );
   hideTouchAction();
 }
@@ -331,7 +405,9 @@ function renderUpgradeModal({ boughtId = null } = {}) {
     <span class="stat-chip"><svg><use href="#i-coin"/></svg>Zarobione: <b>${formatMoney(state.stats.earned)}</b></span>
     <span class="stat-chip"><svg><use href="#i-bottle"/></svg>Butelki: <b>${state.stats.bottles}</b></span>
     <span class="stat-chip"><svg><use href="#i-can"/></svg>Puszki: <b>${state.stats.cans}</b></span>
-    <span class="stat-chip"><svg><use href="#i-bag"/></svg>Rekord plecaka: <b>${state.stats.bestBag}</b></span>`;
+    <span class="stat-chip"><svg><use href="#i-bag"/></svg>Rekord plecaka: <b>${state.stats.bestBag}</b></span>
+    <span class="stat-chip"><svg><use href="#i-lucky"/></svg>Złote sztuki: <b>${state.stats.golden || 0}</b></span>
+    <span class="stat-chip"><svg><use href="#i-robot"/></svg>Robot oddał: <b>${state.stats.robotDeposited || 0}</b></span>`;
 
   els.modalBody.scrollTop = scrollTop;
 }
@@ -385,6 +461,10 @@ function buyUpgrade(id) {
   if (id === 'premium') {
     world.machine.setScreen({ perItem: itemValueOf(state) });
   }
+  if (id === 'robot') {
+    activateRobot();
+    if (level === 0) toast('Robot sprzątający wyrusza na miasto!', 'gold', 'robot', 3200);
+  }
   sfx.play('upgrade');
   updateAllHud();
   updateMoneyHud(true);
@@ -409,6 +489,8 @@ function resetGame() {
   clearFlyers();
   clearBursts();
   fullWarnCooldown = 0;
+  deactivateRobot();
+  robotUnloading = false;
 
   playerPos.set(PLAYER_START.x, 0, PLAYER_START.z);
   playerY = 0;
@@ -446,7 +528,7 @@ let pickups = null;
 let sfx = null;
 let gameReady = false;
 
-const inv = [];
+const inv = loadedSave.inventory.slice();
 const playerPos = new THREE.Vector3(PLAYER_START.x, 0, PLAYER_START.z);
 const velocity = new THREE.Vector3();
 let playerY = 0;
@@ -469,6 +551,35 @@ const keys = new Set();
 const timers = [];
 const flyers = [];
 const bursts = [];
+
+// ── Robot sprzątający ──
+let robotModel = null;
+let robotActive = false;
+const robotPos = new THREE.Vector3(0, 0, 4.5);
+let robotYaw = Math.PI;
+const robotCargo = [];
+let robotGoal = null;
+let robotPath = [];
+let robotPathIndex = 0;
+let robotStuckTimer = 0;
+let robotStuckCheckPos = { x: 0, z: 0 };
+let robotStuckRepaths = 0;
+let robotUnloading = false;
+let robotUnloadQueue = [];
+let robotUnloadBatch = null;
+let robotUnloadTimer = 0;
+let robotUnloadDoneTimer = 0;
+let robotUnloadPaid = 0;
+let robotUnloadProcessed = 0;
+let robotDropoff = { x: -1.8, z: -4.4 };
+let robotNav = null;
+const ROBOT_RADIUS = 0.4;
+const ROBOT_NAV_CELL = 2.2;
+
+// ── Minimapa ──
+let minimapBase = null;
+let minimapCtx = null;
+let minimapFrame = 0;
 
 const jo = { active: false, pointerId: null, x: 0, y: 0 };
 
@@ -508,14 +619,16 @@ function runTimers() {
 let sparkGeometry = null;
 const tempVec = new THREE.Vector3();
 
-function spawnFlyer(type) {
+function spawnFlyer(type, origin = null) {
   if (!sparkGeometry) sparkGeometry = new THREE.OctahedronGeometry(1, 0);
   const mesh = createPackagingMesh(type, 0.7);
-  const start = new THREE.Vector3(
-    playerPos.x + (Math.random() - 0.5) * 0.5,
-    playerY + 2.75,
-    playerPos.z + (Math.random() - 0.5) * 0.35,
-  );
+  const start = origin
+    ? origin.clone()
+    : new THREE.Vector3(
+      playerPos.x + (Math.random() - 0.5) * 0.5,
+      playerY + 2.75,
+      playerPos.z + (Math.random() - 0.5) * 0.35,
+    );
   mesh.position.copy(start);
   mesh.rotation.set(Math.random() * 0.6, Math.random() * Math.PI, Math.random() * 0.5);
   mesh.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -680,7 +793,8 @@ function startDeposit() {
   const items = inv.slice();
   const totalCount = items.length;
   const perItem = itemValueOf(state);
-  const total = totalCount * perItem;
+  const total = inventoryValue(items);
+  let paidSoFar = 0;
 
   // Turn the character towards the kauciomat.
   facing = Math.atan2(MACHINE_POS.x - playerPos.x, MACHINE_POS.z - playerPos.z);
@@ -692,22 +806,29 @@ function startDeposit() {
   lastPromptKey = '';
   updatePromptForContext();
 
+  // Szybkie przyjmowanie: cała partia leci do maszyny w ~1–2 s, nawet przy pełnym plecaku.
+  const startDelay = 0.16;
+  const step = Math.max(0.045, Math.min(0.11, 0.85 / totalCount));
+  const clinkEvery = Math.max(1, Math.ceil(totalCount / 8));
+
   items.forEach((type, i) => {
-    schedule(0.28 + i * 0.34, () => {
+    schedule(startDelay + i * step, () => {
       if (!depositing) return;
-      const removed = inv.pop() || type;
+      const removed = inv.pop();
+      if (!removed) return;
+      paidSoFar += itemWorth(removed);
       spawnFlyer(removed);
-      sfx.play('clink');
+      if (i % clinkEvery === 0) sfx.play('clink');
       world.machine.pulse = Math.max(world.machine.pulse, 0.8);
       const count = i + 1;
-      const amount = count * perItem;
+      const amount = paidSoFar;
       world.machine.setScreen({ perItem, status: 'busy', amount, count, lastTotal: 0 });
       player.setBag(inv, -1);
       updateBagHud();
     });
   });
 
-  schedule(0.5 + totalCount * 0.34 + 0.32, () => finishDeposit(items, total, perItem));
+  schedule(startDelay + totalCount * step + 0.24, () => finishDeposit(items, total, perItem));
 }
 
 function finishDeposit(items, total, perItem) {
@@ -715,21 +836,28 @@ function finishDeposit(items, total, perItem) {
   const count = items.length;
   let bottles = 0;
   let cans = 0;
+  let golden = 0;
   for (const type of items) {
-    if (type === 'bottle') bottles++;
+    if (itemBaseType(type) === 'bottle') bottles++;
     else cans++;
+    if (isGoldenItem(type)) golden++;
   }
   inv.length = 0;
   depositing = false;
 
-  state.money += total;
-  state.stats.earned += total;
+  // Szansa na podwójną kaucję (×2) z ulepszenia "Szczęśliwy kauciomat".
+  const doubled = doubleChanceOf(state) > 0 && Math.random() < doubleChanceOf(state);
+  const payout = doubled ? total * 2 : total;
+
+  state.money += payout;
+  state.stats.earned += payout;
   state.stats.deposited += count;
   state.stats.bottles += bottles;
   state.stats.cans += cans;
+  state.stats.golden += golden;
   state.stats.bestBag = Math.max(state.stats.bestBag || 0, count);
 
-  world.machine.setScreen({ perItem, status: 'paid', amount: total, count, lastTotal: total });
+  world.machine.setScreen({ perItem, status: 'paid', amount: payout, count, lastTotal: payout });
   world.machine.pulse = 1.5;
   machinePaidUntil = simTime + 4.6;
   fullWarnCooldown = simTime + 1.2;
@@ -740,9 +868,17 @@ function finishDeposit(items, total, perItem) {
   saveState();
 
   sfx.play('coin');
-  burstCoins(total);
-  showSummary(count, total);
-  addFloatingText(new THREE.Vector3(MACHINE_POS.x, 6.9, MACHINE_POS.z + 0.9), `+${formatMoney(total)}`, 'money');
+  burstCoins(payout);
+  showSummary(count, payout, { doubled });
+  addFloatingText(
+    new THREE.Vector3(MACHINE_POS.x, 6.9, MACHINE_POS.z + 0.9),
+    doubled ? `+${formatMoney(payout)} ×2!` : `+${formatMoney(payout)}`,
+    'money',
+  );
+  if (doubled) {
+    setTimeout(() => sfx.play('coin'), 160);
+    toast('Szczęśliwy kauciomat! Podwójna wypłata ×2!', 'gold', 'lucky', 3200);
+  }
 
   lastPromptKey = '';
   updatePromptForContext();
@@ -855,6 +991,12 @@ function updatePickupsAndTargets(dt) {
 
   if (depositing || modalOpen) return;
 
+  // Wystarczy podejść do kauciomatu — opakowania oddają się same.
+  if (nearTarget === 'machine' && inv.length > 0) {
+    startDeposit();
+    return;
+  }
+
   const capacity = capacityOf(state);
   const radius = pickupRadiusOf(state);
 
@@ -866,21 +1008,33 @@ function updatePickupsAndTargets(dt) {
     if (!slot) break;
     const got = pickups.collect(slot, simTime);
     if (!got) break;
-    inv.push(got.type);
+    inv.push(makeInventoryItem(got.type, got.golden));
     state.stats.collected++;
+    if (got.golden) state.stats.golden++;
     player.setBag(inv, inv.length - 1);
-    sfx.play(got.type === 'bottle' ? 'pickup-bottle' : 'pickup-can');
-    burstSparks(got.position.clone().setY(1.15), got.type === 'bottle' ? 0x4ad3ff : 0xff9a5a, 6, 2.8);
-    addFloatingText(
-      got.position.clone().setY(2.25),
-      got.type === 'bottle' ? '+1 butelka' : '+1 puszka',
-      `item-${got.type}`,
-    );
+    if (got.golden) {
+      sfx.play('coin');
+      burstSparks(got.position.clone().setY(1.15), 0xffd23f, 12, 3.8);
+      addFloatingText(
+        got.position.clone().setY(2.35),
+        `ZŁOTA ${got.type === 'bottle' ? 'butelka' : 'puszka'} ×15!`,
+        'money',
+      );
+    } else {
+      sfx.play(got.type === 'bottle' ? 'pickup-bottle' : 'pickup-can');
+      burstSparks(got.position.clone().setY(1.15), got.type === 'bottle' ? 0x4ad3ff : 0xff9a5a, 6, 2.8);
+      addFloatingText(
+        got.position.clone().setY(2.25),
+        got.type === 'bottle' ? '+1 butelka' : '+1 puszka',
+        `item-${got.type}`,
+      );
+    }
     collectedAny = true;
   }
 
   if (collectedAny) {
     updateBagHud();
+    requestSave(140);
     if (inv.length >= capacity) {
       sfx.play('full');
       toast('Plecak pełny! Czas na kauciomat.', 'coral', 'bag', 2400);
@@ -906,6 +1060,738 @@ function handleInteract() {
     startDeposit();
   } else if (nearTarget === 'kiosk') {
     openModal();
+  }
+}
+
+// ───────────────────────── Robot sprzątający: logika ─────────────────────────
+function buildRobotNav() {
+  if (robotNav) return;
+  const cell = ROBOT_NAV_CELL;
+  const cols = Math.ceil((MAP_BOUNDS.maxX - MAP_BOUNDS.minX) / cell);
+  const rows = Math.ceil((MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ) / cell);
+  const walkable = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = MAP_BOUNDS.minX + (c + 0.5) * cell;
+      const z = MAP_BOUNDS.minZ + (r + 0.5) * cell;
+      walkable[r * cols + c] = world.isFree(x, z, 0.62) ? 1 : 0;
+    }
+  }
+  robotNav = { cell, cols, rows, walkable };
+}
+
+function findRobotDropoff() {
+  const candidates = [
+    [-1.8, -4.4], [1.8, -4.4], [0, -3.9], [-2.8, -4.8], [2.8, -4.8],
+    [-1.8, -3.6], [1.8, -3.6], [0, -5.1], [-3.4, -4.1], [3.4, -4.1],
+  ];
+  for (const [x, z] of candidates) {
+    if (world.isFree(x, z, 0.56)) return { x, z };
+  }
+  return { x: 0, z: -4.2 };
+}
+
+function robotNavCellAt(x, z) {
+  const nav = robotNav;
+  if (!nav) return null;
+  const cx = clamp(Math.floor((x - MAP_BOUNDS.minX) / nav.cell), 0, nav.cols - 1);
+  const cz = clamp(Math.floor((z - MAP_BOUNDS.minZ) / nav.cell), 0, nav.rows - 1);
+  let best = -1;
+  let bestD = Infinity;
+  for (let ring = 0; ring <= 12; ring++) {
+    const x0 = Math.max(0, cx - ring);
+    const x1 = Math.min(nav.cols - 1, cx + ring);
+    const z0 = Math.max(0, cz - ring);
+    const z1 = Math.min(nav.rows - 1, cz + ring);
+    for (let r = z0; r <= z1; r++) {
+      for (let c = x0; c <= x1; c++) {
+        if (ring > 0 && c > x0 && c < x1 && r > z0 && r < z1) continue;
+        const idx = r * nav.cols + c;
+        if (!nav.walkable[idx]) continue;
+        const px = MAP_BOUNDS.minX + (c + 0.5) * nav.cell;
+        const pz = MAP_BOUNDS.minZ + (r + 0.5) * nav.cell;
+        const d = (px - x) * (px - x) + (pz - z) * (pz - z);
+        if (d < bestD) {
+          bestD = d;
+          best = idx;
+        }
+      }
+    }
+    if (best >= 0 && ring >= 1) break;
+  }
+  return best;
+}
+
+function robotLineOfSight(x1, z1, x2, z2) {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.9) return true;
+  const steps = Math.ceil(dist / 0.4);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (!world.isFree(x1 + dx * t, z1 + dz * t, 0.44)) return false;
+  }
+  return true;
+}
+
+function findRobotPath(sx, sz, tx, tz) {
+  // Prosty strzał, jeśli droga jest wolna.
+  if (robotLineOfSight(sx, sz, tx, tz)) return [{ x: tx, z: tz }];
+  buildRobotNav();
+  const nav = robotNav;
+  const start = robotNavCellAt(sx, sz);
+  const goalIdx = robotNavCellAt(tx, tz);
+  if (start == null || goalIdx == null || start < 0 || goalIdx < 0) {
+    return [{ x: tx, z: tz }];
+  }
+  const n = nav.cols * nav.rows;
+  const gScore = new Float32Array(n).fill(Infinity);
+  const came = new Int32Array(n).fill(-1);
+  const closed = new Uint8Array(n);
+  const heap = [];
+  const pushHeap = (idx, f) => {
+    heap.push({ idx, f });
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p].f <= heap[i].f) break;
+      [heap[p], heap[i]] = [heap[i], heap[p]];
+      i = p;
+    }
+  };
+  const popHeap = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l].f < heap[m].f) m = l;
+        if (r < heap.length && heap[r].f < heap[m].f) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
+      }
+    }
+    return top;
+  };
+  const heuristic = (idx) => {
+    const cx = idx % nav.cols;
+    const cz = (idx / nav.cols) | 0;
+    const gx = goalIdx % nav.cols;
+    const gz = (goalIdx / nav.cols) | 0;
+    const dx = Math.abs(cx - gx);
+    const dz = Math.abs(cz - gz);
+    return Math.max(dx, dz) + 0.4142 * Math.min(dx, dz);
+  };
+  gScore[start] = 0;
+  pushHeap(start, heuristic(start));
+  let found = false;
+  while (heap.length) {
+    const { idx } = popHeap();
+    if (closed[idx]) continue;
+    if (idx === goalIdx) { found = true; break; }
+    closed[idx] = 1;
+    const cx = idx % nav.cols;
+    const cz = (idx / nav.cols) | 0;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue;
+        const nx = cx + dx;
+        const nz = cz + dz;
+        if (nx < 0 || nz < 0 || nx >= nav.cols || nz >= nav.rows) continue;
+        const ni = nz * nav.cols + nx;
+        if (!nav.walkable[ni] || closed[ni]) continue;
+        if (dx && dz) {
+          if (!nav.walkable[cz * nav.cols + nx] || !nav.walkable[nz * nav.cols + cx]) continue;
+        }
+        const stepCost = dx && dz ? 1.4142 : 1;
+        const ng = gScore[idx] + stepCost;
+        if (ng < gScore[ni]) {
+          gScore[ni] = ng;
+          came[ni] = idx;
+          pushHeap(ni, ng + heuristic(ni));
+        }
+      }
+    }
+  }
+  if (!found) return [{ x: tx, z: tz }];
+  const cells = [];
+  for (let idx = goalIdx; idx !== -1; idx = came[idx]) cells.push(idx);
+  cells.reverse();
+  const raw = [{ x: sx, z: sz }];
+  for (const idx of cells) {
+    const cx = idx % nav.cols;
+    const cz = (idx / nav.cols) | 0;
+    raw.push({
+      x: MAP_BOUNDS.minX + (cx + 0.5) * nav.cell,
+      z: MAP_BOUNDS.minZ + (cz + 0.5) * nav.cell,
+    });
+  }
+  if (world.isFree(tx, tz, 0.42)) raw.push({ x: tx, z: tz });
+  // Wyprostuj ścieżkę (string pulling), aby robot nie zygzakował po siatce.
+  const out = [];
+  let anchor = raw[0];
+  let i = 1;
+  while (i < raw.length) {
+    let far = i;
+    for (let j = raw.length - 1; j > i; j--) {
+      if (robotLineOfSight(anchor.x, anchor.z, raw[j].x, raw[j].z)) {
+        far = j;
+        break;
+      }
+    }
+    anchor = raw[far];
+    out.push(anchor);
+    i = far + 1;
+  }
+  return out;
+}
+
+function pickRobotGoal() {
+  if (!robotActive) return null;
+  const capacity = robotCapacityOf(state);
+  if (robotCargo.length >= capacity) {
+    return { kind: 'machine', x: robotDropoff.x, z: robotDropoff.z };
+  }
+  let best = null;
+  let bestD = Infinity;
+  for (const slot of pickups.slots) {
+    if (!slot.active) continue;
+    const dx = slot.root.position.x - robotPos.x;
+    const dz = slot.root.position.z - robotPos.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < bestD) {
+      bestD = d2;
+      best = slot;
+    }
+  }
+  if (!best) return null;
+  return {
+    kind: 'pickup',
+    slot: best,
+    x: best.root.position.x,
+    z: best.root.position.z,
+  };
+}
+
+function activateRobot() {
+  const speed = robotSpeedOf(state);
+  if (speed <= 0 || !robotModel) return false;
+  buildRobotNav();
+  robotDropoff = findRobotDropoff();
+  if (!robotActive) {
+    let px = playerPos.x + 2.1;
+    let pz = playerPos.z + 1.2;
+    if (!world.isFree(px, pz, 0.55)) {
+      px = robotDropoff.x;
+      pz = robotDropoff.z;
+    }
+    robotPos.set(px, 0, pz);
+    robotYaw = Math.atan2(MACHINE_POS.x - px, MACHINE_POS.z - pz);
+    robotCargo.length = 0;
+    robotUnloading = false;
+    robotUnloadQueue = [];
+    robotUnloadBatch = null;
+    robotGoal = null;
+    robotPath = [];
+    robotPathIndex = 0;
+    robotActive = true;
+  }
+  robotModel.setActive(true);
+  robotModel.root.position.set(robotPos.x, 0, robotPos.z);
+  robotModel.root.rotation.y = robotYaw;
+  robotModel.setCargo(robotCargo.length);
+  return true;
+}
+
+function deactivateRobot() {
+  robotActive = false;
+  robotUnloading = false;
+  robotCargo.length = 0;
+  robotUnloadQueue = [];
+  robotUnloadBatch = null;
+  robotGoal = null;
+  robotPath = [];
+  robotPathIndex = 0;
+  robotModel?.setCargo(0);
+  robotModel?.setActive(false);
+}
+
+function startRobotUnload() {
+  if (!robotCargo.length) return;
+  robotUnloadBatch = robotCargo.slice();
+  robotUnloadQueue = robotCargo.slice();
+  robotCargo.length = 0;
+  robotModel.setCargo(0);
+  robotUnloading = true;
+  robotUnloadTimer = 0;
+  robotUnloadDoneTimer = 0;
+  robotUnloadPaid = 0;
+  robotUnloadProcessed = 0;
+  robotGoal = null;
+  robotPath = [];
+  world.machine.pulse = Math.max(world.machine.pulse, 0.9);
+}
+
+function finishRobotDeposit() {
+  const batch = robotUnloadBatch || [];
+  const baseTotal = robotUnloadPaid;
+  robotUnloading = false;
+  robotUnloadBatch = null;
+  robotUnloadQueue = [];
+  if (!batch.length) return;
+  const count = batch.length;
+  let bottles = 0;
+  let cans = 0;
+  let golden = 0;
+  for (const type of batch) {
+    if (itemBaseType(type) === 'bottle') bottles++;
+    else cans++;
+    if (isGoldenItem(type)) golden++;
+  }
+  const chance = doubleChanceOf(state);
+  const doubled = chance > 0 && Math.random() < chance;
+  const payout = doubled ? baseTotal * 2 : baseTotal;
+  state.money += payout;
+  state.stats.earned += payout;
+  state.stats.deposited += count;
+  state.stats.bottles += bottles;
+  state.stats.cans += cans;
+  state.stats.golden += golden;
+  state.stats.robotDeposited = (state.stats.robotDeposited || 0) + count;
+
+  world.machine.pulse = 1.4;
+  if (!depositing) {
+    world.machine.setScreen({
+      perItem: itemValueOf(state), status: 'paid', amount: payout, count, lastTotal: payout,
+    });
+    machinePaidUntil = simTime + 4.2;
+  }
+  updateAllHud(true);
+  saveState();
+  sfx.play('coin');
+  burstCoins(payout);
+  addFloatingText(
+    new THREE.Vector3(MACHINE_POS.x, 6.9, MACHINE_POS.z + 0.9),
+    `Robot: +${formatMoney(payout)}${doubled ? ' ×2!' : ''}`,
+    'money',
+  );
+  if (doubled) {
+    toast('Robot trafił na szczęśliwy kauciomat — wypłata ×2!', 'gold', 'lucky', 3400);
+  } else if (golden > 0) {
+    toast(`Robot oddał ${golden} ${pluralize(golden, 'złotą sztukę', 'złote sztuki', 'złotych sztuk')} ×15!`, 'gold', 'robot', 3000);
+  }
+}
+
+function updateRobot(dt) {
+  if (!robotModel) return;
+  const speed = robotSpeedOf(state);
+  if (speed <= 0) {
+    if (robotActive) deactivateRobot();
+    return;
+  }
+  if (!robotActive && !activateRobot()) return;
+
+  if (robotUnloading) {
+    robotUnloadTimer -= dt;
+    if (robotUnloadQueue.length && robotUnloadTimer <= 0) {
+      const type = robotUnloadQueue.shift();
+      robotUnloadTimer = 0.13;
+      robotUnloadProcessed += 1;
+      robotUnloadPaid += itemWorth(type);
+      spawnFlyer(type, new THREE.Vector3(robotPos.x, 1.08, robotPos.z));
+      if (robotUnloadProcessed === 1 || robotUnloadProcessed % 2 === 0) sfx.play('clink');
+      world.machine.pulse = Math.max(world.machine.pulse, 0.85);
+      if (!depositing) {
+        world.machine.setScreen({
+          perItem: itemValueOf(state),
+          status: 'busy',
+          amount: robotUnloadPaid,
+          count: robotUnloadProcessed,
+          lastTotal: 0,
+        });
+      }
+    }
+    if (!robotUnloadQueue.length) {
+      robotUnloadDoneTimer += dt;
+      if (robotUnloadDoneTimer > 0.3) finishRobotDeposit();
+    }
+    robotModel.root.position.set(robotPos.x, 0, robotPos.z);
+    robotModel.root.rotation.y = robotYaw;
+    robotModel.update(dt, simTime, { moving: false, speed: 0 });
+    return;
+  }
+
+  const capacity = robotCapacityOf(state);
+  if (robotCargo.length >= capacity) {
+    if (!robotGoal || robotGoal.kind !== 'machine') {
+      robotGoal = pickRobotGoal();
+      robotPath = [];
+      robotPathIndex = 0;
+    }
+  } else if (robotGoal?.kind === 'machine') {
+    // Capacity increased via an upgrade — go back to collecting.
+    robotGoal = null;
+    robotPath = [];
+  }
+  if (robotGoal?.kind === 'pickup' && (!robotGoal.slot || !robotGoal.slot.active)) {
+    robotGoal = null;
+    robotPath = [];
+  }
+  if (!robotGoal) {
+    robotGoal = pickRobotGoal();
+    robotPath = [];
+    robotPathIndex = 0;
+    robotStuckTimer = 0;
+    robotStuckRepaths = 0;
+    robotStuckCheckPos = { x: robotPos.x, z: robotPos.z };
+  }
+  if (!robotGoal) {
+    robotModel.root.position.set(robotPos.x, 0, robotPos.z);
+    robotModel.root.rotation.y = robotYaw;
+    robotModel.update(dt, simTime, { moving: false, speed: 0 });
+    return;
+  }
+
+  // Cel osiągnięty?
+  const gdx = robotGoal.x - robotPos.x;
+  const gdz = robotGoal.z - robotPos.z;
+  const goalDist = Math.hypot(gdx, gdz);
+  if (robotGoal.kind === 'pickup' && goalDist < 0.95) {
+    const got = pickups.collect(robotGoal.slot, simTime);
+    if (got) {
+      const item = makeInventoryItem(got.type, got.golden);
+      robotCargo.push(item);
+      state.stats.collected++;
+      if (got.golden) {
+        state.stats.golden++;
+        sfx.play('coin');
+        burstSparks(got.position.clone().setY(1.1), 0xffd23f, 10, 3.4);
+        addFloatingText(
+          got.position.clone().setY(2.3),
+          `ROBOT: złota ${got.type === 'bottle' ? 'butelka' : 'puszka'} ×15!`,
+          'money',
+        );
+      } else {
+        burstSparks(got.position.clone().setY(1.0), got.type === 'bottle' ? 0x4ad3ff : 0xff9a5a, 5, 2.2);
+      }
+      robotModel.setCargo(robotCargo.length);
+      requestSave(500);
+    }
+    robotGoal = null;
+    robotPath = [];
+    robotPathIndex = 0;
+    robotStuckTimer = 0;
+    robotStuckRepaths = 0;
+    robotModel.root.position.set(robotPos.x, 0, robotPos.z);
+    robotModel.root.rotation.y = robotYaw;
+    robotModel.update(dt, simTime, { moving: false, speed: 0 });
+    return;
+  }
+  if (robotGoal.kind === 'machine' && goalDist < 1.05) {
+    startRobotUnload();
+    return;
+  }
+
+  // Ścieżka i ruch.
+  if (!robotPath.length || robotPathIndex >= robotPath.length) {
+    robotPath = findRobotPath(robotPos.x, robotPos.z, robotGoal.x, robotGoal.z);
+    robotPathIndex = 0;
+  }
+  let waypoint = robotPath[robotPathIndex];
+  if (!waypoint) {
+    waypoint = { x: robotGoal.x, z: robotGoal.z };
+  }
+  let wdx = waypoint.x - robotPos.x;
+  let wdz = waypoint.z - robotPos.z;
+  let wdist = Math.hypot(wdx, wdz);
+  while (wdist < 0.5 && robotPathIndex < robotPath.length - 1) {
+    robotPathIndex++;
+    waypoint = robotPath[robotPathIndex];
+    wdx = waypoint.x - robotPos.x;
+    wdz = waypoint.z - robotPos.z;
+    wdist = Math.hypot(wdx, wdz);
+  }
+  if (wdist < 0.02) {
+    if (robotGoal.kind === 'pickup' && goalDist < 1.25) {
+      const got = pickups.collect(robotGoal.slot, simTime);
+      if (got) {
+        const item = makeInventoryItem(got.type, got.golden);
+        robotCargo.push(item);
+        state.stats.collected++;
+        if (got.golden) {
+          state.stats.golden++;
+          sfx.play('coin');
+          addFloatingText(got.position.clone().setY(2.3), `ROBOT: złota ${got.type === 'bottle' ? 'butelka' : 'puszka'} ×15!`, 'money');
+        }
+        robotModel.setCargo(robotCargo.length);
+        requestSave(500);
+      }
+      robotGoal = null;
+      robotPath = [];
+      robotPathIndex = 0;
+    } else if (robotGoal.kind === 'machine' && goalDist < 1.3) {
+      startRobotUnload();
+      return;
+    } else {
+      robotPath = findRobotPath(robotPos.x, robotPos.z, robotGoal.x, robotGoal.z);
+      robotPathIndex = 0;
+    }
+    robotModel.root.position.set(robotPos.x, 0, robotPos.z);
+    robotModel.root.rotation.y = robotYaw;
+    robotModel.update(dt, simTime, { moving: false, speed: 0 });
+    return;
+  }
+
+  const move = Math.min(wdist, speed * dt);
+  const nx = wdx / wdist;
+  const nz = wdz / wdist;
+  const beforeX = robotPos.x;
+  const beforeZ = robotPos.z;
+  robotPos.x += nx * move;
+  robotPos.z += nz * move;
+  world.resolveCollisions(robotPos, ROBOT_RADIUS);
+
+  // Wykrywanie zablokowania i ponowne planowanie trasy.
+  robotStuckTimer += dt;
+  if (robotStuckTimer >= 0.8) {
+    const moved = Math.hypot(robotPos.x - robotStuckCheckPos.x, robotPos.z - robotStuckCheckPos.z);
+    if (moved < Math.max(0.18, speed * 0.14)) {
+      robotStuckRepaths++;
+      robotPath = findRobotPath(robotPos.x, robotPos.z, robotGoal.x, robotGoal.z);
+      robotPathIndex = 0;
+      if (robotStuckRepaths > 4 && robotGoal.kind === 'pickup' && robotGoal.slot) {
+        // Zablokowany cel — pomiń go i poszukaj innego.
+        robotGoal = null;
+        robotStuckRepaths = 0;
+      }
+    } else {
+      robotStuckRepaths = 0;
+    }
+    robotStuckTimer = 0;
+    robotStuckCheckPos = { x: robotPos.x, z: robotPos.z };
+  }
+
+  const movedNow = Math.hypot(robotPos.x - beforeX, robotPos.z - beforeZ);
+  if (movedNow > 0.0005) {
+    const targetYaw = Math.atan2(robotPos.x - beforeX, robotPos.z - beforeZ);
+    robotYaw = lerpAngle(robotYaw, targetYaw, 1 - Math.exp(-dt * 12));
+  }
+  robotModel.root.position.set(robotPos.x, 0, robotPos.z);
+  robotModel.root.rotation.y = robotYaw;
+  robotModel.update(dt, simTime, { moving: movedNow > 0.001, speed });
+}
+
+// ───────────────────────── Minimapa ─────────────────────────
+function mapToMinimap(x, z, w, h) {
+  return {
+    x: ((x - MAP_BOUNDS.minX) / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX)) * w,
+    y: ((z - MAP_BOUNDS.minZ) / (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ)) * h,
+  };
+}
+
+function buildMinimapBase() {
+  const canvas = document.createElement('canvas');
+  canvas.width = els.minimapCanvas?.width || 448;
+  canvas.height = els.minimapCanvas?.height || 368;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  const sx = W / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX);
+  const sz = H / (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ);
+
+  ctx.fillStyle = '#8bc96c';
+  ctx.fillRect(0, 0, W, H);
+
+  // Skwery.
+  for (const [cx, cz] of MAP_PARKS) {
+    const p = mapToMinimap(cx, cz, W, H);
+    ctx.fillStyle = '#75bd5c';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 10.5 * sx, 8.5 * sz, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(54, 112, 55, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Rynek.
+  const plaza = mapToMinimap(MAP_PLAZA.x - MAP_PLAZA.w / 2, MAP_PLAZA.z - MAP_PLAZA.d / 2, W, H);
+  ctx.fillStyle = '#e7d9bf';
+  ctx.fillRect(plaza.x, plaza.y, MAP_PLAZA.w * sx, MAP_PLAZA.d * sz);
+  const plazaC = mapToMinimap(MAP_PLAZA.x, MAP_PLAZA.z, W, H);
+  ctx.strokeStyle = 'rgba(150, 118, 72, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(plazaC.x, plazaC.y, 5.2 * sx, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Chodniki i jezdnie.
+  ctx.fillStyle = '#d7cdb8';
+  for (const p of MAP_PATHS) {
+    const q = mapToMinimap(p.x - p.w / 2, p.z - p.d / 2, W, H);
+    ctx.fillRect(q.x - 1.0 * sx, q.y - 1.0 * sz, (p.w + 2.0) * sx, (p.d + 2.0) * sz);
+  }
+  ctx.fillStyle = '#4e5b64';
+  for (const p of MAP_PATHS) {
+    const q = mapToMinimap(p.x - p.w / 2, p.z - p.d / 2, W, H);
+    ctx.fillRect(q.x, q.y, p.w * sx, p.d * sz);
+  }
+  // Przerywana oś ulic.
+  ctx.strokeStyle = 'rgba(245, 231, 190, 0.55)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 4]);
+  for (const p of MAP_PATHS) {
+    if (p.w > p.d) {
+      const a = mapToMinimap(p.x - p.w / 2 + 1.2, p.z, W, H);
+      const b = mapToMinimap(p.x + p.w / 2 - 1.2, p.z, W, H);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    } else {
+      const a = mapToMinimap(p.x, p.z - p.d / 2 + 1.2, W, H);
+      const b = mapToMinimap(p.x, p.z + p.d / 2 - 1.2, W, H);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+
+  // Staw.
+  const pond = mapToMinimap(MAP_POND.x, MAP_POND.z, W, H);
+  ctx.fillStyle = '#5bb6e0';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(pond.x, pond.y, MAP_POND.r * sx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Kamienice.
+  for (const b of MAP_BUILDINGS) {
+    const pal = BUILDING_PALETTES[Math.max(0, Math.min(BUILDING_PALETTES.length - 1, b.palette))];
+    const q = mapToMinimap(b.x - b.w / 2, b.z - b.d / 2, W, H);
+    ctx.fillStyle = `#${pal.wall.toString(16).padStart(6, '0')}`;
+    ctx.fillRect(q.x, q.y, b.w * sx, b.d * sz);
+    ctx.strokeStyle = 'rgba(48, 43, 36, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(q.x + 0.5, q.y + 0.5, Math.max(1, b.w * sx - 1), Math.max(1, b.d * sz - 1));
+  }
+
+  return canvas;
+}
+
+function drawMinimap() {
+  if (!els.minimapCanvas) return;
+  if (!minimapCtx) minimapCtx = els.minimapCanvas.getContext('2d');
+  if (!minimapBase) minimapBase = buildMinimapBase();
+  const ctx = minimapCtx;
+  const W = els.minimapCanvas.width;
+  const H = els.minimapCanvas.height;
+  const sx = W / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX);
+  const sz = H / (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ);
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(minimapBase, 0, 0);
+
+  // Aktywne opakowania.
+  let activeCount = 0;
+  if (pickups) {
+    for (const slot of pickups.slots) {
+      if (!slot.active) continue;
+      activeCount++;
+      const p = mapToMinimap(slot.root.position.x, slot.root.position.z, W, H);
+      const golden = slot.golden;
+      const color = golden ? '#ffd23f' : (slot.type === 'bottle' ? '#34c7ff' : '#ff8a4d');
+      if (golden) {
+        ctx.save();
+        ctx.shadowColor = '#ffd23f';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#5a3a00';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(8, 45, 48, 0.85)';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Kauciomat.
+  const mp = mapToMinimap(MACHINE_POS.x, MACHINE_POS.z, W, H);
+  ctx.save();
+  ctx.translate(mp.x, mp.y);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#c8f23c';
+  ctx.strokeStyle = '#083f43';
+  ctx.lineWidth = 2.4;
+  ctx.fillRect(-7, -7, 14, 14);
+  ctx.strokeRect(-7, -7, 14, 14);
+  ctx.restore();
+  ctx.fillStyle = '#083f43';
+  ctx.beginPath();
+  ctx.arc(mp.x, mp.y, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Robot.
+  if (robotActive && robotModel) {
+    const rp = mapToMinimap(robotPos.x, robotPos.z, W, H);
+    ctx.fillStyle = '#20c2ae';
+    ctx.strokeStyle = '#053f3f';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(rp.x, rp.y, 5.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff8e7';
+    ctx.beginPath();
+    ctx.arc(rp.x, rp.y, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Gracz ze strzałką kierunku.
+  const pp = mapToMinimap(playerPos.x, playerPos.z, W, H);
+  const fx = Math.sin(facing);
+  const fz = Math.cos(facing);
+  ctx.save();
+  ctx.translate(pp.x, pp.y);
+  ctx.rotate(Math.atan2(fz, fx) + Math.PI / 2);
+  // Prosty trójkąt skierowany w stronę ruchu.
+  ctx.fillStyle = '#fff8e7';
+  ctx.strokeStyle = '#083f43';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -11);
+  ctx.lineTo(7.2, 7);
+  ctx.lineTo(0, 3.4);
+  ctx.lineTo(-7.2, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#083f43';
+  ctx.beginPath();
+  ctx.arc(pp.x, pp.y, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c8f23c';
+  ctx.beginPath();
+  ctx.arc(pp.x, pp.y, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (els.minimapCount && pickups) {
+    const robotTag = robotActive ? ` • R${robotCargo.length}` : '';
+    els.minimapCount.textContent = `${activeCount} / ${pickups.slots.length}${robotTag}`;
   }
 }
 
@@ -1158,9 +2044,14 @@ function bindEvents() {
   window.addEventListener('orientationchange', () => window.setTimeout(handleResize, 120));
 
   window.addEventListener('pagehide', saveState);
+  window.addEventListener('beforeunload', saveState);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveState();
   });
+  // Okresowy autozapis na wypadek nagłego zamknięcia karty.
+  window.setInterval(() => {
+    if (gameReady && !modalOpen && !depositing) saveState();
+  }, 8000);
 
   els.canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -1185,7 +2076,13 @@ function hideLoader() {
   // Krótka informacja po starcie (po zniknięciu ekranu ładowania).
   window.setTimeout(() => {
     if (!gameReady) return;
-    toast(`Plecak: ${capacityOf(state)} szt. • Butelki i puszki odnawiają się same!`, 'gold', 'bag', 4200);
+    toast(`Plecak: ${capacityOf(state)} szt. • Podejdź do kauciomatu, aby oddać opakowania!`, 'gold', 'bag', 4200);
+    if (loadedSave.hasProgress) {
+      window.setTimeout(() => {
+        if (!gameReady) return;
+        toast(`Wczytano postęp: ${formatMoney(state.money)} • plecak ${inv.length}/${capacityOf(state)}`, 'gold', 'check', 4200);
+      }, 650);
+    }
   }, 1500);
 }
 
@@ -1207,7 +2104,9 @@ function frame(now) {
   if (gameReady) {
     updatePlayer(dt);
     updatePickupsAndTargets(dt);
+    updateRobot(dt);
     updatePromptForContext();
+    drawMinimap();
   }
 
   world.updateEnvironment(simTime, dt, {
@@ -1234,12 +2133,15 @@ function boot() {
     refreshSoundUi();
 
     player = createPlayer(world.scene);
-    player.rebuildPack(capacityOf(state), []);
+    player.rebuildPack(capacityOf(state), inv);
     player.root.position.set(playerPos.x, 0, playerPos.z);
     player.root.rotation.y = facing;
 
+    robotModel = createRobot(world.scene);
+    robotModel.setActive(false);
+
     pickups = new PickupManager(world.scene, world.spawnPoints, {
-      activeCount: 30,
+      activeCount: 46,
       world,
       avoid: { x: playerPos.x, z: playerPos.z, radius: 3.4 },
     });
@@ -1255,9 +2157,11 @@ function boot() {
     bindEvents();
     handleResize();
     updateAllHud();
+    if (robotSpeedOf(state) > 0) activateRobot();
     resetCameraTarget();
     world.updateEnvironment(0, 0.016, {});
     player.update(0.016, 0, {});
+    drawMinimap();
     world.renderer.render(world.scene, world.camera);
 
     clockLast = 0;
@@ -1286,8 +2190,18 @@ function boot() {
           restocked: pickups.restocked,
           pendingRespawns: pickups.pending.length,
           spawnPoints: pickups.spawnPoints.length,
+          goldenPickups: pickups.slots.filter((s) => s.active && s.golden).length,
+          robot: {
+            active: robotActive,
+            level: state.upgrades.robot,
+            x: Number(robotPos.x.toFixed(2)),
+            z: Number(robotPos.z.toFixed(2)),
+            cargo: robotCargo.length,
+            capacity: robotCapacityOf(state),
+            unloading: robotUnloading,
+          },
           activePickups: pickups.slots.filter((s) => s.active).map((s) => ({
-            type: s.type, x: Number(s.root.position.x.toFixed(2)), z: Number(s.root.position.z.toFixed(2)),
+            type: s.type, golden: s.golden, x: Number(s.root.position.x.toFixed(2)), z: Number(s.root.position.z.toFixed(2)),
           })),
         };
       },
@@ -1309,8 +2223,23 @@ function boot() {
         camDist = clamp(dist, 6.0, 14.5);
         updateCamera(0.016, true);
       },
+      renderInfo() {
+        const info = world?.renderer.info;
+        if (!info) return null;
+        return {
+          calls: info.render.calls,
+          triangles: info.render.triangles,
+          geometries: info.memory.geometries,
+          textures: info.memory.textures,
+        };
+      },
       refreshState() {
-        state = loadState();
+        const saved = readSave();
+        state = saved.state;
+        inv.length = 0;
+        inv.push(...saved.inventory);
+        player?.rebuildPack(capacityOf(state), inv);
+        updateAllHud();
       },
     };
   } catch (err) {

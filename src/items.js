@@ -90,7 +90,38 @@ function getAssets() {
   const canMetal = new THREE.MeshStandardMaterial({ color: 0xe9eef2, roughness: 0.22, metalness: 0.85 });
   const canDark = new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.5, metalness: 0.4 });
 
+  const goldBody = new THREE.MeshStandardMaterial({
+    color: 0xffd23f,
+    roughness: 0.16,
+    metalness: 0.82,
+    emissive: 0xa56700,
+    emissiveIntensity: 0.55,
+  });
+  const goldCap = new THREE.MeshStandardMaterial({
+    color: 0xfff0a0,
+    roughness: 0.18,
+    metalness: 0.88,
+    emissive: 0x9c6200,
+    emissiveIntensity: 0.4,
+  });
+  const goldLabel = new THREE.MeshStandardMaterial({
+    color: 0xffc72e,
+    roughness: 0.22,
+    metalness: 0.76,
+    emissive: 0x8c5200,
+    emissiveIntensity: 0.45,
+  });
+  const goldDark = new THREE.MeshStandardMaterial({ color: 0x8a5200, roughness: 0.35, metalness: 0.7 });
+
   assetCache = {
+    gold: {
+      bottleBody: goldBody,
+      bottleCap: goldCap,
+      bottleLabel: goldLabel,
+      canLabel: goldLabel,
+      canMetal: goldCap,
+      canDark: goldDark,
+    },
     bottle: {
       bodyGeo: new THREE.CylinderGeometry(0.195, 0.225, 0.54, 18),
       shoulderGeo: new THREE.CylinderGeometry(0.095, 0.2, 0.17, 18),
@@ -120,21 +151,29 @@ function getAssets() {
  */
 export function createPackagingMesh(type = 'bottle', scale = 1) {
   const assets = getAssets();
+  const rawType = String(type);
+  const golden = rawType.endsWith('-gold');
+  const baseType = golden ? rawType.slice(0, -5) : rawType;
   const group = new THREE.Group();
-  group.name = `packaging-${type}`;
-  group.userData.type = type;
+  group.name = `packaging-${rawType}`;
+  group.userData.type = baseType;
+  group.userData.golden = golden;
 
-  if (type === 'bottle') {
+  if (baseType === 'bottle') {
     const b = assets.bottle;
-    const body = new THREE.Mesh(b.bodyGeo, b.body);
+    const gold = assets.gold;
+    const bodyMat = golden ? gold.bottleBody : b.body;
+    const capMat = golden ? gold.bottleCap : b.cap;
+    const labelMat = golden ? gold.bottleLabel : b.label;
+    const body = new THREE.Mesh(b.bodyGeo, bodyMat);
     body.position.y = 0.33;
-    const shoulder = new THREE.Mesh(b.shoulderGeo, b.body);
+    const shoulder = new THREE.Mesh(b.shoulderGeo, bodyMat);
     shoulder.position.y = 0.685;
-    const neck = new THREE.Mesh(b.neckGeo, b.body);
+    const neck = new THREE.Mesh(b.neckGeo, bodyMat);
     neck.position.y = 0.855;
-    const cap = new THREE.Mesh(b.capGeo, b.cap);
+    const cap = new THREE.Mesh(b.capGeo, capMat);
     cap.position.y = 0.995;
-    const label = new THREE.Mesh(b.labelGeo, b.label);
+    const label = new THREE.Mesh(b.labelGeo, labelMat);
     label.position.y = 0.34;
     for (const mesh of [body, shoulder, neck, cap, label]) {
       mesh.castShadow = true;
@@ -142,17 +181,21 @@ export function createPackagingMesh(type = 'bottle', scale = 1) {
     }
   } else {
     const c = assets.can;
-    const body = new THREE.Mesh(c.bodyGeo, c.label);
+    const gold = assets.gold;
+    const labelMat = golden ? gold.canLabel : c.label;
+    const metalMat = golden ? gold.canMetal : c.metal;
+    const darkMat = golden ? gold.canDark : c.dark;
+    const body = new THREE.Mesh(c.bodyGeo, labelMat);
     body.position.y = 0.33;
-    const label = new THREE.Mesh(c.labelGeo, c.label);
+    const label = new THREE.Mesh(c.labelGeo, labelMat);
     label.position.y = 0.33;
-    const rimBottom = new THREE.Mesh(c.rimGeo, c.metal);
+    const rimBottom = new THREE.Mesh(c.rimGeo, metalMat);
     rimBottom.position.y = 0.035;
-    const rimTop = new THREE.Mesh(c.rimGeo, c.metal);
+    const rimTop = new THREE.Mesh(c.rimGeo, metalMat);
     rimTop.position.y = 0.615;
-    const top = new THREE.Mesh(c.topGeo, c.metal);
+    const top = new THREE.Mesh(c.topGeo, metalMat);
     top.position.y = 0.645;
-    const hole = new THREE.Mesh(c.holeGeo, c.dark);
+    const hole = new THREE.Mesh(c.holeGeo, darkMat);
     hole.position.set(0.045, 0.648, 0.02);
     for (const mesh of [body, rimBottom, rimTop, top, hole]) {
       mesh.castShadow = true;

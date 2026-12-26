@@ -8,6 +8,17 @@ export const SHOE_BONUS = 0.1;
 export const BASE_SPEED = 7.1;
 export const PLAYER_RADIUS = 0.46;
 
+// Podwójna kaucja (×2) — szansa zależna od poziomu ulepszenia "lucky".
+export const DOUBLE_CHANCES = [0, 0.12, 0.22, 0.34, 0.48];
+
+// Robot sprzątający — poziomy 1..3 zwiększają prędkość i pojemność kosza.
+export const ROBOT_SPEEDS = [0, 4.4, 5.2, 6.2];
+export const ROBOT_CAPACITIES = [0, 4, 6, 8];
+
+// Co GOLD_EVERY-te zrespione opakowanie jest złote i warte GOLD_MULTIPLIER× więcej.
+export const GOLD_EVERY = 6;
+export const GOLD_MULTIPLIER = 15;
+
 export const UPGRADES = [
   {
     id: 'backpack',
@@ -53,6 +64,32 @@ export const UPGRADES = [
       ? `Kaucja: ${PREMIUM_VALUES[level]} gr za sztukę (maksimum)`
       : `Kaucja: ${PREMIUM_VALUES[level]} gr → ${PREMIUM_VALUES[level + 1]} gr za sztukę`,
   },
+  {
+    id: 'lucky',
+    name: 'Szczęśliwy kauciomat',
+    short: 'Szansa ×2',
+    description: 'Kauciomat ma coraz większą szansę nabić podwójną kaucję — cała wypłata za kurs robi się ×2!',
+    costs: [600, 1500, 3200, 6000],
+    valueLabel: (level) => `Szansa na ×2: ${Math.round(DOUBLE_CHANCES[level] * 100)}%`,
+    effectLabel: (level) => level >= DOUBLE_CHANCES.length - 1
+      ? `Szansa na podwójną wypłatę: ${Math.round(DOUBLE_CHANCES[level] * 100)}% (maksimum)`
+      : `Szansa na ×2: ${Math.round(DOUBLE_CHANCES[level] * 100)}% → ${Math.round(DOUBLE_CHANCES[level + 1] * 100)}%`,
+  },
+  {
+    id: 'robot',
+    name: 'Robot sprzątający',
+    short: 'Robot',
+    description: 'Mały robot jeździ po Sosnowcu, zbiera butelki i puszki, a potem sam oddaje je w kauciomacie za Ciebie.',
+    costs: [1200, 2600, 4800],
+    valueLabel: (level) => level <= 0
+      ? 'Robot jeszcze nie pracuje'
+      : `Robot: ${ROBOT_SPEEDS[level].toFixed(1)} m/s • kosz ${ROBOT_CAPACITIES[level]} szt.`,
+    effectLabel: (level) => level >= ROBOT_SPEEDS.length - 1
+      ? `Robot pracuje na maksa: ${ROBOT_SPEEDS[level].toFixed(1)} m/s, kosz ${ROBOT_CAPACITIES[level]} szt.`
+      : level <= 0
+        ? 'Kup robota, aby zbierał i oddawał opakowania automatycznie'
+        : `Robot: ${ROBOT_SPEEDS[level].toFixed(1)} → ${ROBOT_SPEEDS[level + 1].toFixed(1)} m/s • kosz ${ROBOT_CAPACITIES[level]} → ${ROBOT_CAPACITIES[level + 1]} szt.`,
+  },
 ];
 
 export const UPGRADE_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
@@ -89,6 +126,8 @@ export function defaultState() {
       shoes: 0,
       magnet: 0,
       premium: 0,
+      lucky: 0,
+      robot: 0,
     },
     stats: {
       collected: 0,
@@ -97,6 +136,8 @@ export function defaultState() {
       cans: 0,
       earned: 0,
       bestBag: 0,
+      golden: 0,
+      robotDeposited: 0,
     },
     muted: false,
     seenIntro: false,
@@ -117,4 +158,16 @@ export function pickupRadiusOf(state) {
 
 export function speedOf(state) {
   return BASE_SPEED * (1 + state.upgrades.shoes * SHOE_BONUS);
+}
+
+export function doubleChanceOf(state) {
+  return DOUBLE_CHANCES[state.upgrades.lucky] || 0;
+}
+
+export function robotSpeedOf(state) {
+  return ROBOT_SPEEDS[state.upgrades.robot] || 0;
+}
+
+export function robotCapacityOf(state) {
+  return ROBOT_CAPACITIES[state.upgrades.robot] || 0;
 }

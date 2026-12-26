@@ -284,7 +284,8 @@ export function createPlayer(scene) {
   function setBag(items = [], animateIndex = -1) {
     while (packItems.children.length) packItems.remove(packItems.children[0]);
     items.forEach((type, index) => {
-      const scale = type === 'bottle' ? 0.64 : 0.74;
+      const isBottle = String(type).startsWith('bottle');
+      const scale = isBottle ? 0.64 : 0.74;
       const mesh = createBagItemMesh(type, scale);
       mesh.traverse((o) => { o.castShadow = false; });
       const { x, z } = slotPosition(index);
