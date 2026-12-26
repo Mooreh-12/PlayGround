@@ -15,14 +15,18 @@ if [[ -z "${CAPTURE_URL:-}" || -z "${CAPTURE_DIR:-}" ]]; then
   exit 1
 fi
 
-mkdir -p "$CAPTURE_DIR"
+run_timed "prepare capture directory" mkdir -p "$CAPTURE_DIR"
 
 RUNTIME_DIR="${RUNTIME_DIR:-/home/runner/work/_temp/omgithub-runtime}"
 run_timed "capture desktop and mobile" env CAPTURE_URL="$CAPTURE_URL" CAPTURE_DIR="$CAPTURE_DIR" node "$RUNTIME_DIR/scripts/default-capture.mjs"
 
-if [[ ! -s "$CAPTURE_DIR/final-desktop.png" || ! -s "$CAPTURE_DIR/final-mobile.png" ]]; then
-  echo "[capture] required screenshot is missing or empty" >&2
+run_timed "verify desktop screenshot" test -s "$CAPTURE_DIR/final-desktop.png" || {
+  echo "[capture] final-desktop.png is missing or empty" >&2
   exit 1
-fi
+}
+run_timed "verify mobile screenshot" test -s "$CAPTURE_DIR/final-mobile.png" || {
+  echo "[capture] final-mobile.png is missing or empty" >&2
+  exit 1
+}
 
-file "$CAPTURE_DIR/final-desktop.png" "$CAPTURE_DIR/final-mobile.png"
+run_timed "inspect screenshot files" file "$CAPTURE_DIR/final-desktop.png" "$CAPTURE_DIR/final-mobile.png"

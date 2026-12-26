@@ -14,16 +14,19 @@ run_timed() {
   /usr/bin/time -f "[time] $label real=%e user=%U sys=%S" "$@"
 }
 
-mkdir -p "$DIST_DIR" "$METADATA_DIR"
-run_timed "build static site" bash -c 'rm -rf "$1" && cp -R "$2" "$1"' _ "$DIST_DIR" "$PROJECT_DIR/public"
+run_timed "prepare build and metadata directories" mkdir -p "$DIST_DIR" "$METADATA_DIR"
+run_timed "install dependencies" npm ci --no-audit --no-fund
+run_timed "build static site" bash -c 'rm -rf "$1" && mkdir -p "$1" && cp -R "$2"/. "$1"/' _ "$DIST_DIR" "$PROJECT_DIR/public"
 
-python3 - <<PY
+run_timed "write deployment metadata" python3 - "$PROJECT_DIR" "$DIST_DIR" "$METADATA_DIR/deployment-output.json" <<'PY'
 import json
+import sys
 from pathlib import Path
 
-project = Path("$PROJECT_DIR").resolve()
-directory = Path("$DIST_DIR").resolve()
-metadata = Path("$METADATA_DIR") / "deployment-output.json"
+project = Path(sys.argv[1]).resolve()
+directory = Path(sys.argv[2]).resolve()
+metadata = Path(sys.argv[3])
+metadata.parent.mkdir(parents=True, exist_ok=True)
 metadata.write_text(json.dumps({"project": str(project), "directory": str(directory)}), encoding="utf-8")
 PY
 
