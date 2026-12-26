@@ -25,8 +25,20 @@
     <aside class="inventory">
       <div class="inv-title"><span>PLECAK</span><small id="capacity">0 / 12</small></div>
       <div class="slots">
-        <div class="slot" id="slotBottle"><span class="item bottle"><i></i></span><b id="bottleCount">0</b></div>
-        <div class="slot" id="slotCan"><span class="item can"></span><b id="canCount">0</b></div>
+        <div class="slot"><span class="item bottle"><i></i></span><b id="bottleCount">0</b></div>
+        <div class="slot"><span class="item can"></span><b id="canCount">0</b></div>
+      </div>
+    </aside>
+
+    <button id="shopToggle" class="shop-toggle" aria-label="Otwórz sklep">🛒 SKLEP</button>
+
+    <aside id="shop" class="shop" aria-label="Sklep rozbudowy">
+      <header><div><small>EKO SKLEP</small><strong>Rozbuduj miasto</strong></div><button id="shopClose" aria-label="Zamknij sklep">×</button></header>
+      <div class="shop-grid">
+        <button class="shop-item" data-buy="bench"><span>🪑</span><div><b>Ławka</b><small>+ozdoba miasta</small></div><strong>120 ₡</strong></button>
+        <button class="shop-item" data-buy="tree"><span>🌳</span><div><b>Drzewo</b><small>+zielony teren</small></div><strong>180 ₡</strong></button>
+        <button class="shop-item" data-buy="bin"><span>♻️</span><div><b>Nowy kosz</b><small>+punkt eko</small></div><strong>220 ₡</strong></button>
+        <button class="shop-item" data-buy="bonus"><span>⚡</span><div><b>Magnetyka</b><small>wymiana za 2× mniej ruchu</small></div><strong>300 ₡</strong></button>
       </div>
     </aside>
 
