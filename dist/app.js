@@ -169,7 +169,7 @@ function showQuestion(){
  const q=state.shuffled[state.index];state.seconds=timeLimit;state.selected=null;
  document.getElementById('gameStage').innerHTML=`<div class="game-top"><div><span>PYTANIE ${state.index+1} Z ${state.shuffled.length}</span><div class="progress"><i style="width:${((state.index)/state.shuffled.length)*100}%"></i></div></div><div class="timer ${state.seconds<=5?'urgent':''}"><span>${state.seconds}</span><small>SEC</small></div></div>
  <div class="players">${state.players.map((p,i)=>`<div class="player ${i===state.current?'active':''}"><b>${p}</b><strong>${state.score[i]}</strong><small>pkt</small></div>`).join('')}</div>
- <div class="question-card"><span class="category">${q.k}</span><h2>${q.q}</h2><div class="answers">${q.o.map((o,i)=>`<button class="answer" onclick="pickAnswer(${i})"><span>${String.fromCharCode(65+i)}</span>${o}</button>`).join('')}</div></div>`;
+ <div class="question-card"><span class="category">${q.k}</span>${q.img?`<div class="question-image"><img src="images/${q.img}.svg" alt="Ilustracja: ${q.k}" onerror="this.closest('.question-image').remove()"></div>`:''}<h2>${q.q}</h2><div class="answers">${q.o.map((o,i)=>`<button class="answer" onclick="pickAnswer(${i})"><span>${String.fromCharCode(65+i)}</span>${o}</button>`).join('')}</div></div>`;
  state.timer=setInterval(()=>{state.seconds--;const el=document.querySelector('.timer');if(el){el.innerHTML=`<span>${Math.max(0,state.seconds)}</span><small>SEC</small>`;el.classList.toggle('urgent',state.seconds<=5)}if(state.seconds<=0){pickAnswer(-1)}},1000);
 }
 
