@@ -5,7 +5,7 @@
   'use strict';
 
   const SAVE_KEY = 'magnat-kaucji-save-v1';
-  const GROWTH = 1.15;
+  const GROWTH = 1.18;
   const MAX_BUY = 1000;
   const CRIT_CHANCE = 0.08;
   const CRIT_MULT = 8;
@@ -13,11 +13,17 @@
   const BOOST_MS = 30000;
   const GOLDEN_MS = 12000;
   const PRESTIGE_MIN = 1000000;
-  const SHARE_BONUS = 0.05;
-  const ACH_BONUS = 0.02;
-  const OFFLINE_RATE = 0.5;
+  const SHARE_BONUS = 0.04;
+  const ACH_BONUS = 0.01;
+  const OFFLINE_RATE = 0.35;
   const OFFLINE_CAP_SEC = 8 * 3600;
-  const CLICK_SYNERGY = 0.03;
+  const CLICK_SYNERGY = 0.015;
+  const BASE_VALUE_MULT = 2;
+  const COMBO_WINDOW_MS = 1600;
+  const COMBO_STEP = 0.02;
+  const COMBO_CAP = 50;
+  const DAILY_MS = 20 * 3600 * 1000;
+  const SEAL_BASE_BONUS = 2;
 
   /* ---------- Ikony (inline SVG, stroke = currentColor) ---------- */
   const ICONS = {
@@ -67,7 +73,14 @@
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/>',
     bolt: '<path d="M13 2 4 14h7l-1 8 10-13h-7l1-7h-1Z"/>',
-    award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7"/>'
+    award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7"/>',
+    flame: '<path d="M12 3c.7 3.3 5 5 5 9a5 5 0 0 1-10 0c0-2 .9-3.3 2-4.5.2 1.4 1 2 1.8 2.6C11.2 8 11 5 12 3Z"/><path d="M9.5 14.5c.5 1.5 1.6 2.4 3 2.4"/>',
+    scroll: '<path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1Z"/><path d="M5 6h2v14M9 9h6M9 13h6M9 17h4"/>',
+    gift: '<rect x="3" y="8" width="18" height="5" rx="1.2"/><path d="M5 13v7h14v-7M12 8v12M12 8c-1-3-5-3-5-1s3 1 5 1Zm0 0c1-3 5-3 5-1s-3 1-5 1Z"/>',
+    bottle: '<path d="M10 2h4v3l1.5 2.5V10c1 .8 1.5 1.8 1.5 3v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-7c0-1.2.5-2.2 1.5-3V7.5L10 5V2Z"/><path d="M10 5h4M7 13h10M7 16h10"/>',
+    recycle: '<path d="m9.5 4 2.5-2 2.5 2M12 2v7M7 7.5 4.5 10 7 12.5M4.5 10H11M16.5 10h2.5l-1.5 4.5M19 10l-3 4M8 16l2 4 3-1M10 20H6l1.5 3"/>',
+    cap: '<path d="M5 9.5 7 7h10l2 2.5V16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9.5Z"/><path d="M5 10h14M8 7v3M12 7v3M16 7v3M9 14h6"/>',
+    bag: '<path d="M5 8h14l1 12H4L5 8Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2M8 12h8"/>'
   };
 
   function iconRaw(name) {
@@ -77,81 +90,297 @@
 
   /* ---------- Dane gry ---------- */
   const BUILDINGS = [
-    { id: 'okienko', name: 'Okienko w kamienicy', short: 'Okienko', desc: 'Sąsiad odda kaucję, zanim zdąży się wyprowadzić.', icon: 'window', tone: 'gold', baseCost: 15, baseRate: 0.2 },
-    { id: 'kiosk', name: 'Kiosk „Kaucja 24h”', short: 'Kiosk', desc: 'Przyjmuje kaucje nawet wtedy, gdy reszta miasta śpi.', icon: 'kiosk', tone: 'clay', baseCost: 100, baseRate: 1.2, req: { id: 'okienko', count: 2 } },
-    { id: 'lombard', name: 'Lombard „Pod Złotym Zegarem”', short: 'Lombard', desc: 'Kaucja za zegarek, rower i całą kolekcję porcelany.', icon: 'watch', tone: 'teal', baseCost: 850, baseRate: 10, req: { id: 'kiosk', count: 2 } },
-    { id: 'fundusz', name: 'Fundusz „Bezpieczny Najem”', short: 'Fundusz', desc: 'Lokatorzy pilnują mieszkań. Twoje pieniądze pilnują lokatorów.', icon: 'shield', tone: 'blue', baseCost: 5500, baseRate: 70, req: { id: 'lombard', count: 2 } },
-    { id: 'kancelaria', name: 'Kancelaria „Kaucja & Spółka”', short: 'Kancelaria', desc: 'Drobny druk, wielkie zyski. Umowy pisane wiecznym piórem.', icon: 'scales', tone: 'wine', baseCost: 42000, baseRate: 520, req: { id: 'fundusz', count: 2 } },
-    { id: 'bank', name: 'Bank „Trust”', short: 'Bank', desc: 'Od kaucji za mieszkanie do kaucji za całe osiedle.', icon: 'bank', tone: 'gold', baseCost: 280000, baseRate: 3500, req: { id: 'kancelaria', count: 2 } },
-    { id: 'gielda', name: 'Giełda Kaucji', short: 'Giełda', desc: 'Kupujesz przyszłość, sprzedajesz teraźniejszość. Zawsze z premią.', icon: 'chart', tone: 'green', baseCost: 2000000, baseRate: 26000, req: { id: 'bank', count: 2 } },
-    { id: 'ministerstwo', name: 'Ministerstwo Płynności', short: 'Ministerstwo', desc: 'Ustawowo zapewniamy, że kaucja zawsze wraca. Do nas.', icon: 'landmark', tone: 'navy', baseCost: 15000000, baseRate: 180000, req: { id: 'gielda', count: 2 } },
-    { id: 'orbita', name: 'Skarbiec Orbitalny', short: 'Skarbiec', desc: 'Kaucja na orbitę. Grawitacja nie obejmuje lokat.', icon: 'orbit', tone: 'indigo', baseCost: 120000000, baseRate: 1300000, req: { id: 'ministerstwo', count: 2 } },
-    { id: 'multiwersum', name: 'Bank Międzykontynentalny', short: 'Multiwersum', desc: 'Kaucje z każdej znanej cywilizacji. Płatne z góry.', icon: 'infinity', tone: 'obsidian', baseCost: 900000000, baseRate: 9500000, req: { id: 'orbita', count: 2 } }
+    { id: 'okienko', name: 'Pojemnik na butelki', short: 'Pojemnik', desc: 'Sąsiad wrzuca butelki, a kaucja wraca do Ciebie.', icon: 'recycle', tone: 'gold', baseCost: 20, baseRate: 0.2 },
+    { id: 'kiosk', name: 'Butelkomat osiedlowy', short: 'Butelkomat', desc: 'Przyjmuje butelki przez całą dobę i nigdy nie narzeka na kolejki.', icon: 'bottle', tone: 'clay', baseCost: 150, baseRate: 1.2, req: { id: 'okienko', count: 2 } },
+    { id: 'lombard', name: 'Skup butelek szklanych', short: 'Skup szkła', desc: 'Słoiki, butelki po winie i całe skrzynki wracają do obiegu.', icon: 'cap', tone: 'teal', baseCost: 1400, baseRate: 10, req: { id: 'kiosk', count: 2 } },
+    { id: 'fundusz', name: 'Sortownia „Czysty Obieg”', short: 'Sortownia', desc: 'Butelki trafiają na taśmę, a Ty liczysz kaucję za każdą sztukę.', icon: 'layers', tone: 'blue', baseCost: 9500, baseRate: 70, req: { id: 'lombard', count: 2 } },
+    { id: 'kancelaria', name: 'Ekipa zbieraczy z osiedla', short: 'Ekipa', desc: 'Chodzą od klatki do klatki z wielkimi workami. Nikt nie wraca z pustymi rękami.', icon: 'hand', tone: 'wine', baseCost: 75000, baseRate: 520, req: { id: 'fundusz', count: 2 } },
+    { id: 'bank', name: 'Centrum zwrotów „Szklana Góra”', short: 'Centrum', desc: 'Tiry z butelkami zjeżdżają tu z całego województwa.', icon: 'buildings', tone: 'gold', baseCost: 520000, baseRate: 3500, req: { id: 'kancelaria', count: 2 } },
+    { id: 'gielda', name: 'Giełda opakowań', short: 'Giełda', desc: 'Kupujesz butelki, sprzedajesz puszki. Zawsze z kaucją w cenie.', icon: 'chart', tone: 'green', baseCost: 3800000, baseRate: 26000, req: { id: 'bank', count: 2 } },
+    { id: 'ministerstwo', name: 'Ministerstwo Recyklingu', short: 'Ministerstwo', desc: 'Ustawowo każda butelka musi wrócić do obiegu. Najlepiej przez Ciebie.', icon: 'landmark', tone: 'navy', baseCost: 30000000, baseRate: 180000, req: { id: 'gielda', count: 2 } },
+    { id: 'orbita', name: 'Orbitalna sortownia butelek', short: 'Orbitalna', desc: 'Butelki z całej planety lądują w Twoim kosmicznym zsypie.', icon: 'orbit', tone: 'indigo', baseCost: 250000000, baseRate: 1300000, req: { id: 'ministerstwo', count: 2 } },
+    { id: 'multiwersum', name: 'Kaucjomat multiwersalny', short: 'Multiwers', desc: 'Zwroty z każdej znanej rzeczywistości. Kaucja płatna od razu.', icon: 'infinity', tone: 'obsidian', baseCost: 2000000000, baseRate: 9500000, req: { id: 'orbita', count: 2 } }
   ];
   const BUILDING_MAP = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
 
   const UPGRADES = [
-    // Kliknięcia
-    { id: 'pieczatka', name: 'Pieczątka z brązu', desc: 'Kliknięcie daje ×2 więcej. Urzędnik wreszcie ma czym stemplować.', icon: 'stamp', tone: 'gold', tag: 'Kliknięcie', cost: 100, effect: { type: 'click', mult: 2 }, req: { type: 'clicks', count: 15 } },
-    { id: 'licznik', name: 'Licznik z żarówką', desc: 'Kliknięcie daje ×2 więcej. Za każdym razem robi się jaśniej.', icon: 'bulb', tone: 'gold', tag: 'Kliknięcie', cost: 600, effect: { type: 'click', mult: 2 }, req: { type: 'clicks', count: 60 } },
-    { id: 'teczka', name: 'Teczka z logotypem', desc: 'Kliknięcie daje ×3 więcej. Skóra pachnie ambicją.', icon: 'folder', tone: 'clay', tag: 'Kliknięcie', cost: 4500, effect: { type: 'click', mult: 3 }, req: { type: 'clicks', count: 120 } },
-    { id: 'charyzma', name: 'Charyzma prezesa', desc: 'Kliknięcie daje ×4 więcej. Jedno spojrzenie wystarcza za pokwitowanie.', icon: 'crown', tone: 'wine', tag: 'Kliknięcie', cost: 50000, effect: { type: 'click', mult: 4 }, req: { type: 'clicks', count: 250 } },
-    { id: 'zlote_pioro', name: 'Złote pióro', desc: 'Kliknięcie daje ×5 więcej. Podpisuje umowy, zanim zdążysz je przeczytać.', icon: 'pen', tone: 'gold', tag: 'Kliknięcie', cost: 600000, effect: { type: 'click', mult: 5 }, req: { type: 'clicks', count: 500 } },
-    { id: 'przemowienie', name: 'Przemówienie sylwestrowe', desc: 'Kliknięcie daje ×6 więcej. „Kaucja to nie koszt. To początek.”', icon: 'megaphone', tone: 'clay', tag: 'Kliknięcie', cost: 8000000, effect: { type: 'click', mult: 6 }, req: { type: 'clicks', count: 900 } },
-    // Ulepszenia budynków
-    { id: 'okno_swiatlo', name: 'Ciepłe światło w okienku', desc: 'Okienka dają ×3 więcej. Sąsiedzi wracają z kolejną kaucją.', icon: 'sun', tone: 'gold', tag: 'Okienko', cost: 400, effect: { type: 'building', target: 'okienko', mult: 3 }, req: { type: 'building', target: 'okienko', count: 5 } },
-    { id: 'kiosk_szyld', name: 'Szyld z neonem', desc: 'Kioski dają ×3 więcej. Widać je z drugiej strony rzeki.', icon: 'neon', tone: 'clay', tag: 'Kiosk', cost: 2800, effect: { type: 'building', target: 'kiosk', mult: 3 }, req: { type: 'building', target: 'kiosk', count: 5 } },
-    { id: 'lombard_zegar', name: 'Zegar z kukułką', desc: 'Lombardy dają ×3 więcej. Kukułka wybija godzinę wypłaty.', icon: 'clock', tone: 'teal', tag: 'Lombard', cost: 22000, effect: { type: 'building', target: 'lombard', mult: 3 }, req: { type: 'building', target: 'lombard', count: 5 } },
-    { id: 'fundusz_misja', name: 'Misja „Bezpieczny Najem”', desc: 'Fundusze dają ×3 więcej. Spokój lokatorów jest teraz premium.', icon: 'shield', tone: 'blue', tag: 'Fundusz', cost: 130000, effect: { type: 'building', target: 'fundusz', mult: 3 }, req: { type: 'building', target: 'fundusz', count: 5 } },
-    { id: 'kancelaria_toga', name: 'Toga z jedwabiu', desc: 'Kancelarie dają ×3 więcej. Paragrafy nabierają ogłady.', icon: 'scales', tone: 'wine', tag: 'Kancelaria', cost: 1000000, effect: { type: 'building', target: 'kancelaria', mult: 3 }, req: { type: 'building', target: 'kancelaria', count: 5 } },
-    { id: 'bank_sejf', name: 'Sejf z podwójnym dnem', desc: 'Banki dają ×3 więcej. Dno jest oczywiście zabezpieczone.', icon: 'vault', tone: 'gold', tag: 'Bank', cost: 6500000, effect: { type: 'building', target: 'bank', mult: 3 }, req: { type: 'building', target: 'bank', count: 5 } },
-    { id: 'gielda_algo', name: 'Algorytm „Złoty Byk”', desc: 'Giełdy dają ×3 więcej. Byk nigdy nie schodzi z parkietu.', icon: 'chart', tone: 'green', tag: 'Giełda', cost: 45000000, effect: { type: 'building', target: 'gielda', mult: 3 }, req: { type: 'building', target: 'gielda', count: 5 } },
-    { id: 'ministerstwo_lobby', name: 'Lobby przy Nowym Świecie', desc: 'Ministerstwa dają ×3 więcej. Przepisy piszą się same.', icon: 'landmark', tone: 'navy', tag: 'Ministerstwo', cost: 320000000, effect: { type: 'building', target: 'ministerstwo', mult: 3 }, req: { type: 'building', target: 'ministerstwo', count: 5 } },
-    { id: 'orbita_antygrawitacja', name: 'Antygrawitacyjny sejf', desc: 'Skarbce orbitalne dają ×3 więcej. Kaucja nie ma prawa spaść.', icon: 'orbit', tone: 'indigo', tag: 'Skarbiec', cost: 2500000000, effect: { type: 'building', target: 'orbita', mult: 3 }, req: { type: 'building', target: 'orbita', count: 5 } },
-    { id: 'multiwersum_portal', name: 'Portal wieloświatowy', desc: 'Banki międzykontynentalne dają ×3 więcej. Kaucja jest wszędzie.', icon: 'infinity', tone: 'obsidian', tag: 'Multiwersum', cost: 18000000000, effect: { type: 'building', target: 'multiwersum', mult: 3 }, req: { type: 'building', target: 'multiwersum', count: 5 } },
+    // Kliknięcia / ręczny zbiór
+    { id: 'pieczatka', name: 'Ręczna zgniatarka', desc: 'Kliknięcie daje ×2 więcej. Jedno dociśnięcie i butelka zajmuje pół miejsca.', icon: 'bolt', tone: 'gold', tag: 'Zwrot', cost: 150, effect: { type: 'click', mult: 2 }, req: { type: 'clicks', count: 15 } },
+    { id: 'licznik', name: 'Licznik butelek', desc: 'Kliknięcie daje ×2 więcej. Za każdym razem licznik tyka coraz głośniej.', icon: 'bulb', tone: 'gold', tag: 'Zwrot', cost: 900, effect: { type: 'click', mult: 2 }, req: { type: 'clicks', count: 60 } },
+    { id: 'teczka', name: 'Worek na butelki', desc: 'Kliknięcie daje ×3 więcej. Wytrzyma całą zbiórkę z piwnicy.', icon: 'bag', tone: 'clay', tag: 'Zwrot', cost: 6800, effect: { type: 'click', mult: 3 }, req: { type: 'clicks', count: 120 } },
+    { id: 'charyzma', name: 'Charyzma zbieracza', desc: 'Kliknięcie daje ×4 więcej. Sąsiad podaje butelkę, zanim zapytasz.', icon: 'crown', tone: 'wine', tag: 'Zwrot', cost: 75000, effect: { type: 'click', mult: 4 }, req: { type: 'clicks', count: 250 } },
+    { id: 'zlote_pioro', name: 'Rękawice zgrzewane', desc: 'Kliknięcie daje ×5 więcej. Butelka wchodzi do zsypu jak złoto.', icon: 'hand', tone: 'gold', tag: 'Zwrot', cost: 900000, effect: { type: 'click', mult: 5 }, req: { type: 'clicks', count: 500 } },
+    { id: 'przemowienie', name: 'Przemówienie o recyklingu', desc: 'Kliknięcie daje ×6 więcej. „Butelka to nie śmieć. To kaucja w drodze.”', icon: 'megaphone', tone: 'clay', tag: 'Zwrot', cost: 12000000, effect: { type: 'click', mult: 6 }, req: { type: 'clicks', count: 900 } },
+    { id: 'podajnik', name: 'Podajnik butelek', desc: 'Kliknięcie daje ×8 więcej. Butelki wjeżdżają do zsypu same, a Ty tylko dobijasz licznik.', icon: 'bottle', tone: 'gold', tag: 'Zwrot', cost: 680000000, effect: { type: 'click', mult: 8 }, req: { type: 'clicks', count: 1400 } },
+    // Ulepszenia punktów zwrotu
+    { id: 'okno_swiatlo', name: 'Zielone pokrywki', desc: 'Pojemniki dają ×3 więcej. Sąsiedzi wrzucają butelki z góry.', icon: 'recycle', tone: 'gold', tag: 'Pojemnik', cost: 600, effect: { type: 'building', target: 'okienko', mult: 3 }, req: { type: 'building', target: 'okienko', count: 5 } },
+    { id: 'kiosk_szyld', name: 'Podświetlany szyld 24h', desc: 'Butelkomaty dają ×3 więcej. Widać je z drugiej strony osiedla.', icon: 'neon', tone: 'clay', tag: 'Butelkomat', cost: 4200, effect: { type: 'building', target: 'kiosk', mult: 3 }, req: { type: 'building', target: 'kiosk', count: 5 } },
+    { id: 'kiosk_franczyza', name: 'Franczyza butelkomatów', desc: 'Butelkomaty dają kolejne ×3 więcej. Każdy automat ma Twoje logo i własną kolejkę.', icon: 'kiosk', tone: 'clay', tag: 'Butelkomat', cost: 27000000, effect: { type: 'building', target: 'kiosk', mult: 3 }, req: { type: 'building', target: 'kiosk', count: 25 } },
+    { id: 'lombard_zegar', name: 'Kolorowe skrzynki na szkło', desc: 'Skupy szkła dają ×3 więcej. Pękają w szwach od butelek po winie.', icon: 'layers', tone: 'teal', tag: 'Skup szkła', cost: 33000, effect: { type: 'building', target: 'lombard', mult: 3 }, req: { type: 'building', target: 'lombard', count: 5 } },
+    { id: 'fundusz_misja', name: 'Taśma sortująca 3D', desc: 'Sortownie dają ×3 więcej. Butelki same znajdują swoją przegródkę.', icon: 'layers', tone: 'blue', tag: 'Sortownia', cost: 195000, effect: { type: 'building', target: 'fundusz', mult: 3 }, req: { type: 'building', target: 'fundusz', count: 5 } },
+    { id: 'kancelaria_toga', name: 'Ekipa w odblaskowych kamizelkach', desc: 'Ekipy dają ×3 więcej. Widać je z drugiej strony osiedla.', icon: 'hand', tone: 'wine', tag: 'Ekipa', cost: 1500000, effect: { type: 'building', target: 'kancelaria', mult: 3 }, req: { type: 'building', target: 'kancelaria', count: 5 } },
+    { id: 'bank_sejf', name: 'Ciężarówka z kontenerem', desc: 'Centra dają ×3 więcej. Jedzie po butelki z całego regionu.', icon: 'buildings', tone: 'gold', tag: 'Centrum', cost: 9800000, effect: { type: 'building', target: 'bank', mult: 3 }, req: { type: 'building', target: 'bank', count: 5 } },
+    { id: 'gielda_algo', name: 'Algorytm „Zielony But”', desc: 'Giełdy dają ×3 więcej. Butelki drożeją, zanim zdążą się rozłożyć.', icon: 'chart', tone: 'green', tag: 'Giełda', cost: 68000000, effect: { type: 'building', target: 'gielda', mult: 3 }, req: { type: 'building', target: 'gielda', count: 5 } },
+    { id: 'ministerstwo_lobby', name: 'Lobby recyklingowe', desc: 'Ministerstwa dają ×3 więcej. Przepisy o kaucji piszą się same.', icon: 'landmark', tone: 'navy', tag: 'Ministerstwo', cost: 480000000, effect: { type: 'building', target: 'ministerstwo', mult: 3 }, req: { type: 'building', target: 'ministerstwo', count: 5 } },
+    { id: 'orbita_antygrawitacja', name: 'Kosmiczny zsyp', desc: 'Orbitalne sortownie dają ×3 więcej. Butelki nie mają prawa spaść.', icon: 'orbit', tone: 'indigo', tag: 'Orbitalna', cost: 3800000000, effect: { type: 'building', target: 'orbita', mult: 3 }, req: { type: 'building', target: 'orbita', count: 5 } },
+    { id: 'multiwersum_portal', name: 'Portal zwrotny', desc: 'Kaucjomaty multiwersalne dają ×3 więcej. Butelka jest wszędzie.', icon: 'infinity', tone: 'obsidian', tag: 'Multiwers', cost: 27000000000, effect: { type: 'building', target: 'multiwersum', mult: 3 }, req: { type: 'building', target: 'multiwersum', count: 5 } },
     // Globalne
-    { id: 'system_kolejkowy', name: 'System kolejkowy', desc: 'Wszystkie wpływy ×1,25. Nikt już nie czeka dwa razy.', icon: 'queue', tone: 'teal', tag: 'Globalne', cost: 6000, effect: { type: 'global', mult: 1.25 }, req: { type: 'totalBuildings', count: 12 } },
-    { id: 'program_lojalnosciowy', name: 'Program „Kaucja Plus”', desc: 'Wszystkie wpływy ×1,35. Stałych klientów się nie traci.', icon: 'card', tone: 'clay', tag: 'Globalne', cost: 100000, effect: { type: 'global', mult: 1.35 }, req: { type: 'totalBuildings', count: 25 } },
-    { id: 'marketing_szeptany', name: 'Marketing szeptany', desc: 'Wszystkie wpływy ×1,5. Plotka szerzy się szybciej niż kredyt.', icon: 'megaphone', tone: 'wine', tag: 'Globalne', cost: 1200000, effect: { type: 'global', mult: 1.5 }, req: { type: 'totalBuildings', count: 40 } },
-    { id: 'optymalizacja', name: 'Optymalizacja podatkowa', desc: 'Wszystkie wpływy ×1,75. Kreatywna księgowość w najlepszym wydaniu.', icon: 'percent', tone: 'green', tag: 'Globalne', cost: 15000000, effect: { type: 'global', mult: 1.75 }, req: { type: 'totalBuildings', count: 60 } },
-    { id: 'globalizacja', name: 'Globalna ekspansja', desc: 'Wszystkie wpływy ×2. Kaucja mówi we wszystkich językach.', icon: 'globe', tone: 'blue', tag: 'Globalne', cost: 150000000, effect: { type: 'global', mult: 2 }, req: { type: 'totalBuildings', count: 80 } },
-    { id: 'moneta', name: 'Moneta z własną podobizną', desc: 'Wszystkie wpływy ×2,5. Portret idealny: zawsze z uśmiechem.', icon: 'coin', tone: 'gold', tag: 'Globalne', cost: 1500000000, effect: { type: 'global', mult: 2.5 }, req: { type: 'totalBuildings', count: 100 } }
+    { id: 'system_kolejkowy', name: 'System kolejkowy', desc: 'Wszystkie wpływy ×1,25. Nikt nie czeka z butelką dwa razy.', icon: 'queue', tone: 'teal', tag: 'Globalne', cost: 9000, effect: { type: 'global', mult: 1.25 }, req: { type: 'totalBuildings', count: 12 } },
+    { id: 'program_lojalnosciowy', name: 'Program „Butelka wraca”', desc: 'Wszystkie wpływy ×1,35. Stali klienci wracają z kolejną siatką.', icon: 'card', tone: 'clay', tag: 'Globalne', cost: 150000, effect: { type: 'global', mult: 1.35 }, req: { type: 'totalBuildings', count: 25 } },
+    { id: 'marketing_szeptany', name: 'Marketing wśród sąsiadów', desc: 'Wszystkie wpływy ×1,5. Plotka o kaucji rozchodzi się szybciej niż zapach zsypu.', icon: 'megaphone', tone: 'wine', tag: 'Globalne', cost: 1800000, effect: { type: 'global', mult: 1.5 }, req: { type: 'totalBuildings', count: 40 } },
+    { id: 'optymalizacja', name: 'Optymalizacja zbiórki', desc: 'Wszystkie wpływy ×1,75. Kreatywna logistyka w najlepszym wydaniu.', icon: 'percent', tone: 'green', tag: 'Globalne', cost: 23000000, effect: { type: 'global', mult: 1.75 }, req: { type: 'totalBuildings', count: 60 } },
+    { id: 'globalizacja', name: 'Globalna sieć zwrotów', desc: 'Wszystkie wpływy ×2. Kaucja mówi we wszystkich językach.', icon: 'globe', tone: 'blue', tag: 'Globalne', cost: 230000000, effect: { type: 'global', mult: 2 }, req: { type: 'totalBuildings', count: 80 } },
+    { id: 'moneta', name: 'Moneta z własną butelką', desc: 'Wszystkie wpływy ×2,5. Portret idealny: zawsze z kaucją.', icon: 'coin', tone: 'gold', tag: 'Globalne', cost: 2300000000, effect: { type: 'global', mult: 2.5 }, req: { type: 'totalBuildings', count: 100 } },
+    { id: 'eksport', name: 'Eksport zwrotów', desc: 'Wszystkie wpływy ×3. Twoje butelki wracają nawet zza granicy.', icon: 'globe', tone: 'blue', tag: 'Globalne', cost: 18000000000, effect: { type: 'global', mult: 3 }, req: { type: 'totalBuildings', count: 130 } }
   ];
   const UPGRADE_MAP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
 
   const ACHIEVEMENTS = [
-    { id: 'pierwsza', name: 'Pierwsza kaucja', desc: 'Przyjmij pierwszą kaucję.', icon: 'hand', kind: 'count', goal: 1, cur: s => s.totalClicks },
-    { id: 'klikacz', name: 'Palce ze stali', desc: 'Kliknij 100 razy.', icon: 'pointer', kind: 'count', goal: 100, cur: s => s.totalClicks },
-    { id: 'maszyna', name: 'Maszyna do kaucji', desc: 'Kliknij 1 000 razy.', icon: 'spark', kind: 'count', goal: 1000, cur: s => s.totalClicks },
-    { id: 'pierwsze_okno', name: 'Okno na świat', desc: 'Kup pierwsze okienko.', icon: 'window', kind: 'count', goal: 1, cur: () => totalBuildings() },
-    { id: 'kamienica', name: 'Właściciel kamienicy', desc: 'Posiadaj 25 inwestycji.', icon: 'buildings', kind: 'count', goal: 25, cur: () => totalBuildings() },
-    { id: 'deweloper', name: 'Kaucjowy deweloper', desc: 'Posiadaj 100 inwestycji.', icon: 'layers', kind: 'count', goal: 100, cur: () => totalBuildings() },
-    { id: 'tysiac', name: 'Pierwszy tysiąc', desc: 'Zarób łącznie 1 000 zł.', icon: 'wallet', kind: 'money', goal: 1000, cur: s => s.totalEarned },
-    { id: 'styk', name: 'Gruby portfel', desc: 'Zarób łącznie 100 000 zł.', icon: 'coins', kind: 'money', goal: 100000, cur: s => s.totalEarned },
-    { id: 'milion', name: 'Milioner z kaucji', desc: 'Zarób łącznie 1 000 000 zł.', icon: 'diamond', kind: 'money', goal: 1000000, cur: s => s.totalEarned },
-    { id: 'miliard', name: 'Miliarder kaucji', desc: 'Zarób łącznie 1 000 000 000 zł.', icon: 'crown', kind: 'money', goal: 1000000000, cur: s => s.totalEarned },
-    { id: 'walizka', name: 'Klient z walizką', desc: 'Złap Klienta z walizką.', icon: 'briefcase', kind: 'count', goal: 1, cur: s => s.goldenClicked },
-    { id: 'lowca', name: 'Seryjny łapacz', desc: 'Złap 5 Klientów z walizką.', icon: 'target', kind: 'count', goal: 5, cur: s => s.goldenClicked },
+    { id: 'pierwsza', name: 'Pierwsza butelka', desc: 'Przyjmij pierwszy zwrot opakowania.', icon: 'hand', kind: 'count', goal: 1, cur: s => s.totalClicks },
+    { id: 'klikacz', name: 'Palce od butelek', desc: 'Przyjmij 100 zwrotów.', icon: 'pointer', kind: 'count', goal: 100, cur: s => s.totalClicks },
+    { id: 'maszyna', name: 'Maszyna do zwrotów', desc: 'Przyjmij 1 000 zwrotów.', icon: 'spark', kind: 'count', goal: 1000, cur: s => s.totalClicks },
+    { id: 'pierwsze_okno', name: 'Pierwszy pojemnik', desc: 'Postaw pierwszy pojemnik na butelki.', icon: 'recycle', kind: 'count', goal: 1, cur: () => totalBuildings() },
+    { id: 'kamienica', name: 'Właściciel osiedla', desc: 'Posiadaj 25 pojemników i punktów zwrotu.', icon: 'buildings', kind: 'count', goal: 25, cur: () => totalBuildings() },
+    { id: 'deweloper', name: 'Deweloper zielonych wysp', desc: 'Posiadaj 100 pojemników i punktów zwrotu.', icon: 'layers', kind: 'count', goal: 100, cur: () => totalBuildings() },
+    { id: 'tysiac', name: 'Pierwsza tysiącka', desc: 'Przyjmij zwroty warte łącznie 1 000 zł.', icon: 'wallet', kind: 'money', goal: 1000, cur: s => s.totalEarned },
+    { id: 'styk', name: 'Pełna kasa', desc: 'Przyjmij zwroty warte łącznie 100 000 zł.', icon: 'coins', kind: 'money', goal: 100000, cur: s => s.totalEarned },
+    { id: 'milion', name: 'Milion z butelek', desc: 'Przyjmij zwroty warte łącznie 1 000 000 zł.', icon: 'diamond', kind: 'money', goal: 1000000, cur: s => s.totalEarned },
+    { id: 'miliard', name: 'Miliarder recyklingu', desc: 'Przyjmij zwroty warte łącznie 1 000 000 000 zł.', icon: 'crown', kind: 'money', goal: 1000000000, cur: s => s.totalEarned },
+    { id: 'walizka', name: 'Klient z siatką butelek', desc: 'Złap Klienta z siatką butelek.', icon: 'bag', kind: 'count', goal: 1, cur: s => s.goldenClicked },
+    { id: 'lowca', name: 'Seryjny zbieracz', desc: 'Złap 5 Klientów z siatką butelek.', icon: 'target', kind: 'count', goal: 5, cur: s => s.goldenClicked },
     { id: 'kolekcjoner', name: 'Kolekcjoner ulepszeń', desc: 'Kup 5 ulepszeń.', icon: 'folder', kind: 'count', goal: 5, cur: () => upgradesBought() },
-    { id: 'architekt', name: 'Architekt imperium', desc: 'Kup 15 ulepszeń.', icon: 'layers', kind: 'count', goal: 15, cur: () => upgradesBought() },
-    { id: 'krytyk', name: 'Krytyczna kaucja', desc: 'Traf 10 krytycznych kliknięć.', icon: 'bolt', kind: 'count', goal: 10, cur: s => s.crits },
+    { id: 'architekt', name: 'Architekt sieci zwrotów', desc: 'Kup 15 ulepszeń.', icon: 'layers', kind: 'count', goal: 15, cur: () => upgradesBought() },
+    { id: 'krytyk', name: 'Krytyczny zwrot', desc: 'Traf 10 krytycznych zwrotów.', icon: 'bolt', kind: 'count', goal: 10, cur: s => s.crits },
     { id: 'debiut', name: 'Debiut na giełdzie', desc: 'Przeprowadź pierwsze IPO.', icon: 'chart', kind: 'count', goal: 1, cur: s => s.prestigeCount },
-    { id: 'wszechswiat', name: 'Od okienka do orbity', desc: 'Posiadaj każdy typ inwestycji.', icon: 'orbit', kind: 'count', goal: BUILDINGS.length, cur: () => ownedTypes() }
+    { id: 'wszechswiat', name: 'Od pojemnika do multiwersum', desc: 'Posiadaj każdy typ punktu zwrotu.', icon: 'orbit', kind: 'count', goal: BUILDINGS.length, cur: () => ownedTypes() },
+    { id: 'seria25', name: 'Rozpędzony zsyp', desc: 'Zbij serię 25 zwrotów z rzędu.', icon: 'flame', kind: 'count', goal: 25, cur: s => s.bestCombo || 0 },
+    { id: 'seria50', name: 'Nie do zatrzymania', desc: 'Zbij serię 50 zwrotów z rzędu.', icon: 'flame', kind: 'count', goal: 50, cur: s => s.bestCombo || 0 },
+    { id: 'szturm10', name: 'Mistrz szturmu', desc: 'Użyj Szturmu butelek 10 razy.', icon: 'bolt', kind: 'count', goal: 10, cur: s => (s.abilityUses && s.abilityUses.surge) || 0 },
+    { id: 'tlum10', name: 'Kolejka po kaucję', desc: 'Użyj Tłumu klientów 10 razy.', icon: 'megaphone', kind: 'count', goal: 10, cur: s => (s.abilityUses && s.abilityUses.crowd) || 0 },
+    { id: 'zaliczka10', name: 'Król zaliczek', desc: 'Użyj Zaliczki 10 razy.', icon: 'coins', kind: 'count', goal: 10, cur: s => (s.abilityUses && s.abilityUses.advance) || 0 },
+    { id: 'trzy_ipo', name: 'Trzy debiuty', desc: 'Przeprowadź 3 IPO.', icon: 'chart', kind: 'count', goal: 3, cur: s => s.prestigeCount },
+    { id: 'rada', name: 'Członek Rady', desc: 'Kup 5 przywilejów Rady Nadzorczej.', icon: 'award', kind: 'count', goal: 5, cur: s => s.perksBought || 0 },
+    { id: 'bilion', name: 'Bilion butelek', desc: 'Przyjmij zwroty warte łącznie 1 000 000 000 000 zł.', icon: 'vault', kind: 'money', goal: 1e12, cur: s => s.totalEarned }
   ];
 
   const RANKS = [
-    { min: 0, name: 'Praktykant', note: 'Pierwsze kroki za okienkiem. Każda kaucja gdzieś się zaczyna.' },
-    { min: 1000, name: 'Kasjer', note: 'Twoja pieczątka wreszcie wygląda poważnie.' },
-    { min: 10000, name: 'Kolektor kaucji', note: 'Sąsiedzi mówią o Tobie „ten od okienka”. Z szacunkiem.' },
-    { min: 100000, name: 'Lokalny magnat', note: 'Cała dzielnica oddaje kaucje tylko do Ciebie.' },
-    { min: 1000000, name: 'Baron kaucji', note: 'Masz już dość, by myśleć o giełdzie. I o kolejnym sejfie.' },
-    { min: 10000000, name: 'Magnat kaucji', note: 'Miasto to za mało. Czas na następne rynki.' },
-    { min: 100000000, name: 'Wiceprezes Wszechkaucji', note: 'Nawet podatki przychodzą do Ciebie po poradę.' },
-    { min: 1000000000, name: 'Legenda kaucji', note: 'Twoje imię jest wypisane na każdej umowie najmu.' },
-    { min: 100000000000, name: 'Byt Kaucjowy', note: 'Kaucja przestała być pieniądzem. Jest prawem wszechświata.' }
+    { min: 0, name: 'Zbieracz butelek', note: 'Pierwszy zwrot za rogiem. Każda butelka się liczy.' },
+    { min: 250, name: 'Zbieracz kapsli', note: 'Kieszenie już dzwonią, a to dopiero początek.' },
+    { min: 1000, name: 'Punkt skupu', note: 'Sąsiedzi przynoszą butelki, puszki i słoiki.' },
+    { min: 5000, name: 'Osiedlowy zbieracz', note: 'Twoje worki znają każdą klatkę w okolicy.' },
+    { min: 10000, name: 'Kaucjomat', note: 'Twoje butelkomaty zaczynają nucić znajomą melodię.' },
+    { min: 25000, name: 'Fachowiec od szkła', note: 'Wiesz, która butelka wróci do obiegu pierwsza.' },
+    { min: 100000, name: 'Król butelek', note: 'Cała dzielnica zwraca opakowania tylko do Ciebie.' },
+    { min: 250000, name: 'Władca butelkomatów', note: 'Twoje automaty stoją przy każdym sklepie.' },
+    { min: 1000000, name: 'Baron recyklingu', note: 'Masz już dość, by myśleć o giełdzie i własnej sortowni.' },
+    { min: 5000000, name: 'Hrabia kaucji', note: 'Sortownie pracują na trzy zmiany, a Ty liczysz zyski.' },
+    { min: 10000000, name: 'Magnat kaucyjny', note: 'Twoje zielone pojemniki stoją w każdym mieście.' },
+    { min: 50000000, name: 'Potentat zwrotów', note: 'Całe województwa żyją z Twojego obiegu butelek.' },
+    { min: 100000000, name: 'Cesarz butelek', note: 'Nawet puszki wracają do Ciebie na piechotę.' },
+    { min: 500000000, name: 'Władca obiegu', note: 'Twoje centra zwrotów wyznaczają rytm całego kraju.' },
+    { min: 1000000000, name: 'Legenda kaucyjna', note: 'Twoje logo jest nadrukowane na każdej etykiecie.' },
+    { min: 5000000000, name: 'Mit kaucji', note: 'Dzieci bawią się w butelkomaty z Twoim nazwiskiem.' },
+    { min: 25000000000, name: 'Kaucjowy kolos', note: 'Twoja sieć jest większa niż niejedno państwo.' },
+    { min: 100000000000, name: 'Byt kaucyjny', note: 'Kaucja przestała być pieniądzem. Jest prawem obiegu.' },
+    { min: 500000000000, name: 'Architekt obiegu', note: 'Projektujesz systemy zwrotów dla całych planet.' },
+    { min: 2500000000000, name: 'Kosmiczny magnat', note: 'Orbitalne sortownie na twoje zawołanie.' },
+    { min: 10000000000000, name: 'Pan multiwersum', note: 'Kaucjomaty multiwersalne działają w każdej rzeczywistości.' },
+    { min: 50000000000000, name: 'Odwieczny obieg', note: 'Butelka wraca, zanim zdążysz o nią pomyśleć.' },
+    { min: 100000000000000, name: 'Absolut kaucji', note: 'Czas i przestrzeń zginają się pod ciężarem zsypu.' },
+    { min: 1000000000000000, name: 'Osobliwość kaucji', note: 'Wszystko, co istnieje, wraca do Ciebie w butelce.' }
   ];
 
-  const TABS = ['invest', 'upgrades', 'prestige', 'trophies'];
+  const TABS = ['invest', 'upgrades', 'prestige', 'contracts', 'trophies'];
+
+  /* ---------- Zdolności, warianty klienta, Rada Nadzorcza, zlecenia ---------- */
+  const ABILITIES = [
+    {
+      id: 'surge', name: 'Szturm butelek', shortName: 'Szturm', icon: 'bolt', desc: 'Kliknięcia ×7 na 12 s.',
+      cooldown: 110, duration: 12,
+      unlock: () => state.totalClicks >= 15,
+      lockText: () => `Kliknij 15 razy (${formatInt(Math.min(15, state.totalClicks))}/15)`,
+      readyText: () => 'Gotowe · ×7 / 12 s',
+      toastTitle: 'Szturm butelek!', toastText: 'Kliknięcia ×7 przez 12 s. Butelki lecą taśmą!'
+    },
+    {
+      id: 'crowd', name: 'Tłum klientów', shortName: 'Tłum', icon: 'megaphone', desc: 'Wpływy ×5 na 15 s.',
+      cooldown: 170, duration: 15,
+      unlock: () => (state.buildingsBought || 0) >= 10 || totalBuildings() >= 10,
+      lockText: () => `Kup 10 inwestycji (${formatInt(Math.min(10, Math.max(state.buildingsBought || 0, totalBuildings())))}/10)`,
+      readyText: () => 'Gotowe · ×5 / 15 s',
+      toastTitle: 'Tłum klientów!', toastText: 'Wpływy ×5 przez 15 s. Kolejka do zwrotów się nie kończy!'
+    },
+    {
+      id: 'advance', name: 'Zaliczka', shortName: 'Zaliczka', icon: 'coins', desc: 'Natychmiastowa gotówka z zaliczki na zbiórkę.',
+      cooldown: 140, duration: 0,
+      unlock: () => true,
+      lockText: () => '',
+      readyText: () => `Gotowe · +${formatMoney(abilityAdvanceAmount())}`,
+      toastTitle: 'Zaliczka wpłynęła!', toastText: ''
+    }
+  ];
+  const ABILITY_MAP = Object.fromEntries(ABILITIES.map(a => [a.id, a]));
+
+  const GOLDEN_TYPES = {
+    walizka: {
+      name: 'Klient z siatką butelek!', sub: 'Złap, zanim zniknie', short: 'Klient z siatką', icon: 'bag',
+      pillIcon: 'bolt', pillClass: '', pillLabel: '×3', targetKey: 'boostUntil',
+      cashMult: 1, durationSec: () => 30 + goldenBonusSec(),
+      toastText: sec => `Szybki zwrot: wszystkie wpływy ×3 na ${sec} s.`
+    },
+    szturm: {
+      name: 'Klient z kontenerem!', sub: 'Kliknięcia ×8 · złap go!', short: 'Klient z kontenerem', icon: 'layers',
+      pillIcon: 'layers', pillClass: 'is-szturm', pillLabel: 'Klik ×8', targetKey: 'clickBurstUntil',
+      cashMult: 1, durationSec: () => 20 + goldenBonusSec(),
+      toastText: sec => `Butelki prosto z kontenera: kliknięcia ×8 na ${sec} s.`
+    },
+    hurt: {
+      name: 'Klient hurtowy!', sub: 'Wpływy ×6 · złap go!', short: 'Klient hurtowy', icon: 'buildings',
+      pillIcon: 'buildings', pillClass: 'is-hurt', pillLabel: 'Wpływy ×6', targetKey: 'incomeBurstUntil',
+      cashMult: 1.6, durationSec: () => 20 + goldenBonusSec(),
+      toastText: sec => `Cała hurtownia zwraca opakowania: wpływy ×6 na ${sec} s.`
+    }
+  };
+  const GOLDEN_POOL = [['walizka', 55], ['szturm', 25], ['hurt', 20]];
+
+  const PERKS = [
+    { id: 'goracy_start', name: 'Kaucja startowa', desc: 'Każdą rundę zaczynasz z gotówką na pierwsze zwroty.', icon: 'wallet', tone: 'gold', max: 5, costs: [2, 3, 5, 8, 12] },
+    { id: 'otwarcie_okien', name: 'Pierwsze pojemniki', desc: 'Na start rundy dostajesz gotowe pojemniki na butelki.', icon: 'recycle', tone: 'green', max: 3, costs: [3, 6, 10] },
+    { id: 'zlote_rece', name: 'Wprawne ręce', desc: 'Każdy poziom trwale podwaja siłę kliknięcia.', icon: 'hand', tone: 'clay', max: 3, costs: [3, 6, 10] },
+    { id: 'nocna_zmiana', name: 'Nocna zmiana', desc: 'Butelkomaty pracują dłużej i wydajniej, gdy Cię nie ma.', icon: 'clock', tone: 'indigo', max: 3, costs: [3, 6, 10] },
+    { id: 'zlote_kontakty', name: 'Złote kontakty', desc: 'Klienci z opakowaniami pojawiają się częściej, a ich premie trwają dłużej.', icon: 'briefcase', tone: 'wine', max: 3, costs: [2, 5, 9] },
+    { id: 'automat', name: 'Automat zwrotny', desc: 'Butelkomat przyjmuje za Ciebie jedno opakowanie na sekundę.', icon: 'bottle', tone: 'teal', max: 1, costs: [12] },
+    { id: 'dywidenda', name: 'Dywidenda z sieci', desc: 'Wszystkie wpływy rosną o 10% za każdy poziom.', icon: 'chart', tone: 'blue', max: 5, costs: [3, 5, 8, 12, 18] }
+  ];
+  const PERK_MAP = Object.fromEntries(PERKS.map(p => [p.id, p]));
+  const TOTAL_PERK_LEVELS = PERKS.reduce((sum, p) => sum + p.max, 0);
+
+  const CONTRACT_SLOTS = 6;
+  const CONTRACT_INITIAL = ['klik', 'budowa', 'kasa', 'zlap', 'moc', 'ulepszenia'];
+  const CONTRACT_TEMPLATES = {
+    klik: { name: 'Seria zwrotów', icon: 'hand', tone: 'gold', mult: 0.8, counter: s => s.totalClicks, goal: tier => Math.round(40 * Math.pow(1.55, tier)), desc: goal => `Przyjmij ${formatInt(goal)} opakowań w punktach zwrotu.` },
+    budowa: { name: 'Rozbudowa sieci', icon: 'recycle', tone: 'teal', mult: 1.2, counter: s => s.buildingsBought || 0, goal: tier => Math.round(10 * Math.pow(1.28, tier)), desc: goal => `Kup ${formatInt(goal)} pojemników lub punktów zwrotu.` },
+    kasa: { name: 'Utarg z kaucji', icon: 'coins', tone: 'gold', mult: 1.0, counter: s => s.totalEarned, goal: tier => Math.max(1000, Math.round((incomePerSec(false) * 100 + 400) * Math.pow(1.25, tier))), desc: goal => `Przyjmij ${formatMoney(goal)} kaucji.` },
+    zlap: { name: 'Łowca siatek', icon: 'bag', tone: 'clay', mult: 2.0, counter: s => s.goldenClicked, goal: tier => 2 + tier, desc: goal => `Złap ${formatInt(goal)} ${plural(goal, 'Klienta z siatką', 'Klientów z siatką', 'Klientów z siatką')}.` },
+    moc: { name: 'Pokaz możliwości', icon: 'bolt', tone: 'indigo', mult: 1.4, counter: s => s.abilitiesUsed || 0, goal: tier => 4 + 2 * tier, desc: goal => `Użyj dowolnej zdolności ${formatInt(goal)} razy.` },
+    krytyk: { name: 'Krytyczne zwroty', icon: 'target', tone: 'wine', mult: 1.3, counter: s => s.crits, goal: tier => Math.max(3, Math.round(4 * Math.pow(1.15, tier))), desc: goal => `Traf ${formatInt(goal)} krytycznych zwrotów.` },
+    ulepszenia: { name: 'Modernizacja', icon: 'upgrade', tone: 'blue', mult: 1.6, counter: s => s.upgradesBoughtTotal || 0, goal: tier => 1 + tier, desc: goal => `Kup ${formatInt(goal)} ${plural(goal, 'ulepszenie', 'ulepszenia', 'ulepszeń')}.` },
+    prestiz: { name: 'Debiut giełdowy', icon: 'ipo', tone: 'green', mult: 1.5, seals: tier => 1 + tier, goal: tier => 1 + tier, maxTier: 10, counter: s => s.prestigeCount, desc: goal => `Przeprowadź ${formatInt(goal)} ${plural(goal, 'IPO', 'IPO', 'IPO')}.`, pool: s => s.prestigeCount >= 1 },
+    seria: { name: 'Seria bez wytchnienia', icon: 'flame', tone: 'clay', mult: 1.8, counter: s => s.bestCombo || 0, goal: tier => 8 + 4 * tier, maxTier: 8, desc: goal => `Zbij nową serię ${formatInt(goal)} zwrotów z rzędu.` },
+    pojemniki: { name: 'Osiedle pojemników', icon: 'recycle', tone: 'green', mult: 1.1, absolute: true, maxTier: 18, counter: s => totalBuildings(), goal: tier => Math.round(12 * Math.pow(1.35, tier)), desc: goal => `Posiadaj ${formatInt(goal)} pojemników i punktów zwrotu.` },
+    butelkomaty: { name: 'Butelkomat na każdym rogu', icon: 'kiosk', tone: 'clay', mult: 1.5, absolute: true, maxTier: 18, counter: s => (s.buildings && s.buildings.kiosk) || 0, goal: tier => 4 + 2 * tier, desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'butelkomat', 'butelkomaty', 'butelkomatów')}.` },
+    skup_szkla: { name: 'Skrzynki pełne szkła', icon: 'cap', tone: 'teal', mult: 1.7, absolute: true, maxTier: 15, counter: s => (s.buildings && s.buildings.lombard) || 0, goal: tier => 3 + tier, desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'skup szkła', 'skupy szkła', 'skupów szkła')}.` },
+    sortownie: { name: 'Taśmy sortujące', icon: 'layers', tone: 'blue', mult: 1.9, absolute: true, maxTier: 15, counter: s => (s.buildings && s.buildings.fundusz) || 0, goal: tier => 2 + tier, desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'sortownię', 'sortownie', 'sortowni')}.` },
+    ekipy: { name: 'Ekipy w terenie', icon: 'hand', tone: 'wine', mult: 2.0, absolute: true, maxTier: 12, counter: s => (s.buildings && s.buildings.kancelaria) || 0, goal: tier => 2 + tier, desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'ekipę', 'ekipy', 'ekip')} zbieraczy.` },
+    centra: { name: 'Centra zwrotów', icon: 'buildings', tone: 'gold', mult: 2.2, seals: tier => (tier >= 2 ? 1 : 0), absolute: true, maxTier: 10, counter: s => (s.buildings && s.buildings.bank) || 0, goal: tier => 1 + tier, desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'centrum zwrotów', 'centra zwrotów', 'centrów zwrotów')}.` },
+    gieldy: { name: 'Parkiet opakowań', icon: 'chart', tone: 'green', mult: 2.5, absolute: true, maxTier: 7, counter: s => (s.buildings && s.buildings.gielda) || 0, goal: tier => 1 + tier, desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'giełdę opakowań', 'giełdy opakowań', 'giełd opakowań')}.` },
+    ministerstwa: { name: 'Ustawa kaucyjna', icon: 'landmark', tone: 'navy', mult: 2.8, seals: tier => (tier >= 1 ? 1 : 0), absolute: true, maxTier: 5, counter: s => (s.buildings && s.buildings.ministerstwo) || 0, goal: tier => 1 + tier, desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'ministerstwo', 'ministerstwa', 'ministerstw')} recyklingu.` },
+    orbity: { name: 'Zsyp z orbity', icon: 'orbit', tone: 'indigo', mult: 3.2, absolute: true, maxTier: 4, counter: s => (s.buildings && s.buildings.orbita) || 0, goal: tier => 1 + tier, desc: goal => `Posiadaj ${formatInt(goal)} orbitalnych ${plural(goal, 'sortownię', 'sortownie', 'sortowni')}.` },
+    multiwersa: { name: 'Zwroty z multiwersum', icon: 'infinity', tone: 'obsidian', mult: 4.0, seals: tier => 1, absolute: true, maxTier: 3, counter: s => (s.buildings && s.buildings.multiwersum) || 0, goal: tier => 1 + tier, desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'kaucjomat multiwersalny', 'kaucjomaty multiwersalne', 'kaucjomatów multiwersalnych')}.` },
+    roznorodnosc: { name: 'Kolekcja punktów zwrotu', icon: 'layers', tone: 'teal', mult: 1.8, absolute: true, maxTier: 7, counter: s => ownedTypes(), goal: tier => Math.min(BUILDINGS.length, 3 + tier), desc: goal => `Posiadaj ${formatInt(goal)} ${plural(goal, 'rodzaj', 'rodzaje', 'rodzajów')} punktów zwrotu.` },
+    trofea: { name: 'Gabinet pełen trofeów', icon: 'trophy', tone: 'gold', mult: 1.6, seals: tier => (tier >= 3 ? 1 : 0), absolute: true, maxTier: 11, counter: s => achCount(), goal: tier => Math.min(ACHIEVEMENTS.length, 3 + 2 * tier), desc: goal => `Zdobądź ${formatInt(goal)} ${plural(goal, 'trofeum', 'trofea', 'trofeów')}.` },
+    przywileje: { name: 'Posiedzenie Rady', icon: 'award', tone: 'wine', mult: 2.0, absolute: true, maxTier: 20, counter: s => s.perksBought || 0, goal: tier => Math.min(TOTAL_PERK_LEVELS, 1 + tier), desc: goal => `Kup ${formatInt(goal)} ${plural(goal, 'poziom przywileju', 'poziomy przywilejów', 'poziomów przywilejów')}.`, pool: s => (s.perksBought || 0) > 0 || s.prestigeCount > 0 },
+    czas: { name: 'Czas przy zsypie', icon: 'clock', tone: 'indigo', mult: 1.0, maxTier: 20, counter: s => s.playTime || 0, goal: tier => Math.round(120 * Math.pow(1.75, tier)), desc: goal => `Spędź przy grze ${formatDuration(goal)}.` },
+    automat: { name: 'Automat nie śpi', icon: 'bottle', tone: 'teal', mult: 1.5, maxTier: 20, counter: s => s.autoClicks || 0, goal: tier => 20 + 15 * tier, desc: goal => `Przyjmij ${formatInt(goal)} butelek automatycznie.`, pool: s => perkLevel('automat') > 0 },
+    nocna: { name: 'Nocny utarg', icon: 'clock', tone: 'blue', mult: 1.6, maxTier: 20, counter: s => s.offlineEarned || 0, goal: tier => Math.max(1000, Math.round((incomePerSec(false) * 300 + 500) * Math.pow(1.5, tier))), desc: goal => `Zarób ${formatMoney(goal)} na nocnej zmianie.`, pool: s => (s.offlineEarned || 0) > 0 },
+    zlecenia: { name: 'Biuro zleceń', icon: 'scroll', tone: 'gold', mult: 1.4, maxTier: 25, counter: s => s.contractsDone || 0, goal: tier => 3 + 2 * tier, desc: goal => `Ukończ ${formatInt(goal)} ${plural(goal, 'zlecenie', 'zlecenia', 'zleceń')} z rynku.` }
+  };
+  const CONTRACT_MAP = CONTRACT_TEMPLATES;
+
+  /* ---------- Zadania: cele rozwoju i wyzwania ---------- */
+  const GOAL_CATS = [
+    { id: 'start', label: 'Start' },
+    { id: 'klik', label: 'Kliknięcia' },
+    { id: 'klienci', label: 'Klienci i zdolności' },
+    { id: 'budowa', label: 'Budowa i ulepszenia' },
+    { id: 'kasa', label: 'Kasa i wpływy' },
+    { id: 'prestiz', label: 'Prestiż' },
+    { id: 'zlecenia', label: 'Zlecenia i trofea' },
+    { id: 'inne', label: 'Automat i czas' }
+  ];
+  const GOALS = [
+    // Start
+    { id: 'g_first_click', cat: 'start', name: 'Pierwszy zwrot', desc: 'Przyjmij pierwsze opakowanie.', icon: 'hand', tone: 'gold', goal: 1, cur: s => s.totalClicks, reward: 0.6 },
+    { id: 'g_click_10', cat: 'start', name: 'Rozkręcanie', desc: 'Przyjmij 10 opakowań.', icon: 'pointer', tone: 'clay', goal: 10, cur: s => s.totalClicks, reward: 0.7 },
+    { id: 'g_first_building', cat: 'start', name: 'Pierwszy pojemnik', desc: 'Postaw 1 pojemnik na butelki.', icon: 'recycle', tone: 'green', goal: 1, cur: () => totalBuildings(), reward: 0.9 },
+    { id: 'g_first_upgrade', cat: 'start', name: 'Pierwsza modernizacja', desc: 'Kup 1 ulepszenie.', icon: 'upgrade', tone: 'blue', goal: 1, cur: s => s.upgradesBoughtTotal || 0, reward: 1.1 },
+    { id: 'g_first_golden', cat: 'start', name: 'Klient na start', desc: 'Złap pierwszego Klienta z opakowaniami.', icon: 'bag', tone: 'clay', goal: 1, cur: s => s.goldenClicked, reward: 1.2 },
+    { id: 'g_first_ability', cat: 'start', name: 'Pierwsza zdolność', desc: 'Użyj dowolnej zdolności 1 raz.', icon: 'bolt', tone: 'indigo', goal: 1, cur: s => s.abilitiesUsed || 0, reward: 1.0 },
+    // Kliknięcia
+    { id: 'g_click_100', cat: 'klik', name: 'Setka zwrotów', desc: 'Przyjmij 100 opakowań.', icon: 'pointer', tone: 'gold', goal: 100, cur: s => s.totalClicks, reward: 1.1 },
+    { id: 'g_click_1000', cat: 'klik', name: 'Tysiąc butelek', desc: 'Przyjmij 1 000 opakowań.', icon: 'spark', tone: 'gold', goal: 1000, cur: s => s.totalClicks, reward: 1.8 },
+    { id: 'g_click_10000', cat: 'klik', name: 'Maszyna do zsypu', desc: 'Przyjmij 10 000 opakowań.', icon: 'bolt', tone: 'clay', goal: 10000, cur: s => s.totalClicks, reward: 3.0 },
+    { id: 'g_combo_10', cat: 'klik', name: 'Rozpęd', desc: 'Zbij serię 10 zwrotów z rzędu.', icon: 'flame', tone: 'gold', goal: 10, cur: s => s.bestCombo || 0, reward: 0.9 },
+    { id: 'g_combo_25', cat: 'klik', name: 'Nie do zatrzymania', desc: 'Zbij serię 25 zwrotów z rzędu.', icon: 'flame', tone: 'clay', goal: 25, cur: s => s.bestCombo || 0, reward: 1.4 },
+    { id: 'g_combo_50', cat: 'klik', name: 'Petarda kaucyjna', desc: 'Zbij serię 50 zwrotów z rzędu.', icon: 'flame', tone: 'wine', goal: 50, cur: s => s.bestCombo || 0, reward: 2.2 },
+    // Klienci i zdolności
+    { id: 'g_ability_5', cat: 'klienci', name: 'Rozpędzony szturm', desc: 'Użyj dowolnej zdolności 5 razy.', icon: 'bolt', tone: 'indigo', goal: 5, cur: s => s.abilitiesUsed || 0, reward: 1.2 },
+    { id: 'g_ability_25', cat: 'klienci', name: 'Zespół w akcji', desc: 'Użyj dowolnej zdolności 25 razy.', icon: 'megaphone', tone: 'clay', goal: 25, cur: s => s.abilitiesUsed || 0, reward: 2.0 },
+    { id: 'g_ability_100', cat: 'klienci', name: 'Mistrz zmianowy', desc: 'Użyj dowolnej zdolności 100 razy.', icon: 'bolt', tone: 'wine', goal: 100, cur: s => s.abilitiesUsed || 0, reward: 3.5 },
+    { id: 'g_advance_5', cat: 'klienci', name: 'Zaliczka na zbiórkę', desc: 'Użyj Zaliczki 5 razy.', icon: 'coins', tone: 'gold', goal: 5, cur: s => (s.abilityUses && s.abilityUses.advance) || 0, reward: 1.2 },
+    { id: 'g_crowd_5', cat: 'klienci', name: 'Tłum pod bramą', desc: 'Użyj Tłumu klientów 5 razy.', icon: 'megaphone', tone: 'teal', goal: 5, cur: s => (s.abilityUses && s.abilityUses.crowd) || 0, reward: 1.3 },
+    { id: 'g_golden_10', cat: 'klienci', name: 'Łowca siatek', desc: 'Złap 10 Klientów z opakowaniami.', icon: 'bag', tone: 'clay', goal: 10, cur: s => s.goldenClicked, reward: 1.4 },
+    { id: 'g_golden_50', cat: 'klienci', name: 'Król klientów', desc: 'Złap 50 Klientów z opakowaniami.', icon: 'bag', tone: 'wine', goal: 50, cur: s => s.goldenClicked, reward: 2.3 },
+    { id: 'g_crit_50', cat: 'klienci', name: 'Krytyczna seria', desc: 'Traf 50 krytycznych zwrotów.', icon: 'target', tone: 'wine', goal: 50, cur: s => s.crits, reward: 1.5 },
+    { id: 'g_crit_500', cat: 'klienci', name: 'Oko do butelek', desc: 'Traf 500 krytycznych zwrotów.', icon: 'target', tone: 'gold', goal: 500, cur: s => s.crits, reward: 2.8 },
+    // Budowa i ulepszenia
+    { id: 'g_build_10', cat: 'budowa', name: 'Podwórko pojemników', desc: 'Kup 10 inwestycji.', icon: 'recycle', tone: 'green', goal: 10, cur: s => s.buildingsBought || 0, reward: 1.1 },
+    { id: 'g_build_50', cat: 'budowa', name: 'Zielona dzielnica', desc: 'Kup 50 inwestycji.', icon: 'buildings', tone: 'teal', goal: 50, cur: s => s.buildingsBought || 0, reward: 1.8 },
+    { id: 'g_build_200', cat: 'budowa', name: 'Sieć zwrotów', desc: 'Kup 200 inwestycji.', icon: 'buildings', tone: 'gold', goal: 200, cur: s => s.buildingsBought || 0, reward: 2.8 },
+    { id: 'g_owned_25', cat: 'budowa', name: '25 punktów zwrotu', desc: 'Posiadaj 25 pojemników i punktów zwrotu.', icon: 'layers', tone: 'green', goal: 25, cur: () => totalBuildings(), reward: 1.2 },
+    { id: 'g_owned_100', cat: 'budowa', name: 'Setka punktów', desc: 'Posiadaj 100 pojemników i punktów zwrotu.', icon: 'layers', tone: 'teal', goal: 100, cur: () => totalBuildings(), reward: 2.2 },
+    { id: 'g_owned_500', cat: 'budowa', name: 'Miasto pojemników', desc: 'Posiadaj 500 pojemników i punktów zwrotu.', icon: 'layers', tone: 'gold', goal: 500, cur: () => totalBuildings(), reward: 3.8 },
+    { id: 'g_types_6', cat: 'budowa', name: 'Sześć rodzajów', desc: 'Posiadaj 6 różnych typów inwestycji.', icon: 'buildings', tone: 'blue', goal: 6, cur: () => ownedTypes(), reward: 1.9 },
+    { id: 'g_up_5', cat: 'budowa', name: 'Kolekcjoner ulepszeń', desc: 'Kup 5 ulepszeń.', icon: 'folder', tone: 'blue', goal: 5, cur: s => s.upgradesBoughtTotal || 0, reward: 1.2 },
+    { id: 'g_up_15', cat: 'budowa', name: 'Architekt sieci', desc: 'Kup 15 ulepszeń.', icon: 'upgrade', tone: 'indigo', goal: 15, cur: s => s.upgradesBoughtTotal || 0, reward: 2.0 },
+    { id: 'g_up_all', cat: 'budowa', name: 'Komplet modernizacji', desc: 'Kup wszystkie 25 ulepszeń.', icon: 'award', tone: 'gold', goal: UPGRADES.length, cur: s => s.upgradesBoughtTotal || 0, reward: 4.0, seals: 1 },
+    { id: 'g_up_50', cat: 'budowa', name: 'Modernizacja bez końca', desc: 'Kup łącznie 50 ulepszeń (liczą się wszystkie rundy).', icon: 'upgrade', tone: 'clay', goal: 50, cur: s => s.upgradesBoughtTotal || 0, reward: 2.5 },
+    // Kasa i wpływy
+    { id: 'g_earn_1000', cat: 'kasa', name: 'Pierwsza tysiącka', desc: 'Przyjmij zwroty warte łącznie 1 000 zł.', icon: 'wallet', tone: 'gold', goal: 1000, cur: s => s.totalEarned, reward: 0.8, fmt: 'money' },
+    { id: 'g_earn_100k', cat: 'kasa', name: 'Gruby utarg', desc: 'Przyjmij zwroty warte łącznie 100 000 zł.', icon: 'coins', tone: 'gold', goal: 100000, cur: s => s.totalEarned, reward: 1.6, fmt: 'money' },
+    { id: 'g_earn_1m', cat: 'kasa', name: 'Milion z butelek', desc: 'Przyjmij zwroty warte łącznie 1 000 000 zł.', icon: 'diamond', tone: 'green', goal: 1000000, cur: s => s.totalEarned, reward: 2.0, seals: 1, fmt: 'money' },
+    { id: 'g_earn_1b', cat: 'kasa', name: 'Miliard kaucji', desc: 'Przyjmij zwroty warte łącznie 1 000 000 000 zł.', icon: 'crown', tone: 'gold', goal: 1000000000, cur: s => s.totalEarned, reward: 2.8, seals: 2, fmt: 'money' },
+    { id: 'g_income_1k', cat: 'kasa', name: 'Stabilny dochód', desc: 'Osiągnij 1 000 zł/s wpływów.', icon: 'chart', tone: 'teal', goal: 1000, cur: () => incomePerSec(false), reward: 2.0, fmt: 'rate' },
+    { id: 'g_income_1m', cat: 'kasa', name: 'Potęga wpływów', desc: 'Osiągnij 1 000 000 zł/s wpływów.', icon: 'chart', tone: 'gold', goal: 1000000, cur: () => incomePerSec(false), reward: 3.5, seals: 1, fmt: 'rate' },
+    { id: 'g_offline_10k', cat: 'kasa', name: 'Nocna zmiana', desc: 'Zarób łącznie 10 000 zł, gdy Cię nie ma.', icon: 'clock', tone: 'indigo', goal: 10000, cur: s => s.offlineEarned || 0, reward: 1.5, fmt: 'money' },
+    // Prestiż
+    { id: 'g_ipo_1', cat: 'prestiz', name: 'Debiut giełdowy', desc: 'Przeprowadź pierwsze IPO.', icon: 'ipo', tone: 'green', goal: 1, cur: s => s.prestigeCount, reward: 1.8, seals: 1 },
+    { id: 'g_ipo_3', cat: 'prestiz', name: 'Trzy emisje', desc: 'Przeprowadź 3 IPO.', icon: 'chart', tone: 'green', goal: 3, cur: s => s.prestigeCount, reward: 2.4, seals: 1 },
+    { id: 'g_ipo_10', cat: 'prestiz', name: 'Giełdowy weteran', desc: 'Przeprowadź 10 IPO.', icon: 'crown', tone: 'gold', goal: 10, cur: s => s.prestigeCount, reward: 3.5, seals: 2 },
+    { id: 'g_seals_10', cat: 'prestiz', name: 'Skarbiec kapsli', desc: 'Zdobądź łącznie 10 Złotych Kapsli.', icon: 'cap', tone: 'gold', goal: 10, cur: s => (s.seals || 0) + (s.sealsSpent || 0), reward: 2.2, seals: 1 },
+    { id: 'g_perks_10', cat: 'prestiz', name: 'Rada w komplecie', desc: 'Kup 10 poziomów przywilejów Rady Nadzorczej.', icon: 'award', tone: 'wine', goal: 10, cur: s => s.perksBought || 0, reward: 2.5, seals: 1 },
+    { id: 'g_perks_all', cat: 'prestiz', name: 'Wszechmocna Rada', desc: 'Kup wszystkie 23 poziomy przywilejów.', icon: 'award', tone: 'gold', goal: TOTAL_PERK_LEVELS, cur: s => s.perksBought || 0, reward: 4.0, seals: 2 },
+    // Zlecenia i trofea
+    { id: 'g_contracts_5', cat: 'zlecenia', name: 'Zleceniobiorca', desc: 'Ukończ 5 zleceń z rynku.', icon: 'scroll', tone: 'gold', goal: 5, cur: s => s.contractsDone || 0, reward: 1.3 },
+    { id: 'g_contracts_25', cat: 'zlecenia', name: 'Biuro zleceń', desc: 'Ukończ 25 zleceń z rynku.', icon: 'scroll', tone: 'clay', goal: 25, cur: s => s.contractsDone || 0, reward: 2.2 },
+    { id: 'g_daily_5', cat: 'zlecenia', name: 'Codzienny rytuał', desc: 'Odbierz 5 wyzwań dnia.', icon: 'gift', tone: 'green', goal: 5, cur: s => s.dailyQuestsDone || 0, reward: 1.5 },
+    { id: 'g_weekly_3', cat: 'zlecenia', name: 'Tygodniowy zapaleniec', desc: 'Ukończ 3 wyzwania tygodnia.', icon: 'gift', tone: 'teal', goal: 3, cur: s => s.weeklyQuestsDone || 0, reward: 2.0, seals: 1 },
+    { id: 'g_trophies_10', cat: 'zlecenia', name: 'Gabinet pełen trofeów', desc: 'Zdobądź 10 trofeów.', icon: 'trophy', tone: 'gold', goal: 10, cur: () => achCount(), reward: 1.6 },
+    { id: 'g_trophies_all', cat: 'zlecenia', name: 'Legenda trofeów', desc: 'Zdobądź wszystkie 25 trofeów.', icon: 'trophy', tone: 'gold', goal: ACHIEVEMENTS.length, cur: () => achCount(), reward: 4.0, seals: 2 },
+    // Automat i czas
+    { id: 'g_auto_100', cat: 'inne', name: 'Automat w akcji', desc: 'Przyjmij 100 butelek automatycznie (przywilej Automat zwrotny).', icon: 'bottle', tone: 'teal', goal: 100, cur: s => s.autoClicks || 0, reward: 1.6 },
+    { id: 'g_play_1h', cat: 'inne', name: 'Godzina przy zsypie', desc: 'Graj łącznie przez 1 godzinę.', icon: 'clock', tone: 'indigo', goal: 3600, cur: s => s.playTime || 0, reward: 1.4, fmt: 'time' }
+  ];
+  const GOAL_MAP = Object.fromEntries(GOALS.map(g => [g.id, g]));
+
+  const WEEK_MS = 7 * 24 * 3600 * 1000;
+  const DAILY_QUEST_COUNT = 3;
+  const WEEKLY_QUEST_COUNT = 3;
+  const QUEST_TEMPLATES = {
+    q_click: { name: 'Ręce w ruchu', icon: 'pointer', tone: 'gold', mult: 0.7, counter: s => s.totalClicks, goal: (w, c) => Math.round((w ? 350 : 45) * (1 + Math.min(c - 1, 15) * 0.1)), desc: g => `Wykonaj ${formatInt(g)} kliknięć.` },
+    q_build: { name: 'Nowe pojemniki', icon: 'recycle', tone: 'green', mult: 1.1, counter: s => s.buildingsBought || 0, goal: (w, c) => Math.round((w ? 14 : 3) * (1 + Math.min(c - 1, 15) * 0.08)), desc: g => `Kup ${formatInt(g)} ${plural(g, 'inwestycję', 'inwestycje', 'inwestycji')}.` },
+    q_earn: { name: 'Dzisiejszy utarg', icon: 'coins', tone: 'gold', mult: 0.9, fmt: 'money', counter: s => s.totalEarned, goal: (w, c, now) => Math.round(Math.max(w ? 15000 : 450, incomePerSec(false) * (w ? 900 : 120) + (w ? 5000 : 200)) * (1 + Math.min(c - 1, 15) * 0.08)), desc: g => `Przyjmij ${formatMoney(g)} kaucji.` },
+    q_upgrade: { name: 'Modernizacja na już', icon: 'upgrade', tone: 'blue', mult: 1.3, counter: s => s.upgradesBoughtTotal || 0, goal: (w, c) => w ? 2 : 1, desc: g => `Kup ${formatInt(g)} ${plural(g, 'ulepszenie', 'ulepszenia', 'ulepszeń')}.` },
+    q_golden: { name: 'Na klienta czeka się z siatką', icon: 'bag', tone: 'clay', mult: 1.6, counter: s => s.goldenClicked, goal: (w) => w ? 4 : 1, desc: g => `Złap ${formatInt(g)} ${plural(g, 'Klienta z opakowaniami', 'Klientów z opakowaniami', 'Klientów z opakowaniami')}.` },
+    q_ability: { name: 'Zdolności w akcji', icon: 'bolt', tone: 'indigo', mult: 1.2, counter: s => s.abilitiesUsed || 0, goal: (w, c) => Math.round((w ? 8 : 2) * (1 + Math.min(c - 1, 15) * 0.08)), desc: g => `Użyj dowolnej zdolności ${formatInt(g)} razy.` },
+    q_crit: { name: 'Krytyczne trafienia', icon: 'target', tone: 'wine', mult: 1.1, counter: s => s.crits, goal: (w, c) => Math.round((w ? 25 : 5) * (1 + Math.min(c - 1, 15) * 0.08)), desc: g => `Traf ${formatInt(g)} krytycznych zwrotów.` },
+    q_combo: { name: 'Seria zwrotów', icon: 'flame', tone: 'clay', mult: 1.2, absolute: true, counter: s => s.bestCombo || 0, goal: (w) => w ? 30 : 12, desc: g => `Zbij serię ${formatInt(g)} zwrotów z rzędu.` },
+    q_contract: { name: 'Zleceniowa gorączka', icon: 'scroll', tone: 'gold', mult: 1.4, counter: s => s.contractsDone || 0, goal: (w, c) => w ? 4 : 1, desc: g => `Ukończ ${formatInt(g)} ${plural(g, 'zlecenie', 'zlecenia', 'zleceń')} z rynku.` },
+    q_play: { name: 'Dyżur przy zsypie', icon: 'clock', tone: 'blue', mult: 0.8, fmt: 'time', counter: s => s.playTime || 0, goal: (w, c) => w ? 900 : 180, desc: g => `Graj łącznie przez ${formatDuration(g)}.` },
+    q_auto: { name: 'Automat przyjmuje', icon: 'bottle', tone: 'teal', mult: 1.3, counter: s => s.autoClicks || 0, goal: (w, c) => w ? 180 : 25, desc: g => `Przyjmij ${formatInt(g)} butelek automatycznie.`, pool: s => perkLevel('automat') > 0 },
+    q_perks: { name: 'Uchwała Rady', icon: 'award', tone: 'wine', mult: 1.8, absolute: true, counter: s => s.perksBought || 0, goal: () => 1, desc: g => `Kup ${formatInt(g)} poziom przywileju Rady Nadzorczej.`, pool: (s, kind) => kind === 'weekly' && s.prestigeCount >= 1 }
+  };
+  const QUEST_MAP = QUEST_TEMPLATES;
 
   /* ---------- Formatowanie ---------- */
   const NF0 = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
@@ -230,9 +459,14 @@
   }
   function sharesGain(runEarned) {
     if (runEarned < PRESTIGE_MIN) return 0;
-    return Math.floor(8 * Math.sqrt(runEarned / PRESTIGE_MIN));
+    return Math.floor(5 * Math.sqrt(runEarned / PRESTIGE_MIN));
   }
   function sharesLabel(n) { return `${formatInt(n)} ${plural(n, 'akcja', 'akcje', 'akcji')}`; }
+  function sealsGain(runEarned) {
+    if (runEarned < PRESTIGE_MIN) return 0;
+    return Math.floor(SEAL_BASE_BONUS * Math.sqrt(runEarned / PRESTIGE_MIN));
+  }
+  function sealsLabel(n) { return `${formatInt(n)} ${plural(n, 'kapsel', 'kapsle', 'kapsli')}`; }
 
   /* ---------- Stan i obliczenia ---------- */
   let state = null;
@@ -241,9 +475,12 @@
   let clickSoundCombo = 0;
   let lastTickAt = Date.now();
   let lastSavedAt = 0;
-  let boostWasActive = false;
+  let boostWasActive = '';
   let saveFlashTimer = null;
   let tickHandle = null;
+  let combo = 0;
+  let comboLastAt = 0;
+  let autoTimer = 0;
 
   function freshState(now = Date.now()) {
     return {
@@ -251,9 +488,18 @@
       cash: 0, totalEarned: 0, runEarned: 0,
       totalClicks: 0, crits: 0,
       buildings: {}, upgrades: {}, achievements: {},
-      shares: 0, prestigeCount: 0, bestRun: 0,
+      shares: 0, seals: 0, sealsSpent: 0, prestigeCount: 0, bestRun: 0,
+      perks: {}, perksBought: 0,
+      abilityReadyAt: { surge: 0, crowd: 0, advance: 0 },
+      abilityUses: { surge: 0, crowd: 0, advance: 0 }, abilitiesUsed: 0,
+      bestCombo: 0, autoClicks: 0,
+      buildingsBought: 0, upgradesBoughtTotal: 0,
+      contracts: [], contractTiers: {}, contractsDone: 0, dailyClaimedAt: 0,
+      goalsClaimed: {}, goalsDone: 0,
+      dailyBoard: null, weeklyBoard: null, dailyQuestsDone: 0, weeklyQuestsDone: 0,
       playTime: 0, goldenClicked: 0, offlineEarned: 0,
-      boostUntil: 0, goldenNextAt: now + 18000, goldenUntil: 0, goldenX: 20, goldenY: 26,
+      boostUntil: 0, clickBurstUntil: 0, incomeBurstUntil: 0, surgeUntil: 0, crowdUntil: 0,
+      goldenNextAt: now + 30000, goldenUntil: 0, goldenType: 'walizka', goldenX: 20, goldenY: 26,
       sound: true, buyMode: 1, tab: 'invest',
       startedAt: now, lastSeen: now, lastSaved: now
     };
@@ -274,16 +520,30 @@
     s.crits = Math.floor(toNumber(data.crits, 0));
     s.totalEarned = Math.max(s.totalEarned, s.runEarned);
     s.shares = Math.floor(toNumber(data.shares, 0));
+    s.seals = Math.floor(toNumber(data.seals, 0));
+    s.sealsSpent = Math.floor(toNumber(data.sealsSpent, 0));
     s.prestigeCount = Math.floor(toNumber(data.prestigeCount, 0));
     s.bestRun = toNumber(data.bestRun, 0);
     s.playTime = toNumber(data.playTime, 0);
     s.goldenClicked = Math.floor(toNumber(data.goldenClicked, 0));
     s.offlineEarned = toNumber(data.offlineEarned, 0);
     s.boostUntil = toNumber(data.boostUntil, 0);
-    s.goldenNextAt = toNumber(data.goldenNextAt, now + 18000);
+    s.clickBurstUntil = toNumber(data.clickBurstUntil, 0);
+    s.incomeBurstUntil = toNumber(data.incomeBurstUntil, 0);
+    s.surgeUntil = toNumber(data.surgeUntil, 0);
+    s.crowdUntil = toNumber(data.crowdUntil, 0);
+    s.goldenNextAt = toNumber(data.goldenNextAt, now + 30000);
     s.goldenUntil = toNumber(data.goldenUntil, 0);
+    s.goldenType = GOLDEN_TYPES[data.goldenType] ? data.goldenType : 'walizka';
     s.goldenX = Math.min(60, Math.max(0, toNumber(data.goldenX, 20)));
     s.goldenY = Math.min(70, Math.max(0, toNumber(data.goldenY, 26)));
+    s.bestCombo = Math.floor(toNumber(data.bestCombo, 0));
+    s.autoClicks = Math.floor(toNumber(data.autoClicks, 0));
+    s.contractsDone = Math.floor(toNumber(data.contractsDone, 0));
+    s.dailyClaimedAt = Math.min(now, Math.floor(toNumber(data.dailyClaimedAt, 0)));
+    s.goalsDone = Math.floor(toNumber(data.goalsDone, 0));
+    s.dailyQuestsDone = Math.floor(toNumber(data.dailyQuestsDone, 0));
+    s.weeklyQuestsDone = Math.floor(toNumber(data.weeklyQuestsDone, 0));
     s.sound = data.sound !== false;
     s.buyMode = [1, 10, 'max'].includes(data.buyMode) ? data.buyMode : 1;
     s.tab = TABS.includes(data.tab) ? data.tab : 'invest';
@@ -306,6 +566,72 @@
     if (data.achievements && typeof data.achievements === 'object') {
       for (const a of ACHIEVEMENTS) if (data.achievements[a.id]) s.achievements[a.id] = true;
     }
+
+    if (data.buildingsBought == null) {
+      s.buildingsBought = Object.values(s.buildings).reduce((sum, n) => sum + n, 0);
+    } else {
+      s.buildingsBought = Math.floor(toNumber(data.buildingsBought, 0));
+    }
+    if (data.upgradesBoughtTotal == null) {
+      s.upgradesBoughtTotal = Object.keys(s.upgrades).length;
+    } else {
+      s.upgradesBoughtTotal = Math.floor(toNumber(data.upgradesBoughtTotal, 0));
+    }
+
+    s.perks = {};
+    if (data.perks && typeof data.perks === 'object') {
+      for (const p of PERKS) {
+        const n = Math.min(p.max, Math.floor(toNumber(data.perks[p.id], 0)));
+        if (n > 0) s.perks[p.id] = n;
+      }
+    }
+    if (data.perksBought == null) {
+      s.perksBought = Object.values(s.perks).reduce((sum, n) => sum + n, 0);
+    } else {
+      s.perksBought = Math.floor(toNumber(data.perksBought, 0));
+    }
+
+    s.abilityReadyAt = {};
+    s.abilityUses = {};
+    let usedSum = 0;
+    for (const a of ABILITIES) {
+      const ready = toNumber(data.abilityReadyAt && data.abilityReadyAt[a.id], 0);
+      s.abilityReadyAt[a.id] = Math.min(ready, now + a.cooldown * 1000);
+      const uses = Math.floor(toNumber(data.abilityUses && data.abilityUses[a.id], 0));
+      s.abilityUses[a.id] = uses;
+      usedSum += uses;
+    }
+    s.abilitiesUsed = data.abilitiesUsed == null ? usedSum : Math.floor(toNumber(data.abilitiesUsed, 0));
+
+    s.contractTiers = {};
+    if (data.contractTiers && typeof data.contractTiers === 'object') {
+      for (const id of Object.keys(CONTRACT_TEMPLATES)) {
+        const n = Math.floor(toNumber(data.contractTiers[id], 0));
+        if (n > 0) s.contractTiers[id] = Math.min(n, 999);
+      }
+    }
+    s.contracts = [];
+    if (Array.isArray(data.contracts)) {
+      for (const c of data.contracts) {
+        if (s.contracts.length >= CONTRACT_SLOTS) break;
+        if (!c || typeof c !== 'object') continue;
+        const tpl = CONTRACT_TEMPLATES[c.tpl];
+        if (!tpl) continue;
+        const tier = Math.floor(toNumber(c.tier, 0));
+        if (tier < 0 || tier > 999) continue;
+        const base = toNumber(c.base, 0);
+        const goal = Math.max(1, toNumber(c.goal, 1));
+        s.contracts.push({ tpl: c.tpl, tier, base: tpl.absolute ? 0 : base, goal });
+        s.contractTiers[c.tpl] = Math.max(s.contractTiers[c.tpl] || 0, tier);
+      }
+    }
+    s.goalsClaimed = {};
+    if (data.goalsClaimed && typeof data.goalsClaimed === 'object') {
+      for (const g of GOALS) if (data.goalsClaimed[g.id]) s.goalsClaimed[g.id] = true;
+    }
+    if (data.goalsDone == null) s.goalsDone = Object.keys(s.goalsClaimed).length;
+    s.dailyBoard = sanitizeQuestBoard(data.dailyBoard, 'daily', now);
+    s.weeklyBoard = sanitizeQuestBoard(data.weeklyBoard, 'weekly', now);
     return s;
   }
 
@@ -360,6 +686,41 @@
     for (const a of ACHIEVEMENTS) if (state.achievements[a.id]) n++;
     return n;
   }
+
+  const START_CASH_LEVELS = [0, 500, 5000, 50000, 500000, 5000000];
+  const START_OKIENKA_LEVELS = [0, 1, 3, 6];
+  const OFFLINE_RATE_LEVELS = [0.35, 0.45, 0.55, 0.65];
+  const OFFLINE_CAP_HOURS = [8, 10, 12, 16];
+
+  function perkLevel(id) {
+    const p = PERK_MAP[id];
+    if (!p) return 0;
+    return Math.max(0, Math.min(p.max, Math.floor(toNumber(state.perks[id], 0))));
+  }
+  function startCashFor(level) { return START_CASH_LEVELS[Math.max(0, Math.min(5, level))]; }
+  function startCash() { return startCashFor(perkLevel('goracy_start')); }
+  function startOkienka() { return START_OKIENKA_LEVELS[Math.max(0, Math.min(3, perkLevel('otwarcie_okien')))]; }
+  function offlineRate() { return OFFLINE_RATE_LEVELS[Math.max(0, Math.min(3, perkLevel('nocna_zmiana')))]; }
+  function offlineCapSec() { return OFFLINE_CAP_HOURS[Math.max(0, Math.min(3, perkLevel('nocna_zmiana')))] * 3600; }
+  function goldenBonusSec() { return 4 * perkLevel('zlote_kontakty'); }
+  function goldenCdMult() { return Math.pow(0.9, perkLevel('zlote_kontakty')); }
+  function perkValueText(p, lvl) {
+    switch (p.id) {
+      case 'goracy_start': return lvl > 0 ? `Start z ${formatMoney(startCashFor(lvl))}` : 'Start bez gotówki';
+      case 'otwarcie_okien': return lvl > 0 ? `Start z ${lvl} ${plural(lvl, 'pojemnikiem', 'pojemnikami', 'pojemnikami')}` : 'Start bez pojemników';
+      case 'zlote_rece': return `Kliknięcia ×${formatInt(Math.pow(2, lvl))}`;
+      case 'nocna_zmiana': return `Offline ${Math.round(OFFLINE_RATE_LEVELS[Math.min(3, lvl)] * 100)}% · limit ${OFFLINE_CAP_HOURS[Math.min(3, lvl)]} h`;
+      case 'zlote_kontakty': return lvl > 0 ? `Czas premii +${4 * lvl} s · klienci ${Math.round(Math.pow(0.9, lvl) * 100)}% częściej` : 'Premie i częstotliwość bez zmian';
+      case 'automat': return lvl > 0 ? 'Butelkomat przyjmuje 1 szt./s' : 'Ręczne przyjmowanie zwrotów';
+      case 'dywidenda': return lvl > 0 ? `Wpływy ×${formatMult(Math.pow(1.1, lvl))}` : 'Wpływy ×1,00';
+      default: return '';
+    }
+  }
+  function perkLevelsBought() {
+    let n = 0;
+    for (const p of PERKS) n += perkLevel(p.id);
+    return n;
+  }
   function buildingUpgradeMult(id) {
     let m = 1;
     for (const u of UPGRADES) {
@@ -382,23 +743,44 @@
     return m;
   }
   function globalMult() {
-    return (1 + state.shares * SHARE_BONUS) * globalUpgradeMult() * (1 + achCount() * ACH_BONUS);
+    return (1 + state.shares * SHARE_BONUS) * globalUpgradeMult() * (1 + achCount() * ACH_BONUS) * Math.pow(1.1, perkLevel('dywidenda'));
   }
   function boostMult() { return state.boostUntil > Date.now() ? BOOST_MULT : 1; }
+  function clickBurstMult() { return state.clickBurstUntil > Date.now() ? 8 : 1; }
+  function incomeBurstMult() { return state.incomeBurstUntil > Date.now() ? 6 : 1; }
+  function surgeMult() { return state.surgeUntil > Date.now() ? 7 : 1; }
+  function crowdMult() { return state.crowdUntil > Date.now() ? 5 : 1; }
+  function incomeBoostMult() { return boostMult() * crowdMult() * incomeBurstMult(); }
+  function clickBoostMult() { return boostMult() * surgeMult() * clickBurstMult(); }
   function rawBuildingIncome() {
     let total = 0;
     for (const b of BUILDINGS) {
       const n = state.buildings[b.id] || 0;
-      if (n > 0) total += n * b.baseRate * buildingUpgradeMult(b.id);
+      if (n > 0) total += n * b.baseRate * BASE_VALUE_MULT * buildingUpgradeMult(b.id);
     }
     return total;
   }
   function incomePerSec(includeBoost = true) {
-    return rawBuildingIncome() * globalMult() * (includeBoost ? boostMult() : 1);
+    return rawBuildingIncome() * globalMult() * (includeBoost ? incomeBoostMult() : 1);
   }
   function clickPower(includeBoost = true) {
-    const base = 1 * clickUpgradeMult() + CLICK_SYNERGY * rawBuildingIncome();
-    return base * globalMult() * (includeBoost ? boostMult() : 1);
+    const base = BASE_VALUE_MULT * clickUpgradeMult() + CLICK_SYNERGY * rawBuildingIncome();
+    return base * Math.pow(2, perkLevel('zlote_rece')) * globalMult() * (includeBoost ? clickBoostMult() : 1);
+  }
+  function comboMult() { return 1 + Math.min(combo, COMBO_CAP) * COMBO_STEP; }
+  function activeIncomeSig(now = Date.now()) {
+    return `${state.boostUntil > now ? 1 : 0}${state.crowdUntil > now ? 1 : 0}${state.incomeBurstUntil > now ? 1 : 0}`;
+  }
+  function pruneExpiredBuffs(now = Date.now()) {
+    if (state.boostUntil && state.boostUntil <= now) state.boostUntil = 0;
+    if (state.clickBurstUntil && state.clickBurstUntil <= now) state.clickBurstUntil = 0;
+    if (state.incomeBurstUntil && state.incomeBurstUntil <= now) state.incomeBurstUntil = 0;
+    if (state.surgeUntil && state.surgeUntil <= now) state.surgeUntil = 0;
+    if (state.crowdUntil && state.crowdUntil <= now) state.crowdUntil = 0;
+    if (combo > 0 && now - comboLastAt > COMBO_WINDOW_MS) combo = 0;
+  }
+  function abilityAdvanceAmount() {
+    return Math.max(incomePerSec(false) * 45, clickPower(false) * 30, 100);
   }
   function epsFor(n) { return Math.max(1e-7, Math.abs(n) * 1e-12); }
   function canAfford(cost) { return state.cash + epsFor(state.cash) >= cost; }
@@ -525,6 +907,25 @@
     [262, 330, 392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { dur: 0.55, type: i % 2 ? 'sine' : 'triangle', gain: 0.052, delay: i * 0.075 }));
     tone(130, { end: 262, dur: 0.7, type: 'sine', gain: 0.05 });
   }
+  function sfxAbility(kind) {
+    if (kind === 'surge') {
+      [392, 523, 784, 1047, 1319].forEach((f, i) => tone(f, { dur: 0.16, type: 'sawtooth', gain: 0.03, delay: i * 0.04 }));
+    } else if (kind === 'crowd') {
+      [330, 440, 554, 659, 880].forEach((f, i) => tone(f, { dur: 0.22, type: 'triangle', gain: 0.045, delay: i * 0.055 }));
+    } else {
+      [784, 988, 1319, 1568].forEach((f, i) => tone(f, { dur: 0.2, type: 'sine', gain: 0.045, delay: i * 0.05 }));
+    }
+  }
+  function sfxPerk() {
+    [523, 659, 784, 988, 1319].forEach((f, i) => tone(f, { dur: 0.22, type: 'triangle', gain: 0.048, delay: i * 0.055 }));
+  }
+  function sfxContract() {
+    [659, 784, 1047, 1319].forEach((f, i) => tone(f, { dur: 0.2, type: 'triangle', gain: 0.048, delay: i * 0.06 }));
+    tone(392, { dur: 0.24, type: 'sine', gain: 0.04 });
+  }
+  function sfxDaily() {
+    [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, { dur: 0.26, type: 'triangle', gain: 0.048, delay: i * 0.06 }));
+  }
 
   /* ---------- DOM i pomocnicze UI ---------- */
   const $id = id => document.getElementById(id);
@@ -549,21 +950,32 @@
       heroPanel: $id('heroPanel'), stage: $id('stage'), starterTip: $id('starterTip'),
       clicker: $id('clicker'), clickWrap: $id('clickWrap'), floatLayer: $id('floatLayer'),
       goldenClient: $id('goldenClient'), goldenTimerBar: $id('goldenTimerBar'),
+      goldenIcon: $id('goldenIcon'), goldenTitle: $id('goldenTitle'), goldenSub: $id('goldenSub'),
       cashValue: $id('cashValue'), incomeDisplay: $id('incomeDisplay'),
-      boostPill: $id('boostPill'), boostText: $id('boostText'),
+      boostPill: $id('boostPill'), boostPillIcon: $id('boostPillIcon'), boostText: $id('boostText'),
+      surgePill: $id('surgePill'), surgeText: $id('surgeText'), crowdPill: $id('crowdPill'), crowdText: $id('crowdText'),
+      comboPill: $id('comboPill'), comboText: $id('comboText'), comboSub: $id('comboSub'), comboBar: $id('comboBar'),
+      autoChip: $id('autoChip'),
+      powerBar: $id('powerBar'), powerButtons: $$('.power'),
       rankBadgeName: $id('rankBadgeName'), rankNextText: $id('rankNextText'),
       rankCurName: $id('rankCurName'), rankProgressText: $id('rankProgressText'), rankProgressBar: $id('rankProgressBar'),
       clickPowerDisplay: $id('clickPowerDisplay'), multiplierDisplay: $id('multiplierDisplay'),
       totalEarnedDisplay: $id('totalEarnedDisplay'), clickerGain: $id('clickerGain'),
       tabs: $$('.tab'), tabPanes: $$('.tab-pane'), tabsWrap: document.querySelector('.tabs'),
       badgeInvest: $id('badge-invest'), badgeUpgrades: $id('badge-upgrades'),
-      badgePrestige: $id('badge-prestige'), badgeTrophies: $id('badge-trophies'),
+      badgePrestige: $id('badge-prestige'), badgeContracts: $id('badge-contracts'), badgeTrophies: $id('badge-trophies'),
       modeButtons: $$('.buy-mode'),
       buildingList: $id('buildingList'),
       upgradeScroll: $id('upgradeScroll'), upgradeCounter: $id('upgradeCounter'),
       prestigeScroll: $id('prestigeScroll'), btnPrestige: $id('btnPrestige'),
       pShares: $id('pShares'), pBonus: $id('pBonus'), pRounds: $id('pRounds'),
       pGain: $id('pGain'), pDesc: $id('pDesc'), pProgress: $id('pProgress'), pPercent: $id('pPercent'), pNeed: $id('pNeed'),
+      sealBalance: $id('sealBalance'), perkCounter: $id('perkCounter'), perkList: $id('perkList'),
+      contractsScroll: $id('contractsScroll'), contractsCounter: $id('contractsCounter'), contractsNote: $id('contractsNote'),
+      contractList: $id('contractList'), dailyCard: $id('dailyCard'), dailyTitle: $id('dailyTitle'), dailySub: $id('dailySub'), dailyBar: $id('dailyBar'), btnDaily: $id('btnDaily'),
+      dailyQuestList: $id('dailyQuestList'), weeklyQuestList: $id('weeklyQuestList'),
+      dailyQuestsNote: $id('dailyQuestsNote'), weeklyQuestsNote: $id('weeklyQuestsNote'),
+      goalFilters: $id('goalFilters'), goalList: $id('goalList'), goalCounter: $id('goalCounter'),
       trophiesScroll: $id('trophiesScroll'), trophyBonusChip: $id('trophyBonusChip'),
       trophyRankName: $id('trophyRankName'), trophyRankNote: $id('trophyRankNote'), trophyCount: $id('trophyCount'),
       trophyGrid: $id('trophyGrid'), trophyUnlockedNote: $id('trophyUnlockedNote'),
@@ -661,18 +1073,22 @@
   const modalCloseBtn = `<button class="modal-close" type="button" data-modal-action="close" aria-label="Zamknij okno">${icon('close')}</button>`;
 
   function helpModalHTML() {
+    const offlinePct = Math.round(offlineRate() * 100);
+    const capHours = offlineCapSec() / 3600;
     return `${modalCloseBtn}
-      <span class="modal-kicker">Instrukcja obsługi kaucji</span>
-      <h2 id="modalTitle">Jak zbudować imperium?</h2>
-      <p class="modal-lead">Zaczynasz od jednego okienka i pieczątki. Reszta to już tylko kwestia kliknięć — i cierpliwości.</p>
+      <span class="modal-kicker">Instrukcja obsługi zwrotów</span>
+      <h2 id="modalTitle">Jak zbudować sieć zwrotów?</h2>
+      <p class="modal-lead">Zaczynasz od jednego pojemnika na butelki. Reszta to już tylko zbiórka, sortowanie i liczenie kaucji.</p>
       <div class="help-steps">
-        <div class="help-step"><span class="help-num">1</span><div><strong>Klikaj złotą pieczęć</strong><p>Każde kliknięcie to przyjęta kaucja. Możesz też wcisnąć <kbd>SPACJĘ</kbd>. Co jakiś czas trafia się <b>krytyczna kaucja</b> — aż ×8 więcej!</p></div></div>
-        <div class="help-step"><span class="help-num">2</span><div><strong>Kupuj inwestycje</strong><p>Okienka, kioski, lombardy i banki zarabiają same, nawet gdy Cię nie ma (offline: 50% tempa do 8 godzin). Przełącznik <b>×1 / ×10 / MAX</b> przyspiesza zakupy.</p></div></div>
-        <div class="help-step"><span class="help-num">3</span><div><strong>Łap Klienta z walizką</strong><p>Co jakiś czas na scenie pojawi się złota walizka. Kliknij ją, aby zgarnąć gotówkę i <b>×3 wpływów na 30 sekund</b>.</p></div></div>
-        <div class="help-step"><span class="help-num">4</span><div><strong>Inwestuj, zdobywaj trofea i wyjdź na giełdę</strong><p>Ulepszenia mnożą zyski, trofea dają +2% każde. Po zebraniu 1 mln zł wpływów w rundzie zorganizuj <b>IPO</b> — każda akcja to +5% wpływów na zawsze.</p></div></div>
+        <div class="help-step"><span class="help-num">1</span><div><strong>Klikaj i przyjmuj butelki</strong><p>Każde kliknięcie to przyjęty zwrot opakowania. Możesz też wcisnąć <kbd>SPACJĘ</kbd>. Co jakiś czas trafia się <b>krytyczny zwrot</b> — aż ×8 więcej! Klikaj rytmicznie, aby utrzymać <b>serię zwrotów</b> (do ×2 przy 50 z rzędu).</p></div></div>
+        <div class="help-step"><span class="help-num">2</span><div><strong>Stawiaj pojemniki i butelkomaty</strong><p>Pojemniki, butelkomaty, sortownie i centra zwrotów zarabiają same — także offline: <b>${offlinePct}% tempa</b>, maksymalnie <b>${capHours} godzin</b>. Przełącznik <b>×1 / ×10 / MAX</b> przyspiesza zakupy, a trofea dają +1% wpływów.</p></div></div>
+        <div class="help-step"><span class="help-num">3</span><div><strong>Włączaj zdolności pod sceną</strong><p><b>Szturm butelek</b> daje ×7 do kliknięć na 12 s. <b>Tłum klientów</b> (po 10 inwestycjach) daje ×5 do wpływów na 15 s. <b>Zaliczka</b> od razu dosypuje gotówkę. Każda zdolność ma czas odnowienia.</p></div></div>
+        <div class="help-step"><span class="help-num">4</span><div><strong>Łap klientów z opakowaniami</strong><p>Na scenie pojawiają się różni klienci: <b>z siatką butelek</b> (×3 do wszystkiego na 30 s), <b>z kontenerem</b> (kliknięcia ×8 na 20 s) i <b>hurtowy</b> (wpływy ×6 na 20 s i większa gotówka).</p></div></div>
+        <div class="help-step"><span class="help-num">5</span><div><strong>Prestiż, Złote Kapsle i Rada Nadzorcza</strong><p>Po zebraniu 1 mln zł kaucji w rundzie zorganizuj <b>IPO</b>: akcje dają +4% wpływów na zawsze, a <b>Złote Kapsle</b> wydasz w Radzie Nadzorczej na trwałe przywileje — start z gotówką i pojemnikami, mocniejsze kliknięcia, lepszy offline, częstszych klientów, automat zwrotny i dywidendę.</p></div></div>
+        <div class="help-step"><span class="help-num">6</span><div><strong>Odbieraj zadania i codzienną premię</strong><p>W zakładce <b>Zadania</b> masz 6 zleceń rynkowych (po odbiorze wracają w trudniejszej wersji), 3 <b>wyzwania dnia</b> (reset co 20 godz.), 3 <b>wyzwania tygodnia</b> (z kapslem) i 53 <b>cele rozwoju</b> do odebrania raz. Raz na 20 godzin odbierz też <b>dzienną zbiórkę</b>.</p></div></div>
       </div>
       <div class="help-sound">
-        <div><strong>Dźwięki biura</strong><span>Delikatne kliknięcia, dzwonki kasy i fanfary.</span></div>
+        <div><strong>Dźwięki zbiórki</strong><span>Delikatne kliknięcia, dzwonki butelkomatu i fanfary.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="${state.sound ? 'true' : 'false'}" aria-label="Dźwięki" data-modal-action="toggle-sound"></button>
       </div>
       <div class="help-foot">
@@ -686,10 +1102,10 @@
 
   function resetModalHTML() {
     return `${modalCloseBtn}
-      <div class="modal-icon modal-icon--clay">${icon('layers')}</div>
-      <span class="modal-kicker">Nowa księga</span>
-      <h2 id="modalTitle">Spalić dotychczasowe księgi?</h2>
-      <p class="modal-lead">To usunie <strong>cały postęp</strong>: gotówkę, inwestycje, ulepszenia, akcje i trofea. Tej operacji nie da się cofnąć.</p>
+      <div class="modal-icon modal-icon--clay">${icon('recycle')}</div>
+      <span class="modal-kicker">Nowa księga zwrotów</span>
+      <h2 id="modalTitle">Wysypać cały pojemnik?</h2>
+      <p class="modal-lead">To usunie <strong>cały postęp</strong>: gotówkę, pojemniki, ulepszenia, akcje, Złote Kapsle, przywileje i trofea. Tej operacji nie da się cofnąć.</p>
       <div class="modal-actions">
         <button class="btn btn-ghost" type="button" data-modal-action="help" data-autofocus>Wróć do instrukcji</button>
         <button class="btn btn-danger" type="button" data-modal-action="reset-do">Tak, zacznij od nowa</button>
@@ -698,54 +1114,77 @@
 
   function prestigeConfirmHTML() {
     const gain = sharesGain(state.runEarned);
+    const sealGain = sealsGain(state.runEarned);
     const newBonus = 1 + (state.shares + gain) * SHARE_BONUS;
+    const start = startCash();
+    const oki = startOkienka();
+    const startBits = [];
+    if (start > 0) startBits.push(formatMoney(start));
+    if (oki > 0) startBits.push(`${formatInt(oki)} × Pojemnik`);
+    const startRow = startBits.length
+      ? `<div class="receipt-row"><span>Start następnej rundy</span><b class="plus">${startBits.join(' + ')}</b></div>`
+      : '';
+    const startNote = start > 0 || oki > 0
+      ? `Po emisji zaczynasz z ${start > 0 ? formatMoney(start) : 'zerem gotówki'}${oki > 0 ? ` i ${oki} ${plural(oki, 'pojemnikiem', 'pojemnikami', 'pojemnikami')}` : ''}.`
+      : 'Po emisji zaczynasz od zera gotówki.';
     return `${modalCloseBtn}
       <div class="modal-icon modal-icon--ink">${icon('ipo')}</div>
       <span class="modal-kicker">Wejście na giełdę</span>
       <h2 id="modalTitle">Zamknąć rundę i zorganizować IPO?</h2>
-      <p class="modal-lead">Twoje imperium przejdzie na własność akcjonariuszy. Ty zostajesz z <strong>${sharesLabel(gain)}</strong> i bezcennym doświadczeniem.</p>
+      <p class="modal-lead">Twoja sieć zwrotów przejdzie na własność akcjonariuszy. Ty zostajesz z <strong>${sharesLabel(gain)}</strong>, <strong>${sealsLabel(sealGain)}</strong> i bezcennym doświadczeniem.</p>
       <div class="modal-receipt">
         <div class="receipt-row"><span>Akcje z tej emisji</span><b class="plus">+${sharesLabel(gain)}</b></div>
+        <div class="receipt-row"><span>Złote kapsle z emisji</span><b class="plus">+${sealsLabel(sealGain)}</b></div>
         <div class="receipt-row"><span>Premia do wpływów na zawsze</span><b class="plus">+${formatInt(gain * SHARE_BONUS * 100)}%</b></div>
         <div class="receipt-row"><span>Łączna premia z akcji</span><b>×${formatMult(newBonus)}</b></div>
-        <div class="receipt-row"><span>Gotówka, inwestycje i ulepszenia</span><b class="minus">reset</b></div>
-        <div class="receipt-row"><span>Trofea, ranga i statystyki</span><b>zostają</b></div>
+        ${startRow}
+        <div class="receipt-row"><span>Gotówka, pojemniki i ulepszenia</span><b class="minus">reset</b></div>
+        <div class="receipt-row"><span>Akcje, kapsle, przywileje i trofea</span><b>zostają</b></div>
       </div>
-      <p class="modal-lead" style="font-size:11.5px; margin-top:10px;">Po emisji zaczynasz od zera gotówki. Kolejna emisja znów wymaga 1 mln zł wpływów w rundzie.</p>
+      <p class="modal-lead" style="font-size:11.5px; margin-top:10px;">${startNote} Kolejna emisja znów wymaga 1 mln zł kaucji w rundzie. Kapsle wydasz w Radzie Nadzorczej na stałe przywileje.</p>
       <div class="modal-actions">
         <button class="btn btn-ghost" type="button" data-modal-action="close">Jeszcze nie</button>
         <button class="btn btn-gold" type="button" data-modal-action="prestige-do" data-autofocus>Tak, zorganizuj IPO</button>
       </div>`;
   }
 
-  function prestigeSuccessHTML(gain) {
+  function prestigeSuccessHTML(gain, sealGain) {
+    const start = startCash();
+    const oki = startOkienka();
+    const startBits = [];
+    if (start > 0) startBits.push(formatMoney(start));
+    if (oki > 0) startBits.push(`${formatInt(oki)} × Pojemnik`);
     return `${modalCloseBtn}
       <div class="modal-icon">${icon('trophy')}</div>
       <span class="modal-kicker">Emisja zakończona sukcesem</span>
       <h2 id="modalTitle">Witaj na parkiecie!</h2>
-      <p class="modal-lead">Twoje imperium właśnie zmieniło właściciela. Na koncie masz <strong>${sharesLabel(gain)}</strong> więcej — każda z nich to +5% do przyszłych wpływów.</p>
+      <p class="modal-lead">Twoja sieć zwrotów właśnie zmieniła właściciela. Na koncie masz <strong>${sharesLabel(gain)}</strong> więcej oraz <strong>${sealsLabel(sealGain)}</strong> do wydania w Radzie Nadzorczej.</p>
       <div class="modal-receipt">
         <div class="receipt-row"><span>Nowe akcje</span><b class="plus">+${sharesLabel(gain)}</b></div>
+        <div class="receipt-row"><span>Nowe złote kapsle</span><b class="plus">+${sealsLabel(sealGain)}</b></div>
         <div class="receipt-row"><span>Wszystkie Twoje akcje</span><b>${sharesLabel(state.shares)}</b></div>
+        ${startBits.length ? `<div class="receipt-row"><span>Start kolejnej rundy</span><b class="plus">${startBits.join(' + ')}</b></div>` : ''}
         <div class="receipt-row is-total"><span>Premia z akcji</span><b>×${formatMult(1 + state.shares * SHARE_BONUS)}</b></div>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-primary" type="button" data-modal-action="close" data-autofocus>Buduję dalej!</button>
+        <button class="btn btn-primary" type="button" data-modal-action="close" data-autofocus>Zbieram dalej!</button>
       </div>`;
   }
 
   function offlineModalHTML(info) {
+    const pct = Math.round(offlineRate() * 100);
+    const capHours = offlineCapSec() / 3600;
     return `${modalCloseBtn}
-      <div class="modal-icon modal-icon--ink">${icon('briefcase')}</div>
+      <div class="modal-icon modal-icon--ink">${icon('recycle')}</div>
       <span class="modal-kicker">Raport nocnej zmiany</span>
-      <h2 id="modalTitle">Twoje imperium nie spało</h2>
-      <p class="modal-lead">Nie było Cię ${formatOfflineDuration(info.seconds)}. Przez ten czas Twoje punkty poboru kaucji pracowały na pół gwizdka — offline zarabiasz <strong>50% tempa</strong> (maksymalnie 8 godzin).</p>
+      <h2 id="modalTitle">Twoje butelkomaty nie spały</h2>
+      <p class="modal-lead">Nie było Cię ${formatOfflineDuration(info.seconds)}. Przez ten czas Twoje punkty zwrotu pracowały na pół gwizdka — offline zarabiasz <strong>${pct}% tempa</strong> (maksymalnie ${capHours} godzin).</p>
       <div class="modal-receipt">
         <div class="receipt-row"><span>Rozliczony czas</span><b>${formatOfflineDuration(info.billed)}</b></div>
-        <div class="receipt-row"><span>Tempo offline</span><b>${formatRate(info.rate * OFFLINE_RATE)}</b></div>
+        <div class="receipt-row"><span>Tempo offline</span><b>${formatRate(info.rate * offlineRate())}</b></div>
         <div class="receipt-row is-total"><span>Zainkasowano do kasy</span><b>+${formatMoney(info.gain)}</b></div>
       </div>
-      <p class="modal-lead" style="font-size:11.5px; margin-top:10px;">${info.capped ? 'Limit 8 godzin został osiągnięty — resztę czasu imperium odpoczywało.' : 'Gotówka jest już w kasie. Miłego budowania!'}</p>
+      <p class="modal-lead" style="font-size:11.5px; margin-top:10px;">${info.capped ? `Limit ${capHours} godzin został osiągnięty — resztę czasu butelkomaty odpoczywały.` : 'Kaucja jest już w kasie. Miłego zbierania!'}</p>
       <div class="modal-actions">
         <button class="btn btn-primary" type="button" data-modal-action="close" data-autofocus>Świetnie!</button>
       </div>`;
@@ -775,7 +1214,10 @@
     state = freshState(now);
     state.sound = keepSound;
     announcedRank = 0;
-    boostWasActive = false;
+    boostWasActive = '';
+    combo = 0;
+    comboLastAt = 0;
+    autoTimer = 0;
     lastTickAt = now;
     hideGoldenElement();
     els.modalRoot.innerHTML = '';
@@ -784,6 +1226,7 @@
     closeModal();
     document.body.classList.remove('modal-open');
     setBuyMode(1, true);
+    goalFilter = 'all';
     switchTab('invest', { silent: true });
     renderAll();
     saveGame(true);
@@ -798,7 +1241,7 @@
       for (let i = 0; i < 6 && layer.firstElementChild; i++) layer.firstElementChild.remove();
     }
     const el = document.createElement('span');
-    el.className = 'float-num' + (opts.crit ? ' is-crit' : '');
+    el.className = 'float-num' + (opts.crit ? ' is-crit' : '') + (opts.auto ? ' is-auto' : '');
     el.textContent = text;
     el.style.left = x + 'px';
     el.style.top = y + 'px';
@@ -813,7 +1256,7 @@
     if (!layer) return;
     const el = document.createElement('span');
     el.className = 'float-crit-label';
-    el.textContent = `Krytyczna kaucja! ×${CRIT_MULT}`;
+    el.textContent = `Krytyczny zwrot! ×${CRIT_MULT}`;
     el.style.left = x + 'px';
     el.style.top = Math.max(24, y - 38) + 'px';
     layer.appendChild(el);
@@ -873,7 +1316,7 @@
     renderBuildings();
     if (!silent) {
       for (const a of unlocked) {
-        showToast({ tone: 'gold', icon: a.icon, title: `Trofeum: ${a.name}`, text: `${a.desc} +2% do wszystkich wpływów.`, duration: 5000 });
+        showToast({ tone: 'gold', icon: a.icon, title: `Trofeum: ${a.name}`, text: `${a.desc} +${Math.round(ACH_BONUS * 100)}% do wszystkich wpływów.`, duration: 5000 });
       }
       sfxAch();
     }
@@ -896,8 +1339,12 @@
   function handleClick(e) {
     ensureAudio();
     const now = Date.now();
+    if (now - comboLastAt > COMBO_WINDOW_MS) combo = 0;
+    combo = Math.min(999, combo + 1);
+    comboLastAt = now;
+    if (combo > state.bestCombo) state.bestCombo = combo;
     const crit = Math.random() < CRIT_CHANCE;
-    const gain = clickPower() * (crit ? CRIT_MULT : 1);
+    const gain = clickPower() * comboMult() * (crit ? CRIT_MULT : 1);
     addEarned(gain);
     state.totalClicks++;
     if (crit) state.crits++;
@@ -986,6 +1433,7 @@
 
     state.cash = Math.max(0, state.cash - cost);
     state.buildings[id] = ownedBefore + count;
+    state.buildingsBought = (state.buildingsBought || 0) + count;
 
     // Dźwięk zależny od wielkości zakupu
     sfxBuy(count);
@@ -1012,8 +1460,7 @@
     if (!els.buildingList) return;
     const scroller = els.buildingList;
     const keepScroll = scroller.scrollTop;
-    const boost = boostMult();
-    const gMult = globalMult() * boost;
+    const gMult = globalMult() * incomeBoostMult();
     const entries = visibleBuildingEntries();
     const html = entries.map(({ b, locked }) => {
       const o = owned(b.id);
@@ -1098,6 +1545,7 @@
       const card = btn.closest('.upgrade-card');
       if (card) card.classList.toggle('can-buy', !disabled);
     });
+    refreshPerkUI();
   }
 
   /* ---------- Ulepszenia ---------- */
@@ -1132,7 +1580,7 @@
     } else {
       html += `<div class="empty-state">
         <div class="b-icon tone-gold">${icon('bulb')}</div>
-        <div><strong>Spokojnie, to nie wszystko</strong>Nowe ulepszenia pojawią się, gdy Twoje imperium trochę urośnie. Kupuj inwestycje i klikaj dalej.</div>
+        <div><strong>Spokojnie, to nie wszystko</strong>Nowe ulepszenia pojawią się, gdy Twoja sieć zwrotów trochę urośnie. Kupuj punkty zwrotu i klikaj dalej.</div>
       </div>`;
     }
     if (nextLocked) {
@@ -1169,6 +1617,7 @@
     const hadFocus = document.activeElement instanceof Element && document.activeElement.matches('#upgradeScroll [data-upgrade]');
     state.cash = Math.max(0, state.cash - u.cost);
     state.upgrades[id] = true;
+    state.upgradesBoughtTotal = (state.upgradesBoughtTotal || 0) + 1;
     sfxUpgrade();
     checkAchievements(false);
     renderUpgrades();
@@ -1189,6 +1638,7 @@
   function updatePrestigeHud() {
     if (!els.pShares) return;
     const gain = sharesGain(state.runEarned);
+    const sealGain = sealsGain(state.runEarned);
     const pct = clamp((state.runEarned / PRESTIGE_MIN) * 100, 0, 100);
     setText(els.pShares, formatInt(state.shares));
     setText(els.pBonus, '×' + formatMult(1 + state.shares * SHARE_BONUS));
@@ -1198,13 +1648,13 @@
     setText(els.pPercent, pctText);
     if (gain > 0) {
       setText(els.pGain, `+${sharesLabel(gain)}`);
-      setText(els.pDesc, 'Cel osiągnięty! Możesz zamknąć rundę i wypuścić nowe akcje na rynek.');
+      setText(els.pDesc, `Cel osiągnięty! Otrzymasz też ${sealsLabel(sealGain)} dla Rady Nadzorczej.`);
       setText(els.pNeed, 'Gotowe do emisji');
       els.btnPrestige.disabled = false;
       setText(els.btnPrestige, `Zorganizuj IPO · +${sharesLabel(gain)}`);
     } else {
       setText(els.pGain, '0 akcji');
-      setText(els.pDesc, 'Zbierz 1 mln zł wpływów w tej rundzie, aby wejść na giełdę.');
+      setText(els.pDesc, 'Zbierz 1 mln zł kaucji w tej rundzie, aby wejść na giełdę.');
       setText(els.pNeed, `Brakuje ${formatMoney(Math.max(0, PRESTIGE_MIN - state.runEarned))}`);
       els.btnPrestige.disabled = true;
       setText(els.btnPrestige, 'Zablokowane do 1 mln zł');
@@ -1213,43 +1663,79 @@
 
   function doPrestige() {
     const gain = sharesGain(state.runEarned);
+    const sealGain = sealsGain(state.runEarned);
     if (gain <= 0) { closeModal(); return; }
     const now = Date.now();
-    const previousBonus = 1 + state.shares * SHARE_BONUS;
     state.shares += gain;
+    state.seals += sealGain;
     state.prestigeCount += 1;
     state.bestRun = Math.max(state.bestRun || 0, state.runEarned);
-    state.cash = 0;
+    state.cash = startCash();
     state.runEarned = 0;
     state.buildings = {};
+    const oki = startOkienka();
+    if (oki > 0) state.buildings.okienko = oki;
     state.upgrades = {};
     state.boostUntil = 0;
+    state.clickBurstUntil = 0;
+    state.incomeBurstUntil = 0;
+    state.surgeUntil = 0;
+    state.crowdUntil = 0;
     state.goldenUntil = 0;
-    state.goldenNextAt = now + 24000;
-    boostWasActive = false;
+    state.goldenNextAt = now + 36000;
+    combo = 0;
+    comboLastAt = 0;
+    autoTimer = 0;
+    boostWasActive = '';
     hideGoldenElement();
     els.starterTip.classList.remove('is-hidden');
     closeModal();
     setBuyMode(1, true);
+    goalFilter = 'all';
     switchTab('invest', { silent: true });
     renderAll();
     saveGame(true);
     sfxPrestige();
     burstConfetti(90);
     checkAchievements(false);
+    checkRankUp();
     updateHUD();
     refreshBuyUI();
-    openModal(prestigeSuccessHTML(gain));
-    void previousBonus;
+    openModal(prestigeSuccessHTML(gain, sealGain));
   }
 
-  /* ---------- Klient z walizką ---------- */
+  /* ---------- Klienci z opakowaniami (warianty złotego klienta) ---------- */
+  function goldenCooldownMs() { return rand(60000, 90000) * goldenCdMult(); }
+
+  function pickGoldenType() {
+    const total = GOLDEN_POOL.reduce((sum, item) => sum + item[1], 0);
+    let roll = Math.random() * total;
+    for (const [type, weight] of GOLDEN_POOL) {
+      roll -= weight;
+      if (roll < 0) return type;
+    }
+    return 'walizka';
+  }
+
   function hideGoldenElement() {
     if (els.goldenClient) els.goldenClient.hidden = true;
   }
 
+  function setGoldenVisual() {
+    if (!els.goldenClient) return;
+    const type = GOLDEN_TYPES[state.goldenType] ? state.goldenType : 'walizka';
+    const def = GOLDEN_TYPES[type];
+    els.goldenClient.classList.remove('type-walizka', 'type-szturm', 'type-hurt');
+    els.goldenClient.classList.add('type-' + type);
+    if (els.goldenIcon) els.goldenIcon.innerHTML = iconRaw(def.icon);
+    setText(els.goldenTitle, def.name);
+    setText(els.goldenSub, def.sub);
+    els.goldenClient.setAttribute('aria-label', `Złap: ${def.name}`);
+  }
+
   function showGoldenElement() {
     if (!els.goldenClient) return;
+    setGoldenVisual();
     els.goldenClient.style.setProperty('--gx', state.goldenX.toFixed(1) + '%');
     els.goldenClient.style.setProperty('--gy', state.goldenY.toFixed(1) + '%');
     els.goldenClient.hidden = false;
@@ -1258,10 +1744,12 @@
   function spawnGolden(now) {
     state.goldenX = rand(2, 42);
     state.goldenY = rand(12, 56);
+    state.goldenType = pickGoldenType();
     state.goldenUntil = now + GOLDEN_MS;
     showGoldenElement();
     if (els.goldenTimerBar) els.goldenTimerBar.style.transform = 'scaleX(1)';
-    showToast({ tone: 'gold', icon: 'briefcase', title: 'Klient z walizką!', text: 'Pojawił się na scenie. Kliknij go, zanim zniknie!', duration: 4500 });
+    const def = GOLDEN_TYPES[state.goldenType];
+    showToast({ tone: 'gold', icon: def.icon, title: def.name, text: 'Pojawił się na scenie. Kliknij go, zanim zniknie!', duration: 4500 });
     if (state.sound) sfxGoldenAppear();
   }
 
@@ -1275,7 +1763,7 @@
     }
     if (state.goldenUntil !== 0) {
       state.goldenUntil = 0;
-      state.goldenNextAt = now + rand(46000, 72000);
+      state.goldenNextAt = now + goldenCooldownMs();
       hideGoldenElement();
       return;
     }
@@ -1285,17 +1773,19 @@
   function claimGolden() {
     const now = Date.now();
     if (state.goldenUntil <= now) { hideGoldenElement(); return; }
-    const bonusCash = Math.max(clickPower(false) * 30, incomePerSec(false) * 20, 25);
+    const type = GOLDEN_TYPES[state.goldenType] ? state.goldenType : 'walizka';
+    const def = GOLDEN_TYPES[type];
+    const bonusCash = Math.max(clickPower(false) * 15, incomePerSec(false) * 10, 15) * def.cashMult;
     addEarned(bonusCash);
     state.goldenClicked++;
-    state.boostUntil = now + BOOST_MS;
-    boostWasActive = true;
+    const sec = def.durationSec();
+    state[def.targetKey] = now + sec * 1000;
     state.goldenUntil = 0;
-    state.goldenNextAt = now + rand(48000, 76000);
+    state.goldenNextAt = now + goldenCooldownMs();
     hideGoldenElement();
     sfxGolden();
-    burstConfetti(34);
-    showToast({ tone: 'gold', icon: 'briefcase', title: `Klient z walizką! +${formatMoney(bonusCash)}`, text: `Gorąca gotówka: wszystkie wpływy ×${BOOST_MULT} na 30 sekund.`, duration: 5200 });
+    burstConfetti(type === 'hurt' ? 28 : 34);
+    showToast({ tone: 'gold', icon: def.icon, title: `${def.name} +${formatMoney(bonusCash)}`, text: def.toastText(sec), duration: 5200 });
     checkAchievements(false);
     renderBuildings();
     refreshBuyUI();
@@ -1348,6 +1838,766 @@
     updateTrophySummary();
   }
 
+  /* ---------- Rada Nadzorcza: Złote Kapsle i przywileje ---------- */
+  function refreshPerkUI() {
+    if (!els.perkList) return;
+    $$('[data-perk]', els.perkList).forEach(btn => {
+      const p = PERK_MAP[btn.dataset.perk];
+      if (!p) return;
+      const lvl = perkLevel(p.id);
+      const maxed = lvl >= p.max;
+      const cost = maxed ? 0 : p.costs[lvl];
+      const disabled = maxed || state.seals < cost;
+      if (btn.disabled !== disabled) btn.disabled = disabled;
+      btn.classList.toggle('is-maxed', maxed);
+      const card = btn.closest('.perk-card');
+      if (card) card.classList.toggle('can-buy', !disabled);
+    });
+  }
+
+  function renderPerks() {
+    if (!els.perkList) return;
+    const scroll = els.prestigeScroll;
+    const keep = scroll ? scroll.scrollTop : 0;
+    els.perkList.innerHTML = PERKS.map(p => {
+      const lvl = perkLevel(p.id);
+      const maxed = lvl >= p.max;
+      const cost = maxed ? 0 : p.costs[lvl];
+      return `<article class="perk-card${maxed ? ' is-maxed' : ''}" data-perk-card="${p.id}">
+        <div class="perk-icon tone-${p.tone}">${icon(p.icon)}</div>
+        <div class="perk-info">
+          <div class="perk-head"><strong>${esc(p.name)}</strong><span class="perk-level">${lvl}/${p.max}</span></div>
+          <p class="perk-desc">${esc(p.desc)}</p>
+          <div class="perk-effect"><span>Teraz: ${esc(perkValueText(p, lvl))}</span>${maxed ? '<em>Maksymalny poziom</em>' : `<em>Po zakupie: ${esc(perkValueText(p, lvl + 1))}</em>`}</div>
+        </div>
+        <button class="perk-btn${maxed ? ' is-maxed' : ''}" type="button" data-perk="${p.id}" aria-label="${maxed ? `${esc(p.name)} — poziom maksymalny` : `Kup ${esc(p.name)} za ${cost} ${plural(cost, 'kapsel', 'kapsle', 'kapsli')}`}"${maxed ? ' disabled' : ''}>
+          <span>${maxed ? 'Max' : 'Kup'}</span>${maxed ? '' : `<strong>${formatInt(cost)}${icon('cap')}</strong>`}
+        </button>
+      </article>`;
+    }).join('');
+    if (scroll) scroll.scrollTop = keep;
+    refreshPerkUI();
+  }
+
+  function updateSealHud() {
+    setText(els.sealBalance, formatInt(state.seals));
+    setText(els.perkCounter, `${perkLevelsBought()} / ${TOTAL_PERK_LEVELS}`);
+    refreshPerkUI();
+  }
+
+  function buyPerk(id) {
+    const p = PERK_MAP[id];
+    if (!p) return;
+    const lvl = perkLevel(id);
+    if (lvl >= p.max) { sfxDeny(); return; }
+    const cost = p.costs[lvl];
+    if (state.seals < cost) { sfxDeny(); return; }
+    const hadFocus = document.activeElement instanceof Element && document.activeElement.matches('#perkList [data-perk]');
+    state.seals -= cost;
+    state.sealsSpent = (state.sealsSpent || 0) + cost;
+    state.perks[id] = lvl + 1;
+    state.perksBought = (state.perksBought || 0) + 1;
+    autoTimer = 0;
+    sfxPerk();
+    showToast({ tone: 'gold', icon: p.icon, title: `Rada Nadzorcza: ${p.name}`, text: `Poziom ${lvl + 1}/${p.max} · ${perkValueText(p, lvl + 1)}.`, duration: 4400 });
+    renderPerks();
+    renderBuildings();
+    checkAchievements(false);
+    checkRankUp();
+    updateHUD();
+    refreshBuyUI();
+    refreshTasksUI();
+    saveGame(true);
+    if (hadFocus) {
+      const nextBtn = els.perkList.querySelector(`[data-perk="${id}"]:not(:disabled)`) || els.perkList.querySelector('[data-perk]:not(:disabled)');
+      if (nextBtn) { try { nextBtn.focus({ preventScroll: true }); } catch (err) { /* ignore */ } }
+    }
+  }
+
+  /* ---------- Aktywne zdolności ---------- */
+  function updateAbilityBar(now = Date.now()) {
+    if (!els.powerButtons || !els.powerButtons.length) return;
+    els.powerButtons.forEach(btn => {
+      const def = ABILITY_MAP[btn.dataset.ability];
+      if (!def) return;
+      const unlocked = !!def.unlock();
+      const readyAt = state.abilityReadyAt[def.id] || 0;
+      const remaining = Math.max(0, readyAt - now);
+      let activeLeft = 0;
+      if (def.id === 'surge') activeLeft = Math.max(0, state.surgeUntil - now);
+      else if (def.id === 'crowd') activeLeft = Math.max(0, state.crowdUntil - now);
+      let status;
+      let barPct;
+      let mode;
+      if (!unlocked) {
+        status = def.lockText();
+        barPct = 0;
+        mode = 'locked';
+      } else if (activeLeft > 0) {
+        status = `Aktywne · ${Math.ceil(activeLeft / 1000)} s`;
+        barPct = clamp(activeLeft / (def.duration * 1000), 0, 1) * 100;
+        mode = 'active';
+      } else if (remaining > 0) {
+        status = `Odnowienie · ${Math.ceil(remaining / 1000)} s`;
+        barPct = clamp(1 - remaining / (def.cooldown * 1000), 0, 1) * 100;
+        mode = 'cooling';
+      } else {
+        status = def.readyText();
+        barPct = 100;
+        mode = 'ready';
+      }
+      btn.classList.toggle('is-locked', mode === 'locked');
+      btn.classList.toggle('is-cooling', mode === 'cooling');
+      btn.classList.toggle('is-ready', mode === 'ready');
+      btn.classList.toggle('is-active', mode === 'active');
+      const disabled = mode === 'locked' || mode === 'cooling';
+      if (btn.disabled !== disabled) btn.disabled = disabled;
+      setText(btn.querySelector('.js-ability-status'), status);
+      const bar = btn.querySelector('.js-ability-bar');
+      if (bar) bar.style.width = barPct.toFixed(1) + '%';
+      btn.setAttribute('aria-label', `${def.name}: ${status}`);
+      btn.title = `${def.desc} Odnowienie: ${def.cooldown} s.`;
+    });
+  }
+
+  function useAbility(id) {
+    const def = ABILITY_MAP[id];
+    if (!def) return;
+    const now = Date.now();
+    if (!def.unlock() || (state.abilityReadyAt[id] || 0) > now) { sfxDeny(); return; }
+    if (id === 'surge') {
+      state.surgeUntil = now + def.duration * 1000;
+      showToast({ tone: 'gold', icon: 'bolt', title: def.toastTitle, text: def.toastText, duration: 3800 });
+    } else if (id === 'crowd') {
+      state.crowdUntil = now + def.duration * 1000;
+      showToast({ tone: 'gold', icon: 'megaphone', title: def.toastTitle, text: def.toastText, duration: 3800 });
+    } else {
+      const amount = abilityAdvanceAmount();
+      addEarned(amount);
+      burstConfetti(20);
+      showToast({ tone: 'gold', icon: 'coins', title: def.toastTitle, text: `+${formatMoney(amount)} od razu w kasie. Kolejna zaliczka za ${def.cooldown} s.`, duration: 4200 });
+    }
+    state.abilityReadyAt[id] = now + def.cooldown * 1000;
+    state.abilityUses[id] = (state.abilityUses[id] || 0) + 1;
+    state.abilitiesUsed = (state.abilitiesUsed || 0) + 1;
+    sfxAbility(id);
+    renderBuildings();
+    checkAchievements(false);
+    checkRankUp();
+    updateHUD();
+    refreshBuyUI();
+    refreshTasksUI();
+    saveGame(true);
+  }
+
+  /* ---------- Seria zwrotów i autoklik ---------- */
+  function updateComboUI(now = Date.now()) {
+    if (!els.comboPill) return;
+    const active = combo > 0 && now - comboLastAt <= COMBO_WINDOW_MS;
+    if (!active) {
+      if (!els.comboPill.hidden) els.comboPill.hidden = true;
+      return;
+    }
+    if (els.comboPill.hidden) els.comboPill.hidden = false;
+    setText(els.comboText, `Seria ×${formatMult(comboMult())}`);
+    setText(els.comboSub, `${formatInt(combo)} ${plural(combo, 'zwrot', 'zwroty', 'zwrotów')} z rzędu`);
+    if (els.comboBar) els.comboBar.style.width = (clamp(1 - (now - comboLastAt) / COMBO_WINDOW_MS, 0, 1) * 100).toFixed(1) + '%';
+    els.comboPill.classList.toggle('is-hot', combo >= 25);
+  }
+
+  function performAutoClick() {
+    if (!state || perkLevel('automat') <= 0) return;
+    const gain = clickPower(true);
+    if (!(gain > 0)) return;
+    addEarned(gain);
+    state.totalClicks++;
+    state.autoClicks = (state.autoClicks || 0) + 1;
+    if (els.floatLayer && !document.hidden) {
+      const r = els.floatLayer.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        spawnFloat(clamp(r.width * 0.72 + rand(-10, 10), r.width * 0.2, r.width * 0.82), clamp(r.height * 0.72 + rand(-8, 8), r.height * 0.2, r.height * 0.82), `+${formatMoney(gain)}`, { dx: rand(-8, 8), auto: true });
+      }
+    }
+  }
+
+  /* ---------- Zlecenia z rynku ---------- */
+  function contractCounter(tplId, s = state) {
+    const tpl = CONTRACT_TEMPLATES[tplId];
+    return tpl ? tpl.counter(s) : 0;
+  }
+  function contractGoalFor(tplId, tier, s = state) {
+    const tpl = CONTRACT_TEMPLATES[tplId];
+    if (!tpl) return 1;
+    return Math.max(1, Math.round(tpl.goal(tier, s)));
+  }
+  function contractProgress(slot, s = state) {
+    const tpl = CONTRACT_TEMPLATES[slot.tpl];
+    const raw = Math.max(0, contractCounter(slot.tpl, s));
+    const cur = tpl && tpl.absolute ? raw : Math.max(0, raw - slot.base);
+    const goal = Math.max(1, slot.goal);
+    return { cur, goal, ready: cur >= goal };
+  }
+  function contractReward(slot) {
+    const tpl = CONTRACT_TEMPLATES[slot.tpl];
+    if (!tpl) return 0;
+    const base = Math.max(incomePerSec(false) * 60, clickPower(false) * 45, 150);
+    return base * (tpl.mult || 1) * (1 + 0.35 * slot.tier);
+  }
+  function contractSealReward(slot) {
+    const tpl = CONTRACT_TEMPLATES[slot.tpl];
+    return tpl && tpl.seals ? tpl.seals(slot.tier) : 0;
+  }
+  function makeContract(tplId) {
+    const tpl = CONTRACT_TEMPLATES[tplId];
+    const tier = Math.max(0, Math.floor(state.contractTiers[tplId] || 0));
+    return { tpl: tplId, tier, base: tpl && tpl.absolute ? 0 : contractCounter(tplId), goal: contractGoalFor(tplId, tier) };
+  }
+  function contractTemplateEligible(id) {
+    const tpl = CONTRACT_TEMPLATES[id];
+    if (!tpl) return false;
+    if (tpl.pool && !tpl.pool(state)) return false;
+    const tier = Math.max(0, Math.floor(state.contractTiers[id] || 0));
+    return tpl.maxTier == null || tier <= tpl.maxTier;
+  }
+  function pickContractTemplate(exclude = []) {
+    let pool = Object.keys(CONTRACT_TEMPLATES).filter(id => !exclude.includes(id) && contractTemplateEligible(id));
+    if (!pool.length) pool = Object.keys(CONTRACT_TEMPLATES).filter(id => contractTemplateEligible(id));
+    if (!pool.length) pool = Object.keys(CONTRACT_TEMPLATES).filter(id => CONTRACT_TEMPLATES[id].maxTier == null);
+    if (!pool.length) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function ensureContracts() {
+    if (!Array.isArray(state.contracts)) state.contracts = [];
+    state.contracts = state.contracts.filter(c => c && CONTRACT_TEMPLATES[c.tpl]).slice(0, CONTRACT_SLOTS);
+    if (!state.contracts.length) {
+      for (const id of CONTRACT_INITIAL) state.contracts.push(makeContract(id));
+    }
+    let guard = 0;
+    while (state.contracts.length < CONTRACT_SLOTS && guard < 30) {
+      guard++;
+      const used = state.contracts.map(c => c.tpl);
+      const tpl = pickContractTemplate(used);
+      if (!tpl) break;
+      state.contracts.push(makeContract(tpl));
+    }
+  }
+  function readyContractCount() {
+    if (!Array.isArray(state.contracts)) return 0;
+    let n = 0;
+    for (const slot of state.contracts) if (contractProgress(slot).ready) n++;
+    return n;
+  }
+  function contractTierLabel(tier) { return `Poziom ${tier + 1}`; }
+
+  function renderContracts() {
+    if (!els.contractList) return;
+    ensureContracts();
+    const scroll = els.contractsScroll;
+    const keep = scroll ? scroll.scrollTop : 0;
+    els.contractList.innerHTML = state.contracts.map((slot, index) => {
+      const tpl = CONTRACT_TEMPLATES[slot.tpl];
+      if (!tpl) return '';
+      const prog = contractProgress(slot);
+      const reward = contractReward(slot);
+      const sealReward = contractSealReward(slot);
+      const pct = clamp((prog.cur / prog.goal) * 100, 0, 100);
+      return `<article class="contract-card task-card${prog.ready ? ' is-ready' : ''}" data-contract-index="${index}">
+        <div class="contract-icon tone-${tpl.tone}">${icon(tpl.icon)}</div>
+        <div class="contract-info">
+          <div class="contract-top"><h3>${esc(tpl.name)}</h3><span class="contract-tier">${contractTierLabel(slot.tier)}</span></div>
+          <p class="contract-desc">${esc(tpl.desc(slot.goal))}</p>
+          <div class="contract-progress">
+            <div class="progress"><span class="js-contract-bar" style="width:${pct.toFixed(1)}%"></span></div>
+            <em class="js-contract-count">${formatInt(Math.min(prog.cur, prog.goal))} / ${formatInt(prog.goal)}</em>
+          </div>
+          <div class="contract-reward">
+            <span>${icon('coins')} +<b class="js-contract-reward">${esc(formatMoney(reward))}</b></span>
+            ${sealReward ? `<span class="is-seal">${icon('cap')} +${formatInt(sealReward)} ${plural(sealReward, 'kapsel', 'kapsle', 'kapsli')}</span>` : ''}
+          </div>
+        </div>
+        <button class="contract-btn" type="button" data-claim-contract="${index}" aria-label="Odbierz zlecenie: ${esc(tpl.name)}" disabled>W toku</button>
+      </article>`;
+    }).join('');
+    if (scroll) scroll.scrollTop = keep;
+    refreshContractsUI();
+  }
+
+  function refreshContractsUI() {
+    if (!els.contractList) return;
+    let readyCount = 0;
+    $$('.contract-card', els.contractList).forEach(card => {
+      const idx = Number(card.dataset.contractIndex);
+      const slot = state.contracts[idx];
+      if (!slot) return;
+      const tpl = CONTRACT_TEMPLATES[slot.tpl];
+      if (!tpl) return;
+      const prog = contractProgress(slot);
+      if (prog.ready) readyCount++;
+      const pct = clamp((prog.cur / prog.goal) * 100, 0, 100);
+      card.classList.toggle('is-ready', prog.ready);
+      const bar = card.querySelector('.js-contract-bar');
+      if (bar) bar.style.width = pct.toFixed(1) + '%';
+      setText(card.querySelector('.js-contract-count'), `${formatInt(Math.min(prog.cur, prog.goal))} / ${formatInt(prog.goal)}`);
+      setText(card.querySelector('.js-contract-reward'), formatMoney(contractReward(slot)));
+      const btn = card.querySelector('[data-claim-contract]');
+      if (btn) {
+        if (btn.disabled === prog.ready) btn.disabled = !prog.ready;
+        setText(btn, prog.ready ? 'Odbierz' : 'W toku');
+        btn.setAttribute('aria-label', `${prog.ready ? 'Odbierz' : 'W toku'} zlecenie: ${tpl.name}`);
+      }
+    });
+    const count = state.contracts.length || CONTRACT_SLOTS;
+    if (els.contractsNote) setText(els.contractsNote, readyCount ? `${readyCount} ${plural(readyCount, 'zlecenie gotowe', 'zlecenia gotowe', 'zleceń gotowych')} do odbioru` : `${count} aktywnych zleceń`);
+  }
+
+  function claimContract(index) {
+    const slot = state.contracts[index];
+    if (!slot) return;
+    const tpl = CONTRACT_TEMPLATES[slot.tpl];
+    if (!tpl) return;
+    const prog = contractProgress(slot);
+    if (!prog.ready) { sfxDeny(); return; }
+    const reward = contractReward(slot);
+    const sealReward = contractSealReward(slot);
+    addEarned(reward);
+    if (sealReward > 0) state.seals += sealReward;
+    state.contractsDone = (state.contractsDone || 0) + 1;
+    state.contractTiers[slot.tpl] = Math.max(state.contractTiers[slot.tpl] || 0, slot.tier) + 1;
+    const currentTpls = state.contracts.map(c => c.tpl);
+    let nextTpl = pickContractTemplate(currentTpls);
+    if (!nextTpl) nextTpl = pickContractTemplate(currentTpls.filter(id => id !== slot.tpl));
+    if (!nextTpl) nextTpl = 'klik';
+    state.contracts[index] = makeContract(nextTpl);
+    sfxContract();
+    burstConfetti(24);
+    showToast({ tone: 'gold', icon: tpl.icon, title: `Zlecenie ukończone: ${tpl.name}`, text: `+${formatMoney(reward)}${sealReward ? ` i +${sealsLabel(sealReward)}` : ''}. Na jego miejscu jest już nowe zlecenie!`, duration: 4600 });
+    renderContracts();
+    renderGoals();
+    refreshTasksUI();
+    checkAchievements(false);
+    checkRankUp();
+    updateHUD();
+    refreshBuyUI();
+    saveGame(true);
+  }
+
+  /* ---------- Wyzwania dnia i tygodnia ---------- */
+  function taskValueText(fmt, v) {
+    if (fmt === 'money') return formatMoney(v);
+    if (fmt === 'time') return formatDuration(v);
+    if (fmt === 'rate') return formatRate(v);
+    return formatInt(v);
+  }
+
+  function sanitizeQuestBoard(raw, kind, now) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return null;
+    const count = kind === 'weekly' ? WEEKLY_QUEST_COUNT : DAILY_QUEST_COUNT;
+    if (raw.items.length !== count) return null;
+    const items = [];
+    const seen = new Set();
+    for (const it of raw.items) {
+      if (!it || typeof it !== 'object') return null;
+      const tpl = QUEST_MAP[it.id];
+      if (!tpl || seen.has(it.id)) return null;
+      const goal = Math.max(1, Math.floor(toNumber(it.goal, 1)));
+      const base = tpl.absolute ? 0 : Math.max(0, toNumber(it.base, 0));
+      items.push({ id: it.id, base, goal, claimed: it.claimed === true });
+      seen.add(it.id);
+    }
+    const startAt = Math.min(now, Math.floor(toNumber(raw.startAt, now)));
+    const cycle = Math.max(1, Math.floor(toNumber(raw.cycle, 1)));
+    return { startAt, cycle, items };
+  }
+
+  function questGoalFor(tpl, weekly, cycle, now = Date.now()) {
+    return Math.max(1, Math.round(tpl.goal(weekly, cycle, now)));
+  }
+  function makeQuestItem(tplId, weekly, cycle, now) {
+    const tpl = QUEST_MAP[tplId];
+    const base = tpl.absolute ? 0 : Math.max(0, tpl.counter(state));
+    return { id: tplId, base, goal: questGoalFor(tpl, weekly, cycle, now), claimed: false };
+  }
+  function ensureQuestBoard(kind, now = Date.now()) {
+    const key = kind === 'week' || kind === 'weekly' ? 'weeklyBoard' : 'dailyBoard';
+    const weekly = key === 'weeklyBoard';
+    const span = weekly ? WEEK_MS : DAILY_MS;
+    const count = weekly ? WEEKLY_QUEST_COUNT : DAILY_QUEST_COUNT;
+    let board = state[key];
+    const valid = board && Array.isArray(board.items) && board.items.length === count && board.items.every(it => it && QUEST_MAP[it.id]) && now - board.startAt < span;
+    if (valid) return board;
+    const cycle = board && Number.isFinite(board.cycle) ? Math.floor(board.cycle) + 1 : 1;
+    const items = [];
+    const used = new Set();
+    let guard = 0;
+    while (items.length < count && guard < 60) {
+      guard++;
+      const pool = Object.keys(QUEST_TEMPLATES).filter(id => {
+        if (used.has(id)) return false;
+        const tpl = QUEST_TEMPLATES[id];
+        return !tpl.pool || tpl.pool(state, weekly ? 'weekly' : 'daily');
+      });
+      if (!pool.length) break;
+      const id = pool[Math.floor(Math.random() * pool.length)];
+      used.add(id);
+      items.push(makeQuestItem(id, weekly, cycle, now));
+    }
+    board = { startAt: now, cycle, items };
+    state[key] = board;
+    return board;
+  }
+  function ensureQuests(now = Date.now()) {
+    ensureQuestBoard('daily', now);
+    ensureQuestBoard('weekly', now);
+  }
+  function questProgress(item) {
+    const tpl = QUEST_MAP[item.id];
+    if (!tpl) return { cur: 0, goal: 1, ready: false, claimed: true, pct: 0 };
+    const raw = Math.max(0, tpl.counter(state));
+    const cur = tpl.absolute ? raw : Math.max(0, raw - item.base);
+    const goal = Math.max(1, item.goal);
+    return { cur, goal, ready: cur >= goal, claimed: !!item.claimed, pct: clamp((cur / goal) * 100, 0, 100) };
+  }
+  function questReward(item, weekly) {
+    const tpl = QUEST_MAP[item.id];
+    const base = Math.max(incomePerSec(false) * (weekly ? 450 : 120), clickPower(false) * (weekly ? 210 : 60), 150);
+    return base * (tpl ? (tpl.mult || 1) : 1) * (weekly ? 4 : 1);
+  }
+  function questSealReward(item, weekly) { return weekly ? 1 : 0; }
+  function readyQuestCount(kind = 'daily', now = Date.now()) {
+    const key = kind === 'weekly' ? 'weeklyBoard' : 'dailyBoard';
+    const board = state[key];
+    if (!board || !Array.isArray(board.items)) return 0;
+    let n = 0;
+    for (const item of board.items) {
+      const prog = questProgress(item);
+      if (prog.ready && !prog.claimed) n++;
+    }
+    return n;
+  }
+  function questResetText(kind, now = Date.now()) {
+    const key = kind === 'weekly' ? 'weeklyBoard' : 'dailyBoard';
+    const span = kind === 'weekly' ? WEEK_MS : DAILY_MS;
+    const board = state[key];
+    if (!board) return '';
+    return `Reset za ${formatDuration(Math.max(0, Math.ceil((board.startAt + span - now) / 1000)))}`;
+  }
+
+  function taskCardHTML(opts) {
+    const { attrs, js, iconName, tone, name, badge, desc, curText, goalText, pct, reward, rewardSeals, ready, claimed, claimWord } = opts;
+    return `<article class="contract-card task-card${claimed ? ' is-claimed' : ready ? ' is-ready' : ''}" ${attrs}>
+      <div class="contract-icon tone-${tone}">${icon(iconName)}</div>
+      <div class="contract-info">
+        <div class="contract-top"><h3>${esc(name)}</h3><span class="contract-tier">${esc(badge)}</span></div>
+        <p class="contract-desc">${esc(desc)}</p>
+        <div class="contract-progress">
+          <div class="progress"><span class="${js}-bar" style="width:${pct.toFixed(1)}%"></span></div>
+          <em class="${js}-count">${esc(curText)} / ${esc(goalText)}</em>
+        </div>
+        <div class="contract-reward">
+          <span>${icon('coins')} +<b class="${js}-reward">${esc(formatMoney(reward))}</b></span>
+          ${rewardSeals ? `<span class="is-seal">${icon('cap')} +${formatInt(rewardSeals)} ${plural(rewardSeals, 'kapsel', 'kapsle', 'kapsli')}</span>` : ''}
+        </div>
+      </div>
+      <button class="contract-btn" type="button" ${opts.claimAttr} ${claimed || !ready ? 'disabled' : ''}>${claimed ? 'Odebrane' : ready ? claimWord : 'W toku'}</button>
+    </article>`;
+  }
+
+  function renderQuests() {
+    if (!els.dailyQuestList || !els.weeklyQuestList) return;
+    ensureQuests();
+    const scroll = els.contractsScroll;
+    const keep = scroll ? scroll.scrollTop : 0;
+    const renderSet = (kind, board) => board.items.map((item, index) => {
+      const tpl = QUEST_MAP[item.id];
+      if (!tpl) return '';
+      const prog = questProgress(item);
+      const fmt = tpl.fmt || 'int';
+      return taskCardHTML({
+        attrs: `data-quest="${kind}:${index}"`,
+        js: `js-quest-${kind}-${index}`,
+        iconName: tpl.icon, tone: tpl.tone, name: tpl.name,
+        badge: kind === 'weekly' ? 'Tydzień' : 'Dzień',
+        desc: tpl.desc(item.goal),
+        curText: taskValueText(fmt, Math.min(prog.cur, prog.goal)),
+        goalText: taskValueText(fmt, prog.goal),
+        pct: prog.pct, reward: questReward(item, kind === 'weekly'),
+        rewardSeals: questSealReward(item, kind === 'weekly'),
+        ready: prog.ready, claimed: prog.claimed, claimWord: 'Odbierz',
+        claimAttr: `data-claim-quest="${kind}:${index}"`
+      });
+    }).join('');
+    els.dailyQuestList.innerHTML = renderSet('daily', state.dailyBoard);
+    els.weeklyQuestList.innerHTML = renderSet('weekly', state.weeklyBoard);
+    if (scroll) scroll.scrollTop = keep;
+    refreshQuestsUI();
+  }
+
+  function refreshQuestsUI(now = Date.now()) {
+    if (!els.dailyQuestList || !els.weeklyQuestList) return;
+    const sig = b => b ? `${b.startAt}:${b.cycle}` : '';
+    const before = sig(state.dailyBoard) + '|' + sig(state.weeklyBoard);
+    ensureQuests(now);
+    const after = sig(state.dailyBoard) + '|' + sig(state.weeklyBoard);
+    if (before !== after) { renderQuests(); return; }
+    for (const kind of ['daily', 'weekly']) {
+      const board = kind === 'weekly' ? state.weeklyBoard : state.dailyBoard;
+      const list = kind === 'weekly' ? els.weeklyQuestList : els.dailyQuestList;
+      if (!board || !list) continue;
+      const fmtOf = id => (QUEST_MAP[id] && QUEST_MAP[id].fmt) || 'int';
+      $$('.task-card[data-quest^="' + kind + ':"]', list).forEach(card => {
+        const index = Number(String(card.dataset.quest).split(':')[1]);
+        const item = board.items[index];
+        if (!item) return;
+        const tpl = QUEST_MAP[item.id];
+        if (!tpl) return;
+        const prog = questProgress(item);
+        card.classList.toggle('is-ready', prog.ready && !prog.claimed);
+        card.classList.toggle('is-claimed', prog.claimed);
+        const fmt = fmtOf(item.id);
+        const bar = card.querySelector(`.js-quest-${kind}-${index}-bar`);
+        if (bar) bar.style.width = prog.pct.toFixed(1) + '%';
+        setText(card.querySelector(`.js-quest-${kind}-${index}-count`), `${taskValueText(fmt, Math.min(prog.cur, prog.goal))} / ${taskValueText(fmt, prog.goal)}`);
+        setText(card.querySelector(`.js-quest-${kind}-${index}-reward`), formatMoney(questReward(item, kind === 'weekly')));
+        const btn = card.querySelector('[data-claim-quest]');
+        if (btn) {
+          const disabled = !prog.ready || prog.claimed;
+          if (btn.disabled !== disabled) btn.disabled = disabled;
+          setText(btn, prog.claimed ? 'Odebrane' : prog.ready ? 'Odbierz' : 'W toku');
+          btn.setAttribute('aria-label', `${prog.claimed ? 'Odebrane' : prog.ready ? 'Odbierz' : 'W toku'} wyzwanie: ${tpl.name}`);
+        }
+      });
+      const note = kind === 'weekly' ? els.weeklyQuestsNote : els.dailyQuestsNote;
+      if (note) {
+        const done = board.items.filter(it => it.claimed).length;
+        setText(note, `${done}/${board.items.length} odebrane · ${questResetText(kind, now)}`);
+      }
+    }
+  }
+
+  function claimQuest(kind, index) {
+    const now = Date.now();
+    ensureQuests(now);
+    const weekly = kind === 'weekly';
+    const board = weekly ? state.weeklyBoard : state.dailyBoard;
+    const item = board && board.items[index];
+    if (!item || item.claimed) { sfxDeny(); return; }
+    const prog = questProgress(item);
+    if (!prog.ready) { sfxDeny(); return; }
+    const tpl = QUEST_MAP[item.id];
+    const reward = questReward(item, weekly);
+    const sealReward = questSealReward(item, weekly);
+    item.claimed = true;
+    addEarned(reward);
+    if (sealReward > 0) state.seals += sealReward;
+    if (weekly) state.weeklyQuestsDone = (state.weeklyQuestsDone || 0) + 1;
+    else state.dailyQuestsDone = (state.dailyQuestsDone || 0) + 1;
+    sfxContract();
+    if (weekly) burstConfetti(28);
+    showToast({ tone: 'gold', icon: tpl.icon, title: `${weekly ? 'Wyzwanie tygodnia' : 'Wyzwanie dnia'} ukończone: ${tpl.name}`, text: `+${formatMoney(reward)}${sealReward ? ` i +${sealsLabel(sealReward)}` : ''}. Tak trzymaj!`, duration: 4400 });
+    renderQuests();
+    renderGoals();
+    refreshTasksUI(now);
+    checkAchievements(false);
+    checkRankUp();
+    updateHUD();
+    refreshBuyUI();
+    saveGame(true);
+  }
+
+  /* ---------- Cele rozwoju ---------- */
+  let goalFilter = 'all';
+
+  function goalProgress(g) {
+    const raw = Number(g.cur(state));
+    const cur = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    const goal = Math.max(1, g.goal);
+    return { cur, goal, ready: cur >= goal, claimed: !!state.goalsClaimed[g.id], pct: clamp((cur / goal) * 100, 0, 100) };
+  }
+  function goalReward(g) {
+    const base = Math.max(100, incomePerSec(false) * 20, clickPower(false) * 15);
+    return base * (g.reward || 1);
+  }
+  function readyGoalCount() {
+    let n = 0;
+    for (const g of GOALS) {
+      if (state.goalsClaimed[g.id]) continue;
+      if (goalProgress(g).ready) n++;
+    }
+    return n;
+  }
+  function claimedGoalCount() {
+    let n = 0;
+    for (const g of GOALS) if (state.goalsClaimed[g.id]) n++;
+    return n;
+  }
+  function readyTaskCount(now = Date.now()) {
+    return readyContractCount() + readyGoalCount() + readyQuestCount('daily', now) + readyQuestCount('weekly', now) + (dailyReady(now) ? 1 : 0);
+  }
+  function renderGoalFilters() {
+    if (!els.goalFilters) return;
+    const chips = [{ id: 'all', label: 'Wszystkie' }, { id: 'ready', label: 'Gotowe' }].concat(GOAL_CATS);
+    els.goalFilters.innerHTML = chips.map(c => `<button class="goal-chip${goalFilter === c.id ? ' is-active' : ''}" type="button" data-goal-filter="${c.id}" aria-pressed="${goalFilter === c.id ? 'true' : 'false'}">${esc(c.label)}</button>`).join('');
+  }
+  function renderGoals() {
+    if (!els.goalList) return;
+    renderGoalFilters();
+    const scroll = els.contractsScroll;
+    const keep = scroll ? scroll.scrollTop : 0;
+    const items = GOALS.filter(g => {
+      if (goalFilter === 'all') return true;
+      if (goalFilter === 'ready') { const p = goalProgress(g); return p.ready && !p.claimed; }
+      return g.cat === goalFilter;
+    });
+    if (!items.length) {
+      els.goalList.innerHTML = goalFilter === 'ready'
+        ? '<p class="task-empty">Brak celów gotowych do odbioru. Graj dalej — zaraz coś wpadnie!</p>'
+        : '<p class="task-empty">Brak celów w tej kategorii.</p>';
+    } else {
+      els.goalList.innerHTML = items.map(g => {
+        const p = goalProgress(g);
+        return taskCardHTML({
+          attrs: `data-goal-card="${g.id}" data-cat="${g.cat}"`,
+          js: `js-goal-${g.id}`,
+          iconName: g.icon, tone: g.tone, name: g.name,
+          badge: (GOAL_CATS.find(c => c.id === g.cat) || { label: 'Cel' }).label,
+          desc: g.desc,
+          curText: taskValueText(g.fmt || 'int', Math.min(p.cur, p.goal)),
+          goalText: taskValueText(g.fmt || 'int', p.goal),
+          pct: p.pct, reward: goalReward(g), rewardSeals: g.seals || 0,
+          ready: p.ready, claimed: p.claimed, claimWord: 'Odbierz',
+          claimAttr: `data-claim-goal="${g.id}"`
+        });
+      }).join('');
+    }
+    if (scroll) scroll.scrollTop = keep;
+    refreshGoalsUI();
+  }
+  function refreshGoalsUI() {
+    if (!els.goalList) return;
+    $$('[data-goal-card]', els.goalList).forEach(card => {
+      const g = GOAL_MAP[card.dataset.goalCard];
+      if (!g) return;
+      const p = goalProgress(g);
+      card.classList.toggle('is-ready', p.ready && !p.claimed);
+      card.classList.toggle('is-claimed', p.claimed);
+      const bar = card.querySelector(`.js-goal-${g.id}-bar`);
+      if (bar) bar.style.width = p.pct.toFixed(1) + '%';
+      setText(card.querySelector(`.js-goal-${g.id}-count`), `${taskValueText(g.fmt || 'int', Math.min(p.cur, p.goal))} / ${taskValueText(g.fmt || 'int', p.goal)}`);
+      setText(card.querySelector(`.js-goal-${g.id}-reward`), formatMoney(goalReward(g)));
+      const btn = card.querySelector('[data-claim-goal]');
+      if (btn) {
+        const disabled = !p.ready || p.claimed;
+        if (btn.disabled !== disabled) btn.disabled = disabled;
+        setText(btn, p.claimed ? 'Odebrane' : p.ready ? 'Odbierz' : 'W toku');
+        btn.setAttribute('aria-label', `${p.claimed ? 'Odebrane' : p.ready ? 'Odbierz' : 'W toku'} cel: ${g.name}`);
+      }
+    });
+    setText(els.goalCounter, `${claimedGoalCount()} / ${GOALS.length} odebranych`);
+  }
+  function claimGoal(id) {
+    const g = GOAL_MAP[id];
+    if (!g || state.goalsClaimed[id]) { sfxDeny(); return; }
+    const p = goalProgress(g);
+    if (!p.ready) { sfxDeny(); return; }
+    const reward = goalReward(g);
+    const seals = g.seals || 0;
+    state.goalsClaimed[id] = true;
+    addEarned(reward);
+    if (seals > 0) state.seals += seals;
+    state.goalsDone = (state.goalsDone || 0) + 1;
+    sfxContract();
+    burstConfetti(22);
+    showToast({ tone: 'gold', icon: g.icon, title: `Cel osiągnięty: ${g.name}`, text: `+${formatMoney(reward)}${seals ? ` i +${sealsLabel(seals)}` : ''}. Kolejny cel już czeka!`, duration: 4600 });
+    renderGoals();
+    refreshTasksUI();
+    checkAchievements(false);
+    checkRankUp();
+    updateHUD();
+    refreshBuyUI();
+    saveGame(true);
+  }
+  function setGoalFilter(filter) {
+    const valid = filter === 'all' || filter === 'ready' || GOAL_CATS.some(c => c.id === filter);
+    goalFilter = valid ? filter : 'all';
+    renderGoals();
+  }
+  function refreshTasksSummary(now = Date.now()) {
+    const ready = readyTaskCount(now);
+    if (els.contractsCounter) setText(els.contractsCounter, ready > 0 ? `${ready} ${plural(ready, 'zadanie gotowe', 'zadania gotowe', 'zadań gotowych')}` : 'Brak gotowych');
+  }
+  function refreshTasksUI(now = Date.now()) {
+    ensureQuests(now);
+    refreshContractsUI();
+    refreshQuestsUI(now);
+    refreshGoalsUI();
+    refreshTasksSummary(now);
+  }
+  function renderTaskBoard() {
+    ensureContracts();
+    ensureQuests();
+    renderContracts();
+    renderQuests();
+    renderGoals();
+    refreshTasksUI();
+  }
+
+  /* ---------- Codzienna zbiórka ---------- */
+  function dailyRewardAmount() {
+    return Math.max(100, incomePerSec(false) * 150, clickPower(false) * 50);
+  }
+  function dailyReady(now = Date.now()) {
+    return !state.dailyClaimedAt || now - state.dailyClaimedAt >= DAILY_MS;
+  }
+  function dailyShortWait(sec) {
+    if (sec >= 3600) return `Za ${Math.ceil(sec / 3600)} godz.`;
+    return `Za ${Math.max(1, Math.ceil(sec / 60))} min`;
+  }
+  function refreshDailyUI(now = Date.now()) {
+    if (!els.dailyCard) return;
+    const ready = dailyReady(now);
+    const reward = dailyRewardAmount();
+    els.dailyCard.classList.toggle('is-ready', ready);
+    if (ready) {
+      setText(els.dailyTitle, 'Dzienna zbiórka gotowa');
+      setText(els.dailySub, `Odbierz +${formatMoney(reward)} kaucji. Kolejna premia za 20 godzin.`);
+      if (els.btnDaily) {
+        if (els.btnDaily.disabled) els.btnDaily.disabled = false;
+        setText(els.btnDaily, 'Odbierz');
+        els.btnDaily.setAttribute('aria-label', `Odbierz dzienną zbiórkę: +${formatMoney(reward)}`);
+      }
+      if (els.dailyBar) els.dailyBar.style.width = '100%';
+    } else {
+      const elapsed = clamp(now - state.dailyClaimedAt, 0, DAILY_MS);
+      const rem = Math.max(0, DAILY_MS - elapsed);
+      const sec = Math.ceil(rem / 1000);
+      setText(els.dailyTitle, 'Dzienna zbiórka');
+      setText(els.dailySub, `Następna premia za ${formatDuration(sec)}`);
+      if (els.btnDaily) {
+        if (!els.btnDaily.disabled) els.btnDaily.disabled = true;
+        setText(els.btnDaily, dailyShortWait(sec));
+        els.btnDaily.setAttribute('aria-label', `Dzienna zbiórka dostępna za ${formatDuration(sec)}`);
+      }
+      if (els.dailyBar) els.dailyBar.style.width = ((elapsed / DAILY_MS) * 100).toFixed(1) + '%';
+    }
+  }
+  function claimDaily() {
+    const now = Date.now();
+    if (!dailyReady(now)) { sfxDeny(); return; }
+    const reward = dailyRewardAmount();
+    addEarned(reward);
+    state.dailyClaimedAt = now;
+    sfxDaily();
+    burstConfetti(42);
+    showToast({ tone: 'gold', icon: 'gift', title: 'Dzienna zbiórka odebrana!', text: `+${formatMoney(reward)} wpłynęło do kasy. Wróć za 20 godzin.`, duration: 4600 });
+    refreshDailyUI(now);
+    refreshTasksUI(now);
+    checkAchievements(false);
+    checkRankUp();
+    updateHUD();
+    refreshBuyUI();
+    saveGame(true);
+  }
+
   /* ---------- Pasek HUD ---------- */
   function setBadge(el, value) {
     if (!el) return;
@@ -1390,24 +2640,50 @@
 
   function updateHUD() {
     const now = Date.now();
-    const boostActive = state.boostUntil > now;
+    const boostSig = activeIncomeSig(now);
     const inc = incomePerSec();
     const click = clickPower();
     setText(els.cashValue, formatMoneyValue(state.cash));
     setText(els.incomeDisplay, '+' + formatRate(inc));
     setText(els.clickPowerDisplay, formatMoney(click));
-    setText(els.multiplierDisplay, '×' + formatMult(globalMult() * (boostActive ? BOOST_MULT : 1)));
+    setText(els.multiplierDisplay, '×' + formatMult(globalMult() * incomeBoostMult()));
     setText(els.totalEarnedDisplay, formatMoney(state.totalEarned));
     setText(els.clickerGain, '+ ' + formatMoney(click));
 
+    // Pasek aktywnych premii (klienci, zdolności)
     if (els.boostPill) {
-      if (boostActive) {
+      let shown = null;
+      for (const type of ['hurt', 'szturm', 'walizka']) {
+        const def = GOLDEN_TYPES[type];
+        const until = state[def.targetKey] || 0;
+        if (until > now) { shown = { def, until }; break; }
+      }
+      if (shown) {
         if (els.boostPill.hidden) els.boostPill.hidden = false;
-        setText(els.boostText, `×${BOOST_MULT} · ${Math.max(1, Math.ceil((state.boostUntil - now) / 1000))} s`);
+        els.boostPill.classList.remove('is-szturm', 'is-hurt');
+        if (shown.def.pillClass) els.boostPill.classList.add(shown.def.pillClass);
+        if (els.boostPillIcon) els.boostPillIcon.innerHTML = iconRaw(shown.def.pillIcon);
+        setText(els.boostText, `${shown.def.pillLabel} · ${Math.max(1, Math.ceil((shown.until - now) / 1000))} s`);
       } else if (!els.boostPill.hidden) {
         els.boostPill.hidden = true;
       }
     }
+    if (els.surgePill) {
+      if (state.surgeUntil > now) {
+        if (els.surgePill.hidden) els.surgePill.hidden = false;
+        setText(els.surgeText, `Klik ×7 · ${Math.max(1, Math.ceil((state.surgeUntil - now) / 1000))} s`);
+      } else if (!els.surgePill.hidden) els.surgePill.hidden = true;
+    }
+    if (els.crowdPill) {
+      if (state.crowdUntil > now) {
+        if (els.crowdPill.hidden) els.crowdPill.hidden = false;
+        setText(els.crowdText, `Wpływy ×5 · ${Math.max(1, Math.ceil((state.crowdUntil - now) / 1000))} s`);
+      } else if (!els.crowdPill.hidden) els.crowdPill.hidden = true;
+    }
+    updateComboUI(now);
+    if (els.autoChip) els.autoChip.hidden = perkLevel('automat') <= 0;
+    updateAbilityBar(now);
+    updateSealHud();
 
     // Ranga i pasek postępu
     const idx = rankIndexFor(state.totalEarned);
@@ -1421,7 +2697,7 @@
       setText(els.rankNextText, `Następna ranga: ${next.name}`);
       setText(els.rankProgressText, `${formatMoney(state.totalEarned)} / ${formatMoney(next.min)}`);
     } else {
-      setText(els.rankNextText, 'Szczyt imperium osiągnięty');
+      setText(els.rankNextText, 'Szczyt sieci zwrotów osiągnięty');
       setText(els.rankProgressText, 'Ranga maksymalna');
     }
     els.rankProgressBar.style.width = (pct * 100).toFixed(1) + '%';
@@ -1441,6 +2717,7 @@
     setBadge(els.badgeInvest, nInvest > 9 ? '9+' : nInvest);
     setBadge(els.badgeUpgrades, nUpgrades > 9 ? '9+' : nUpgrades);
     setBadge(els.badgePrestige, sharesGain(state.runEarned) > 0 ? '!' : 0);
+    setBadge(els.badgeContracts, readyTaskCount(now) > 0 ? '!' : 0);
     if (els.badgeTrophies) els.badgeTrophies.hidden = true;
 
     setText(els.ledgerNo, String(Math.min(9999, state.prestigeCount + 1)).padStart(4, '0'));
@@ -1448,11 +2725,17 @@
   }
 
   function renderAll() {
+    ensureContracts();
+    ensureQuests();
     renderBuildings();
     renderUpgrades();
+    renderPerks();
+    renderTaskBoard();
     renderTrophyGrid();
     updateHUD();
     refreshBuyUI();
+    refreshPerkUI();
+    refreshDailyUI();
     updateSoundUI();
   }
 
@@ -1469,7 +2752,8 @@
     els.tabPanes.forEach(pane => { pane.hidden = pane.id !== 'tab-' + tab; });
     if (tab === 'invest') renderBuildings();
     else if (tab === 'upgrades') renderUpgrades();
-    else if (tab === 'prestige') updatePrestigeHud();
+    else if (tab === 'prestige') { updatePrestigeHud(); renderPerks(); updateSealHud(); }
+    else if (tab === 'contracts') { ensureQuests(); renderTaskBoard(); refreshDailyUI(); }
     else if (tab === 'trophies') { renderTrophyGrid(); updateTrophySummary(); }
     updateHUD();
     refreshBuyUI();
@@ -1485,13 +2769,14 @@
     lastTickAt = now;
 
     if (dt > 20) {
-      // Długa przerwa przy otwartej karcie: liczymy jak offline (50%, limit 8 h).
-      const billed = Math.min(dt, OFFLINE_CAP_SEC);
-      const gain = incomePerSec(false) * billed * OFFLINE_RATE;
+      // Długa przerwa przy otwartej karcie: liczymy jak offline.
+      const billed = Math.min(dt, offlineCapSec());
+      const rate = offlineRate();
+      const gain = incomePerSec(false) * billed * rate;
       if (gain >= 1) {
         addEarned(gain);
         state.offlineEarned += gain;
-        showToast({ icon: 'briefcase', title: 'Imperium pracowało w tle', text: `Zarobione bez Ciebie: ${formatMoney(gain)} (50% tempa).`, duration: 4600 });
+        showToast({ icon: 'recycle', title: 'Butelkomaty pracowały w tle', text: `Przyjęto zwroty za ${formatMoney(gain)} (${Math.round(rate * 100)}% tempa).`, duration: 4600 });
       }
       state.playTime += Math.min(dt, 12 * 3600);
     } else if (dt > 0) {
@@ -1500,11 +2785,24 @@
       state.playTime += dt;
     }
 
-    const boostActive = state.boostUntil > now;
-    if (boostActive !== boostWasActive) {
-      boostWasActive = boostActive;
-      if (!boostActive) state.boostUntil = 0;
+    pruneExpiredBuffs(now);
+    const sig = activeIncomeSig(now);
+    if (sig !== boostWasActive) {
+      boostWasActive = sig;
       renderBuildings();
+    }
+
+    if (perkLevel('automat') > 0 && dt > 0 && dt <= 20) {
+      autoTimer += dt;
+      let guard = 0;
+      while (autoTimer >= 1 && guard < 30) {
+        autoTimer -= 1;
+        guard++;
+        performAutoClick();
+      }
+      if (autoTimer > 30) autoTimer = 0;
+    } else if (dt > 20) {
+      autoTimer = 0;
     }
 
     updateGolden(now);
@@ -1512,6 +2810,8 @@
     checkRankUp();
     updateHUD();
     refreshBuyUI();
+    refreshTasksUI(now);
+    refreshDailyUI(now);
     if (now - lastSavedAt >= 5000) saveGame(false);
   }
 
@@ -1595,6 +2895,57 @@
       });
     });
     els.btnPrestige.addEventListener('click', () => { ensureAudio(); openPrestigeConfirm(); });
+
+    els.powerBar.addEventListener('click', e => {
+      const btn = e.target.closest('[data-ability]');
+      if (!btn) return;
+      ensureAudio();
+      useAbility(btn.dataset.ability);
+    });
+    els.perkList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-perk]');
+      if (!btn) return;
+      ensureAudio();
+      buyPerk(btn.dataset.perk);
+    });
+    els.contractList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-claim-contract]');
+      if (!btn) return;
+      ensureAudio();
+      claimContract(Number(btn.dataset.claimContract));
+    });
+    els.dailyQuestList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-claim-quest]');
+      if (!btn) return;
+      ensureAudio();
+      const [kind, idx] = String(btn.dataset.claimQuest).split(':');
+      claimQuest(kind, Number(idx));
+    });
+    els.weeklyQuestList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-claim-quest]');
+      if (!btn) return;
+      ensureAudio();
+      const [kind, idx] = String(btn.dataset.claimQuest).split(':');
+      claimQuest(kind, Number(idx));
+    });
+    els.goalFilters.addEventListener('click', e => {
+      const btn = e.target.closest('[data-goal-filter]');
+      if (!btn) return;
+      ensureAudio();
+      setGoalFilter(btn.dataset.goalFilter);
+      saveGame();
+    });
+    els.goalList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-claim-goal]');
+      if (!btn) return;
+      ensureAudio();
+      claimGoal(btn.dataset.claimGoal);
+    });
+    els.btnDaily.addEventListener('click', () => {
+      ensureAudio();
+      claimDaily();
+    });
+
     els.modalRoot.addEventListener('click', e => {
       const actionEl = e.target.closest('[data-modal-action]');
       if (!actionEl) return;
@@ -1644,19 +2995,23 @@
     const now = Date.now();
     const loaded = loadState();
     state = loaded.state;
+    ensureContracts();
+    pruneExpiredBuffs(now);
+    combo = 0;
+    comboLastAt = 0;
+    autoTimer = 0;
     let offlineInfo = null;
 
     if (loaded.returning) {
       const offlineSec = Math.max(0, (now - state.lastSeen) / 1000);
       if (offlineSec >= 60) {
         const rate = incomePerSec(false);
-        const billed = Math.min(offlineSec, OFFLINE_CAP_SEC);
-        const gain = rate * billed * OFFLINE_RATE;
+        const billed = Math.min(offlineSec, offlineCapSec());
+        const gain = rate * billed * offlineRate();
         if (gain >= 1) {
           addEarned(gain);
           state.offlineEarned += gain;
-          state.boostUntil = 0;
-          offlineInfo = { seconds: offlineSec, billed, gain, rate, capped: offlineSec > OFFLINE_CAP_SEC };
+          offlineInfo = { seconds: offlineSec, billed, gain, rate, capped: offlineSec > offlineCapSec() };
         }
       }
     }
@@ -1666,7 +3021,7 @@
       // Klient wciąż czeka na scenie (krótka przerwa).
     } else {
       state.goldenUntil = 0;
-      if (offlineInfo || state.goldenNextAt < now + 4000) state.goldenNextAt = now + rand(14000, 22000);
+      if (offlineInfo || state.goldenNextAt < now + 4000) state.goldenNextAt = now + rand(24000, 36000);
     }
 
     collectEls();
@@ -1677,7 +3032,7 @@
     if (state.goldenUntil > now) showGoldenElement();
 
     announcedRank = rankIndexFor(state.totalEarned);
-    boostWasActive = state.boostUntil > now;
+    boostWasActive = activeIncomeSig(now);
 
     bindEvents();
     checkAchievements(true);
