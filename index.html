@@ -60,9 +60,12 @@ joystick.addEventListener('pointerdown',e=>{joystick.setPointerCapture(e.pointer
 pedal.addEventListener('pointerdown',e=>{e.preventDefault();pedal.setPointerCapture(e.pointerId);gas=true});pedal.addEventListener('pointerup',()=>gas=false);pedal.addEventListener('pointercancel',()=>gas=false);
 function toggleVehicle(){player.inCar=!player.inCar;player.speed=0}
 let completed=false,cash=520,camTarget=new THREE.Vector3();
-function update(dt){const up=keys.ArrowUp||keys.w||keys.W||gas,down=keys.ArrowDown||keys.s||keys.S,left=keys.ArrowLeft||keys.a||keys.A||(joyX<-12),right=keys.ArrowRight||keys.d||keys.D||(joyX>12);
+function update(dt){const up=keys.ArrowUp||keys.w||keys.W||gas,down=keys.ArrowDown||keys.s||keys.S;
+  const keyboardSteer=(keys.ArrowLeft||keys.a||keys.A?-1:0)+(keys.ArrowRight||keys.d||keys.D?1:0);
+  const joystickSteer=Math.max(-1,Math.min(1,joyX/32));
+  const steer=keyboardSteer||joystickSteer;
  if(up)player.speed+=18*dt;if(down)player.speed-=24*dt;if(!up&&!down)player.speed*=Math.pow(.96,dt*60);player.speed=Math.max(-8,Math.min(26,player.speed));
- if(player.inCar){if(Math.abs(player.speed)>.2){player.a+=((left?-1:0)+(right?1:0))*1.45*dt*(player.speed/20)}player.x+=Math.sin(player.a)*player.speed*dt;player.z+=Math.cos(player.a)*player.speed*dt}else{if(up||down){const sp=up?9:-6;player.x+=Math.sin(player.a)*sp*dt;player.z+=Math.cos(player.a)*sp*dt}player.a+=((left?-1:0)+(right?1:0))*2*dt}
+ if(player.inCar){if(Math.abs(player.speed)>.2){player.a-=steer*1.45*dt*(player.speed/20)}player.x+=Math.sin(player.a)*player.speed*dt;player.z+=Math.cos(player.a)*player.speed*dt}else{if(up||down){const sp=up?9:-6;player.x+=Math.sin(player.a)*sp*dt;player.z+=Math.cos(player.a)*sp*dt}player.a-=steer*2*dt}
  player.x=Math.max(-430,Math.min(430,player.x));player.z=Math.max(-430,Math.min(430,player.z));
  npcCars.forEach(c=>{if(c.userData.horizontal){c.position.x+=c.userData.speed*dt;if(c.position.x>440)c.position.x=-440}else{c.position.z+=c.userData.speed*dt;if(c.position.z>440)c.position.z=-440}});
  pedestrians.forEach(p=>{p.position.x+=Math.sin(p.userData.angle)*p.userData.speed*p.userData.dir*dt;p.position.z+=Math.cos(p.userData.angle)*p.userData.speed*p.userData.dir*dt;if(Math.abs(p.position.x)>440||Math.abs(p.position.z)>440)p.userData.dir*=-1;p.rotation.y=-p.userData.angle});
