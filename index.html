@@ -303,11 +303,14 @@
             <div class="pane-head">
               <div>
                 <h2>Centrum zadań</h2>
-                <p>Zlecenia rynkowe, wyzwania dnia i tygodnia oraz cele rozwoju. Odbieraj nagrody i pnij się po szczeblach kaucyjnej kariery.</p>
+                <p>Zlecenia rynkowe, wyzwania dnia i tygodnia, zadania nieskończone oraz cele rozwoju. Odbieraj nagrody i pnij się po szczeblach kaucyjnej kariery.</p>
               </div>
-              <span class="pane-chip pane-chip--gold" id="contractsCounter">Brak gotowych</span>
             </div>
             <div class="pane-scroll" id="contractsScroll">
+              <div class="tasks-toolbar">
+                <span class="pane-chip pane-chip--gold" id="contractsCounter">Brak gotowych</span>
+                <button class="claim-all-btn" id="btnClaimAll" type="button" disabled>Odbierz wszystko</button>
+              </div>
               <div class="daily-card" id="dailyCard">
                 <div class="daily-icon" aria-hidden="true"><span data-icon="gift"></span></div>
                 <div class="daily-copy">
@@ -334,13 +337,18 @@
                 <div class="contract-list quest-list" id="weeklyQuestList"></div>
               </div>
 
+              <div class="task-section task-section--infinity">
+                <div class="section-title"><h3>Zadania nieskończone <span class="infinity-mark" aria-hidden="true">∞</span></h3><span id="infinityNote">∞ bez końca · co 5 poziomów kapsel</span></div>
+                <div class="contract-list infinity-list" id="infinityList"></div>
+              </div>
+
               <div class="task-section">
                 <div class="section-title"><h3>Cele rozwoju</h3><span id="goalCounter">0 / 53 odebranych</span></div>
                 <div class="goal-filters" id="goalFilters" role="group" aria-label="Filtruj cele rozwoju"></div>
                 <div class="contract-list goal-list" id="goalList"></div>
               </div>
 
-              <p class="tasks-foot">Zlecenia wracają w trudniejszych poziomach, wyzwania resetują się automatycznie, a cele rozwoju można odebrać tylko raz. Każda nagroda trafia od razu do kasy.</p>
+              <p class="tasks-foot">Zlecenia wracają w trudniejszych poziomach, zadania nieskończone pną się w górę bez końca (co 5 poziomów dają Złoty Kapsel), wyzwania resetują się automatycznie, a cele rozwoju można odebrać tylko raz. Przycisk <b>Odbierz wszystko</b> zbiera wszystkie gotowe nagrody jednym kliknięciem.</p>
             </div>
           </section>
 

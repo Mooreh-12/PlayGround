@@ -287,6 +287,15 @@
   };
   const CONTRACT_MAP = CONTRACT_TEMPLATES;
 
+  /* ---------- Zadania nieskończone (∞) ---------- */
+  const INFINITY_MAX_TIER = 999;
+  const INFINITY_TASKS = [
+    { id: 'inf_click', name: 'Seria bez końca', icon: 'hand', tone: 'gold', mult: 0.8, fmt: 'int', counter: s => s.totalClicks, goal: tier => Math.round(50 * Math.pow(1.5, tier)), desc: goal => `Przyjmij ${formatInt(goal)} opakowań w punktach zwrotu.` },
+    { id: 'inf_earn', name: 'Kaucja bez końca', icon: 'coins', tone: 'green', mult: 1.0, fmt: 'money', counter: s => s.totalEarned, goal: tier => Math.max(1000, Math.round((incomePerSec(false) * 40 + 400) * Math.pow(1.3, tier))), desc: goal => `Przyjmij ${formatMoney(goal)} kaucji.` },
+    { id: 'inf_build', name: 'Rozbudowa bez końca', icon: 'recycle', tone: 'teal', mult: 1.2, fmt: 'int', counter: s => s.buildingsBought || 0, goal: tier => Math.round(8 * Math.pow(1.35, tier)), desc: goal => `Kup ${formatInt(goal)} pojemników lub punktów zwrotu.` }
+  ];
+  const INFINITY_MAP = Object.fromEntries(INFINITY_TASKS.map(t => [t.id, t]));
+
   /* ---------- Zadania: cele rozwoju i wyzwania ---------- */
   const GOAL_CATS = [
     { id: 'start', label: 'Start' },
@@ -390,6 +399,7 @@
   const UNITS = [[1e15, 'bld'], [1e12, 'bln'], [1e9, 'mld'], [1e6, 'mln']];
 
   function formatCompact(n) {
+    if (n >= 1e18) return new Intl.NumberFormat('pl-PL', { notation: 'scientific', maximumFractionDigits: 2 }).format(n);
     for (const [v, s] of UNITS) {
       if (n >= v) {
         const x = n / v;
@@ -495,6 +505,7 @@
       bestCombo: 0, autoClicks: 0,
       buildingsBought: 0, upgradesBoughtTotal: 0,
       contracts: [], contractTiers: {}, contractsDone: 0, dailyClaimedAt: 0,
+      infinityTasks: [], infinityDone: 0,
       goalsClaimed: {}, goalsDone: 0,
       dailyBoard: null, weeklyBoard: null, dailyQuestsDone: 0, weeklyQuestsDone: 0,
       playTime: 0, goldenClicked: 0, offlineEarned: 0,
@@ -540,6 +551,7 @@
     s.bestCombo = Math.floor(toNumber(data.bestCombo, 0));
     s.autoClicks = Math.floor(toNumber(data.autoClicks, 0));
     s.contractsDone = Math.floor(toNumber(data.contractsDone, 0));
+    s.infinityDone = Math.floor(toNumber(data.infinityDone, 0));
     s.dailyClaimedAt = Math.min(now, Math.floor(toNumber(data.dailyClaimedAt, 0)));
     s.goalsDone = Math.floor(toNumber(data.goalsDone, 0));
     s.dailyQuestsDone = Math.floor(toNumber(data.dailyQuestsDone, 0));
@@ -623,6 +635,21 @@
         const goal = Math.max(1, toNumber(c.goal, 1));
         s.contracts.push({ tpl: c.tpl, tier, base: tpl.absolute ? 0 : base, goal });
         s.contractTiers[c.tpl] = Math.max(s.contractTiers[c.tpl] || 0, tier);
+      }
+    }
+    s.infinityTasks = [];
+    if (Array.isArray(data.infinityTasks)) {
+      const seenInf = new Set();
+      for (const c of data.infinityTasks) {
+        if (!c || typeof c !== 'object') continue;
+        const tpl = INFINITY_MAP[c.id];
+        if (!tpl || seenInf.has(c.id)) continue;
+        const tier = clamp(Math.floor(toNumber(c.tier, 0)), 0, INFINITY_MAX_TIER);
+        const base = tpl.absolute ? 0 : Math.max(0, toNumber(c.base, 0));
+        const rawGoal = Math.floor(toNumber(c.goal, 0));
+        const goal = rawGoal > 0 ? rawGoal : infinityGoalFor(c.id, tier);
+        s.infinityTasks.push({ id: c.id, tier, base, goal });
+        seenInf.add(c.id);
       }
     }
     s.goalsClaimed = {};
@@ -976,6 +1003,7 @@
       dailyQuestList: $id('dailyQuestList'), weeklyQuestList: $id('weeklyQuestList'),
       dailyQuestsNote: $id('dailyQuestsNote'), weeklyQuestsNote: $id('weeklyQuestsNote'),
       goalFilters: $id('goalFilters'), goalList: $id('goalList'), goalCounter: $id('goalCounter'),
+      infinityList: $id('infinityList'), infinityNote: $id('infinityNote'), btnClaimAll: $id('btnClaimAll'),
       trophiesScroll: $id('trophiesScroll'), trophyBonusChip: $id('trophyBonusChip'),
       trophyRankName: $id('trophyRankName'), trophyRankNote: $id('trophyRankNote'), trophyCount: $id('trophyCount'),
       trophyGrid: $id('trophyGrid'), trophyUnlockedNote: $id('trophyUnlockedNote'),
@@ -1085,7 +1113,7 @@
         <div class="help-step"><span class="help-num">3</span><div><strong>Włączaj zdolności pod sceną</strong><p><b>Szturm butelek</b> daje ×7 do kliknięć na 12 s. <b>Tłum klientów</b> (po 10 inwestycjach) daje ×5 do wpływów na 15 s. <b>Zaliczka</b> od razu dosypuje gotówkę. Każda zdolność ma czas odnowienia.</p></div></div>
         <div class="help-step"><span class="help-num">4</span><div><strong>Łap klientów z opakowaniami</strong><p>Na scenie pojawiają się różni klienci: <b>z siatką butelek</b> (×3 do wszystkiego na 30 s), <b>z kontenerem</b> (kliknięcia ×8 na 20 s) i <b>hurtowy</b> (wpływy ×6 na 20 s i większa gotówka).</p></div></div>
         <div class="help-step"><span class="help-num">5</span><div><strong>Prestiż, Złote Kapsle i Rada Nadzorcza</strong><p>Po zebraniu 1 mln zł kaucji w rundzie zorganizuj <b>IPO</b>: akcje dają +4% wpływów na zawsze, a <b>Złote Kapsle</b> wydasz w Radzie Nadzorczej na trwałe przywileje — start z gotówką i pojemnikami, mocniejsze kliknięcia, lepszy offline, częstszych klientów, automat zwrotny i dywidendę.</p></div></div>
-        <div class="help-step"><span class="help-num">6</span><div><strong>Odbieraj zadania i codzienną premię</strong><p>W zakładce <b>Zadania</b> masz 6 zleceń rynkowych (po odbiorze wracają w trudniejszej wersji), 3 <b>wyzwania dnia</b> (reset co 20 godz.), 3 <b>wyzwania tygodnia</b> (z kapslem) i 53 <b>cele rozwoju</b> do odebrania raz. Raz na 20 godzin odbierz też <b>dzienną zbiórkę</b>.</p></div></div>
+        <div class="help-step"><span class="help-num">6</span><div><strong>Odbieraj zadania i codzienną premię</strong><p>W zakładce <b>Zadania</b> masz 6 zleceń rynkowych (po odbiorze wracają w trudniejszej wersji), 3 <b>zadania nieskończone ∞</b> (poziomy rosną bez końca, co 5 poziomów dają Złoty Kapsel), 3 <b>wyzwania dnia</b> (reset co 20 godz.), 3 <b>wyzwania tygodnia</b> (z kapslem), 53 <b>cele rozwoju</b> do odebrania raz i <b>dzienną zbiórkę</b>. Przycisk <b>Odbierz wszystko</b> odbiera wszystkie gotowe nagrody naraz.</p></div></div>
       </div>
       <div class="help-sound">
         <div><strong>Dźwięki zbiórki</strong><span>Delikatne kliknięcia, dzwonki butelkomatu i fanfary.</span></div>
@@ -2181,6 +2209,273 @@
     saveGame(true);
   }
 
+  /* ---------- Zadania nieskończone (∞): logika i UI ---------- */
+  function infinityGoalFor(tplId, tier) {
+    const tpl = INFINITY_MAP[tplId];
+    if (!tpl) return 1;
+    return Math.max(1, Math.round(tpl.goal(Math.max(0, tier))));
+  }
+  function infinityProgress(slot, s = state) {
+    const tpl = INFINITY_MAP[slot.id];
+    const raw = tpl ? Math.max(0, tpl.counter(s)) : 0;
+    const cur = tpl && tpl.absolute ? raw : Math.max(0, raw - slot.base);
+    const goal = Math.max(1, slot.goal);
+    return { cur, goal, ready: cur >= goal, pct: clamp((cur / goal) * 100, 0, 100) };
+  }
+  function infinityReward(slot) {
+    const tpl = INFINITY_MAP[slot.id];
+    if (!tpl) return 0;
+    const base = Math.max(150, incomePerSec(false) * 30, clickPower(false) * 25);
+    return base * (tpl.mult || 1) * (1 + 0.4 * slot.tier);
+  }
+  function infinitySealReward(slot) {
+    const level = slot.tier + 1;
+    if (level % 5 !== 0) return 0;
+    return 1 + Math.floor(level / 25);
+  }
+  function makeInfinityTask(tplId) {
+    const tpl = INFINITY_MAP[tplId];
+    return {
+      id: tplId,
+      tier: 0,
+      base: tpl && tpl.absolute ? 0 : (tpl ? tpl.counter(state) : 0),
+      goal: infinityGoalFor(tplId, 0)
+    };
+  }
+  function ensureInfinityTasks() {
+    if (!Array.isArray(state.infinityTasks)) state.infinityTasks = [];
+    const byId = {};
+    for (const slot of state.infinityTasks) {
+      if (!slot || !INFINITY_MAP[slot.id] || byId[slot.id]) continue;
+      const tpl = INFINITY_MAP[slot.id];
+      const tier = clamp(Math.floor(toNumber(slot.tier, 0)), 0, INFINITY_MAX_TIER);
+      const base = tpl.absolute ? 0 : Math.max(0, toNumber(slot.base, 0));
+      const rawGoal = Math.floor(toNumber(slot.goal, 0));
+      const goal = rawGoal > 0 ? rawGoal : infinityGoalFor(slot.id, tier);
+      byId[slot.id] = { id: slot.id, tier, base, goal };
+    }
+    state.infinityTasks = INFINITY_TASKS.map(tpl => byId[tpl.id] || makeInfinityTask(tpl.id));
+  }
+  function readyInfinityCount() {
+    ensureInfinityTasks();
+    let n = 0;
+    for (const slot of state.infinityTasks) if (infinityProgress(slot).ready) n++;
+    return n;
+  }
+  function renderInfinityTasks() {
+    if (!els.infinityList) return;
+    ensureInfinityTasks();
+    const scroll = els.contractsScroll;
+    const keep = scroll ? scroll.scrollTop : 0;
+    els.infinityList.innerHTML = state.infinityTasks.map((slot, index) => {
+      const tpl = INFINITY_MAP[slot.id];
+      if (!tpl) return '';
+      const prog = infinityProgress(slot);
+      return taskCardHTML({
+        attrs: `data-infinity-task="${slot.id}" data-infinity-index="${index}"`,
+        js: `js-inf-${slot.id}`,
+        iconName: tpl.icon, tone: tpl.tone, name: tpl.name,
+        badge: `∞ · Poziom ${slot.tier + 1}`,
+        desc: tpl.desc(slot.goal),
+        curText: taskValueText(tpl.fmt || 'int', Math.min(prog.cur, prog.goal)),
+        goalText: taskValueText(tpl.fmt || 'int', prog.goal),
+        pct: prog.pct, reward: infinityReward(slot),
+        rewardSeals: infinitySealReward(slot),
+        ready: prog.ready, claimed: false, claimWord: 'Odbierz',
+        claimAttr: `data-claim-infinity="${index}"`
+      });
+    }).join('');
+    if (scroll) scroll.scrollTop = keep;
+    refreshInfinityUI();
+  }
+  function refreshInfinityUI() {
+    if (!els.infinityList) return;
+    ensureInfinityTasks();
+    let readyCount = 0;
+    $$('[data-infinity-task]', els.infinityList).forEach(card => {
+      const index = Number(card.dataset.infinityIndex);
+      const slot = state.infinityTasks[index];
+      if (!slot) return;
+      const tpl = INFINITY_MAP[slot.id];
+      if (!tpl) return;
+      const prog = infinityProgress(slot);
+      if (prog.ready) readyCount++;
+      card.classList.toggle('is-ready', prog.ready);
+      const bar = card.querySelector(`.js-inf-${slot.id}-bar`);
+      if (bar) bar.style.width = prog.pct.toFixed(1) + '%';
+      const fmt = tpl.fmt || 'int';
+      setText(card.querySelector(`.js-inf-${slot.id}-count`), `${taskValueText(fmt, Math.min(prog.cur, prog.goal))} / ${taskValueText(fmt, prog.goal)}`);
+      setText(card.querySelector(`.js-inf-${slot.id}-reward`), formatMoney(infinityReward(slot)));
+      const btn = card.querySelector('[data-claim-infinity]');
+      if (btn) {
+        if (btn.disabled === prog.ready) btn.disabled = !prog.ready;
+        setText(btn, prog.ready ? 'Odbierz' : 'W toku');
+        btn.setAttribute('aria-label', `${prog.ready ? 'Odbierz' : 'W toku'} zadanie nieskończone: ${tpl.name}`);
+      }
+    });
+    if (els.infinityNote) {
+      setText(els.infinityNote, readyCount
+        ? `${readyCount} ${plural(readyCount, 'gotowe', 'gotowe', 'gotowych')} · ∞ bez końca`
+        : '∞ bez końca · co 5 poziomów kapsel');
+    }
+  }
+  function claimInfinityTask(index) {
+    ensureInfinityTasks();
+    const slot = state.infinityTasks[index];
+    if (!slot) return;
+    const tpl = INFINITY_MAP[slot.id];
+    if (!tpl) return;
+    const prog = infinityProgress(slot);
+    if (!prog.ready) { sfxDeny(); return; }
+    const reward = infinityReward(slot);
+    const sealReward = infinitySealReward(slot);
+    addEarned(reward);
+    if (sealReward > 0) state.seals += sealReward;
+    state.infinityDone = (state.infinityDone || 0) + 1;
+    slot.tier = Math.min(INFINITY_MAX_TIER, slot.tier + 1);
+    slot.base = tpl.absolute ? 0 : tpl.counter(state);
+    slot.goal = infinityGoalFor(slot.id, slot.tier);
+    sfxContract();
+    burstConfetti(20);
+    showToast({ tone: 'gold', icon: tpl.icon, title: `Zadanie ∞ ukończone: ${tpl.name}`, text: `+${formatMoney(reward)}${sealReward ? ` i +${sealsLabel(sealReward)}` : ''}. Poziom ${slot.tier + 1} już czeka!`, duration: 4600 });
+    renderInfinityTasks();
+    refreshTasksUI();
+    checkAchievements(false);
+    checkRankUp();
+    updateHUD();
+    refreshBuyUI();
+    saveGame(true);
+  }
+
+  /* ---------- Odbierz wszystko ---------- */
+  function claimAllReady() {
+    const now = Date.now();
+    ensureContracts();
+    ensureQuests(now);
+    ensureInfinityTasks();
+
+    const readyContracts = [];
+    state.contracts.forEach((slot, index) => {
+      if (!slot) return;
+      const tpl = CONTRACT_TEMPLATES[slot.tpl];
+      if (!tpl || !contractProgress(slot).ready) return;
+      readyContracts.push({ index, slot, tpl, reward: contractReward(slot), seals: contractSealReward(slot) });
+    });
+
+    const readyQuests = [];
+    for (const kind of ['daily', 'weekly']) {
+      const weekly = kind === 'weekly';
+      const board = weekly ? state.weeklyBoard : state.dailyBoard;
+      if (!board) continue;
+      board.items.forEach(item => {
+        if (!item || item.claimed) return;
+        if (!questProgress(item).ready) return;
+        const tpl = QUEST_MAP[item.id];
+        if (!tpl) return;
+        readyQuests.push({ kind, weekly, item, tpl, reward: questReward(item, weekly), seals: questSealReward(item, weekly) });
+      });
+    }
+
+    const readyGoals = [];
+    for (const g of GOALS) {
+      if (state.goalsClaimed[g.id]) continue;
+      if (!goalProgress(g).ready) continue;
+      readyGoals.push({ g, reward: goalReward(g), seals: g.seals || 0 });
+    }
+
+    const readyInf = [];
+    state.infinityTasks.forEach((slot, index) => {
+      if (!slot) return;
+      const tpl = INFINITY_MAP[slot.id];
+      if (!tpl || !infinityProgress(slot).ready) return;
+      readyInf.push({ index, slot, tpl, reward: infinityReward(slot), seals: infinitySealReward(slot) });
+    });
+
+    const giftReady = dailyReady(now);
+    const giftReward = dailyRewardAmount();
+    let count = 0, cash = 0, seals = 0;
+    const parts = { contract: 0, daily: 0, weekly: 0, goal: 0, infinity: 0, gift: 0 };
+
+    for (const rq of readyQuests) {
+      rq.item.claimed = true;
+      if (rq.weekly) state.weeklyQuestsDone = (state.weeklyQuestsDone || 0) + 1;
+      else state.dailyQuestsDone = (state.dailyQuestsDone || 0) + 1;
+      cash += rq.reward; seals += rq.seals; count++;
+      parts[rq.kind]++;
+    }
+    for (const rg of readyGoals) {
+      state.goalsClaimed[rg.g.id] = true;
+      state.goalsDone = (state.goalsDone || 0) + 1;
+      cash += rg.reward; seals += rg.seals; count++;
+      parts.goal++;
+    }
+    if (giftReady) {
+      state.dailyClaimedAt = now;
+      cash += giftReward;
+      count++;
+      parts.gift++;
+    }
+    for (const rc of readyContracts) {
+      state.contractsDone = (state.contractsDone || 0) + 1;
+      state.contractTiers[rc.slot.tpl] = Math.max(state.contractTiers[rc.slot.tpl] || 0, rc.slot.tier) + 1;
+      cash += rc.reward; seals += rc.seals; count++;
+      parts.contract++;
+    }
+    for (const ri of readyInf) {
+      state.infinityDone = (state.infinityDone || 0) + 1;
+      ri.nextTier = Math.min(INFINITY_MAX_TIER, ri.slot.tier + 1);
+      cash += ri.reward; seals += ri.seals; count++;
+      parts.infinity++;
+    }
+    if (!count) { sfxDeny(); return; }
+
+    addEarned(cash);
+    if (seals > 0) state.seals += seals;
+
+    if (readyContracts.length) {
+      const claimedIdx = new Set(readyContracts.map(rc => rc.index));
+      const used = state.contracts.filter((c, idx) => !claimedIdx.has(idx) && c).map(c => c.tpl);
+      for (const rc of readyContracts) {
+        let nextTpl = pickContractTemplate(used);
+        if (!nextTpl) nextTpl = pickContractTemplate(used.concat([rc.slot.tpl]));
+        if (!nextTpl) nextTpl = 'klik';
+        used.push(nextTpl);
+        state.contracts[rc.index] = makeContract(nextTpl);
+      }
+    }
+    for (const ri of readyInf) {
+      const slot = ri.slot;
+      slot.tier = ri.nextTier;
+      slot.base = ri.tpl.absolute ? 0 : ri.tpl.counter(state);
+      slot.goal = infinityGoalFor(ri.tpl.id, slot.tier);
+    }
+
+    renderTaskBoard();
+    refreshDailyUI(now);
+    burstConfetti(Math.min(70, 18 + count * 4));
+    if (parts.gift && count === 1) sfxDaily(); else sfxContract();
+
+    const bits = [];
+    if (parts.gift) bits.push('premia dzienna');
+    if (parts.contract) bits.push(`${parts.contract} ${plural(parts.contract, 'zlecenie', 'zlecenia', 'zleceń')}`);
+    if (parts.daily) bits.push(`${parts.daily} ${plural(parts.daily, 'wyzwanie dnia', 'wyzwania dnia', 'wyzwań dnia')}`);
+    if (parts.weekly) bits.push(`${parts.weekly} ${plural(parts.weekly, 'wyzwanie tygodnia', 'wyzwania tygodnia', 'wyzwań tygodnia')}`);
+    if (parts.infinity) bits.push(`${parts.infinity} ${plural(parts.infinity, 'zadanie ∞', 'zadania ∞', 'zadań ∞')}`);
+    if (parts.goal) bits.push(`${parts.goal} ${plural(parts.goal, 'cel', 'cele', 'celów')}`);
+    showToast({
+      tone: 'gold', icon: 'check',
+      title: `Odebrano wszystko: ${count} ${plural(count, 'zadanie', 'zadania', 'zadań')}`,
+      text: `+${formatMoney(cash)}${seals ? ` i +${sealsLabel(seals)}` : ''}${bits.length ? ` · ${bits.join(', ')}` : ''}.`,
+      duration: 5200
+    });
+
+    checkAchievements(false);
+    checkRankUp();
+    updateHUD();
+    refreshBuyUI();
+    saveGame(true);
+  }
+
   /* ---------- Wyzwania dnia i tygodnia ---------- */
   function taskValueText(fmt, v) {
     if (fmt === 'money') return formatMoney(v);
@@ -2431,7 +2726,7 @@
     return n;
   }
   function readyTaskCount(now = Date.now()) {
-    return readyContractCount() + readyGoalCount() + readyQuestCount('daily', now) + readyQuestCount('weekly', now) + (dailyReady(now) ? 1 : 0);
+    return readyContractCount() + readyInfinityCount() + readyGoalCount() + readyQuestCount('daily', now) + readyQuestCount('weekly', now) + (dailyReady(now) ? 1 : 0);
   }
   function renderGoalFilters() {
     if (!els.goalFilters) return;
@@ -2524,19 +2819,29 @@
   function refreshTasksSummary(now = Date.now()) {
     const ready = readyTaskCount(now);
     if (els.contractsCounter) setText(els.contractsCounter, ready > 0 ? `${ready} ${plural(ready, 'zadanie gotowe', 'zadania gotowe', 'zadań gotowych')}` : 'Brak gotowych');
+    if (els.btnClaimAll) {
+      const disabled = ready === 0;
+      if (els.btnClaimAll.disabled !== disabled) els.btnClaimAll.disabled = disabled;
+      els.btnClaimAll.classList.toggle('has-ready', ready > 0);
+      els.btnClaimAll.setAttribute('aria-label', ready > 0 ? `Odbierz wszystkie gotowe nagrody (${ready})` : 'Brak gotowych nagród do odebrania');
+    }
   }
   function refreshTasksUI(now = Date.now()) {
+    ensureInfinityTasks();
     ensureQuests(now);
     refreshContractsUI();
     refreshQuestsUI(now);
+    refreshInfinityUI();
     refreshGoalsUI();
     refreshTasksSummary(now);
   }
   function renderTaskBoard() {
     ensureContracts();
+    ensureInfinityTasks();
     ensureQuests();
     renderContracts();
     renderQuests();
+    renderInfinityTasks();
     renderGoals();
     refreshTasksUI();
   }
@@ -2940,6 +3245,16 @@
       if (!btn) return;
       ensureAudio();
       claimGoal(btn.dataset.claimGoal);
+    });
+    els.infinityList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-claim-infinity]');
+      if (!btn) return;
+      ensureAudio();
+      claimInfinityTask(Number(btn.dataset.claimInfinity));
+    });
+    els.btnClaimAll.addEventListener('click', () => {
+      ensureAudio();
+      claimAllReady();
     });
     els.btnDaily.addEventListener('click', () => {
       ensureAudio();
