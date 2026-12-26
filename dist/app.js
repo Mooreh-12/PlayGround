@@ -1,23 +1,95 @@
-const categories=["Wiedza i quizy","Muzyka","Rodzinne","Drużynowe","Zręcznościowe","Strategiczne","Historyczne","Słowne","Pieniężne","Dla dzieci i młodzieży","Reality show","Talent show","Klasyczne","Nowoczesne","Edycje specjalne"];
-const names=`Milionerzy,Jeden z Dziesięciu,Va Banque,Wielka Gra,Miliard w Rozumie,Postaw na Milion,Awantura o Kasę,Najsłabsze Ogniwo,The Floor,Gra Słów. Krzyżówka,Giganci Historii,Polacy To Wiedzą!,Omnibus – Szybcy i Mądrzy,20 Pytań,Wiesz Czy Nie Wiesz?,Łamigłówka,Szalone Liczby,Daję Słowo,Rosyjska Ruletka – bezpieczna wersja quizowa,Joker,1 z 10,Strzał w 10,99 – Gra o Wszystko,Wielki Test,Najlepszy z Najlepszych,Kwizerr,Oto Jest Pytanie,Tylko Jeden,300 Procent Normy,5 × 5 – Wygrajmy Razem,Jaka to Melodia?,Tak To Leciało!,Szansa na Sukces,Śpiewające Fortepiany,Muzyczna Winda,Mini Playback Show,Idź na Całość – edycja muzyczna,All Together Now – Śpiewajmy Razem,The Voice of Poland,The Voice Kids,The Voice Senior,Bitwa na Głosy,Must Be the Music,Twoja Twarz Brzmi Znajomo,Hitster – Muzyczna Gra Przebojów,Big Music Quiz,Dźwiękogra,Dubidu,Od Przedszkola do Opola,Cudowne Lata,Familiada,Czar Par,Kocham Cię,Polsko!,Dziewięciu Wspaniałych,Wszystko Albo Nic,Jaka to Melodia? – edycja drużynowa,Fort Boyard,The Wall – Wygraj Marzenia,The Wall – Spełnij Marzenia,Moment Prawdy,Gra w Ciemno,Wielka Ucieczka,Dzieciaki Górą!,Rodzina Wie Lepiej,We Dwoje,Duże Dzieci,Gry Małżeńskie / Cztery Wesela,Take Me Out,Randka w Ciemno,5 × 5 – Wygrajmy Razem – edycja drużynowa,Koło Fortuny,Idź na Całość,Awantura o Kasę – edycja strategiczna,Piraci,Oto Jest Pytanie – edycja zręcznościowa,Milion w Minutę,Gilotyna,Taktyka,Hole in the Wall,Wipeout – Wymiatacze,Joker – edycja strategiczna,1 kontra 100,Czy Jesteś Mądrzejszy od 5-Klasisty?,Oko za Oko,Taskmaster,Unboxing – Wielkie Otwarcie,Łowcy Nagród,99 – Gra o Wszystko – edycja turniejowa,Ninja Warrior Polska,Hugo,Tylko Jeden – turniej eliminacyjny,Wielka Ucieczka – edycja zręcznościowa,Koło Fortuny – edycja słowna,Krzyżówka Szczęścia,Gra Słów. Krzyżówka – edycja rozszerzona,Daję Słowo – edycja językowa,Kalambury,Łamisłówka,Wielka Draka o Dzieciaka,Słownik Polsko@Polski,Krzyżówka Trzynastolatków,Gdzie Jest Kłamczuch?,20 Pytań – edycja słowna,Dubidu – edycja słowna,Milionerzy – edycja nagród,Postaw na Milion – edycja mistrzowska,Awantura o Kasę – edycja o wielkie pieniądze,Idź na Całość – edycja nagród,Gra w Ciemno – edycja tajemniczych nagród,Graj o Raj,Wielka Wygrana,Ale Kasa!,Apetyt na Kasę,Milion w Minutę – edycja finałowa,The Wall – Wygraj Marzenia – edycja głównej nagrody,Rosyjska Ruletka – bezpieczna wersja punktowa,Grasz czy Nie Grasz,Unboxing – Wielkie Otwarcie – edycja nagród,Strażnik Kasy,Szybka Wygrana,Salon Gier,Salon Gry,Turbo Granie,Dziewczyny Fortuny,Dziewczyny w Bikini – bezpieczna edycja rozrywkowa,Nerwy na Wodzie,Piraci – edycja skarbów,Szalone Liczby,Dzieciaki Górą!,5-10-15,Krzyżówka Szczęścia,Czy Jesteś Mądrzejszy od 5-Klasisty?,Talent za Talent,Łamigłówka,Krzyżówka Trzynastolatków,Duże Dzieci,Dzieciaki z Klasą,Wielka Draka o Dzieciaka,Od Przedszkola do Opola – edycja dziecięca`.split(',');
-const icons=["◉","⚡","▣","◆","M","PLN","?","🔗","■","A","歴","P","⚡","20","?","◆","123","A","🎯","J","10","◉","99","T","★","Q","?","1","300","5×5","♫","♪","★","🎹","▲","▶","🎤","🎶","V","V","V","🎤","M","☺","♫","B","D","D","O","C","F","♡","P","9","A","♫","⚑","W","W","?","☁","U","↑","R","2","D","4","♡","R","5×5","$","⚡","⚖","☠","?","60","G","T","▥","W","J","100","5","O","✓","U","Ł","99","N","H","1","U","$","S","A","D","K","Ł","★","S","G","?","20","D","M","M","A","I","G","W","A","C","R","G","U","S","W","G","T","FG","DW","N","P","123","↑","5","S","?","T","L","S","K","DD","O"];
-const gradients=["linear-gradient(135deg,#7e3b91,#d84d79)","linear-gradient(135deg,#164e63,#22b2b7)","linear-gradient(135deg,#4b2e87,#9b61d5)","linear-gradient(135deg,#a84e20,#f2a63d)","linear-gradient(135deg,#285780,#45a5cd)","linear-gradient(135deg,#0e6c61,#38c58d)","linear-gradient(135deg,#7c3038,#d75858)"];
-const starts=["Wiedza i quizy","Muzyka","Rodzinne","Zręcznościowe","Słowne","Pieniężne","Dla dzieci i młodzieży"];
-let shows=names.map((name,i)=>({name,icon:icons[i]||"★",cat:starts.find(c=>name.toLowerCase().includes(c.toLowerCase()))||categories[(i*3+2)%categories.length],desc:getDesc(name,i),gradient:gradients[i%gradients.length],id:i}));
-function getDesc(n,i){if(n.includes('Milion'))return '12 pytań, progi gwarantowane i trzy koła ratunkowe.';if(n.includes('Melodia')||n.includes('Muzy'))return 'Rozpoznawanie utworów, wykonawców i autorskich melodii.';if(n.includes('Dzieci')||n.includes('Szalone Liczby'))return 'Zadania dla młodych mistrzów o różnych poziomach trudności.';if(n.includes('Fortuny')||n.includes('Słown'))return 'Odgadywanie haseł, litery i językowe łamigłówki.';if(n.includes('Wall'))return 'Gra o nagrody, złote sekcje i ryzykowne decyzje.';if(n.includes('Familiada'))return 'Popularne odpowiedzi, dwie drużyny i szybki finał.';if(n.includes('The Floor'))return 'Pola kategorii i pojedynki jeden na jednego.';const variants=['Strategiczna rozgrywka','Turniejowa edycja','Klasyczne zasady','Nowoczesne wyzwanie','Mistrzowska pula','Rodzinna wersja'];return variants[i%variants.length]+'. Własne rundy i system punktacji.'}
-let state={view:'main',category:'Wszystkie',query:'',filter:'Wszystkie',favorites:new Set(JSON.parse(localStorage.getItem('fav')||'[]')),recent:JSON.parse(localStorage.getItem('recent')||'[]')};
-function app(){document.getElementById('app').innerHTML=`<div class="app"><header class="topbar"><div class="brand"><div class="brandmark">UT</div><div class="brandtext"><b>ULTIMATE TV</b><small>TELETURNIEJE POLSKA</small></div></div><nav class="nav"><button class="navbtn active">GRA</button><button class="navbtn" onclick="openPlaceholder('ULUBIONE')">ULUBIONE</button><button class="navbtn" onclick="openPlaceholder('WYNIKI')">WYNIKI</button></nav><div class="profile">P</div></header><div class="shell"><aside class="sidebar">${['Wszystkie','Wiedza i quizy','Muzyka','Rodzinne','Drużynowe','Zręcznościowe','Strategiczne','Historyczne','Słowne','Pieniężne','Dla dzieci i młodzieży','Reality show','Talent show','Klasyczne','Nowoczesne','Edycje specjalne'].map(c=>`<button class="sidebtn ${state.category===c?'active':''}" onclick="setCategory('${c}')">${c==='Wszystkie'?'⌂  Przeglądaj':c}</button>`).join('')}</aside><main class="main">${state.view==='main'?mainView():''}</main></div></div>`}
-function mainView(){return `<section class="hero"><div class="eyebrow">ULTIMATE MEGA EDITION • 2026</div><h1>Wielkie studio.<br>Wielkie emocje.</h1><p>140 formatów, setki wyzwań i jedna scena dla prawdziwych mistrzów.</p><button class="primary" onclick="startShow(shows[0])">▶ &nbsp; ROZPOCZNIJ GRĘ</button></section><div class="toolbar"><div class="search"><input id="search" placeholder="Szukaj teleturnieju…" value="${state.query}" oninput="setQuery(this.value)"></div><select class="select" onchange="setFilter(this.value)"><option>Wszystkie poziomy</option><option>Łatwy</option><option>Średni</option><option>Trudny</option><option>Mistrzowski</option></select><select class="select" onchange="setSort(this.value)"><option>Najnowsze</option><option>Alfabetycznie</option><option>Najpopularniejsze</option></select></div><div class="sectiontitle"><h2>${state.category==='Wszystkie'?'Wybierz teleturniej':state.category}</h2><span id="count"></span></div><div class="grid" id="grid"></div>`}
-function setCategory(c){state.category=c;app();renderCards()}
-function setQuery(q){state.query=q.toLower();renderCards()}
-function setFilter(v){state.filter=v;renderCards()}function setSort(v){state.sort=v;renderCards()}
-function renderCards(){const grid=document.getElementById('grid');if(!grid)return;let arr=shows.filter(s=> (state.category==='Wszystkie'||s.cat===state.category|| (state.category==='Edycje specjalne'&&s.name.includes('edycj'))) && s.name.toLowerCase().includes(state.query));if(state.sort==='Alfabetycznie')arr.sort((a,b)=>a.name.localeCompare(b.name,'pl'));document.getElementById('count').textContent=`${arr.length} trybów`;grid.innerHTML=arr.map(s=>`<article class="card" onclick="startShow(shows[${s.id}])"><div class="cover" style="--cover:${s.gradient}"><span class="tag">${s.cat==='Wiedza i quizy'?'QUIZ':s.cat.toUpperCase()}</span><span class="icon">${s.icon}</span></div><div class="cardbody"><h3>${s.name}</h3><p>${s.desc}</p><div class="meta"><span class="dots">● ● ○ &nbsp; Średni</span><button class="playmini" title="Rozpocznij">▶</button></div></div></article>`).join('')}
-const questions=[{q:'Które miasto jest stolicą Polski?',a:['Kraków','Warszawa','Gdańsk','Poznań'],c:1},{q:'Ile boków ma sześciokąt?',a:['4','5','6','8'],c:2},{q:'Kto napisał „Pan Tadeusz”?',a:['Adam Mickiewicz','Henryk Sienkiewicz','Julian Tuwim','Bolesław Prus'],c:0},{q:'Największy ocean na Ziemi to:',a:['Atlantycki','Spokojny','Arktyczny','Indyjski'],c:1},{q:'Pierwiastkiem chemicznym o symbolem Au jest:',a:['Srebro','Tlen','Złoto','Argon'],c:2},{q:'Które zwierzę jest symbolem Polski?',a:['Żubr','Niedźwiedź','Wilk','Łoś'],c:0},{q:'Rok 1918 wiąże się z:',a:['Odzyskaniem niepodległości','Wojną stuletnią','Przełomem maja','Unią polsko-litewską'],c:0},{q:'Suma kątów trójkąta wynosi:',a:['180°','90°','270°','360°'],c:0}];
-let game={show:null,index:0,score:0,locked:false,winnings:[0,1000,2000,5000,10000,20000,50000,100000]};
-function startShow(s){game={show:s,index:0,score:0,locked:false,winnings:[0,1000,2000,5000,10000,20000,50000,100000]};state.recent=[s.id,...state.recent.filter(x=>x!==s.id)].slice(0,10);localStorage.setItem('recent',JSON.stringify(state.recent));document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="modal"><div class="game"><header class="gamehead"><span style="color:var(--cyan)">${s.icon}</span><b>${s.name}</b><button class="close" onclick="closeGame()">×</button></header><div class="stage" id="stage"></div></div></div>`);renderQuestion()}
-function closeGame(){document.getElementById('modal')?.remove()}
-function renderQuestion(){const stage=document.getElementById('stage');if(!stage)return;if(game.index>=questions.length)return renderResult();const q=questions[game.index];stage.innerHTML=`<div class="host">${game.show.icon}</div><div class="hostline">Prowadzący Antoni: „To pytanie za ${game.winnings[game.index+1].toLocaleString('pl-PL')} zł!”</div><div class="progress"><i style="width:${(game.index/questions.length)*100}%"></i></div><div class="stats"><div class="stat">Pytanie <b>${game.index+1}/${questions.length}</b></div><div class="stat">Pula <b>${game.score.toLocaleString('pl-PL')} zł</b></div></div><h2 class="question">${q.q}</h2><div class="answers">${q.a.map((a,i)=>`<button class="answer" onclick="answer(${i})"><b>${String.fromCharCode(65+i)}</b>&nbsp;&nbsp; ${a}</button>`).join('')}</div>`}
-function answer(i){if(game.locked)return;game.locked=true;const q=questions[game.index];const btns=document.querySelectorAll('.answer');btns[i].classList.add(i===q.c?'correct':'wrong');if(i!==q.c)btns[q.c].classList.add('correct');if(i===q.c)game.score+=game.winnings[game.index+1];setTimeout(()=>{game.index++;game.locked=false;renderQuestion()},900)}
-function renderResult(){const stage=document.getElementById('stage');stage.innerHTML=`<div class="host">★</div><div class="hostline">Prowadzący Antoni ogłasza wynik</div><div class="result"><h2>Finał rozgrywki</h2><div class="resultnum">${game.score.toLocaleString('pl-PL')} zł</div><p>${game.score>=50000?'Wielki sukces! Zostałeś mistrzem tej edycji.':'Dobra gra. Kolejna próba może przynieść wielką wygraną.'}</p><button class="primary" onclick="startShow(game.show);closeGame()">ZAGRAJ JESZCZE RAZ</button>&nbsp; <button class="answer" onclick="closeGame()" style="display:inline;width:auto">POWRÓT DO MENU</button></div>`}
-function openPlaceholder(title){document.querySelector('.main').innerHTML=`<div class="placeholder"><h1>${title}</h1><p>Ta sekcja jest aktywna i gotowa do podłączenia profilu, turniejów oraz dodatkowych zasobów.</p><button class="primary" onclick="app();renderCards()">POWRÓT</button></div>`}
-app();renderCards();
+const questions = [
+ {q:'Które miasto jest stolicą Polski?',o:['Kraków','Warszawa','Gdańsk','Poznań'],a:1,c:'Warszawa jest stolicą Polski od 1596 roku.',k:'Geografia'},
+ {q:'Jak nazywa się najwyższy szczyt Polski?',o:['Śnieżka','Rysy','Giewont','Babia Góra'],a:1,c:'Rysy mierzą 2499 m n.p.m.',k:'Geografia'},
+ {q:'Kto napisał „Pan Tadeusz”?',o:['Henryk Sienkiewicz','Adam Mickiewicz','Bolesław Prus','Julian Tuwim'],a:1,c:'Powieść poetycka Mickiewicza ukazała się w 1834 roku.',k:'Literatura'},
+ {q:'W którym roku Polska odzyskała niepodległość?',o:['1918','1920','1939','1945'],a:0,c:'11 listopada 1918 roku zakończył się zaborczy system polityczny.',k:'Historia'},
+ {q:'Jaką nazwę nosi biało-czerwona flaga Polski?',o:['Orzeł biały','Barwy narodowe','Banderia','Polski znak'],a:1,c:'Biały i czerwony są polskimi barwami narodowymi.',k:'Symbole'},
+ {q:'Która rzeka przepływa przez Warszawę?',o:['Odra','Wisła','Warta','Bug'],a:1,c:'Wisła przepływa przez Warszawę i uchodzi do Morza Bałtyckiego.',k:'Geografia'},
+ {q:'Jakie zwierzę przedstawia polski znak państwowy?',o:['Żubr','Orzeł','Lew','Sokół'],a:1,c:'Godłem Polski jest biały orzeł w koronie.',k:'Symbole'},
+ {q:'Kto był pierwszym królem Polski koronowanym w Gnieźnie?',o:['Kazimierz Wielki','Bolesław Chrobry','Mieszko I','Władysław Jagiełło'],a:1,c:'Bolesław Chrobry został koronowany w 1025 roku.',k:'Historia'},
+ {q:'Jak nazywa się tradycyjna polska pieśń żartobliwa o przechadzkach?',o:['Baba Jaga','Wlazł kotek na płotek','Panie Janie','Mazurek Dąbrowskiego'],a:1,c:'„Wlazł kotek na płotek” to popularna dziecięca piosenka.',k:'Kultura'},
+ {q:'Które Morze graniczy z północnymi wybrzeżami Polski?',o:['Czarne','Bałtyckie','Adriatyckie','Północne'],a:1,c:'Polska ma dostęp do Morza Bałtyckiego.',k:'Geografia'},
+ {q:'Jak nazywa się polski hymn narodowy?',o:['Rota','Mazurek Dąbrowskiego','Hejnał','Warszawianka'],a:1,c:'Pełna nazwa hymnu to „Pieśń Legionów Polskich we Włoszech”.',k:'Kultura'},
+ {q:'W którym mieście znajduje się Wawel?',o:['Warszawa','Kraków','Gdańsk','Wrocław'],a:1,c:'Wawel to zamek królewski i katedra w Krakowie.',k:'Historia'},
+ {q:'Kto napisał „Quo vadis”?',o:['Adam Mickiewicz','Henryk Sienkiewicz','Janusz Korczak','Zbigniew Herbert'],a:1,c:'Powieść Henryka Sienkiewicza zdobyła Nagrodę Nobla dla autora.',k:'Literatura'},
+ {q:'Który piernik jest symbolem Torunia?',o:['Miodowy','Staropolski','Świąteczny','Poznański'],a:1,c:'Toruń słynie z tradycji wypieku piernika.',k:'Polskie miasta'},
+ {q:'Jak nazywa się największe polskie jezioro?',o:['Śniardwy','Hańcza','Mamry','Gopło'],a:0,c:'Śniardwy znajduje się na Mazurach i ma ponad 113 km².',k:'Geografia'},
+ {q:'Kto namalował „Autoportret z paletą”?',o:['Jan Matejko','Jacek Malczewski','Olga Boznańska','Tamara Łempicka'],a:1,c:'Jacek Malczewski był przedstawicielem symbolizmu.',k:'Sztuka'},
+ {q:'W którym roku wybuchła II wojna światowa?',o:['1914','1939','1945','1956'],a:1,c:'Niemcy napadły na Polskę 1 września 1939 roku.',k:'Historia'},
+ {q:'Jakie miasto słynie z Ratusza i Szwejka?',o:['Wrocław','Poznań','Praga','Gdynia'],a:1,c:'Poznań słynie m.in. z koziołków na ratuszowej wieży.',k:'Polskie miasta'},
+ {q:'Która waluta obowiązuje w Polsce?',o:['Euro','Złoty','Korona','Marka'],a:1,c:'Formalną nazwą polskiej waluty jest złoty.',k:'Polityka'},
+ {q:'Co mierzy się jednostką „hektar”?',o:['Czas','Powierzchnię','Ciśnienie','Odległość'],a:1,c:'Hektar to 10 000 metrów kwadratowych.',k:'Wiedza ogólna'},
+ {q:'Jakiego gatunku była szopka z Krakowa?',o:['Płaskoziemskie kino','Architektoniczna makieta','Obraz ikonowy','Kolejka'],a:1,c:'Szopka krakowska to architektoniczna makieta łączona z teatrem lalek.',k:'Tradycje'},
+ {q:'Który ocean nie istnieje w pobliżu Polski?',o:['Atlantycki','Spokojny','Bałtycki','Niebo'],a:1,c:'Morze Bałtyckie należy do Oceanu Atlantyckiego, ale Spokojnego nie ma w pobliżu Europy.',k:'Geografia'},
+ {q:'Kim był Jan Matejko?',o:['Poetą','Malarzem','Astronomem','Kompozytorem'],a:1,c:'Jan Matejko tworzył wielkie obrazy historyczne.',k:'Sztuka'},
+ {q:'Jaka jest najdłuższa rzeka płynąca przez Polskę?',o:['Odra','Wisła','Warta','Bug'],a:1,c:'Wisła ma około 1047 km, a jej prawie cały bieg leży w Polsce.',k:'Geografia'},
+ {q:'Kiedy obchodzimy Narodowe Święto Niepodległości?',o:['1 maja','11 listopada','3 maja','31 grudnia'],a:1,c:'Święto przypada 11 listopada.',k:'Historia'},
+ {q:'Z jakiego regionu pochodzi oscypek?',o:['Mazowsza','Podhala','Pomorza','Śląska'],a:1,c:'Oscypek to podhalański ser wędzony z owczego mleka.',k:'Tradycje'},
+ {q:'Jak nazywa się stolica województwa dolnośląskiego?',o:['Lublin','Wrocław','Opole','Zielona Góra'],a:1,c:'Wrocław jest stolicą województwa dolnośląskiego.',k:'Geografia'},
+ {q:'Jakie znaczenie ma biało-czerwona szachownica lotnicza?',o:['Herb miasta','Znak Sił Zbrojnych','Logo zawodów','Motyw ludowy'],a:1,c:'Szachownica jest znakiem rozpoznawczym polskiego lotnictwa wojskowego i cywilnego.',k:'Symbole'}
+];
+
+const state={screen:'home',mode:'solo',players:['Ty'],current:0,index:0,score:[0],answers:0,seconds:20,timer:null,selected:null,muted:false,room:''};
+
+function app(){
+ document.getElementById('app').innerHTML=`<main class="app-shell">
+  <header class="topbar"><button class="brand" onclick="goHome()"><span class="brand-mark">P</span><span><b>POLSKA</b><small>QUIZ</small></span></button><div class="top-actions"><button class="icon-button" onclick="toggleSound()" aria-label="Dźwięk">${state.muted?'◼':'♪'}</button><button class="profile" onclick="openSetup('solo')">TY</button></div></header>
+  ${state.screen==='home'?homeView():state.screen==='setup'?setupView():gameView()}
+ </main>`;
+}
+
+function homeView(){
+ return `<section class="home">
+  <div class="hero-copy"><div class="eyebrow"><span></span> TESTUJ SWOJĄ WIEDZĘ</div><h1>POLSKA <em>QUIZ</em></h1><p>Odpowiadaj na pytania, zdobywaj punkty i sprawdź, kto zna Polskę najlepiej.</p>
+   <div class="hero-actions"><button class="primary-btn" onclick="openSetup('solo')">GRAJ SOLO <b>→</b></button><button class="secondary-btn" onclick="openSetup('multi')">GRA JEDNAKOWĄ TELEFONAMI <span>••</span></button></div>
+  </div>
+  <div class="hero-panel"><div class="shield"><div class="shield-inner">ORZEŁ<br><span>POLSKI QUIZ</span></div></div><div class="score-card"><span>Łącznie pytań</span><strong>${questions.length}</strong></div></div>
+ </section>
+ <section class="info-row"><article><span class="info-icon">◎</span><div><b>Szybkie rundy</b><small>20 sekund na odpowiedź</small></div></article><article><span class="info-icon">＋</span><div><b>28 pytań</b><small>Historia, kultura i geografia</small></div></article><article><span class="info-icon">⚑</span><div><b>Grają razem</b><small>Tryb dla dwóch graczy</small></div></article></section>`;
+}
+
+function openSetup(mode){clearInterval(state.timer);state.mode=mode;state.screen='setup';app()}
+function setupView(){
+ return `<section class="setup"><button class="back" onclick="goHome()">← WRÓĆ</button><div class="setup-card"><span class="eyebrow"><span></span>${state.mode==='solo'?'TRYB SOLO':'TRYB JEDNA URZĄDZENIE'}</span><h1>${state.mode==='solo'?'Wpisz swoje dane':'Podaj imiona graczy'}</h1>
+  <label>Twój nick<input id="name1" value="Ty" maxlength="16"></label>
+  ${state.mode==='multi'?`<label>Drugi gracz<input id="name2" value="Gracz 2" maxlength="16"></label>`:''}
+  <div class="difficulty"><span>Poziom</span><div><button class="diff active" data-level="20" onclick="setDiff(this,20)">Standardowy</button><button class="diff" data-level="12" onclick="setDiff(this,12)">Szybki</button></div></div>
+  <button class="primary-btn wide" onclick="startGame()">ZACZNIJ QUIZ <b>→</b></button>
+ </div></section>`;
+}
+
+let timeLimit=20;
+function setDiff(btn,sec){document.querySelectorAll('.diff').forEach(x=>x.classList.remove('active'));btn.classList.add('active');timeLimit=sec}
+
+function startGame(){
+ const n1=document.getElementById('name1')?.value.trim()||'Ty';
+ const n2=document.getElementById('name2')?.value.trim()||'Gracz 2';
+ state.players=state.mode==='multi'?[n1,n2]:[n1];state.score=state.players.map(()=>0);state.current=0;state.index=0;state.answers=0;state.seconds=timeLimit;state.selected=null;state.screen='game';
+ app();showQuestion();
+}
+
+function gameView(){return `<section class="game-area"><div id="gameStage"></div></section>`}
+
+function showQuestion(){
+ clearInterval(state.timer);if(state.index>=questions.length)return finish();
+ const q=questions[state.index];state.seconds=timeLimit;state.selected=null;
+ document.getElementById('gameStage').innerHTML=`<div class="game-top"><div><span>PYTANIE ${state.index+1} Z ${questions.length}</span><div class="progress"><i style="width:${((state.index)/questions.length)*100}%"></i></div></div><div class="timer ${state.seconds<=5?'urgent':''}"><span>${state.seconds}</span><small>SEC</small></div></div>
+ <div class="players">${state.players.map((p,i)=>`<div class="player ${i===state.current?'active':''}"><b>${p}</b><strong>${state.score[i]}</strong><small>pkt</small></div>`).join('')}</div>
+ <div class="question-card"><span class="category">${q.k}</span><h2>${q.q}</h2><div class="answers">${q.o.map((o,i)=>`<button class="answer" onclick="pickAnswer(${i})"><span>${String.fromCharCode(65+i)}</span>${o}</button>`).join('')}</div></div>`;
+ state.timer=setInterval(()=>{state.seconds--;const el=document.querySelector('.timer');if(el){el.innerHTML=`<span>${Math.max(0,state.seconds)}</span><small>SEC</small>`;el.classList.toggle('urgent',state.seconds<=5)}if(state.seconds<=0){pickAnswer(-1)}},1000);
+}
+
+function pickAnswer(i){if(state.selected!==null)return;state.selected=i;clearInterval(state.timer);
+ const q=questions[state.index];const buttons=document.querySelectorAll('.answer');buttons.forEach((b,n)=>{b.disabled=true;if(n===q.a)b.classList.add('correct');if(n===i&&i!==q.a)b.classList.add('wrong')});
+ const isCorrect=i===q.a;if(isCorrect){const points=100+state.seconds*5;state.score[state.current]+=points}
+ document.querySelector('.players').innerHTML=state.players.map((p,n)=>`<div class="player ${n===state.current?'active':''}"><b>${p}</b><strong>${state.score[n]}</strong><small>pkt</small></div>`).join('');
+ document.querySelector('.question-card').insertAdjacentHTML('beforeend',`<div class="feedback ${isCorrect?'good':'bad'}"><b>${isCorrect?'BRAWO!':'NIE Tym razem'}</b><span>${q.c}</span><button onclick="nextQuestion()">DALEJ →</button></div>`);
+}
+
+function nextQuestion(){state.answers++;state.index++;if(state.mode==='multi')state.current=(state.current+1)%state.players.length;showQuestion()}
+
+function finish(){clearInterval(state.timer);const max=Math.max(...state.score);const winners=state.players.map((p,i)=>state.score[i]===max?p:null).filter(Boolean);document.getElementById('gameStage').innerHTML=`<div class="finish"><div class="finish-crown">♛</div><span class="eyebrow"><span></span>QUIZ UKOŃCZONY</span><h1>${winners.length>1?`REMIS!`:`${winners[0]} WYGRYWA!`}</h1><p>${state.mode==='multi'?'To była zacięta rozgrywka.':'Sprawdziłeś swoją wiedzę o Polsce.'}</p><div class="final-scores">${state.players.map((p,i)=>`<div><span>${p}</span><strong>${state.score[i]}</strong><small>PUNKTÓW</small></div>`).join('')}</div><div class="finish-actions"><button class="primary-btn" onclick="startGame()">GRAJ PONOWNIE <b>↻</b></button><button class="secondary-btn" onclick="goHome()">MENU</button></div></div>`}
+
+function goHome(){clearInterval(state.timer);state.screen='home';app()}
+function toggleSound(){state.muted=!state.muted;app()}
+app();
