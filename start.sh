@@ -32,4 +32,4 @@ if [[ ! -f "$DIST_DIR/index.html" ]]; then
   exit 1
 fi
 
-exec /usr/bin/time -f '[time] serve real=%e user=%U sys=%S' python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$DIST_DIR"
+exec /usr/bin/time -f '[time] serve real=%e user=%U sys=%S' node "$PROJECT_DIR/server.js"

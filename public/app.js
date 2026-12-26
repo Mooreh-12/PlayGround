@@ -123,7 +123,7 @@ const questions = [
  {q:'Która trasa biegnie wzdłuż Wielkiego Wschodu?',o:['Via Carpatia','Szlak Piastowski','Droga św. Jakuba','Trasa Krakowska'],a:0,c:'Via Carpatia łączy Polskę z południowymi regionami Europy.',k:'Geografia',img:'river'}
 ];
 
-const state={screen:'home',mode:'solo',players:['Ty'],current:0,index:0,score:[0],answers:0,seconds:20,timer:null,selected:null,muted:false,room:''};
+const state={screen:'home',mode:'solo',players:['Ty'],current:0,index:0,score:[0],answers:0,seconds:20,timer:null,selected:null,muted:false,room:'',onlineSocket:null,onlineStatus:'',onlineHost:false};
 
 function app(){
  document.getElementById('app').innerHTML=`<main class="app-shell">
@@ -135,7 +135,7 @@ function app(){
 function homeView(){
  return `<section class="home">
   <div class="hero-copy"><div class="eyebrow"><span></span> TESTUJ SWOJĄ WIEDZĘ</div><h1>POLSKA <em>QUIZ</em></h1><p>Odpowiadaj na pytania, zdobywaj punkty i sprawdź, kto zna Polskę najlepiej.</p>
-   <div class="hero-actions"><button class="primary-btn" onclick="openSetup('solo')">GRAJ SOLO <b>→</b></button><button class="secondary-btn" onclick="openSetup('multi')">GRA JEDNAKOWĄ TELEFONAMI <span>••</span></button></div>
+   <div class="hero-actions"><button class="primary-btn" onclick="openSetup('solo')">GRAJ SOLO <b>→</b></button><button class="secondary-btn" onclick="openSetup('multi')">DWA GRACZE <span>••</span></button><button class="secondary-btn online-launch" onclick="openSetup('online')">GRA ONLINE <span>◎</span></button></div>
   </div>
   <div class="hero-panel"><div class="shield"><div class="shield-inner">ORZEŁ<br><span>POLSKI QUIZ</span></div></div><div class="score-card"><span>Łącznie pytań</span><strong>${questions.length}</strong></div></div>
  </section>
@@ -144,16 +144,100 @@ function homeView(){
 
 function openSetup(mode){clearInterval(state.timer);state.mode=mode;state.screen='setup';app()}
 function setupView(){
- return `<section class="setup"><button class="back" onclick="goHome()">← WRÓĆ</button><div class="setup-card"><span class="eyebrow"><span></span>${state.mode==='solo'?'TRYB SOLO':'TRYB JEDNA URZĄDZENIE'}</span><h1>${state.mode==='solo'?'Wpisz swoje dane':'Podaj imiona graczy'}</h1>
-  <label>Twój nick<input id="name1" value="Ty" maxlength="16"></label>
-  ${state.mode==='multi'?`<label>Drugi gracz<input id="name2" value="Gracz 2" maxlength="16"></label>`:''}
-  <div class="difficulty"><span>Poziom</span><div><button class="diff active" data-level="20" onclick="setDiff(this,20)">Standardowy</button><button class="diff" data-level="12" onclick="setDiff(this,12)">Szybki</button></div></div>
-  <button class="primary-btn wide" onclick="startGame()">ZACZNIJ QUIZ <b>→</b></button>
- </div></section>`;
+  if(state.mode==='online'){
+   if(state.room)return `<section class="setup"><button class="back" onclick="goHome()">← WRÓĆ</button><div class="setup-card online-card"><span class="eyebrow"><span></span>POKÓJ ONLINE</span><h1>Kod pokoju</h1><div class="room-code">${state.room}</div><p class="online-status">${state.onlineStatus}</p><div class="room-players">${state.players.map((p,i)=>`<div><span>${i===0?'HOST':'2. GRACZ'}</span><b>${p}</b></div>`).join('')}</div>${state.onlineHost?`<button id="onlineStart" class="primary-btn wide" onclick="onlineStart()" disabled>ZACZNIJ QUIZ <b>→</b></button>`:''}</div></section>`;
+   return `<section class="setup"><button class="back" onclick="goHome()">← WRÓĆ</button><div class="setup-card online-card"><span class="eyebrow"><span></span>GRA NA DWÓCH TELEFONACH</span><h1>Wprowadź się do pokoju</h1><label>Twój nick<input id="onlineName" value="Ty" maxlength="16"></label><div class="difficulty"><span>Poziom</span><div><button class="diff active" data-level="20" onclick="setDiff(this,20)">Standardowy</button><button class="diff" data-level="12" onclick="setDiff(this,12)">Szybki</button></div></div><button class="primary-btn wide" onclick="onlineCreate()">UTWÓRZ POKÓJ <b>→</b></button><div class="join-divider"><span>lub dołącz</span></div><label>Kod pokoju<input id="roomCode" inputmode="numeric" maxlength="6" placeholder="6 cyfr"></label><button class="secondary-btn wide" onclick="onlineJoin()">DOŁĄCZ <span>→</span></button><p id="onlineError" class="online-error"></p></div></section>`;
+  }
+  return `<section class="setup"><button class="back" onclick="goHome()">← WRÓĆ</button><div class="setup-card"><span class="eyebrow"><span></span>${state.mode==='solo'?'TRYB SOLO':'TRYB JEDNA URZĄDZENIE'}</span><h1>${state.mode==='solo'?'Wpisz swoje dane':'Podaj imiona graczy'}</h1>
+   <label>Twój nick<input id="name1" value="Ty" maxlength="16"></label>
+   ${state.mode==='multi'?`<label>Drugi gracz<input id="name2" value="Gracz 2" maxlength="16"></label>`:''}
+   <div class="difficulty"><span>Poziom</span><div><button class="diff active" data-level="20" onclick="setDiff(this,20)">Standardowy</button><button class="diff" data-level="12" onclick="setDiff(this,12)">Szybki</button></div></div>
+   <button class="primary-btn wide" onclick="startGame()">ZACZNIJ QUIZ <b>→</b></button>
+  </div></section>`;
 }
 
 let timeLimit=20;
 function setDiff(btn,sec){document.querySelectorAll('.diff').forEach(x=>x.classList.remove('active'));btn.classList.add('active');timeLimit=sec}
+
+function onlineSocketOpen(onOpen){
+  if(state.onlineSocket && state.onlineSocket.readyState===WebSocket.OPEN){onOpen();return}
+  const protocol=location.protocol==='https:'?'wss':'ws';
+  const socket=new WebSocket(`${protocol}://${location.host}`);
+  state.onlineSocket=socket;
+  socket.onopen=onOpen;
+  socket.onmessage=e=>handleOnlineMessage(JSON.parse(e.data));
+  socket.onerror=()=>{const el=document.getElementById('onlineError');if(el)el.textContent='Nie udało się połączyć z serwerem.'};
+}
+
+function onlineCreate(){
+  const name=document.getElementById('onlineName')?.value.trim()||'Ty';
+  state.onlineHost=true;state.players=[name];
+  onlineSocketOpen(()=>state.onlineSocket.send(JSON.stringify({type:'create',name,level:timeLimit})));
+}
+
+function onlineJoin(){
+  const name=document.getElementById('onlineName')?.value.trim()||'Ty';
+  const code=document.getElementById('roomCode')?.value.trim();
+  if(!/^\d{6}$/.test(code||'')){const el=document.getElementById('onlineError');if(el)el.textContent='Wpisz dokładnie sześciocyfrowy kod.';return}
+  state.onlineHost=false;state.players=[name];
+  onlineSocketOpen(()=>state.onlineSocket.send(JSON.stringify({type:'join',name,code})));
+}
+
+function handleOnlineMessage(msg){
+  if(msg.type==='error'){const el=document.getElementById('onlineError');if(el)el.textContent=msg.message;return}
+  if(msg.state){
+    const s=msg.state;state.room=s.code;state.players=s.players.map(p=>p.name);state.score=s.scores||[0,0];state.current=s.current||0;state.index=s.index||0;state.seconds=s.seconds||timeLimit;state.selected=s.selected;
+    if(s.phase==='playing'||s.phase==='finished'){
+      state.mode='online';
+    }
+  }
+  if(msg.type==='roomCreated'||msg.type==='roomUpdated'){
+    state.onlineStatus=state.players.length===2?'Obaj gracze są gotowi.':'Czeka na drugiego gracza…';
+    app();
+    const btn=document.getElementById('onlineStart');if(btn)btn.disabled=state.players.length!==2;
+  }
+  if(msg.type==='gameStarted'||msg.type==='question'||msg.type==='tick'||msg.type==='answer'||msg.type==='finished'){
+    state.screen='game';state.mode='online';app();
+    if(msg.type==='gameStarted'||msg.type==='question'||msg.type==='tick'||msg.type==='answer')showOnlineQuestion(msg);
+    if(msg.type==='finished')showOnlineFinish();
+  }
+  if(msg.type==='peerDisconnected'){
+    state.onlineStatus=msg.message||'Drugi gracz się rozłączył.';app();
+  }
+}
+
+function onlineStart(){
+  const selected=[...questions].sort(()=>Math.random()-0.5).slice(0,20);
+  state.shuffled=selected;
+  state.onlineSocket.send(JSON.stringify({type:'start',level:timeLimit,indices:selected.map(q=>questions.indexOf(q)),answers:selected.map(q=>q.a)}));
+}
+
+function showOnlineQuestion(msg){
+  clearInterval(state.timer);
+  const q=state.shuffled[state.index];
+  if(!q){const indices=[...questions].sort(()=>Math.random()-0.5).slice(0,20);state.shuffled=indices;return showOnlineQuestion(msg)}
+  document.getElementById('gameStage').innerHTML=`<div class="game-top"><div><span>PYTANIE ${state.index+1} Z ${state.shuffled.length}</span><div class="progress"><i style="width:${(state.index/state.shuffled.length)*100}%"></i></div></div><div class="timer ${state.seconds<=5?'urgent':''}"><span>${state.seconds}</span><small>SEC</small></div></div><div class="players">${state.players.map((p,i)=>`<div class="player ${i===state.current?'active':''}"><b>${p}</b><strong>${state.score[i]}</strong><small>pkt</small></div>`).join('')}</div><div class="question-card"><span class="category">${q.k}</span>${q.img?`<div class="question-image"><img src="images/${q.img}.svg" alt="Ilustracja: ${q.k}" onerror="this.closest('.question-image').remove()"></div>`:''}<h2>${q.q}</h2><div class="answers">${q.o.map((o,i)=>`<button class="answer" onclick="pickOnlineAnswer(${i})"><span>${String.fromCharCode(65+i)}</span>${o}</button>`).join('')}</div></div>`;
+  if(state.selected!==null)renderOnlineAnswer(q,msg?.i);
+}
+
+function pickOnlineAnswer(i){
+  if(state.selected!==null)return;
+  state.onlineSocket.send(JSON.stringify({type:'answer',i}));
+}
+
+function renderOnlineAnswer(q,i){
+  const buttons=document.querySelectorAll('.answer');buttons.forEach((b,n)=>{b.disabled=true;if(n===q.a)b.classList.add('correct');if(n===i&&i!==q.a)b.classList.add('wrong')});
+  document.querySelector('.players').innerHTML=state.players.map((p,n)=>`<div class="player ${n===state.current?'active':''}"><b>${p}</b><strong>${state.score[n]}</strong><small>pkt</small></div>`).join('');
+  const isCorrect=i===q.a;
+  document.querySelector('.question-card').insertAdjacentHTML('beforeend',`<div class="feedback ${isCorrect?'good':'bad'}"><b>${i===-1?'CZAS MINĄŁ':isCorrect?'BRAWO!':'NIE tym razem'}</b><span>${q.c}</span><button onclick="nextOnlineQuestion()">DALEJ →</button></div>`);
+}
+
+function nextOnlineQuestion(){state.onlineSocket.send(JSON.stringify({type:'next'}))}
+
+function showOnlineFinish(){
+  clearInterval(state.timer);const max=Math.max(...state.score);const winners=state.players.map((p,i)=>state.score[i]===max?p:null).filter(Boolean);
+  document.getElementById('gameStage').innerHTML=`<div class="finish"><div class="finish-crown">♛</div><span class="eyebrow"><span></span>QUIZ UKOŃCZONY</span><h1>${winners.length>1?'REMIS!':`${winners[0]} WYGRYWA!`}</h1><p>To była zacięta rozgrywka online.</p><div class="final-scores">${state.players.map((p,i)=>`<div><span>${p}</span><strong>${state.score[i]}</strong><small>PUNKTÓW</small></div>`).join('')}</div><div class="finish-actions"><button class="secondary-btn" onclick="goHome()">MENU</button></div></div>`;
+}
 
 function startGame(){
  const n1=document.getElementById('name1')?.value.trim()||'Ty';
