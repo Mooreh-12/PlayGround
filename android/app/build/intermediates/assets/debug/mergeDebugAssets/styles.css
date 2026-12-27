@@ -440,7 +440,7 @@ body.modal-open { overflow: hidden; }
 .ph-streak .icon { width: 24px; height: 24px; color: #fdba74; }
 .ph-streak b { display: block; font-size: 21px; font-weight: 800; line-height: 1.1; }
 .ph-streak small { font-size: 11.5px; color: var(--faint); }
-.stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 .stat-card { display: flex; align-items: center; gap: 13px; padding: 16px; border-radius: 18px; }
 .stat-ico { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none; color: var(--pc, #2dd4bf); background: color-mix(in srgb, var(--pc, #2dd4bf) 15%, transparent); border: 1px solid color-mix(in srgb, var(--pc, #2dd4bf) 28%, transparent); }
 .stat-ico .icon { width: 21px; height: 21px; }
@@ -759,6 +759,192 @@ body.in-game .toast-root { top: 18px; }
 @keyframes toastOut { to { opacity: 0; transform: translateX(20px); } }
 @keyframes confettiFall { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 100% { opacity: 0; transform: translateY(520px) rotate(720deg); } }
 
+/* ---------- ciekawostka dnia i odkrywca dnia ---------- */
+.daily-duo { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, .82fr); gap: 16px; align-items: stretch; }
+#fact-of-day, #home-discoverer { min-width: 0; display: flex; }
+.fact-card { position: relative; overflow: hidden; display: flex; gap: 18px; padding: 24px 26px; width: 100%; }
+.fact-card::before { content: ''; position: absolute; width: 300px; height: 300px; right: -130px; top: -170px; border-radius: 50%; background: radial-gradient(circle, rgba(251, 191, 36, .18), transparent 70%); pointer-events: none; }
+.fact-icon { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; flex: none; color: #fcd34d; background: rgba(251, 191, 36, .12); border: 1px solid rgba(251, 191, 36, .28); position: relative; }
+.fact-icon .icon { width: 27px; height: 27px; }
+.fact-body { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.fact-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; }
+.fact-today { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #fde68a; background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .24); padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.fact-today.alt { color: #a5f3fc; background: rgba(56, 189, 248, .1); border-color: rgba(56, 189, 248, .25); }
+.fact-num { margin-left: auto; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fact-body h3 { font-size: clamp(20px, 2vw, 25px); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin-bottom: 8px; }
+.fact-body > p { color: #c7d2ea; font-size: 14.5px; line-height: 1.62; flex: 1; }
+.fact-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.fact-progress { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--faint); }
+.fact-progress .icon { width: 15px; height: 15px; color: #fbbf24; }
+.fact-progress b { color: #fde68a; }
+.fact-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.home-discoverer { display: flex; gap: 16px; padding: 22px; width: 100%; align-items: flex-start; }
+.home-disc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.home-disc-body h3 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin-top: 3px; }
+.home-disc-meta { color: var(--faint); font-size: 12px; line-height: 1.4; }
+.home-disc-bio { color: var(--muted); font-size: 13.3px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; }
+.home-disc-chips { margin-top: 5px; }
+.home-disc-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 11px; }
+
+/* ---------- zdjęcia i sylwetki odkrywców ---------- */
+.chem-photo { position: relative; overflow: hidden; flex: none; display: grid; place-items: center; border: 1px solid var(--line); background: radial-gradient(circle at 30% 18%, color-mix(in srgb, var(--hc, #2dd4bf) 42%, #1b2745), #0b1226); }
+.chem-photo .chemist-img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; filter: saturate(.94) contrast(1.02); }
+.chem-photo .chem-initials { display: none; font-size: 26px; font-weight: 800; letter-spacing: .02em; color: #f8fafc; text-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
+.chem-photo.no-photo .chem-initials { display: grid; place-items: center; width: 100%; height: 100%; }
+.chem-photo.no-photo .chemist-img { display: none; }
+.chem-photo.card-photo { width: 82px; height: 94px; border-radius: 15px; }
+.chem-photo.home-disc-photo { width: 108px; height: 132px; border-radius: 18px; }
+.chem-photo.daily-photo { width: 220px; height: 260px; border-radius: 22px; border-color: rgba(255, 255, 255, .18); box-shadow: 0 18px 40px rgba(0, 0, 0, .32); }
+.chem-photo.modal-photo { width: 100%; height: 318px; border-radius: 20px; border-color: var(--line-strong); box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
+.chem-photo.modal-photo .chem-initials { font-size: 54px; }
+.chem-photo.quiz-photo { width: 76px; height: 84px; border-radius: 16px; }
+.chem-photo.quiz-photo .chem-initials { font-size: 21px; }
+
+.el-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--tc, #5eead4) 74%, #fff); background: color-mix(in srgb, var(--tc, #5eead4) 13%, transparent); border: 1px solid color-mix(in srgb, var(--tc, #5eead4) 30%, transparent); white-space: nowrap; line-height: 1.25; }
+.el-pill b { font-family: var(--mono); font-size: 10.5px; font-weight: 700; }
+.el-pill.more { color: var(--muted); background: rgba(255, 255, 255, .05); border-color: var(--line); }
+
+.discoverer-daily { position: relative; overflow: hidden; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 26px; align-items: center; padding: 24px 26px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.discoverer-daily::before { content: ''; position: absolute; width: 340px; height: 340px; right: -130px; top: -180px; border-radius: 50%; background: radial-gradient(circle, rgba(167, 139, 250, .2), transparent 70%); pointer-events: none; }
+.dd-body { min-width: 0; position: relative; }
+.dd-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.dd-today { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.dd-body h3 { font-size: clamp(26px, 3vw, 38px); font-weight: 800; letter-spacing: -.028em; line-height: 1.06; margin-top: 9px; }
+.dd-meta { color: var(--faint); font-size: 13px; margin-top: 5px; }
+.dd-bio { color: #c7d2ea; font-size: 14.5px; line-height: 1.6; margin-top: 10px; max-width: 760px; }
+.dd-ach { display: flex; gap: 9px; align-items: flex-start; margin-top: 11px; padding: 10px 12px; border-radius: 13px; background: rgba(251, 191, 36, .06); border: 1px solid rgba(251, 191, 36, .18); max-width: 760px; }
+.dd-ach .icon { width: 17px; height: 17px; color: #fcd34d; margin-top: 2px; flex: none; }
+.dd-ach p { color: #f4ecd2; font-size: 13.5px; line-height: 1.5; }
+.dd-chips { margin-top: 12px; }
+.dd-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 15px; }
+.dd-quote { color: #c4b5fd; font-size: 12.5px; font-style: italic; line-height: 1.45; flex: 1 1 240px; min-width: 0; }
+
+.discoverer-progress { display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; padding: 16px 18px; margin-bottom: 16px; }
+.dp-main { display: flex; align-items: center; gap: 12px; flex: 1 1 360px; min-width: 0; flex-wrap: wrap; }
+.dp-ico, .dp-quiz-ico { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none; color: #5eead4; background: rgba(45, 212, 191, .12); border: 1px solid rgba(45, 212, 191, .25); }
+.dp-quiz-ico { color: #fcd34d; background: rgba(251, 191, 36, .1); border-color: rgba(251, 191, 36, .22); }
+.dp-ico .icon, .dp-quiz-ico .icon { width: 20px; height: 20px; }
+.dp-text, .dp-quiz-text { min-width: 0; flex: 1 1 130px; }
+.dp-text b, .dp-quiz-text b { display: block; font-size: 14px; font-weight: 800; line-height: 1.25; }
+.dp-text small, .dp-quiz-text small { display: block; color: var(--faint); font-size: 11.5px; line-height: 1.35; margin-top: 2px; }
+.dp-main .xp-bar { flex: 1 1 90px; margin: 0; height: 9px; min-width: 80px; }
+.dp-pct { font-size: 13px; font-weight: 800; color: #99f6e4; font-variant-numeric: tabular-nums; }
+.dp-quiz { display: flex; align-items: center; gap: 11px; flex: 1 1 300px; padding-left: 20px; border-left: 1px solid var(--line); min-width: 0; }
+
+.discoverer-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.discoverer-toolbar .search-wrap { max-width: 430px; }
+.chemist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(292px, 1fr)); gap: 15px; }
+.chemist-card { position: relative; display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 18px; overflow: hidden; cursor: pointer; color: var(--text); font-family: inherit; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.chemist-card:hover { transform: translateY(-3px); border-color: rgba(56, 189, 248, .42); box-shadow: 0 16px 34px rgba(0, 0, 0, .3); }
+.chemist-card.seen { border-color: rgba(45, 212, 191, .24); }
+.chemist-card-top { display: flex; gap: 13px; align-items: flex-start; padding-right: 20px; }
+.chemist-card-head { flex: 1; min-width: 0; }
+.chemist-country { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; color: var(--faint); text-transform: uppercase; }
+.chemist-card h3 { font-size: 18.5px; font-weight: 800; letter-spacing: -.015em; line-height: 1.15; margin: 4px 0; }
+.chemist-meta { display: block; color: var(--faint); font-size: 12px; line-height: 1.35; }
+.chemist-seen { position: absolute; top: 14px; right: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #052e16; background: #5eead4; box-shadow: 0 0 14px rgba(45, 212, 191, .45); z-index: 2; }
+.chemist-seen .icon { width: 14px; height: 14px; stroke-width: 3; }
+.chemist-card-bio { color: var(--muted); font-size: 13.3px; line-height: 1.52; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.chemist-el-row { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: auto; }
+.chemist-el-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--faint); font-weight: 700; flex: none; }
+.chemist-el-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.chemist-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 11px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; color: #99f6e4; }
+.chemist-card-arrow { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(45, 212, 191, .1); flex: none; }
+.chemist-card-arrow .icon { width: 14px; height: 14px; transition: transform .18s; }
+.chemist-card:hover .chemist-card-arrow .icon { transform: translateX(2px); }
+.source-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 22px; color: var(--faint); font-size: 12px; line-height: 1.5; }
+.source-note .icon { width: 15px; height: 15px; margin-top: 2px; flex: none; }
+
+/* ---------- odkrywca w karcie pierwiastka ---------- */
+.disc-box { display: flex; align-items: flex-start; gap: 11px; flex-wrap: wrap; padding: 12px 13px; border-radius: 13px; background: rgba(56, 189, 248, .06); border: 1px solid rgba(56, 189, 248, .2); margin-top: 12px; }
+.disc-ico { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; color: #7dd3fc; background: rgba(56, 189, 248, .12); }
+.disc-ico .icon { width: 18px; height: 18px; }
+.disc-body { flex: 1 1 180px; min-width: 0; }
+.disc-kicker { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: #7dd3fc; font-weight: 700; }
+.disc-body strong { display: block; font-size: 15px; font-weight: 700; color: #e0f2fe; margin-top: 2px; line-height: 1.3; }
+.disc-body p { font-size: 13px; color: #b9c7e2; line-height: 1.5; margin-top: 4px; }
+.disc-btn { flex: none; align-self: center; }
+.disc-box.unknown { background: rgba(148, 163, 184, .06); border-color: var(--line); }
+.disc-box.unknown .disc-ico { color: var(--muted); background: rgba(148, 163, 184, .12); }
+.disc-box.unknown .disc-kicker { color: var(--faint); }
+.disc-box.unknown .disc-body strong { color: #dbe4f8; }
+
+/* ---------- modal odkrywcy ---------- */
+.chemist-modal { width: min(920px, 100%); }
+.chemist-modal-top { display: grid; grid-template-columns: 260px minmax(0, 1fr); }
+.chemist-portrait-wrap { display: flex; flex-direction: column; gap: 8px; padding: 24px 0 22px 24px; min-width: 0; }
+.chemist-caption { font-size: 11.5px; color: var(--faint); line-height: 1.4; }
+.chemist-credit { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--faint); }
+.chemist-credit .icon { width: 13px; height: 13px; }
+.chemist-modal-info { padding: 28px 28px 22px 24px; min-width: 0; }
+.chem-badges { display: flex; flex-wrap: wrap; gap: 7px; padding-right: 34px; margin-bottom: 10px; }
+.chemist-modal-info h2 { font-size: clamp(27px, 3.2vw, 38px); font-weight: 800; letter-spacing: -.028em; line-height: 1.06; }
+.chemist-role { color: var(--faint); font-size: 12.5px; margin-top: 5px; }
+.chemist-bio { color: #c7d2ea; font-size: 14.5px; line-height: 1.62; margin-top: 12px; }
+.chemist-ach { margin-top: 12px; padding: 11px 13px; border-radius: 13px; background: rgba(45, 212, 191, .06); border: 1px solid rgba(45, 212, 191, .2); }
+.chemist-ach span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: #5eead4; font-weight: 700; margin-bottom: 3px; }
+.chemist-ach p { font-size: 13.5px; color: #d5f5f0; line-height: 1.5; }
+.chemist-fact { margin-top: 12px; }
+.chemist-quote { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid rgba(167, 139, 250, .55); background: rgba(167, 139, 250, .06); border-radius: 0 12px 12px 0; color: #d9d4ff; font-size: 13.5px; line-height: 1.55; font-style: italic; }
+.chemist-elements { padding: 0 28px 18px; }
+.chemist-elements .setup-label { margin-bottom: 9px; }
+.chemist-el-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.chemist-el { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 8px 9px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--tc) 32%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 18%, transparent), rgba(255, 255, 255, .025)); color: var(--text); cursor: pointer; font-family: inherit; transition: transform .15s, border-color .15s; }
+.chemist-el:hover { transform: translateY(-2px); border-color: var(--tc); }
+.chemist-el .ce-z { position: absolute; top: 6px; left: 8px; font-size: 10px; font-weight: 700; color: var(--faint); }
+.chemist-el b { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--tc); line-height: 1.1; margin-top: 4px; }
+.chemist-el .ce-name { font-size: 11.5px; font-weight: 600; text-align: center; color: #dbe4f8; line-height: 1.2; }
+.chemist-source { display: flex; align-items: flex-start; gap: 7px; padding: 12px 28px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); line-height: 1.45; }
+.chemist-source .icon { width: 14px; height: 14px; margin-top: 2px; flex: none; }
+.chemist-source a { color: #7dd3fc; text-decoration: underline; text-underline-offset: 2px; }
+.chemist-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--line); background: rgba(5, 9, 20, .35); border-radius: 0 0 26px 26px; }
+
+/* ---------- quiz odkrywców ---------- */
+.quiz-modal { width: min(760px, 100%); padding: 24px 26px; }
+.quiz-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-right: 44px; margin-bottom: 12px; }
+.quiz-meta { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--faint); }
+.quiz-meta b { color: var(--text); }
+.quiz-score { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .24); color: #fde68a; font-weight: 700; }
+.quiz-score .icon { width: 13px; height: 13px; }
+.quiz-progress { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: hidden; margin-bottom: 16px; }
+.quiz-progress > div { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2dd4bf, #38bdf8 55%, #a78bfa); transition: width .35s ease; }
+.quiz-card { padding: 20px 22px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); margin-bottom: 14px; text-align: center; }
+.quiz-prompt { display: flex; justify-content: center; margin-bottom: 12px; }
+.quiz-el-tile { position: relative; width: 92px; height: 102px; border-radius: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #07101f; background: linear-gradient(155deg, var(--tc), color-mix(in srgb, var(--tc) 68%, #000 32%)); border: 1px solid rgba(255, 255, 255, .3); box-shadow: 0 10px 24px color-mix(in srgb, var(--tc) 24%, transparent); }
+.quiz-el-tile .z { position: absolute; top: 7px; left: 9px; font-size: 11px; font-weight: 800; opacity: .8; }
+.quiz-el-tile b { font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+.quiz-el-tile .nm { font-size: 10px; font-weight: 700; opacity: .85; margin-top: 2px; }
+.quiz-prompt-person { display: flex; align-items: center; gap: 14px; text-align: left; }
+.quiz-prompt-person .q-kicker { margin-bottom: 2px; }
+.quiz-prompt-person h3 { font-size: 21px; font-weight: 800; letter-spacing: -.015em; line-height: 1.15; margin-top: 2px; }
+.quiz-sub { color: var(--faint); font-size: 12px; }
+.quiz-question { font-size: clamp(19px, 2.4vw, 24px); font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+.quiz-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.quiz-opt { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 11px 13px; border-radius: 15px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(24, 34, 62, .82), rgba(14, 22, 44, .82)); color: var(--text); font-family: inherit; font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer; transition: transform .14s, border-color .16s, background .16s; }
+.quiz-opt:hover:not(:disabled) { transform: translateY(-2px); border-color: rgba(45, 212, 191, .5); background: linear-gradient(180deg, rgba(30, 44, 78, .92), rgba(16, 26, 52, .92)); }
+.quiz-opt:disabled { cursor: default; }
+.quiz-key { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 8px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--faint); }
+.quiz-opt-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.quiz-mark { width: 22px; height: 22px; flex: none; display: none; place-items: center; border-radius: 50%; }
+.quiz-opt.correct { border-color: rgba(52, 211, 153, .75); background: linear-gradient(180deg, rgba(16, 185, 129, .22), rgba(16, 185, 129, .09)); }
+.quiz-opt.correct .quiz-mark { display: grid; color: #6ee7b7; }
+.quiz-opt.correct .quiz-key { background: rgba(52, 211, 153, .22); color: #a7f3d0; border-color: transparent; }
+.quiz-opt.wrong { border-color: rgba(251, 113, 133, .7); background: linear-gradient(180deg, rgba(244, 63, 94, .2), rgba(244, 63, 94, .08)); animation: shake .35s ease; }
+.quiz-opt.wrong .quiz-mark { display: grid; color: #fda4af; }
+.quiz-opt.wrong .quiz-key { background: rgba(251, 113, 133, .22); color: #fecdd3; border-color: transparent; }
+.quiz-opt.dimmed { opacity: .42; }
+.quiz-result { text-align: center; padding: 26px 10px 10px; }
+.quiz-result-ico { width: 76px; height: 76px; border-radius: 24px; margin: 0 auto 16px; display: grid; place-items: center; color: #fde68a; background: rgba(251, 191, 36, .12); border: 1px solid rgba(251, 191, 36, .3); }
+.quiz-result-ico .icon { width: 38px; height: 38px; }
+.quiz-result h2 { font-size: clamp(27px, 3.4vw, 36px); font-weight: 800; letter-spacing: -.025em; }
+.quiz-result-score { font-size: 18px; color: #c7d2ea; margin-top: 8px; }
+.quiz-result-score b { color: #fde68a; font-size: 24px; }
+.quiz-result > p { color: var(--muted); font-size: 14.5px; line-height: 1.6; margin: 10px auto 0; max-width: 480px; }
+.quiz-result-xp { display: inline-flex; align-items: center; gap: 7px; margin-top: 14px; padding: 6px 14px; border-radius: 999px; background: rgba(45, 212, 191, .1); border: 1px solid rgba(45, 212, 191, .26); color: #99f6e4; font-size: 13px; font-weight: 700; }
+.quiz-result-xp .icon { width: 15px; height: 15px; }
+.quiz-result-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+
 /* ---------- responsywność ---------- */
 @media (max-width: 1120px) {
   .main-nav { gap: 0; }
@@ -1019,4 +1205,62 @@ body.in-game .toast-root { top: 18px; }
   .match-pair.single .match-player { max-width: none; }
   .match-player .lobby-badge { display: none; }
   .setup-head h2 { font-size: 23px; }
+}
+
+/* ---------- responsywność: odkrywcy, ciekawostki i quiz ---------- */
+@media (max-width: 1120px) {
+  .nav-btn[data-nav="discoverers"] { padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 980px) {
+  .daily-duo { grid-template-columns: 1fr; }
+  .discoverer-daily { grid-template-columns: 190px minmax(0, 1fr); gap: 20px; }
+  .chem-photo.daily-photo { width: 190px; height: 228px; }
+}
+@media (max-width: 900px) {
+  .chemist-modal-top { grid-template-columns: 1fr; }
+  .chemist-portrait-wrap { padding: 20px 20px 0; }
+  .chem-photo.modal-photo { height: 280px; }
+  .chemist-modal-info { padding: 18px 20px 20px; }
+  .chemist-elements { padding: 0 20px 16px; }
+  .chemist-source { padding: 12px 20px; }
+  .chemist-modal-foot { padding: 12px 16px; border-radius: 0 0 26px 26px; }
+  .chemist-modal-foot .formula-actions { flex: 1 1 auto; justify-content: flex-end; }
+  .quiz-modal { padding: 22px 20px; }
+}
+@media (max-width: 720px) {
+  .fact-card { flex-direction: column; gap: 13px; padding: 20px; }
+  .fact-body > p { font-size: 14px; }
+  .fact-foot { margin-top: 14px; }
+  .home-discoverer { padding: 18px; gap: 14px; }
+  .chem-photo.home-disc-photo { width: 84px; height: 106px; border-radius: 15px; }
+  .home-disc-body h3 { font-size: 20px; }
+  .discoverer-daily { grid-template-columns: 1fr; gap: 18px; padding: 20px; }
+  .chem-photo.daily-photo { width: 100%; height: 250px; max-width: 260px; }
+  .dd-body h3 { font-size: 28px; }
+  .discoverer-progress { padding: 15px; }
+  .dp-quiz { border-left: 0; padding-left: 0; padding-top: 12px; border-top: 1px solid var(--line); flex-basis: 100%; }
+  .discoverer-toolbar { align-items: stretch; }
+  .discoverer-toolbar .search-wrap { max-width: none; }
+  .discoverer-toolbar .chip-row { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
+  .chemist-grid { grid-template-columns: 1fr; }
+  .chemist-modal-foot .formula-actions { width: 100%; }
+  .chemist-modal-foot .formula-actions .btn { flex: 1 1 140px; justify-content: center; }
+  .quiz-options { grid-template-columns: 1fr; }
+  .quiz-card { padding: 16px 14px; }
+  .quiz-opt { min-height: 52px; font-size: 14px; }
+  .quiz-result { padding: 16px 4px 6px; }
+}
+@media (max-width: 420px) {
+  .home-discoverer { flex-direction: column; }
+  .chem-photo.home-disc-photo { width: 100%; height: 210px; max-width: 220px; }
+  .chem-photo.modal-photo { height: 230px; }
+  .chemist-portrait-wrap { padding: 16px 16px 0; }
+  .chemist-modal-info { padding: 16px; }
+  .chemist-elements { padding: 0 16px 14px; }
+  .chemist-source { padding: 11px 16px; }
+  .chemist-modal-foot { padding: 12px; }
+  .quiz-modal { padding: 18px 14px; }
+  .fact-actions { width: 100%; }
+  .fact-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .discoverer-toolbar .search-wrap { flex-basis: 100%; }
 }

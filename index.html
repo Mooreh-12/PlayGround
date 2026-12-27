@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#070b17">
-  <meta name="description" content="ChemioMistrz — interaktywna gra do nauki chemii: cała tablica Mendelejewa, 118 pierwiastków, symbole i wzory chemiczne. Ucz się przez quizy, pary i wyzwania na czas.">
+  <meta name="description" content="ChemioMistrz — interaktywna gra do nauki chemii: cała tablica Mendelejewa, 118 pierwiastków, sylwetki odkrywców, ciekawostka dnia, symbole i wzory chemiczne. Ucz się przez quizy, pary i wyzwania na czas.">
   <title>ChemioMistrz — ucz się chemii, tablicy Mendelejewa i wzorów</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="styles.css">
@@ -26,6 +26,7 @@
       <nav class="main-nav" aria-label="Główna nawigacja">
         <button class="nav-btn" data-nav="home"><svg class="icon"><use href="#i-home"></use></svg><span>Centrum</span></button>
         <button class="nav-btn" data-nav="table"><svg class="icon"><use href="#i-grid"></use></svg><span>Tablica</span></button>
+        <button class="nav-btn" data-nav="discoverers"><svg class="icon"><use href="#i-users"></use></svg><span>Odkrywcy</span></button>
         <button class="nav-btn" data-nav="modes"><svg class="icon"><use href="#i-play"></use></svg><span>Tryby gry</span></button>
         <button class="nav-btn" data-nav="formulas"><svg class="icon"><use href="#i-flask"></use></svg><span>Wzory</span></button>
         <button class="nav-btn" data-nav="progress"><svg class="icon"><use href="#i-chart"></use></svg><span>Postęp</span></button>
@@ -47,7 +48,7 @@
         <div class="hero-copy">
           <span class="eyebrow"><svg class="icon"><use href="#i-spark"></use></svg> Interaktywna gra do nauki chemii</span>
           <h1>Opanuj <span class="grad">całą tablicę</span> Mendelejewa</h1>
-          <p class="lead">Poznawaj 118 pierwiastków, ich symbole i wzory chemiczne w krótkich, wciągających rundach. Odkrywaj karty pierwiastków, łącz pary i podejmuj wyzwania na czas.</p>
+          <p class="lead">Poznawaj 118 pierwiastków, ich symbole i wzory chemiczne w krótkich, wciągających rundach. Odkrywaj karty pierwiastków, poznaj 36 odkrywców i codzienną ciekawostkę, łącz pary i podejmuj wyzwania na czas.</p>
           <div class="hero-actions">
             <button class="btn btn-primary btn-lg" id="hero-quick" type="button"><svg class="icon"><use href="#i-play"></use></svg> Szybki quiz</button>
             <button class="btn btn-ghost btn-lg" id="hero-challenge" type="button"><svg class="icon"><use href="#i-bolt"></use></svg> Wyzwanie 60 s</button>
@@ -55,8 +56,9 @@
           <div class="hero-facts">
             <div><b>118</b><span>pierwiastków</span></div>
             <div><b>69</b><span>wzorów i skrótów</span></div>
+            <div><b>36</b><span>odkrywców</span></div>
             <div><b>10</b><span>trybów gry</span></div>
-            <div><b>23</b><span>osiągnięcia</span></div>
+            <div><b data-ach-total>27</b><span>osiągnięć</span></div>
           </div>
         </div>
         <aside class="profile-card glass" id="home-profile" aria-label="Twój profil"></aside>
@@ -68,6 +70,17 @@
           <span class="section-note">Nowa ciekawostka każdego dnia</span>
         </div>
         <div id="element-of-day"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div><span class="eyebrow plain">Codzienna porcja wiedzy</span><h2>Ciekawostka dnia</h2></div>
+          <button class="btn btn-ghost btn-sm" data-nav="discoverers" type="button"><svg class="icon"><use href="#i-users"></use></svg> Odkrywcy pierwiastków <svg class="icon"><use href="#i-arrow-right"></use></svg></button>
+        </div>
+        <div class="daily-duo">
+          <div id="fact-of-day"></div>
+          <div id="home-discoverer"></div>
+        </div>
       </section>
 
       <section class="section">
@@ -121,6 +134,34 @@
         <div><span class="eyebrow plain">Sprawdź się</span><h3>Potrafisz znaleźć pierwiastek na tablicy?</h3><p>Tryb „Znajdź na tablicy” sprawdza, czy wiesz, gdzie leżą pierwiastki — bez podpowiedzi w postaci nazw na kafelkach.</p></div>
         <button class="btn btn-primary" data-mode="find-table" type="button"><svg class="icon"><use href="#i-target"></use></svg> Zagraj: Znajdź na tablicy</button>
       </div>
+    </section>
+
+    <!-- ============ ODKRYWCY ============ -->
+    <section class="view" id="view-discoverers" data-view="discoverers">
+      <div class="page-head">
+        <div>
+          <span class="eyebrow plain">Historia chemii</span>
+          <h2>Odkrywcy pierwiastków</h2>
+          <p>Za każdym pierwiastkiem stoją ludzie — od alchemików po współczesnych fizyków jądrowych. Poznaj ich sylwetki, zdjęcia, dokonania i ciekawostki, a potem sprawdź się w <b>Quizie odkrywców</b>.</p>
+        </div>
+        <div class="formula-actions">
+          <button class="btn btn-primary" type="button" data-open-quiz><svg class="icon"><use href="#i-lightbulb"></use></svg> Quiz odkrywców</button>
+          <button class="btn btn-ghost" type="button" data-random-chemist><svg class="icon"><use href="#i-spark"></use></svg> Losowy odkrywca</button>
+        </div>
+      </div>
+      <div id="discoverer-of-day"></div>
+      <div class="discoverer-progress glass" id="discoverer-progress"></div>
+      <div class="discoverer-toolbar">
+        <div class="search-wrap glass">
+          <svg class="icon"><use href="#i-search"></use></svg>
+          <input id="discoverer-search" type="search" placeholder="Szukaj odkrywcy, kraju, dziedziny lub pierwiastka…" autocomplete="off" aria-label="Szukaj odkrywcy">
+          <button id="discoverer-search-clear" class="search-clear" type="button" aria-label="Wyczyść wyszukiwanie" hidden><svg class="icon"><use href="#i-close"></use></svg></button>
+        </div>
+        <div class="chip-row" id="discoverer-eras" role="group" aria-label="Filtruj odkrywców według epoki"></div>
+      </div>
+      <div class="chemist-grid" id="chemist-grid"></div>
+      <p class="empty-state" id="chemist-empty" hidden>Nie znaleziono takiego odkrywcy. Spróbuj innej frazy lub wybierz inną epokę.</p>
+      <p class="source-note"><svg class="icon"><use href="#i-info"></use></svg> Zdjęcia pochodzą z Wikimedia Commons i są wykorzystywane w celach edukacyjnych. Sylwetki opracowano na podstawie materiałów encyklopedycznych.</p>
     </section>
 
     <!-- ============ TRYBY GRY ============ -->
@@ -195,6 +236,7 @@
   <nav class="bottom-nav" aria-label="Nawigacja mobilna">
     <button data-nav="home" type="button"><svg class="icon"><use href="#i-home"></use></svg><span>Centrum</span></button>
     <button data-nav="table" type="button"><svg class="icon"><use href="#i-grid"></use></svg><span>Tablica</span></button>
+    <button data-nav="discoverers" type="button"><svg class="icon"><use href="#i-users"></use></svg><span>Odkrywcy</span></button>
     <button data-nav="modes" type="button"><svg class="icon"><use href="#i-play"></use></svg><span>Tryby</span></button>
     <button data-nav="formulas" type="button"><svg class="icon"><use href="#i-flask"></use></svg><span>Wzory</span></button>
     <button data-nav="progress" type="button"><svg class="icon"><use href="#i-chart"></use></svg><span>Postęp</span></button>
@@ -204,6 +246,7 @@
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
   <script src="data.js"></script>
+  <script src="extras.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -432,7 +432,11 @@
     { id: 'hunter', name: 'Łowca pierwiastków', desc: '10 poprawnych odpowiedzi w trybie „Znajdź na tablicy”.', icon: 'target', metric: 'findCorrect', goal: 10 },
     { id: 'pairs', name: 'Kronikarz par', desc: 'Ukończ grę „Dopasuj pary”.', icon: 'layers', metric: 'pairsCompleted', goal: 1 },
     { id: 'speed', name: 'Szybkostrzelny', desc: '20 poprawnych odpowiedzi w „Wyzwaniu 60 sekund”.', icon: 'bolt', metric: 'challengeCorrect', goal: 20 },
-    { id: 'level5', name: 'Chemik z pasją', desc: 'Osiągnij 5. poziom.', icon: 'medal', metric: 'level', goal: 5 }
+    { id: 'level5', name: 'Chemik z pasją', desc: 'Osiągnij 5. poziom.', icon: 'medal', metric: 'level', goal: 5 },
+    { id: 'historian', name: 'Historyk chemii', desc: 'Poznaj sylwetki 10 odkrywców pierwiastków.', icon: 'users', metric: 'discoverersViewed', goal: 10 },
+    { id: 'biographer', name: 'Biograf pierwiastków', desc: 'Poznaj wszystkich odkrywców z działu „Odkrywcy”.', icon: 'book', metric: 'discoverersViewed', goal: 36 },
+    { id: 'factHunter', name: 'Łowca ciekawostek', desc: 'Poznaj 10 różnych ciekawostek chemicznych.', icon: 'lightbulb', metric: 'factsSeen', goal: 10 },
+    { id: 'discoveryDetective', name: 'Detektyw odkryć', desc: 'Odpowiedz poprawnie na 10 pytań quizu odkrywców.', icon: 'search', metric: 'discoveryQuizCorrect', goal: 10 }
   ];
 
   const LEVEL_TITLES = [

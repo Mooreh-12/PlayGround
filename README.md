@@ -28,6 +28,8 @@ Polskojęzyczna gra edukacyjna: cała tablica Mendelejewa (118 pierwiastków), 6
 - **Pierwsze uruchomienie** — ekran powitalny z prośbą o podanie nicku (zapisywany w `localStorage`, można go później zmienić w profilu na stronie głównej).
 - **Tryb 2 graczy lokalnie** — obaj gracze grają na jednym ekranie.
 - **Tryb 2 graczy online** — szybkie dopasowanie: gracz wybiera „Z kimś online” i klika „Szukaj przeciwnika”. Aplikacja automatycznie łączy go z inną osobą, która teraz szuka gry (kolejka na publicznym brokerze MQTT przez WebSocket, bez kodów pokojów). Po dopasowaniu gospodarz ustala liczbę pytań i zakres, a pytania, czas, odpowiedzi i wyniki są synchronizowane na obu urządzeniach.
+- **Odkrywcy pierwiastków** — 36 polskich sylwetek naukowców ze zdjęciami (Wikimedia Commons), opisem dokonań, ciekawostkami i powiązaniem z pierwiastkami; wyszukiwanie, filtry epok, „Odkrywca dnia” i Quiz odkrywców.
+- **Ciekawostka dnia** — codziennie zmieniająca się ciekawostka chemiczna, możliwość przeglądania całej kolekcji, kopiowania treści i zdobywania XP.
 - **Zapis postępu** — XP, poziom, seria, osiągnięcia, błędy i ustawienia w `localStorage`.
 
 ### Uruchomienie w przeglądarce
@@ -41,7 +43,7 @@ python3 -m http.server 3002 --bind 0.0.0.0
 
 ### Android (WebView)
 
-Projekt Android znajduje się w katalogu `android/`. Aplikacja webowa (`index.html`, `styles.css`, `app.js`, `data.js`, `assets/`) jest automatycznie kopiowana do zasobów APK podczas budowy, więc nie ma drugiej kopii kodu.
+Projekt Android znajduje się w katalogu `android/`. Aplikacja webowa (`index.html`, `styles.css`, `app.js`, `data.js`, `extras.js`, `assets/`) jest automatycznie kopiowana do zasobów APK podczas budowy, więc nie ma drugiej kopii kodu.
 
 ```bash
 cd android

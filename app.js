@@ -10,12 +10,23 @@
     LEVEL_TITLES, levelFromXp, xpForLevel, formulaHtml, formatMass
   } = D;
 
+  const X = window.CHEM_EXTRAS || {};
+  const CHEMISTS = Array.isArray(X.CHEMISTS) ? X.CHEMISTS : [];
+  const DISCOVERY = X.DISCOVERY && typeof X.DISCOVERY === 'object' ? X.DISCOVERY : {};
+  const FACTS = Array.isArray(X.FACTS) ? X.FACTS : [];
+  const CHEMIST_BY_ID = {};
+  CHEMISTS.forEach(c => { CHEMIST_BY_ID[c.id] = c; });
+  const CHEMIST_RELATED_ELEMENTS = {
+    mendeleev: [101], pierre: [84, 88], oganessian: [118], meitner: [91, 109],
+    rutherford: [104], kirchhoff: [37, 55], lavoisier: [1, 7, 8]
+  };
+
   const STORAGE_KEY = 'chemiomistrz.v1';
   const ROUND_LENGTH = 10;
   const ARCADE_TIME = 60;
   const DAILY_GOAL = 20;
   const ACHIEVEMENT_XP = 25;
-  const VALID_VIEWS = ['home', 'table', 'modes', 'formulas', 'progress', 'game'];
+  const VALID_VIEWS = ['home', 'table', 'discoverers', 'modes', 'formulas', 'progress', 'game'];
   const STATE_COLORS = { 'gaz': '#38bdf8', 'ciecz': '#a78bfa', 'ciało stałe': '#fbbf24' };
   const STATE_LABELS = { 'gaz': 'Gazy', 'ciecz': 'Ciecze', 'ciało stałe': 'Ciała stałe' };
   const BLOCK_COLORS = { s: '#f87171', p: '#38bdf8', d: '#fbbf24', f: '#a78bfa' };
@@ -149,7 +160,9 @@
       daily: { date: '', answered: 0, correct: 0, goal: DAILY_GOAL },
       dailyBest: 0, dayStreak: 0, bestDayStreak: 0, lastActiveDate: '',
       perfectRounds: 0, flawless: 0, typeCorrect: 0, findCorrect: 0,
-      challengeCorrect: 0, formulaCorrect: 0, pairsCompleted: 0
+      challengeCorrect: 0, formulaCorrect: 0, pairsCompleted: 0,
+      discoverersViewed: [], factsSeen: [], discoveryQuizCorrect: 0,
+      discoveryQuizBest: 0, discoveryQuizRuns: 0
     };
   }
   function nonNegInt(value, fallback = 0) {
@@ -160,8 +173,15 @@
     if (!raw || typeof raw !== 'object') return base;
     ['xp', 'total', 'correct', 'bestCombo', 'dailyBest', 'dayStreak', 'bestDayStreak',
       'perfectRounds', 'flawless', 'typeCorrect', 'findCorrect', 'challengeCorrect',
-      'formulaCorrect', 'pairsCompleted'].forEach(key => { base[key] = nonNegInt(raw[key], 0); });
+      'formulaCorrect', 'pairsCompleted', 'discoveryQuizCorrect', 'discoveryQuizBest',
+      'discoveryQuizRuns'].forEach(key => { base[key] = nonNegInt(raw[key], 0); });
     if (base.correct > base.total) base.total = base.correct;
+    if (Array.isArray(raw.discoverersViewed)) {
+      base.discoverersViewed = Array.from(new Set(raw.discoverersViewed.filter(id => typeof id === 'string' && CHEMIST_BY_ID[id])));
+    }
+    if (Array.isArray(raw.factsSeen)) {
+      base.factsSeen = Array.from(new Set(raw.factsSeen.map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < FACTS.length)));
+    }
     base.nickname = typeof raw.nickname === 'string' ? raw.nickname.trim().replace(/\s+/g, ' ').slice(0, 16) : '';
     base.sound = raw.sound !== false;
     if (Array.isArray(raw.viewed)) {
@@ -408,6 +428,9 @@
       case 'findCorrect': return state.findCorrect;
       case 'pairsCompleted': return state.pairsCompleted;
       case 'challengeCorrect': return state.challengeCorrect;
+      case 'discoverersViewed': return state.discoverersViewed.length;
+      case 'factsSeen': return state.factsSeen.length;
+      case 'discoveryQuizCorrect': return state.discoveryQuizCorrect;
       case 'level': return levelFromXp(state.xp);
       default: return 0;
     }
@@ -492,8 +515,9 @@
     $$('.view').forEach(sec => sec.classList.toggle('active', sec.dataset.view === view));
     $$('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.nav === view));
     $$('.bottom-nav button').forEach(btn => btn.classList.toggle('active', btn.dataset.nav === view));
-    if (view === 'home') renderHome();
+    if (view === 'home') { activeFactIndex = null; renderHome(); }
     else if (view === 'table') { applyTableVisuals(); }
+    else if (view === 'discoverers') renderDiscoverers();
     else if (view === 'modes') renderModes();
     else if (view === 'formulas') renderFormulas();
     else if (view === 'progress') renderProgress();
@@ -728,6 +752,7 @@
             </div>
             <div class="config-box"><span>Konfiguracja elektronowa</span><code>${el.configHtml}</code></div>
             <div class="fact-box">${ic('lightbulb')}<p>${esc(el.fact)}</p></div>
+            ${discoveryBoxHtml(el)}
           </div>
         </div>
         <div class="el-modal-foot">
@@ -740,6 +765,558 @@
       </div>
     </div>`;
     mountModal(html);
+  }
+
+  /* ============================================================
+     Odkrywcy, ciekawostki dnia i quiz historyczny
+     ============================================================ */
+  const ERAS = [
+    { id: 'all', name: 'Wszyscy' },
+    { id: 'pre1800', name: 'Do 1800 r.' },
+    { id: '18th', name: 'XVIII wiek' },
+    { id: '19th', name: 'XIX wiek' },
+    { id: '20th', name: 'XX wiek' }
+  ];
+  const discovererState = { query: '', era: 'all' };
+  let activeFactIndex = null;
+  let discovererQuiz = null;
+  const QUIZ_LENGTH = 5;
+
+  function dayIndex() {
+    const now = new Date();
+    return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  }
+  function discoveryInfo(z) {
+    const d = DISCOVERY[z];
+    if (!d) return null;
+    if (typeof d === 'string') {
+      const profile = CHEMIST_BY_ID[d];
+      return profile ? { name: profile.name, profile, note: '', org: false } : null;
+    }
+    if (typeof d === 'object') {
+      const profile = d.profile ? CHEMIST_BY_ID[d.profile] : null;
+      const name = d.name || (profile ? profile.name : '');
+      if (!name) return null;
+      return { name, profile, note: d.note || '', org: !!d.org };
+    }
+    return null;
+  }
+  function discoveryProfileId(z) {
+    const d = DISCOVERY[z];
+    if (typeof d === 'string') return d;
+    if (d && typeof d === 'object' && d.profile) return d.profile;
+    return null;
+  }
+  function chemistElements(c) {
+    const set = new Set(CHEMIST_RELATED_ELEMENTS[c.id] || []);
+    ELEMENTS.forEach(e => { if (discoveryProfileId(e.z) === c.id) set.add(e.z); });
+    return Array.from(set).sort((a, b) => a - b).map(z => BY_Z[z]).filter(Boolean);
+  }
+  function initialsOf(name) {
+    return String(name || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  }
+  function chemistPhotoHtml(c, opts = {}) {
+    const img = c.photo
+      ? `<img class="chemist-img" src="${esc(c.photo)}" alt="Portret — ${esc(c.name)}"${opts.eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" onerror="this.style.display='none';this.parentElement.classList.add('no-photo')">`
+      : '';
+    return `<div class="chem-photo${c.photo ? '' : ' no-photo'}${opts.className ? ' ' + opts.className : ''}" style="--hc:${opts.color || '#2dd4bf'}">
+      ${img}<span class="chem-initials" aria-hidden="true">${esc(initialsOf(c.name))}</span>
+    </div>`;
+  }
+  function elementPillsHtml(els, max = 5) {
+    if (!els.length) return '';
+    const shown = els.slice(0, max);
+    const rest = els.length - shown.length;
+    return shown.map(el => {
+      const cat = CATEGORIES[el.cat];
+      return `<span class="el-pill" style="--tc:${cat.color}" title="${esc(el.name)}"><b>${esc(el.symbol)}</b><span>${esc(el.name)}</span></span>`;
+    }).join('') + (rest > 0 ? `<span class="el-pill more">+${rest}</span>` : '');
+  }
+  function discoveryBoxHtml(el) {
+    const info = discoveryInfo(el.z);
+    if (!info) {
+      return `<div class="disc-box unknown"><span class="disc-ico">${ic('clock')}</span><div class="disc-body"><span class="disc-kicker">Odkrywca</span><strong>Nieznany — pierwiastek znany od starożytności</strong><p>Nie wiemy, kto jako pierwszy go wyodrębnił, ale ludzie wykorzystywali go już w czasach starożytnych.</p></div></div>`;
+    }
+    const p = info.profile;
+    const yearTxt = el.year === null ? '' : ` · ${el.year} r.`;
+    return `<div class="disc-box">
+      <span class="disc-ico">${ic('users')}</span>
+      <div class="disc-body">
+        <span class="disc-kicker">Odkrywca${yearTxt}</span>
+        <strong>${esc(info.name)}</strong>
+        ${info.note ? `<p>${esc(info.note)}</p>` : ''}
+      </div>
+      ${p ? `<button class="btn btn-ghost btn-sm disc-btn" type="button" data-chemist="${esc(p.id)}" data-chemist-from-el="${el.z}">${ic('book')} Poznaj sylwetkę</button>` : ''}
+    </div>`;
+  }
+  function copyText(text) {
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch (err) { return false; }
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => fallback());
+    }
+    return Promise.resolve(fallback());
+  }
+
+  /* ---------- Ciekawostka dnia ---------- */
+  function dailyFactIndex() {
+    return FACTS.length ? ((dayIndex() % FACTS.length) + FACTS.length) % FACTS.length : 0;
+  }
+  function renderFactOfDay(index) {
+    const wrap = $('#fact-of-day');
+    if (!wrap || !FACTS.length) return;
+    if (index == null) index = activeFactIndex != null ? activeFactIndex : dailyFactIndex();
+    activeFactIndex = ((index % FACTS.length) + FACTS.length) % FACTS.length;
+    // Wyświetlenie ciekawostki oznacza jej poznanie (jednorazowo +2 XP).
+    if (!state.factsSeen.includes(activeFactIndex)) {
+      state.factsSeen.push(activeFactIndex);
+      addXp(2, { silent: true });
+      commit();
+    }
+    const fact = FACTS[activeFactIndex];
+    const isToday = activeFactIndex === dailyFactIndex();
+    wrap.innerHTML = `<article class="fact-card glass">
+      <div class="fact-icon" style="--fc:#fbbf24">${ic(fact.icon || 'lightbulb')}</div>
+      <div class="fact-body">
+        <div class="fact-head">
+          <span class="cat-chip" style="--tc:#fbbf24">${esc(fact.cat || 'Ciekawostka')}</span>
+          <span class="fact-today${isToday ? '' : ' alt'}">${isToday ? 'Ciekawostka dnia' : 'Z kolekcji'}</span>
+          <span class="fact-num">${activeFactIndex + 1} / ${FACTS.length}</span>
+        </div>
+        <h3>${esc(fact.title)}</h3>
+        <p>${esc(fact.text)}</p>
+        <div class="fact-foot">
+          <span class="fact-progress">${ic('lightbulb')} Poznane: <b>${state.factsSeen.length} / ${FACTS.length}</b> · ✓ przeczytane</span>
+          <div class="fact-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-fact-copy>${ic('copy')} Kopiuj</button>
+            <button class="btn btn-primary btn-sm" type="button" data-fact-next>${ic('spark')} Następna ciekawostka</button>
+          </div>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  /* ---------- Odkrywcy ---------- */
+  function discovererOfDay() {
+    return CHEMISTS.length ? CHEMISTS[((dayIndex() % CHEMISTS.length) + CHEMISTS.length) % CHEMISTS.length] : null;
+  }
+  function renderHomeDiscoverer() {
+    const wrap = $('#home-discoverer');
+    const c = discovererOfDay();
+    if (!wrap || !c) return;
+    const els = chemistElements(c);
+    wrap.innerHTML = `<article class="home-discoverer glass">
+      ${chemistPhotoHtml(c, { className: 'home-disc-photo', color: '#a78bfa' })}
+      <div class="home-disc-body">
+        <span class="eyebrow plain">${ic('users')} Odkrywca dnia ${esc(c.flag)}</span>
+        <h3>${esc(c.name)}</h3>
+        <p class="home-disc-meta">${esc(c.years)} · ${esc(c.country)} · ${esc(c.field)}</p>
+        <p class="home-disc-bio">${esc(c.bio)}</p>
+        ${els.length ? `<div class="chemist-el-chips home-disc-chips">${elementPillsHtml(els, 4)}</div>` : ''}
+        <div class="home-disc-foot">
+          <button class="btn btn-primary btn-sm" type="button" data-chemist="${esc(c.id)}">${ic('book')} Poznaj sylwetkę</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-nav="discoverers">Wszyscy odkrywcy ${ic('arrow-right')}</button>
+        </div>
+      </div>
+    </article>`;
+  }
+  function chemistCardHtml(c) {
+    const seen = state.discoverersViewed.includes(c.id);
+    const els = chemistElements(c);
+    return `<button class="chemist-card glass${seen ? ' seen' : ''}" type="button" data-chemist="${esc(c.id)}" aria-label="Poznaj sylwetkę: ${esc(c.name)}">
+      <div class="chemist-card-top">
+        ${chemistPhotoHtml(c, { className: 'card-photo', color: '#38bdf8' })}
+        <div class="chemist-card-head">
+          <span class="chemist-country">${esc(c.flag)} ${esc(c.country)}</span>
+          <h3>${esc(c.name)}</h3>
+          <span class="chemist-meta">${esc(c.years)} · ${esc(c.field)}</span>
+        </div>
+        ${seen ? `<span class="chemist-seen" title="Poznana sylwetka">${ic('check')}</span>` : ''}
+      </div>
+      <p class="chemist-card-bio">${esc(c.bio)}</p>
+      ${els.length ? `<div class="chemist-el-row"><span class="chemist-el-label">Pierwiastki</span><div class="chemist-el-chips">${elementPillsHtml(els, 4)}</div></div>` : ''}
+      <div class="chemist-card-foot"><span>${seen ? 'Poznany — zobacz ponownie' : 'Poznaj sylwetkę'}</span><span class="chemist-card-arrow">${ic('arrow-right')}</span></div>
+    </button>`;
+  }
+  function renderDiscoverers() {
+    const dailyWrap = $('#discoverer-of-day');
+    const cDay = discovererOfDay();
+    if (dailyWrap && cDay) {
+      const els = chemistElements(cDay);
+      dailyWrap.innerHTML = `<article class="discoverer-daily glass">
+        ${chemistPhotoHtml(cDay, { className: 'daily-photo', color: '#a78bfa', eager: true })}
+        <div class="dd-body">
+          <div class="dd-top"><span class="eyebrow plain">${ic('users')} Odkrywca dnia</span><span class="dd-today">${esc(cDay.flag)} ${esc(cDay.country)}</span></div>
+          <h3>${esc(cDay.name)}</h3>
+          <p class="dd-meta">${esc(cDay.years)} · ${esc(cDay.field)}</p>
+          <p class="dd-bio">${esc(cDay.bio)}</p>
+          <div class="dd-ach">${ic('trophy')}<p>${esc(cDay.achievement)}</p></div>
+          ${els.length ? `<div class="chemist-el-chips dd-chips">${elementPillsHtml(els, 6)}</div>` : ''}
+          <div class="dd-actions">
+            <button class="btn btn-primary" type="button" data-chemist="${esc(cDay.id)}">${ic('book')} Poznaj sylwetkę</button>
+            ${cDay.quote ? `<span class="dd-quote">„${esc(cDay.quote)}”</span>` : ''}
+          </div>
+        </div>
+      </article>`;
+    }
+    const prog = $('#discoverer-progress');
+    if (prog) {
+      const seenCount = state.discoverersViewed.length;
+      const total = CHEMISTS.length;
+      const pct = total ? Math.round(seenCount / total * 100) : 0;
+      const allSeen = total > 0 && seenCount >= total;
+      prog.innerHTML = `<div class="dp-main">
+        <span class="dp-ico">${ic('users')}</span>
+        <div class="dp-text"><b>Poznani odkrywcy: ${seenCount} / ${total}</b><small>${allSeen ? 'Poznałeś już wszystkich! Brawo!' : 'Kliknij sylwetkę, aby ją poznać i zdobyć +5 XP'}</small></div>
+        <div class="xp-bar"><span style="width:${pct}%"></span></div>
+        <span class="dp-pct">${pct}%</span>
+      </div>
+      <div class="dp-quiz">
+        <span class="dp-quiz-ico">${ic('lightbulb')}</span>
+        <div class="dp-quiz-text"><b>Quiz odkrywców</b><small>${state.discoveryQuizRuns ? `Rekord: ${state.discoveryQuizBest} / ${QUIZ_LENGTH} · poprawnych odpowiedzi: ${state.discoveryQuizCorrect}` : `5 pytań · +10 XP za poprawną odpowiedź`}</small></div>
+        <button class="btn btn-ghost btn-sm" type="button" data-open-quiz>Zagraj ${ic('arrow-right')}</button>
+      </div>`;
+    }
+    const eraWrap = $('#discoverer-eras');
+    if (eraWrap) {
+      eraWrap.innerHTML = ERAS.map(era => {
+        const count = era.id === 'all' ? CHEMISTS.length : CHEMISTS.filter(c => c.era === era.id).length;
+        return `<button class="filter-chip${discovererState.era === era.id ? ' active' : ''}" type="button" data-era-filter="${era.id}">${esc(era.name)} <span class="cnt">${count}</span></button>`;
+      }).join('');
+    }
+    const grid = $('#chemist-grid');
+    if (grid) {
+      const query = norm(discovererState.query).trim();
+      const parts = query.split(/\s+/).filter(Boolean);
+      const list = CHEMISTS.filter(c => {
+        if (discovererState.era !== 'all' && c.era !== discovererState.era) return false;
+        if (!parts.length) return true;
+        const els = chemistElements(c);
+        const hay = norm([c.name, c.country, c.field, c.years, ...els.map(e => e.name + ' ' + e.symbol)].join(' '));
+        return parts.every(part => hay.includes(part));
+      });
+      grid.innerHTML = list.map(chemistCardHtml).join('');
+      const empty = $('#chemist-empty');
+      if (empty) empty.hidden = list.length > 0;
+    }
+    const clear = $('#discoverer-search-clear');
+    if (clear) clear.hidden = !discovererState.query;
+  }
+  function openChemistModal(id, opts = {}) {
+    const c = CHEMIST_BY_ID[id];
+    if (!c) return;
+    const firstView = !state.discoverersViewed.includes(id);
+    if (firstView) {
+      state.discoverersViewed.push(id);
+      addXp(5, { silent: true });
+      commit();
+      if (currentView === 'discoverers') renderDiscoverers();
+      showToast({
+        title: 'Nowy odkrywca', name: c.name,
+        desc: `+5 XP · poznani odkrywcy: ${state.discoverersViewed.length} / ${CHEMISTS.length}`,
+        icon: 'users', duration: 2800
+      });
+    }
+    const els = chemistElements(c);
+    const sourceSearch = `https://pl.wikipedia.org/w/index.php?search=${encodeURIComponent(c.name)}`;
+    const commonsSearch = `https://commons.wikimedia.org/w/index.php?search=${encodeURIComponent(c.name)}`;
+    const elsBlock = els.length ? `<div class="chemist-elements">
+      <div class="setup-label">Powiązane pierwiastki <span>${els.length}</span></div>
+      <div class="chemist-el-grid">${els.map(el => {
+        const cat = CATEGORIES[el.cat];
+        return `<button class="chemist-el" type="button" data-el="${el.z}" style="--tc:${cat.color}" aria-label="Otwórz kartę pierwiastka ${esc(el.name)}">
+          <span class="ce-z">${el.z}</span><b>${esc(el.symbol)}</b><span class="ce-name">${esc(el.name)}</span>
+        </button>`;
+      }).join('')}</div>
+    </div>` : '';
+    const html = `<div class="modal-backdrop" data-modal-backdrop>
+      <div class="modal chemist-modal" role="dialog" aria-modal="true" aria-labelledby="chemist-modal-title" data-chemist-id="${esc(c.id)}">
+        <button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij sylwetkę odkrywcy">${ic('close')}</button>
+        <div class="chemist-modal-top">
+          <div class="chemist-portrait-wrap">
+            ${chemistPhotoHtml(c, { className: 'modal-photo', color: '#38bdf8', eager: true })}
+            ${c.photoCaption ? `<span class="chemist-caption">${esc(c.photoCaption)}</span>` : ''}
+            ${c.photo
+              ? `<span class="chemist-credit">${ic('info')} Zdjęcie: Wikimedia Commons</span>`
+              : `<span class="chemist-credit">${ic('info')} Brak zachowanego portretu — monogram</span>`}
+          </div>
+          <div class="chemist-modal-info">
+            <div class="chem-badges">
+              <span class="cat-chip" style="--tc:#2dd4bf">${esc(c.flag)} ${esc(c.country)}</span>
+              <span class="mastery-pill">${ic('clock')} ${esc(c.years)}</span>
+              <span class="mastery-pill">${ic('flask')} ${esc(c.field)}</span>
+            </div>
+            <h2 id="chemist-modal-title">${esc(c.name)}</h2>
+            <p class="chemist-role">${esc(c.photoCaption || c.field)}</p>
+            <p class="chemist-bio">${esc(c.bio)}</p>
+            <div class="chemist-ach"><span>Największe dokonanie</span><p>${esc(c.achievement)}</p></div>
+            ${c.fact ? `<div class="fact-box chemist-fact">${ic('lightbulb')}<p>${esc(c.fact)}</p></div>` : ''}
+            ${c.quote ? `<blockquote class="chemist-quote">„${esc(c.quote)}”</blockquote>` : ''}
+          </div>
+        </div>
+        ${elsBlock}
+        <div class="chemist-source">${ic('info')}<span>Źródła: <a href="${sourceSearch}" target="_blank" rel="noopener noreferrer">Wikipedia</a> · <a href="${commonsSearch}" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>${c.photo ? ' (zdjęcie)' : ''}</span></div>
+        <div class="chemist-modal-foot">
+          ${opts.fromEl ? `<button class="btn btn-ghost btn-sm" type="button" data-el="${Number(opts.fromEl)}">${ic('arrow-left')} Wróć do pierwiastka</button>` : '<span class="foot-hint">Naciśnij Esc, aby zamknąć</span>'}
+          <div class="formula-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-open-quiz>${ic('lightbulb')} Quiz odkrywców</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>${ic('check')} Zamknij</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    mountModal(html);
+  }
+
+  /* ---------- Quiz odkrywców ---------- */
+  function namesConflict(a, b) {
+    const na = norm(a), nb = norm(b);
+    if (!na || !nb) return false;
+    if (na === nb || na.includes(nb) || nb.includes(na)) return true;
+    const lastWord = s => {
+      const parts = s.replace(/[^a-z ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+      return parts.length ? parts[parts.length - 1] : s;
+    };
+    const la = lastWord(na), lb = lastWord(nb);
+    return la.length > 3 && la === lb;
+  }
+  function lowerFirst(text) {
+    const s = String(text || '');
+    return s ? s.charAt(0).toLocaleLowerCase('pl') + s.slice(1) : s;
+  }
+  function buildWhoQuestion(item, allNames) {
+    const answer = item.info.name;
+    const opts = [answer];
+    for (const name of shuffle(allNames)) {
+      if (opts.length >= 4) break;
+      if (namesConflict(name, answer)) continue;
+      if (opts.some(o => namesConflict(o, name))) continue;
+      opts.push(name);
+    }
+    if (opts.length < 4) return null;
+    const shuffled = shuffle(opts);
+    const cat = CATEGORIES[item.el.cat];
+    const explain = item.info.note
+      ? `${answer} — ${item.info.note}`
+      : `${answer}${item.el.year === null ? ' — pierwiastek znany od starożytności.' : ` — odkrycie w ${item.el.year} r.`}`;
+    return {
+      promptHtml: `<div class="quiz-el-tile" style="--tc:${cat.color}"><span class="z">${item.el.z}</span><b>${esc(item.el.symbol)}</b><span class="nm">${esc(item.el.name)}</span></div>`,
+      question: `Kto odkrył pierwiastek ${lowerFirst(item.el.name)} (${item.el.symbol})?`,
+      options: shuffled,
+      correctIndex: shuffled.indexOf(answer),
+      explanation: explain
+    };
+  }
+  function buildReverseQuestion(item) {
+    const p = item.info.profile;
+    const opts = [item.el.name];
+    const pool = shuffle(ELEMENTS.filter(e => {
+      if (e.z === item.el.z) return false;
+      const di = discoveryInfo(e.z);
+      return !(di && di.profile && di.profile.id === p.id);
+    }));
+    for (const e of pool) {
+      if (opts.length >= 4) break;
+      if (opts.some(o => namesConflict(o, e.name))) continue;
+      opts.push(e.name);
+    }
+    if (opts.length < 4) return null;
+    const shuffled = shuffle(opts);
+    return {
+      promptHtml: `<div class="quiz-prompt-person">${chemistPhotoHtml(p, { className: 'quiz-photo', color: '#2dd4bf' })}<div><span class="q-kicker">${ic('users')} Odkrywca</span><h3>${esc(p.name)}</h3><span class="quiz-sub">${esc(p.years)} · ${esc(p.country)}</span></div></div>`,
+      question: `Który z tych pierwiastków odkrył(a) ${p.name}?`,
+      options: shuffled,
+      correctIndex: shuffled.indexOf(item.el.name),
+      explanation: `${item.el.name} (${item.el.symbol})${item.el.year === null ? ' — znany od starożytności.' : ` — odkryty w ${item.el.year} r.`}`
+    };
+  }
+  function buildDiscoveryQuiz(count = QUIZ_LENGTH) {
+    const infoByZ = ELEMENTS.map(el => ({ el, info: discoveryInfo(el.z) })).filter(x => x.info && x.info.name);
+    const allNames = [];
+    CHEMISTS.forEach(c => { if (c.name && !allNames.includes(c.name)) allNames.push(c.name); });
+    infoByZ.forEach(x => { if (!allNames.includes(x.info.name)) allNames.push(x.info.name); });
+    const whoPool = infoByZ.filter(x => x.info.profile);
+    const counts = {};
+    infoByZ.forEach(x => {
+      const pid = x.info.profile && x.info.profile.id;
+      if (pid) counts[pid] = (counts[pid] || 0) + 1;
+    });
+    const reversePool = infoByZ.filter(x => x.info.profile && counts[x.info.profile.id] === 1);
+    const questions = [];
+    const used = new Set();
+    let guard = 0;
+    while (questions.length < count && guard < 300) {
+      guard++;
+      const wantReverse = reversePool.length > 0 && Math.random() < 0.35;
+      let q = null, key = null;
+      if (wantReverse) {
+        const item = reversePool[Math.floor(Math.random() * reversePool.length)];
+        key = 'r:' + item.info.profile.id;
+        if (used.has(key)) continue;
+        q = buildReverseQuestion(item);
+      } else {
+        if (!whoPool.length) continue;
+        const item = whoPool[Math.floor(Math.random() * whoPool.length)];
+        key = 'w:' + item.el.z;
+        if (used.has(key)) continue;
+        q = buildWhoQuestion(item, allNames);
+      }
+      if (!q) continue;
+      used.add(key);
+      questions.push(q);
+    }
+    for (const item of shuffle(whoPool)) {
+      if (questions.length >= count) break;
+      const key = 'w:' + item.el.z;
+      if (used.has(key)) continue;
+      const q = buildWhoQuestion(item, allNames);
+      if (q) { used.add(key); questions.push(q); }
+    }
+    return questions;
+  }
+  function openDiscovererQuiz() {
+    if (!CHEMISTS.length) return;
+    const questions = buildDiscoveryQuiz(QUIZ_LENGTH);
+    if (!questions.length) {
+      showToast({ title: 'Quiz', name: 'Brak danych do quizu', icon: 'info', duration: 2200 });
+      return;
+    }
+    playSound('click');
+    if (!document.body.classList.contains('modal-open')) lastFocused = document.activeElement;
+    discovererQuiz = { questions, index: 0, score: 0, xp: 0, answers: [], done: false };
+    renderDiscovererQuiz('[data-quiz-answer]');
+  }
+  function renderDiscovererQuiz(focusSelector) {
+    const root = $('#modal-root');
+    if (!root || !discovererQuiz) return;
+    const qz = discovererQuiz;
+    let body;
+    if (qz.done) {
+      const total = qz.questions.length;
+      const pct = total ? Math.round(qz.score / total * 100) : 0;
+      const perfect = qz.score === total;
+      const title = perfect ? 'Perfekcyjny wynik!' : qz.score >= Math.ceil(total * 0.6) ? 'Świetna robota!' : 'Dobra próba!';
+      const msg = perfect
+        ? 'Znasz historię pierwiastków jak prawdziwy ekspert! Osiągnąłeś pełny wynik i zdobyłeś dodatkowy bonus XP.'
+        : qz.score >= Math.ceil(total * 0.6)
+          ? 'Całkiem nieźle! Zajrzyj do działu „Odkrywcy”, aby poznać pozostałe sylwetki i wrócić po jeszcze lepszy wynik.'
+          : 'Nie poddawaj się — przeczytaj kilka sylwetek odkrywców i spróbuj ponownie. Za chwilę pójdzie znacznie lepiej!';
+      body = `<div class="quiz-result">
+        <div class="quiz-result-ico">${ic(perfect ? 'trophy' : 'medal')}</div>
+        <h2 id="quiz-title">${title}</h2>
+        <p class="quiz-result-score">Twój wynik: <b>${qz.score} / ${total}</b> (${pct}%)</p>
+        <p>${msg}</p>
+        <div class="quiz-result-xp">${ic('bolt')} +${qz.xp} XP w tej rundzie · rekord: ${state.discoveryQuizBest} / ${total}</div>
+        <div class="quiz-result-actions">
+          <button class="btn btn-primary" type="button" data-quiz-restart>${ic('refresh')} Zagraj ponownie</button>
+          <button class="btn btn-ghost" type="button" data-modal-close>${ic('check')} Zamknij</button>
+        </div>
+      </div>`;
+    } else {
+      const q = qz.questions[qz.index];
+      const ans = qz.answers[qz.index] || null;
+      const optionsHtml = q.options.map((opt, i) => {
+        let cls = 'quiz-opt';
+        let mark = '';
+        if (ans) {
+          if (i === q.correctIndex) { cls += ' correct'; mark = ic('check'); }
+          else if (i === ans.choice) { cls += ' wrong'; mark = ic('close'); }
+          else cls += ' dimmed';
+        }
+        return `<button type="button" class="${cls}" data-quiz-answer="${i}"${ans ? ' disabled' : ''}>
+          <span class="quiz-key">${i + 1}</span><span class="quiz-opt-text">${esc(opt)}</span><span class="quiz-mark">${mark}</span>
+        </button>`;
+      }).join('');
+      const fb = ans ? `<div class="feedback ${ans.correct ? 'ok' : 'bad'}">
+        <span class="fb-icon">${ic(ans.correct ? 'check' : 'close')}</span>
+        <div class="fb-main">
+          <div class="fb-title">${ans.correct ? 'Dobrze!' : 'Niestety, nie tym razem'}${ans.correct ? '<span class="fb-xp">+10 XP</span>' : ''}</div>
+          <div class="fb-text">${esc(q.explanation)}</div>
+        </div>
+        <button class="btn ${ans.correct ? 'btn-primary' : 'btn-ghost'} fb-next" type="button" data-quiz-next>${qz.index + 1 >= qz.questions.length ? 'Zobacz wynik' : 'Następne pytanie'} ${ic('arrow-right')}</button>
+      </div>` : '';
+      const progressPct = Math.round((qz.index + (ans ? 1 : 0)) / qz.questions.length * 100);
+      body = `<div class="quiz-head">
+        <span class="eyebrow plain">${ic('lightbulb')} Quiz odkrywców</span>
+        <div class="quiz-meta"><span>Pytanie <b>${qz.index + 1}</b> / ${qz.questions.length}</span><span class="quiz-score">${ic('star')} ${qz.score} pkt</span></div>
+      </div>
+      <div class="quiz-progress"><div style="width:${progressPct}%"></div></div>
+      <div class="quiz-card">
+        <div class="quiz-prompt">${q.promptHtml}</div>
+        <h3 class="quiz-question" id="quiz-title">${esc(q.question)}</h3>
+      </div>
+      <div class="quiz-options">${optionsHtml}</div>
+      ${fb}`;
+    }
+    root.innerHTML = `<div class="modal-backdrop" data-modal-backdrop>
+      <div class="modal quiz-modal" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+        <button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij quiz">${ic('close')}</button>
+        ${body}
+      </div>
+    </div>`;
+    document.body.classList.add('modal-open');
+    if (focusSelector) {
+      window.setTimeout(() => {
+        const el = root.querySelector(focusSelector);
+        if (el && el.isConnected) { try { el.focus({ preventScroll: true }); } catch (err) { /* ignore */ } }
+      }, 40);
+    }
+  }
+  function handleQuizAnswer(choice) {
+    if (!discovererQuiz || discovererQuiz.done) return;
+    const qz = discovererQuiz;
+    if (qz.answers[qz.index]) return;
+    const q = qz.questions[qz.index];
+    const correct = choice === q.correctIndex;
+    qz.answers[qz.index] = { choice, correct };
+    if (correct) {
+      qz.score++;
+      qz.xp += 10;
+      state.discoveryQuizCorrect++;
+      addXp(10);
+      playSound('correct');
+    } else {
+      playSound('wrong');
+    }
+    commit();
+    renderDiscovererQuiz('[data-quiz-next]');
+  }
+  function finishDiscovererQuiz() {
+    if (!discovererQuiz || discovererQuiz.done) return;
+    const qz = discovererQuiz;
+    qz.done = true;
+    state.discoveryQuizRuns++;
+    if (qz.score > state.discoveryQuizBest) state.discoveryQuizBest = qz.score;
+    if (qz.score === qz.questions.length) {
+      qz.xp += 15;
+      addXp(15);
+    }
+    commit();
+    playSound(qz.score >= Math.ceil(qz.questions.length * 0.6) ? 'win' : 'click');
+    renderDiscovererQuiz('[data-quiz-restart]');
+    if (currentView === 'discoverers') renderDiscoverers();
+  }
+  function handleQuizNext() {
+    if (!discovererQuiz || discovererQuiz.done) return;
+    if (!discovererQuiz.answers[discovererQuiz.index]) return;
+    playSound('click');
+    if (discovererQuiz.index + 1 >= discovererQuiz.questions.length) finishDiscovererQuiz();
+    else {
+      discovererQuiz.index++;
+      renderDiscovererQuiz('[data-quiz-answer]');
+    }
   }
 
   /* ============================================================
@@ -823,6 +1400,8 @@
       const popular = ['sym2name', 'name2sym', 'find-table', 'formula2name', 'pairs', 'challenge'];
       homeModes.innerHTML = popular.map(id => modeCardHtml(MODE_BY_ID[id])).join('');
     }
+    renderFactOfDay();
+    renderHomeDiscoverer();
   }
   function renderModes() {
     const grid = $('#modes-grid');
@@ -945,6 +1524,8 @@
         <div class="stat-card glass"><span class="stat-ico" style="--pc:#a78bfa">${ic('grid')}</span><div><small>Opanowane pierwiastki</small><b>${countMasteredEl()} / 118</b><em>3 poprawne z rzędu</em></div></div>
         <div class="stat-card glass"><span class="stat-ico" style="--pc:#fb7185">${ic('flask')}</span><div><small>Opanowane wzory</small><b>${countMasteredCp()} / ${COMPOUNDS.length}</b><em>kwasy, tlenki, sole…</em></div></div>
         <div class="stat-card glass"><span class="stat-ico" style="--pc:#fbbf24">${ic('flame')}</span><div><small>Najlepsza seria</small><b>x${state.bestCombo}</b><em>poprawnych z rzędu</em></div></div>
+        <div class="stat-card glass"><span class="stat-ico" style="--pc:#38bdf8">${ic('users')}</span><div><small>Poznani odkrywcy</small><b>${state.discoverersViewed.length} / ${CHEMISTS.length}</b><em>sylwetki w dziale Odkrywcy</em></div></div>
+        <div class="stat-card glass"><span class="stat-ico" style="--pc:#fbbf24">${ic('lightbulb')}</span><div><small>Ciekawostki</small><b>${state.factsSeen.length} / ${FACTS.length}</b><em>quiz: ${state.discoveryQuizBest}/${QUIZ_LENGTH} · ${state.discoveryQuizCorrect} poprawnych</em></div></div>
       </div>
       <div class="progress-cols">
         <section class="panel glass"><h3>Opanowanie kategorii <span>${countMasteredEl()} / 118</span></h3>${catRows}</section>
@@ -959,6 +1540,12 @@
     const keepNick = state ? state.nickname : '';
     state = freshState();
     state.nickname = keepNick;
+    activeFactIndex = null;
+    discovererQuiz = null;
+    discovererState.query = '';
+    discovererState.era = 'all';
+    const search = $('#discoverer-search');
+    if (search) search.value = '';
     ensureDaily(false);
     saveState();
     updateTopbar();
@@ -966,6 +1553,7 @@
     renderHome();
     renderModes();
     renderFormulas();
+    renderDiscoverers();
     renderProgress();
     applyTableVisuals();
     buildLegend();
@@ -4140,6 +4728,68 @@
       return;
     }
 
+    /* Odkrywcy, ciekawostki i quiz */
+    const chemistBtn = target.closest('[data-chemist]');
+    if (chemistBtn) {
+      playSound('click');
+      openChemistModal(chemistBtn.dataset.chemist, { fromEl: Number(chemistBtn.dataset.chemistFromEl) || null });
+      return;
+    }
+    if (target.closest('[data-open-quiz]')) {
+      openDiscovererQuiz();
+      return;
+    }
+    if (target.closest('[data-random-chemist]')) {
+      if (CHEMISTS.length) {
+        const pick = CHEMISTS[Math.floor(Math.random() * CHEMISTS.length)];
+        playSound('click');
+        openChemistModal(pick.id);
+      }
+      return;
+    }
+    const eraBtn = target.closest('[data-era-filter]');
+    if (eraBtn) {
+      discovererState.era = eraBtn.dataset.eraFilter;
+      playSound('click');
+      renderDiscoverers();
+      return;
+    }
+    if (target.closest('#discoverer-search-clear')) {
+      discovererState.query = '';
+      const input = $('#discoverer-search');
+      if (input) { input.value = ''; try { input.focus(); } catch (err) { /* ignore */ } }
+      renderDiscoverers();
+      playSound('click');
+      return;
+    }
+    if (target.closest('[data-fact-next]')) {
+      if (!FACTS.length) return;
+      playSound('flip');
+      renderFactOfDay((activeFactIndex + 1) % FACTS.length);
+      return;
+    }
+    if (target.closest('[data-fact-copy]')) {
+      const fact = FACTS[activeFactIndex];
+      if (!fact) return;
+      copyText(`${fact.title} — ${fact.text} (ChemioMistrz)`);
+      playSound('click');
+      showToast({ title: 'Skopiowano', name: 'Ciekawostka w schowku', desc: 'Możesz wysłać ją znajomym.', icon: 'copy', duration: 2200 });
+      return;
+    }
+    const quizAnsBtn = target.closest('[data-quiz-answer]');
+    if (quizAnsBtn) {
+      handleQuizAnswer(Number(quizAnsBtn.dataset.quizAnswer));
+      return;
+    }
+    if (target.closest('[data-quiz-next]')) {
+      handleQuizNext();
+      return;
+    }
+    if (target.closest('[data-quiz-restart]')) {
+      openDiscovererQuiz();
+      return;
+    }
+
     /* Potwierdzenia */
     const confirmBtn = target.closest('[data-confirm]');
     if (confirmBtn) {
@@ -4384,6 +5034,9 @@
       const clearBtn = $('#formula-search-clear');
       if (clearBtn) clearBtn.hidden = !formulaState.query;
       renderFormulas();
+    } else if (target.id === 'discoverer-search') {
+      discovererState.query = target.value;
+      renderDiscoverers();
     } else if (target.id === 'typed-input') {
       target.classList.remove('wrong');
     } else if (setup && target.matches('[data-setup-name]')) {
@@ -4423,6 +5076,17 @@
       if (e.key === 'Enter' && e.target instanceof Element) {
         if (e.target.matches('[data-setup-code]')) { e.preventDefault(); submitSetupJoin(); return; }
         if (e.target.matches('[data-setup-name]')) { e.preventDefault(); startSetup(); return; }
+      }
+      const quizModal = modal.querySelector('.quiz-modal');
+      if (quizModal && !(e.target instanceof Element && e.target.matches('input, textarea'))) {
+        if (/^[1-4]$/.test(e.key)) {
+          const opt = quizModal.querySelector(`[data-quiz-answer="${Number(e.key) - 1}"]:not(:disabled)`);
+          if (opt) { e.preventDefault(); handleQuizAnswer(Number(e.key) - 1); return; }
+        }
+        if (e.key === 'Enter') {
+          const next = quizModal.querySelector('[data-quiz-next]');
+          if (next) { e.preventDefault(); handleQuizNext(); return; }
+        }
       }
       const elModal = modal.querySelector('.el-modal');
       if (elModal && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
@@ -4521,7 +5185,9 @@
     initTable();
     updateSoundButton();
     updateTopbar();
+    $$('[data-ach-total]').forEach(el => { el.textContent = String(ACHIEVEMENTS.length); });
     renderHome();
+    renderDiscoverers();
     renderModes();
     renderFormulas();
     renderProgress();

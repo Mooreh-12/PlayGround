@@ -64,7 +64,7 @@ dependencies {
 // żeby nie utrzymywać dwóch kopii kodu.
 val syncWebAssets by tasks.registering(Sync::class) {
     from(rootProject.projectDir.parentFile) {
-        include("index.html", "styles.css", "app.js", "data.js", "assets/**")
+        include("index.html", "styles.css", "app.js", "data.js", "extras.js", "assets/**")
     }
     into(layout.buildDirectory.dir("generated/www"))
 }
