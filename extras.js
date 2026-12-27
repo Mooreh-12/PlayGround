@@ -463,5 +463,29 @@
     { cat: 'Codzienna chemia', icon: 'flask', title: 'Skala pH jest logarytmiczna', text: 'Każdy stopień na skali pH oznacza dziesięciokrotną zmianę stężenia jonów wodorowych. Dlatego sok z cytryny (pH ok. 2) jest sto razy bardziej kwaśny niż ocet (pH ok. 4), choć różnica to tylko dwie jednostki.' }
   ];
 
-  window.CHEM_EXTRAS = { CHEMISTS, DISCOVERY, FACTS };
+  /* ============================================================
+     Laboratorium atomów — przepisy na modele atomów
+     ============================================================ */
+  const ATOMS = [
+    { z: 1, tagline: 'Najlżejszy pierwiastek we Wszechświecie', desc: 'Wodór to bezbarwny, palny gaz i najlżejszy ze wszystkich pierwiastków. W przemyśle służy do produkcji amoniaku i paliw, a w ogniwach paliwowych łączy się z tlenem, wytwarzając energię i czystą wodę.' },
+    { z: 2, tagline: 'Gaz szlachetny, który chłodzi i unosi', desc: 'Hel jest bardzo lekki i chemicznie bierny — nie tworzy trwałych związków. Wypełnia balony i sterowce, a w postaci ciekłej chłodzi magnesy aparatów MRI oraz sprzęt badawczy.' },
+    { z: 6, tagline: 'Szkielet chemii organicznej', desc: 'Węgiel tworzy łańcuchy i pierścienie, z których zbudowane są wszystkie organizmy. Występuje jako miękki grafit, najtwardszy diament, a także przewodzący prąd grafen.' },
+    { z: 7, tagline: 'Główny składnik powietrza', desc: 'Azot to bezbarwny gaz, który stanowi około 78% atmosfery. W roślinach i organizmach wchodzi w skład białek oraz DNA, a przemysłowo wykorzystuje się go do produkcji nawozów i ciekłego chłodziwa.' },
+    { z: 8, tagline: 'Niezbędny do oddychania i spalania', desc: 'Tlen jest silnym utleniaczem i drugim najobficiej występującym pierwiastkiem w atmosferze. Podtrzymuje oddychanie oraz spalanie, a w postaci ozonu chroni Ziemię przed promieniowaniem UV.' },
+    { z: 10, tagline: 'Jasny gaz szlachetny', desc: 'Neon jest bezbarwnym, niereaktywnym gazem szlachetnym. W rurach wyładowczych świeci pomarańczowo-czerwonym światłem i dlatego przez dekady tworzył charakterystyczne reklamy.' },
+    { z: 11, tagline: 'Miękki metal, który reaguje z wodą', desc: 'Sód to miękki, srebrzysty metal z grupy metali alkalicznych. Gwałtownie reaguje z wodą, a w organizmie odpowiada za przewodzenie impulsów nerwowych; z chlorem tworzy sól kuchenną.' },
+    { z: 12, tagline: 'Lekki metal w chlorofilu', desc: 'Magnez to lekki, srebrzysty metal, który pali się oślepiająco białym płomieniem. Jest centrum cząsteczki chlorofilu i składnikiem lekkich stopów oraz leków zobojętniających kwas żołądkowy.' },
+    { z: 13, tagline: 'Lekki metal odporny na korozję', desc: 'Glin jest najobficiej występującym metalem w skorupie ziemskiej. Pokrywa się cienką warstwą tlenku, która chroni go przed korozją, dlatego jest stosowany w samolotach, puszkach i foliach.' },
+    { z: 14, tagline: 'Serce elektroniki i szkła', desc: 'Krzem to półprzewodnik, z którego buduje się układy scalone i ogniwa słoneczne. W przyrodzie występuje głównie jako dwutlenek krzemu — piasek, kwarc i szkło.' },
+    { z: 15, tagline: 'Pierwiastek kości, DNA i nawozów', desc: 'Fosfor występuje w kilku odmianach — biały jest silnie trujący i świeci w ciemności, a czerwony jest stabilniejszy. W organizmach buduje kości i DNA, a w rolnictwie jest kluczowym składnikiem nawozów.' },
+    { z: 16, tagline: 'Żółty niemetal znany od starożytności', desc: 'Siarka to żółta, krucha substancja stała o charakterystycznym zapachu. Wchodzi w skład białek i kwasu siarkowego, a jej związki wykorzystuje się do produkcji kwasów, leków i gumy.' },
+    { z: 17, tagline: 'Duszący gaz, który dezynfekuje wodę', desc: 'Chlor to żółtozielony, silnie reaktywny gaz o ostrym zapachu. W małych ilościach dezynfekuje wodę i baseny, a z sodem tworzy białą sól kuchenną.' },
+    { z: 19, tagline: 'Reaktywny metal w każdej komórce', desc: 'Potas to miękki, bardzo reaktywny metal alkaliczny. W organizmie zapewnia pracę mięśni i nerwów, a jego związki są ważnymi nawozami i składnikami prochu oraz szkła.' },
+    { z: 20, tagline: 'Budulec kości i skał', desc: 'Wapń to srebrzysty metal ziem alkalicznych. W organizmie buduje kości i zęby, a w przyrodzie tworzy wapień, marmur i gips, wykorzystywane w budownictwie.' },
+    { z: 26, tagline: 'Metal ery przemysłu i krwi', desc: 'Żelazo jest jednym z najważniejszych metali technicznych — po dodaniu węgla tworzy stal. W organizmie wchodzi w skład hemoglobiny, która transportuje tlen we krwi.' },
+    { z: 29, tagline: 'Doskonały przewodnik prądu', desc: 'Miedź to czerwonawo-brązowy metal o znakomitej przewodności cieplnej i elektrycznej. Służy do produkcji kabli, instalacji i stopów, a jej związki nadają patynie zielony kolor.' },
+    { z: 79, tagline: 'Szlachetny metal o pięknym blasku', desc: 'Złoto jest miękkim, bardzo plastycznym i chemicznie szlachetnym metalem. Nie utlenia się w powietrzu, dlatego od tysięcy lat wytwarza się z niego biżuterię, monety i powłoki w elektronice.' }
+  ];
+
+  window.CHEM_EXTRAS = { CHEMISTS, DISCOVERY, FACTS, ATOMS };
 })();

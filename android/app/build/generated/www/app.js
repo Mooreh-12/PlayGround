@@ -14,6 +14,18 @@
   const CHEMISTS = Array.isArray(X.CHEMISTS) ? X.CHEMISTS : [];
   const DISCOVERY = X.DISCOVERY && typeof X.DISCOVERY === 'object' ? X.DISCOVERY : {};
   const FACTS = Array.isArray(X.FACTS) ? X.FACTS : [];
+  const ATOM_FALLBACK_ZS = [1, 2, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 26, 29, 79];
+  const ATOMS = (Array.isArray(X.ATOMS) && X.ATOMS.length ? X.ATOMS : ATOM_FALLBACK_ZS.map(z => ({ z })))
+    .filter(a => a && BY_Z[a.z])
+    .map(a => Object.assign({ tagline: BY_Z[a.z].fact, desc: BY_Z[a.z].fact }, a));
+  const ATOM_BY_Z = {};
+  ATOMS.forEach(a => { ATOM_BY_Z[a.z] = a; });
+  const RARITIES = {
+    legendary: { id: 'legendary', name: 'Legendarny', adj: 'legendarny', short: 'leg.', color: '#fbbf24', icon: 'star', rank: 3, mistakes: 0, rule: '0 błędów' },
+    elite: { id: 'elite', name: 'Elitarny', adj: 'elitarny', short: 'elit.', color: '#a78bfa', icon: 'medal', rank: 2, mistakes: 1, rule: '1 błąd' },
+    unique: { id: 'unique', name: 'Unikatowy', adj: 'unikatowy', short: 'unik.', color: '#38bdf8', icon: 'spark', rank: 1, mistakes: 2, rule: '2 błędy' }
+  };
+  const RARITY_ORDER = ['unique', 'elite', 'legendary'];
   const CHEMIST_BY_ID = {};
   CHEMISTS.forEach(c => { CHEMIST_BY_ID[c.id] = c; });
   const CHEMIST_RELATED_ELEMENTS = {
@@ -26,7 +38,7 @@
   const ARCADE_TIME = 60;
   const DAILY_GOAL = 20;
   const ACHIEVEMENT_XP = 25;
-  const VALID_VIEWS = ['home', 'table', 'discoverers', 'modes', 'formulas', 'progress', 'game'];
+  const VALID_VIEWS = ['home', 'table', 'discoverers', 'modes', 'formulas', 'atoms', 'progress', 'game'];
   const STATE_COLORS = { 'gaz': '#38bdf8', 'ciecz': '#a78bfa', 'ciało stałe': '#fbbf24' };
   const STATE_LABELS = { 'gaz': 'Gazy', 'ciecz': 'Ciecze', 'ciało stałe': 'Ciała stałe' };
   const BLOCK_COLORS = { s: '#f87171', p: '#38bdf8', d: '#fbbf24', f: '#a78bfa' };
@@ -162,7 +174,8 @@
       perfectRounds: 0, flawless: 0, typeCorrect: 0, findCorrect: 0,
       challengeCorrect: 0, formulaCorrect: 0, pairsCompleted: 0,
       discoverersViewed: [], factsSeen: [], discoveryQuizCorrect: 0,
-      discoveryQuizBest: 0, discoveryQuizRuns: 0
+      discoveryQuizBest: 0, discoveryQuizRuns: 0,
+      inventory: {}, atoms: {}
     };
   }
   function nonNegInt(value, fallback = 0) {
@@ -230,6 +243,33 @@
     if (raw.achievements && typeof raw.achievements === 'object') {
       ACHIEVEMENTS.forEach(a => {
         if (raw.achievements[a.id]) base.achievements[a.id] = Number(raw.achievements[a.id]) || true;
+      });
+    }
+    if (raw.inventory && typeof raw.inventory === 'object') {
+      Object.keys(raw.inventory).forEach(key => {
+        const z = Number(key);
+        if (!BY_Z[z]) return;
+        const src = raw.inventory[key];
+        if (!src || typeof src !== 'object') return;
+        const entry = {};
+        RARITY_ORDER.forEach(r => {
+          const n = nonNegInt(src[r], 0);
+          if (n > 0) entry[r] = n;
+        });
+        if (Object.keys(entry).length) base.inventory[z] = entry;
+      });
+    }
+    if (raw.atoms && typeof raw.atoms === 'object') {
+      Object.keys(raw.atoms).forEach(key => {
+        const z = Number(key);
+        if (!BY_Z[z]) return;
+        const src = raw.atoms[key];
+        const rarity = src && typeof src === 'object' ? src.rarity : src;
+        if (!RARITIES[rarity]) return;
+        base.atoms[z] = {
+          rarity,
+          at: src && typeof src === 'object' && Number.isFinite(Number(src.at)) ? Number(src.at) : Date.now()
+        };
       });
     }
     return base;
@@ -431,6 +471,7 @@
       case 'discoverersViewed': return state.discoverersViewed.length;
       case 'factsSeen': return state.factsSeen.length;
       case 'discoveryQuizCorrect': return state.discoveryQuizCorrect;
+      case 'atomsBuilt': return Object.keys(state.atoms || {}).length;
       case 'level': return levelFromXp(state.xp);
       default: return 0;
     }
@@ -520,6 +561,7 @@
     else if (view === 'discoverers') renderDiscoverers();
     else if (view === 'modes') renderModes();
     else if (view === 'formulas') renderFormulas();
+    else if (view === 'atoms') renderAtoms();
     else if (view === 'progress') renderProgress();
     if (!opts.keepHash) {
       try { window.history.replaceState(null, '', '#' + view); } catch (err) { /* ignore */ }
@@ -985,7 +1027,7 @@
       </div>
       <div class="dp-quiz">
         <span class="dp-quiz-ico">${ic('lightbulb')}</span>
-        <div class="dp-quiz-text"><b>Quiz odkrywców</b><small>${state.discoveryQuizRuns ? `Rekord: ${state.discoveryQuizBest} / ${QUIZ_LENGTH} · poprawnych odpowiedzi: ${state.discoveryQuizCorrect}` : `5 pytań · +10 XP za poprawną odpowiedź`}</small></div>
+        <div class="dp-quiz-text"><b>Quiz odkrywców</b><small>${state.discoveryQuizRuns ? `Rekord: ${state.discoveryQuizBest} / ${QUIZ_LENGTH} · poprawnych odpowiedzi: ${state.discoveryQuizCorrect}` : `5 pytań · +10 XP za poprawną odpowiedź · pierwiastek za maks. 2 błędy`}</small></div>
         <button class="btn btn-ghost btn-sm" type="button" data-open-quiz>Zagraj ${ic('arrow-right')}</button>
       </div>`;
     }
@@ -1213,12 +1255,19 @@
         : qz.score >= Math.ceil(total * 0.6)
           ? 'Całkiem nieźle! Zajrzyj do działu „Odkrywcy”, aby poznać pozostałe sylwetki i wrócić po jeszcze lepszy wynik.'
           : 'Nie poddawaj się — przeczytaj kilka sylwetek odkrywców i spróbuj ponownie. Za chwilę pójdzie znacznie lepiej!';
+      const reward = qz.reward;
+      const rewardHtml = reward ? `<div class="quiz-reward${reward.granted ? ' rarity-' + reward.rarity : ' none'}">
+        <div class="quiz-reward-head">${ic('atom')} Nagroda za quiz ${reward.granted ? rarityBadgeHtml(reward.rarity) : '<span class="rarity-badge none">Brak nagrody</span>'}</div>
+        ${reward.granted ? rewardGrantedCoreHtml(reward) : rewardMissCoreHtml(reward)}
+        ${reward.granted ? `<button class="btn btn-primary btn-sm quiz-reward-btn" type="button" data-open-atoms>${ic('atom')} Otwórz laboratorium atomów</button>` : ''}
+      </div>` : '';
       body = `<div class="quiz-result">
         <div class="quiz-result-ico">${ic(perfect ? 'trophy' : 'medal')}</div>
         <h2 id="quiz-title">${title}</h2>
         <p class="quiz-result-score">Twój wynik: <b>${qz.score} / ${total}</b> (${pct}%)</p>
         <p>${msg}</p>
         <div class="quiz-result-xp">${ic('bolt')} +${qz.xp} XP w tej rundzie · rekord: ${state.discoveryQuizBest} / ${total}</div>
+        ${rewardHtml}
         <div class="quiz-result-actions">
           <button class="btn btn-primary" type="button" data-quiz-restart>${ic('refresh')} Zagraj ponownie</button>
           <button class="btn btn-ghost" type="button" data-modal-close>${ic('check')} Zamknij</button>
@@ -1303,6 +1352,8 @@
       qz.xp += 15;
       addXp(15);
     }
+    const mistakes = Math.max(0, qz.questions.length - qz.score);
+    qz.reward = evaluateRoundReward({ mistakes, canReward: true });
     commit();
     playSound(qz.score >= Math.ceil(qz.questions.length * 0.6) ? 'win' : 'click');
     renderDiscovererQuiz('[data-quiz-restart]');
@@ -1402,6 +1453,14 @@
     }
     renderFactOfDay();
     renderHomeDiscoverer();
+    const atomTeaser = $('#home-atom-teaser-text');
+    if (atomTeaser) {
+      const tokens = ATOMS.reduce((sum, a) => sum + tokenTotal(a.z), 0);
+      const built = ATOMS.filter(a => !!(state.atoms && state.atoms[a.z])).length;
+      atomTeaser.textContent = tokens || built
+        ? `W ekwipunku masz ${tokens} ${plural(tokens, 'pierwiastek', 'pierwiastki', 'pierwiastków')}, a w kolekcji ${built} z ${ATOMS.length} atomów. Ukończ kolejny quiz, aby zdobyć następne próbki.`
+        : 'Za ukończony quiz zdobywasz pierwiastki — bez błędów legendarny, z jednym błędem elitarny, z dwoma unikatowy. Zbuduj z nich atomy i poznaj ich właściwości oraz zastosowania.';
+    }
   }
   function renderModes() {
     const grid = $('#modes-grid');
@@ -1461,6 +1520,384 @@
     if (empty) empty.hidden = list.length > 0;
     const clear = $('#formula-search-clear');
     if (clear) clear.hidden = !formulaState.query;
+  }
+
+  /* ============================================================
+     Laboratorium atomów — nagrody, ekwipunek i synteza
+     ============================================================ */
+  const SHELL_EXCEPTIONS = {
+    24: [2, 8, 13, 1], 29: [2, 8, 18, 1], 47: [2, 8, 18, 18, 1], 79: [2, 8, 18, 32, 18, 1]
+  };
+  function electronShells(z) {
+    if (SHELL_EXCEPTIONS[z]) return SHELL_EXCEPTIONS[z].slice();
+    const order = [
+      ['1s', 2], ['2s', 2], ['2p', 6], ['3s', 2], ['3p', 6], ['4s', 2], ['3d', 10], ['4p', 6],
+      ['5s', 2], ['4d', 10], ['5p', 6], ['6s', 2], ['4f', 14], ['5d', 10], ['6p', 6],
+      ['7s', 2], ['5f', 14], ['6d', 10], ['7p', 6]
+    ];
+    let left = z;
+    const shells = [];
+    for (const [orb, cap] of order) {
+      if (left <= 0) break;
+      const n = Number(orb[0]);
+      const take = Math.min(cap, left);
+      shells[n - 1] = (shells[n - 1] || 0) + take;
+      left -= take;
+    }
+    for (let i = 0; i < shells.length; i++) shells[i] = shells[i] || 0;
+    while (shells.length > 1 && shells[shells.length - 1] === 0) shells.pop();
+    return shells;
+  }
+  function atomVisualHtml(z, rarityId, opts = {}) {
+    const el = BY_Z[z];
+    if (!el) return '';
+    const cat = CATEGORIES[el.cat];
+    const shells = electronShells(z);
+    const size = opts.size || 170;
+    const compact = !!opts.compact;
+    const baseR = 22, maxR = 66;
+    const step = shells.length > 1 ? (maxR - baseR) / (shells.length - 1) : 0;
+    let svg = `<svg class="atom-svg" viewBox="0 0 160 160" role="img" aria-label="${esc('Model atomu ' + el.name + ': jądro i ' + shells.length + ' ' + plural(shells.length, 'powłoka', 'powłoki', 'powłok') + ' elektronowe')}">`;
+    shells.forEach((count, i) => {
+      const r = baseR + step * i;
+      svg += `<g class="atom-ring" style="animation-duration:${(compact ? 20 : 13) + i * 2.8}s;animation-direction:${i % 2 ? 'reverse' : 'normal'}">`;
+      svg += `<circle class="atom-orbit" cx="80" cy="80" r="${r.toFixed(1)}"/>`;
+      const er = count > 18 ? 1.35 : count > 10 ? 1.7 : 2.15;
+      for (let e = 0; e < count; e++) {
+        const ang = (Math.PI * 2 * e) / count - Math.PI / 2;
+        const x = 80 + Math.cos(ang) * r;
+        const y = 80 + Math.sin(ang) * r;
+        svg += `<circle class="atom-electron" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${er}"/>`;
+      }
+      svg += '</g>';
+    });
+    svg += `<circle class="atom-nucleus-glow" cx="80" cy="80" r="15"/>` +
+      `<circle class="atom-nucleus" cx="80" cy="80" r="11.5"/>` +
+      `<text class="atom-nucleus-text" x="80" y="80" text-anchor="middle" dominant-baseline="central">${esc(el.symbol)}</text></svg>`;
+    return `<div class="atom-viz${compact ? ' compact' : ''} rarity-${rarityId || 'none'}" style="--av-size:${size}px;--tc:${cat.color}">${svg}</div>`;
+  }
+  function tokenTotal(z) {
+    const inv = state.inventory && state.inventory[z];
+    if (!inv) return 0;
+    return RARITY_ORDER.reduce((sum, r) => sum + Math.max(0, Number(inv[r]) || 0), 0);
+  }
+  function bestRarityForZ(z) {
+    const inv = state.inventory && state.inventory[z];
+    if (!inv) return null;
+    for (let i = RARITY_ORDER.length - 1; i >= 0; i--) {
+      if ((Number(inv[RARITY_ORDER[i]]) || 0) > 0) return RARITY_ORDER[i];
+    }
+    return null;
+  }
+  function addElementToken(z, rarityId) {
+    if (!BY_Z[z] || !RARITIES[rarityId]) return;
+    if (!state.inventory) state.inventory = {};
+    if (!state.inventory[z]) state.inventory[z] = {};
+    state.inventory[z][rarityId] = (Number(state.inventory[z][rarityId]) || 0) + 1;
+  }
+  function consumeElementToken(z, rarityId) {
+    const inv = state.inventory && state.inventory[z];
+    if (!inv || !(Number(inv[rarityId]) > 0)) return false;
+    inv[rarityId] = Number(inv[rarityId]) - 1;
+    if (inv[rarityId] <= 0) delete inv[rarityId];
+    if (!Object.keys(inv).length) delete state.inventory[z];
+    return true;
+  }
+  function rarityForMistakes(mistakes) {
+    if (mistakes === 0) return 'legendary';
+    if (mistakes === 1) return 'elite';
+    if (mistakes === 2) return 'unique';
+    return null;
+  }
+  function pickRewardElement() {
+    const pool = ATOMS.map(a => a.z);
+    if (!pool.length) return null;
+    const unbuilt = pool.filter(z => !state.atoms[z]);
+    const fresh = unbuilt.filter(z => tokenTotal(z) === 0);
+    const source = fresh.length ? fresh : (unbuilt.length ? unbuilt : pool);
+    return source[Math.floor(Math.random() * source.length)];
+  }
+  function grantElementReward(rarityId) {
+    const z = pickRewardElement();
+    if (!z || !RARITIES[rarityId]) return null;
+    const built = state.atoms[z] || null;
+    addElementToken(z, rarityId);
+    const el = BY_Z[z];
+    return {
+      rarity: rarityId, z, symbol: el.symbol, name: el.name, color: CATEGORIES[el.cat].color,
+      alreadyBuilt: !!built, builtRarity: built ? built.rarity : null,
+      owned: tokenTotal(z)
+    };
+  }
+  function evaluateRoundReward(opts = {}) {
+    const mistakes = Math.max(0, Math.floor(Number(opts.mistakes) || 0));
+    if (!opts.canReward) {
+      return { granted: false, rarity: null, mistakes, reason: opts.blockedMessage || 'Ukończ rundę, aby zdobyć pierwiastek.' };
+    }
+    const rarityId = rarityForMistakes(mistakes);
+    if (!rarityId) {
+      return {
+        granted: false, rarity: null, mistakes,
+        reason: `Popełniono ${mistakes} ${plural(mistakes, 'błąd', 'błędy', 'błędów')} — nagroda przysługuje za maksymalnie 2 błędy.`
+      };
+    }
+    const reward = grantElementReward(rarityId);
+    if (!reward) {
+      return { granted: false, rarity: null, mistakes, reason: 'Nie udało się wylosować nagrody — spróbuj ponownie.' };
+    }
+    return Object.assign({ granted: true, mistakes, reason: '' }, reward);
+  }
+  function rarityBadgeHtml(rarityId, label) {
+    const r = RARITIES[rarityId];
+    if (!r) return '';
+    return `<span class="rarity-badge rarity-${rarityId}">${ic(r.icon)} ${esc(label || r.name)}</span>`;
+  }
+  function rewardGrantedCoreHtml(reward) {
+    const r = RARITIES[reward.rarity];
+    const el = BY_Z[reward.z];
+    const cat = CATEGORIES[el.cat];
+    return `<div class="reward-card">
+      <span class="reward-el-tile" style="--tc:${cat.color}"><b>${esc(el.symbol)}</b><small>${el.z}</small></span>
+      <div class="reward-card-body">
+        <span class="reward-kicker">${ic(r.icon)} ${esc(r.rule)} · zdobywasz ${esc(r.adj)} pierwiastek</span>
+        <strong>${esc(el.name)} (${esc(el.symbol)})</strong>
+        <p>${reward.alreadyBuilt
+          ? `Ten atom masz już w kolekcji${reward.builtRarity ? ` (${esc(RARITIES[reward.builtRarity].name.toLowerCase())})` : ''}. Nowa próbka trafiła do ekwipunku i może ulepszyć model.`
+          : 'Próbka trafiła do ekwipunku. Zbuduj z niej atom w Laboratorium atomów i poznaj jego właściwości oraz zastosowanie.'}
+          W ekwipunku: <b>${reward.owned}</b> ${plural(reward.owned, 'próbka', 'próbki', 'próbek')}.</p>
+      </div>
+    </div>`;
+  }
+  function rewardMissCoreHtml(reward) {
+    return `<div class="reward-miss-card"><span class="reward-miss-ico">${ic('atom')}</span><div>
+      <b>Brak nagrody w tej rundzie</b>
+      <p>${esc(reward.reason || 'Ukończ rundę z maksymalnie 2 błędami, aby zdobyć pierwiastek.')}</p>
+      <small>Zasada: 0 błędów → legendarny, 1 błąd → elitarny, 2 błędy → unikatowy.</small>
+    </div></div>`;
+  }
+  function rewardPanelHtml(reward) {
+    if (!reward) return '';
+    if (reward.granted) {
+      return `<section class="results-panel glass reward-panel rarity-${reward.rarity}">
+        <h3>${ic('atom')} Nagroda za rundę ${rarityBadgeHtml(reward.rarity)}</h3>
+        ${rewardGrantedCoreHtml(reward)}
+        <div class="reward-panel-actions"><button class="btn btn-primary btn-sm" type="button" data-result="atoms">${ic('atom')} Otwórz laboratorium atomów</button></div>
+      </section>`;
+    }
+    return `<section class="results-panel glass reward-panel none">
+      <h3>${ic('atom')} Nagroda za rundę <span class="rarity-badge none">Brak nagrody</span></h3>
+      ${rewardMissCoreHtml(reward)}
+    </section>`;
+  }
+  function renderAtoms() {
+    const dash = $('#atom-dashboard');
+    if (!dash) return;
+    const totalTokens = ATOMS.reduce((sum, a) => sum + tokenTotal(a.z), 0);
+    const builtCount = ATOMS.filter(a => !!(state.atoms && state.atoms[a.z])).length;
+    const readyCount = ATOMS.filter(a => {
+      const best = bestRarityForZ(a.z);
+      if (!best) return false;
+      const built = state.atoms && state.atoms[a.z];
+      return !built || RARITIES[best].rank > RARITIES[built.rarity].rank;
+    }).length;
+    const rarityTotals = { legendary: 0, elite: 0, unique: 0 };
+    ATOMS.forEach(a => {
+      const inv = (state.inventory && state.inventory[a.z]) || {};
+      RARITY_ORDER.forEach(r => { rarityTotals[r] += Math.max(0, Number(inv[r]) || 0); });
+    });
+    dash.innerHTML = `<div class="stats-grid atom-stats">
+        <div class="stat-card glass"><span class="stat-ico" style="--pc:#5eead4">${ic('atom')}</span><div><small>Próbki w ekwipunku</small><b>${totalTokens}</b><em>pierwiastki zdobyte w quizach</em></div></div>
+        <div class="stat-card glass"><span class="stat-ico" style="--pc:#a78bfa">${ic('layers')}</span><div><small>Zbudowane atomy</small><b>${builtCount} / ${ATOMS.length}</b><em>Twoja kolekcja modeli</em></div></div>
+        <div class="stat-card glass"><span class="stat-ico" style="--pc:#38bdf8">${ic('spark')}</span><div><small>Gotowe do syntezy</small><b>${readyCount}</b><em>możesz zbudować lub ulepszyć</em></div></div>
+        <div class="stat-card glass"><span class="stat-ico" style="--pc:#fbbf24">${ic('star')}</span><div><small>Legendarne próbki</small><b>${rarityTotals.legendary}</b><em>za rundę bez błędów</em></div></div>
+      </div>
+      <div class="reward-rules glass">
+        <div class="reward-rules-head">
+          <span class="eyebrow plain">${ic('trophy')} Jak zdobywać pierwiastki</span>
+          <small>Ukończ tryb quizu solo lub Quiz odkrywców (liczą się błędy z pierwszej próby).</small>
+        </div>
+        <div class="reward-rule-grid">
+          ${['legendary', 'elite', 'unique'].map(id => {
+            const r = RARITIES[id];
+            return `<div class="reward-rule rarity-${id}">
+              <span class="rr-ico">${ic(r.icon)}</span>
+              <div><b>${esc(r.rule)}</b><small>pierwiastek ${esc(r.adj)}</small></div>
+              <span class="rr-count">${rarityTotals[id]} <small>w ekwipunku</small></span>
+            </div>`;
+          }).join('')}
+          <div class="reward-rule none">
+            <span class="rr-ico">${ic('close')}</span>
+            <div><b>3+ błędy</b><small>brak nagrody</small></div>
+          </div>
+        </div>
+      </div>`;
+    renderAtomInventory();
+    renderAtomGrid();
+  }
+  function rarityPillsHtml(z) {
+    const inv = (state.inventory && state.inventory[z]) || {};
+    const parts = ['legendary', 'elite', 'unique'].filter(r => (Number(inv[r]) || 0) > 0).map(r => {
+      const rr = RARITIES[r];
+      return `<span class="rarity-pill rarity-${r}" title="${esc(rr.name)}">${ic(rr.icon)} ${Number(inv[r])} ${esc(rr.short)}</span>`;
+    });
+    return parts.length ? parts.join('') : '<span class="inv-none">—</span>';
+  }
+  function renderAtomInventory() {
+    const wrap = $('#atom-inventory');
+    if (!wrap) return;
+    const total = ATOMS.reduce((sum, a) => sum + tokenTotal(a.z), 0);
+    const cards = ATOMS.map(a => {
+      const el = BY_Z[a.z];
+      const cat = CATEGORIES[el.cat];
+      const count = tokenTotal(a.z);
+      return `<button type="button" class="inv-card${count ? ' owned' : ''}" data-inv-el="${a.z}" style="--tc:${cat.color}" aria-label="${esc(el.name)}: ${count ? count + ' ' + plural(count, 'próbka', 'próbki', 'próbek') : 'brak próbki'}">
+        <span class="inv-tile"><b>${esc(el.symbol)}</b><small>${el.z}</small></span>
+        <span class="inv-main"><b>${esc(el.name)}</b><small>${count ? `${count} ${plural(count, 'próbka', 'próbki', 'próbek')}` : 'brak próbki'}</small></span>
+        <span class="inv-rarities">${rarityPillsHtml(a.z)}</span>
+      </button>`;
+    }).join('');
+    wrap.innerHTML = (total === 0
+      ? `<p class="empty-note inv-empty">${ic('info')} Nie masz jeszcze żadnych pierwiastków. Ukończ quiz z maksymalnie 2 błędami, aby zdobyć pierwszą próbkę.</p>`
+      : '') + `<div class="inv-grid">${cards}</div>`;
+  }
+  function atomCardHtml(a) {
+    const el = BY_Z[a.z];
+    const cat = CATEGORIES[el.cat];
+    const built = state.atoms && state.atoms[a.z];
+    const best = bestRarityForZ(a.z);
+    const tokens = tokenTotal(a.z);
+    const canBuild = !built && !!best;
+    const canUpgrade = !!built && !!best && RARITIES[best].rank > RARITIES[built.rarity].rank;
+    const rarityId = built ? built.rarity : (best || null);
+    const rarity = rarityId ? RARITIES[rarityId] : null;
+    const isReady = canBuild || canUpgrade;
+    const reqText = built
+      ? (tokens ? `${tokens} ${plural(tokens, 'próbka', 'próbki', 'próbek')} w ekwipunku` : 'wszystkie próbki wykorzystane')
+      : (tokens ? `masz ${tokens} ${plural(tokens, 'próbkę', 'próbki', 'próbek')}` : 'brak próbki');
+    let actions = '';
+    if (built) {
+      actions = `<button class="btn btn-ghost btn-sm" type="button" data-show-atom="${a.z}">${ic('search')} Zobacz model</button>` +
+        (canUpgrade ? `<button class="btn btn-primary btn-sm" type="button" data-upgrade-atom="${a.z}">${ic('star')} Ulepsz do: ${esc(RARITIES[best].name.toLowerCase())}</button>` : '');
+    } else if (canBuild) {
+      actions = `<button class="btn btn-primary btn-sm" type="button" data-craft-atom="${a.z}">${ic('atom')} Zbuduj atom</button>`;
+    } else {
+      actions = `<button class="btn btn-ghost btn-sm" type="button" data-nav="modes">${ic('play')} Zdobądź w quizie</button>`;
+    }
+    return `<article class="atom-card glass${built ? ' built' : ''}${isReady ? ' ready' : ''}${rarityId ? ' rarity-' + rarityId : ' none'}" data-atom-card="${a.z}" style="--tc:${cat.color};--rc:${rarity ? rarity.color : '#64748b'}">
+      <div class="atom-card-head">
+        <div class="atom-card-viz">${built ? atomVisualHtml(a.z, built.rarity, { compact: true }) : `<span class="atom-locked">${ic('atom')}</span>`}</div>
+        <div class="atom-card-title">
+          <span class="atom-card-num">Z = ${a.z} · ${esc(cat.name)}</span>
+          <h4>${esc(el.name)} <span>${esc(el.symbol)}</span></h4>
+          ${built ? rarityBadgeHtml(built.rarity) : `<span class="atom-tagline">${esc(a.tagline)}</span>`}
+        </div>
+      </div>
+      <p class="atom-card-desc">${built ? esc(a.desc) : 'Zbuduj model atomu, aby poznać jego właściwości i zastosowanie.'}</p>
+      <div class="atom-req">
+        <span class="req-label">${built ? 'Pozostałe próbki' : 'Potrzebna próbka'}</span>
+        <span class="req-chip${tokens ? ' have' : ' lack'}"><b>${esc(el.symbol)}</b> ${esc(el.name)} <em>${esc(reqText)}</em></span>
+      </div>
+      <div class="atom-card-foot">${actions}</div>
+    </article>`;
+  }
+  function renderAtomGrid() {
+    const grid = $('#atom-grid');
+    if (!grid) return;
+    grid.innerHTML = ATOMS.map(atomCardHtml).join('');
+    const count = $('#atom-collection-count');
+    if (count) {
+      const built = ATOMS.filter(a => !!(state.atoms && state.atoms[a.z])).length;
+      count.textContent = `${built} / ${ATOMS.length} zbudowanych`;
+    }
+  }
+  function craftAtom(z) {
+    z = Number(z);
+    const recipe = ATOM_BY_Z[z];
+    const el = BY_Z[z];
+    if (!recipe || !el) return;
+    const best = bestRarityForZ(z);
+    const built = state.atoms && state.atoms[z];
+    if (!best) {
+      playSound('wrong');
+      showToast({ title: 'Brak próbki', name: `Potrzebny pierwiastek: ${el.name}`, desc: 'Ukończ quiz z maksymalnie 2 błędami, aby zdobyć tę próbkę.', icon: 'atom', duration: 3000 });
+      return;
+    }
+    if (built && RARITIES[best].rank <= RARITIES[built.rarity].rank) {
+      openAtomModal(z);
+      return;
+    }
+    consumeElementToken(z, best);
+    const wasBuilt = !!built;
+    const finalRarity = wasBuilt && RARITIES[built.rarity].rank > RARITIES[best].rank ? built.rarity : best;
+    if (!state.atoms) state.atoms = {};
+    state.atoms[z] = { rarity: finalRarity, at: built ? built.at : Date.now() };
+    addXp(wasBuilt ? 8 : 15);
+    commit();
+    playSound(wasBuilt ? 'ach' : 'win');
+    renderAtoms();
+    showToast({
+      title: wasBuilt ? 'Atom ulepszony!' : 'Nowy atom zbudowany!',
+      name: `${el.name} (${el.symbol})`,
+      desc: `${RARITIES[finalRarity].name} model atomu dodany do kolekcji.`,
+      icon: 'atom', type: 'ach', duration: 3200
+    });
+    openAtomModal(z, { justCrafted: true, upgraded: wasBuilt });
+  }
+  function openAtomModal(z, opts = {}) {
+    z = Number(z);
+    const recipe = ATOM_BY_Z[z];
+    const el = BY_Z[z];
+    const built = state.atoms && state.atoms[z];
+    if (!recipe || !el || !built) return;
+    const rarityId = built.rarity;
+    const rarity = RARITIES[rarityId] || RARITIES.unique;
+    const cat = CATEGORIES[el.cat];
+    const shells = electronShells(z);
+    const prop = (label, value) => `<div class="prop"><span>${esc(label)}</span><b>${value}</b></div>`;
+    const html = `<div class="modal-backdrop" data-modal-backdrop>
+      <div class="modal atom-modal rarity-${rarityId}${opts.justCrafted ? ' just-crafted' : ''}" role="dialog" aria-modal="true" aria-labelledby="atom-modal-title" data-atom-modal="${z}">
+        <button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij model atomu">${ic('close')}</button>
+        <div class="atom-modal-top">
+          <div class="atom-modal-visual" style="--tc:${cat.color}">
+            ${atomVisualHtml(z, rarityId, { size: opts.justCrafted ? 250 : 220 })}
+            ${rarityBadgeHtml(rarityId, 'Atom ' + rarity.adj)}
+            ${opts.justCrafted ? `<span class="atom-synth-label">${ic('spark')} ${opts.upgraded ? 'Ulepszenie zakończone!' : 'Synteza zakończona!'}</span>` : ''}
+          </div>
+          <div class="atom-modal-info">
+            <div class="el-cat-row">
+              <span class="cat-chip" style="--tc:${cat.color}">${esc(cat.name)}</span>
+              <span class="mastery-pill">${ic('hash')} Z = ${z}</span>
+              <span class="mastery-pill">${ic('layers')} powłoki: ${shells.join(' · ')}</span>
+            </div>
+            <h2 id="atom-modal-title">${esc(el.name)} <span>(${esc(el.symbol)})</span></h2>
+            <p class="atom-modal-tagline">${esc(recipe.tagline)}</p>
+            <div class="atom-modal-desc">
+              <span class="eyebrow plain">Właściwości i zastosowanie</span>
+              <p>${esc(recipe.desc)}</p>
+            </div>
+            <div class="props-grid atom-props">
+              ${prop('Liczba atomowa', el.z)}
+              ${prop('Masa atomowa', esc(formatMass(el.mass)) + ' u')}
+              ${prop('Kategoria', esc(cat.name))}
+              ${prop('Stan skupienia', esc(el.state))}
+              ${prop('Okres', el.period)}
+              ${prop('Grupa', esc(el.groupDisplay))}
+              ${prop('Elektroujemność', el.en === null ? '—' : esc(String(el.en).replace('.', ',')))}
+              ${prop('Elektrony na powłokach', shells.join(', '))}
+            </div>
+            <div class="config-box"><span>Konfiguracja elektronowa</span><code>${el.configHtml}</code></div>
+            <div class="fact-box">${ic('lightbulb')}<p>${esc(el.fact)}</p></div>
+          </div>
+        </div>
+        <div class="atom-modal-foot">
+          <span class="foot-hint">Naciśnij Esc, aby zamknąć</span>
+          <div class="formula-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>${ic('check')} Zamknij</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    mountModal(html);
   }
 
   /* ============================================================
@@ -1554,6 +1991,7 @@
     renderModes();
     renderFormulas();
     renderDiscoverers();
+    renderAtoms();
     renderProgress();
     applyTableVisuals();
     buildLegend();
@@ -4564,7 +5002,34 @@
         { v: `${game.correct}/${Math.max(game.answeredCount, game.correct)}`, l: 'poprawne' }, { v: `x${game.maxCombo}`, l: 'najdłuższa seria' }
       ];
     }
-    game.resultData = { accuracy, bad, title, subtitle, stats, xpGained: game.xpEarned, elapsed };
+    let reward;
+    if (mode.kind === 'duel') {
+      reward = evaluateRoundReward({
+        mistakes: 0, canReward: false,
+        blockedMessage: 'Pojedynki nie przyznają pierwiastków — zdobywaj je w trybach quizu solo oraz w Quizie odkrywców.'
+      });
+    } else if (mode.kind === 'pairs') {
+      const mismatches = Math.max(0, game.moves - game.pairsFound);
+      reward = evaluateRoundReward({
+        mistakes: mismatches, canReward: reason === 'complete',
+        blockedMessage: 'Ukończ wszystkie pary, aby zdobyć pierwiastek.'
+      });
+    } else if (game.isArcade) {
+      reward = evaluateRoundReward({
+        mistakes: game.wrong, canReward: reason === 'time' && game.answeredCount >= 5,
+        blockedMessage: game.answeredCount < 5
+          ? 'Aby zdobyć pierwiastek, odpowiedz na co najmniej 5 pytań w rundzie.'
+          : 'Ukończ rundę, aby zdobyć pierwiastek.'
+      });
+    } else {
+      reward = evaluateRoundReward({
+        mistakes: game.wrong, canReward: reason === 'complete' && game.answeredCount >= ROUND_LENGTH,
+        blockedMessage: reason === 'failed'
+          ? 'Skończyły się serca — ukończ rundę, aby zdobyć pierwiastek.'
+          : 'Ukończ rundę, aby zdobyć pierwiastek.'
+      });
+    }
+    game.resultData = { accuracy, bad, title, subtitle, stats, xpGained: game.xpEarned, elapsed, reward };
     saveState();
     const unlocked = checkAchievements(true);
     saveState();
@@ -4608,6 +5073,7 @@
       ? `<section class="results-panel glass"><h3>${ic('trophy')} Nowe osiągnięcia</h3>${unlocked.map(a =>
           `<div class="new-ach-row"><span class="ach-ico">${ic(a.icon)}</span><div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></div></div>`).join('')}</section>`
       : '';
+    const rewardHtml = rewardPanelHtml(r.reward);
     $('#game-body').innerHTML = `<div class="results">
       <div class="results-hero glass${r.bad ? ' bad' : ''}">
         ${showConfetti ? confettiHtml() : ''}
@@ -4621,6 +5087,7 @@
           <div class="xp-bar"><span style="width:${info.pct}%"></span></div>
         </div>
       </div>
+      ${rewardHtml}
       ${mistakesHtml}
       ${achHtml}
       <div class="results-actions">
@@ -4647,6 +5114,8 @@
       launchMode(modeId, cfg);
     } else if (action === 'modes') {
       showView('modes');
+    } else if (action === 'atoms') {
+      showView('atoms');
     } else if (action === 'home') {
       showView('home');
     }
@@ -4711,6 +5180,12 @@
       e.preventDefault();
       playSound('click');
       dismissModal();
+      return;
+    }
+    if (target.closest('[data-open-atoms]')) {
+      playSound('click');
+      closeModal(false);
+      showView('atoms');
       return;
     }
     if (target.closest('[data-edit-nick]')) {
@@ -4926,6 +5401,32 @@
     }
     if (target.closest('#game-exit')) {
       openExitConfirm();
+      return;
+    }
+
+    /* Laboratorium atomów */
+    const invBtn = target.closest('[data-inv-el]');
+    if (invBtn) {
+      const z = Number(invBtn.dataset.invEl);
+      const built = state.atoms && state.atoms[z];
+      playSound('click');
+      if (built) openAtomModal(z);
+      else {
+        const card = $(`[data-atom-card="${z}"]`);
+        if (card) {
+          try { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* ignore */ }
+          card.classList.add('is-flash');
+          window.setTimeout(() => { if (card.isConnected) card.classList.remove('is-flash'); }, 1100);
+        }
+      }
+      return;
+    }
+    const atomAction = target.closest('[data-craft-atom], [data-upgrade-atom], [data-show-atom]');
+    if (atomAction) {
+      const z = Number(atomAction.dataset.craftAtom || atomAction.dataset.upgradeAtom || atomAction.dataset.showAtom);
+      playSound('click');
+      if (atomAction.hasAttribute('data-show-atom')) openAtomModal(z);
+      else craftAtom(z);
       return;
     }
 

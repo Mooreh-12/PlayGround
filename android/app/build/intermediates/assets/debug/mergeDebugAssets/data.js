@@ -436,7 +436,9 @@
     { id: 'historian', name: 'Historyk chemii', desc: 'Poznaj sylwetki 10 odkrywców pierwiastków.', icon: 'users', metric: 'discoverersViewed', goal: 10 },
     { id: 'biographer', name: 'Biograf pierwiastków', desc: 'Poznaj wszystkich odkrywców z działu „Odkrywcy”.', icon: 'book', metric: 'discoverersViewed', goal: 36 },
     { id: 'factHunter', name: 'Łowca ciekawostek', desc: 'Poznaj 10 różnych ciekawostek chemicznych.', icon: 'lightbulb', metric: 'factsSeen', goal: 10 },
-    { id: 'discoveryDetective', name: 'Detektyw odkryć', desc: 'Odpowiedz poprawnie na 10 pytań quizu odkrywców.', icon: 'search', metric: 'discoveryQuizCorrect', goal: 10 }
+    { id: 'discoveryDetective', name: 'Detektyw odkryć', desc: 'Odpowiedz poprawnie na 10 pytań quizu odkrywców.', icon: 'search', metric: 'discoveryQuizCorrect', goal: 10 },
+    { id: 'atomBuilder', name: 'Młody fizyk', desc: 'Zbuduj pierwszy atom ze zdobytego pierwiastka.', icon: 'atom', metric: 'atomsBuilt', goal: 1 },
+    { id: 'atomCollector', name: 'Kolekcjoner atomów', desc: 'Zbuduj wszystkie 18 modeli atomów.', icon: 'layers', metric: 'atomsBuilt', goal: 18 }
   ];
 
   const LEVEL_TITLES = [

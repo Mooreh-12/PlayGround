@@ -29,6 +29,7 @@
         <button class="nav-btn" data-nav="discoverers"><svg class="icon"><use href="#i-users"></use></svg><span>Odkrywcy</span></button>
         <button class="nav-btn" data-nav="modes"><svg class="icon"><use href="#i-play"></use></svg><span>Tryby gry</span></button>
         <button class="nav-btn" data-nav="formulas"><svg class="icon"><use href="#i-flask"></use></svg><span>Wzory</span></button>
+        <button class="nav-btn" data-nav="atoms"><svg class="icon"><use href="#i-atom"></use></svg><span>Atomy</span></button>
         <button class="nav-btn" data-nav="progress"><svg class="icon"><use href="#i-chart"></use></svg><span>Postęp</span></button>
       </nav>
       <div class="topbar-actions">
@@ -58,6 +59,7 @@
             <div><b>69</b><span>wzorów i skrótów</span></div>
             <div><b>36</b><span>odkrywców</span></div>
             <div><b>10</b><span>trybów gry</span></div>
+            <div><b>18</b><span>atomów do zbudowania</span></div>
             <div><b data-ach-total>27</b><span>osiągnięć</span></div>
           </div>
         </div>
@@ -89,6 +91,18 @@
           <button class="btn btn-ghost btn-sm" data-nav="modes" type="button">Wszystkie tryby <svg class="icon"><use href="#i-arrow-right"></use></svg></button>
         </div>
         <div class="mode-grid" id="home-modes"></div>
+      </section>
+
+      <section class="section">
+        <div class="atom-teaser glass">
+          <span class="atom-teaser-ico"><svg class="icon"><use href="#i-atom"></use></svg></span>
+          <div class="atom-teaser-copy">
+            <span class="eyebrow plain">Laboratorium atomów</span>
+            <h3>Zamień wygrane pierwiastki w modele atomów</h3>
+            <p id="home-atom-teaser-text">Za ukończony quiz zdobywasz pierwiastki — bez błędów legendarny, z jednym błędem elitarny, z dwoma unikatowy. Zbuduj z nich atomy i poznaj ich właściwości oraz zastosowania.</p>
+          </div>
+          <button class="btn btn-primary" type="button" data-nav="atoms"><svg class="icon"><use href="#i-atom"></use></svg> Otwórz laboratorium</button>
+        </div>
       </section>
 
       <section class="section">
@@ -206,6 +220,31 @@
       <p class="empty-state" id="formula-empty" hidden>Brak związków pasujących do wyszukiwania. Spróbuj innej frazy.</p>
     </section>
 
+    <!-- ============ LABORATORIUM ATOMÓW ============ -->
+    <section class="view" id="view-atoms" data-view="atoms">
+      <div class="page-head">
+        <div>
+          <span class="eyebrow plain">Laboratorium atomów</span>
+          <h2>Twórz atomy z pierwiastków</h2>
+          <p>Ukończ tryb quizu, aby zdobyć pierwiastek: <b>0 błędów</b> daje pierwiastek legendarny, <b>1 błąd</b> — elitarny, a <b>2 błędy</b> — unikatowy. Za więcej błędów nagroda nie przysługuje. Każdą zdobytą próbkę wykorzystasz do zbudowania modelu atomu i poznania jego właściwości oraz zastosowań.</p>
+        </div>
+        <div class="formula-actions">
+          <button class="btn btn-primary" type="button" data-nav="modes"><svg class="icon"><use href="#i-play"></use></svg> Zagraj po pierwiastki</button>
+        </div>
+      </div>
+      <div id="atom-dashboard"></div>
+      <div class="atom-lab">
+        <section class="panel glass" aria-labelledby="atom-inventory-title">
+          <h3 id="atom-inventory-title">Ekwipunek pierwiastków <span>zdobyte w quizach</span></h3>
+          <div id="atom-inventory"></div>
+        </section>
+        <section class="panel glass" aria-labelledby="atom-collection-title">
+          <h3 id="atom-collection-title">Kolekcja atomów <span id="atom-collection-count"></span></h3>
+          <div class="atom-grid" id="atom-grid"></div>
+        </section>
+      </div>
+    </section>
+
     <!-- ============ POSTĘP ============ -->
     <section class="view" id="view-progress" data-view="progress">
       <div class="page-head">
@@ -239,6 +278,7 @@
     <button data-nav="discoverers" type="button"><svg class="icon"><use href="#i-users"></use></svg><span>Odkrywcy</span></button>
     <button data-nav="modes" type="button"><svg class="icon"><use href="#i-play"></use></svg><span>Tryby</span></button>
     <button data-nav="formulas" type="button"><svg class="icon"><use href="#i-flask"></use></svg><span>Wzory</span></button>
+    <button data-nav="atoms" type="button"><svg class="icon"><use href="#i-atom"></use></svg><span>Atomy</span></button>
     <button data-nav="progress" type="button"><svg class="icon"><use href="#i-chart"></use></svg><span>Postęp</span></button>
   </nav>
 
