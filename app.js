@@ -143,7 +143,7 @@
   }
   function freshState() {
     return {
-      version: 1, xp: 0, total: 0, correct: 0, bestCombo: 0,
+      version: 1, nickname: '', xp: 0, total: 0, correct: 0, bestCombo: 0,
       viewed: [], masteryEl: {}, masteryCp: {}, mistakesEl: {}, mistakesCp: {},
       modeStats: freshModeStats(), achievements: {}, sound: true,
       daily: { date: '', answered: 0, correct: 0, goal: DAILY_GOAL },
@@ -162,6 +162,7 @@
       'perfectRounds', 'flawless', 'typeCorrect', 'findCorrect', 'challengeCorrect',
       'formulaCorrect', 'pairsCompleted'].forEach(key => { base[key] = nonNegInt(raw[key], 0); });
     if (base.correct > base.total) base.total = base.correct;
+    base.nickname = typeof raw.nickname === 'string' ? raw.nickname.trim().replace(/\s+/g, ' ').slice(0, 16) : '';
     base.sound = raw.sound !== false;
     if (Array.isArray(raw.viewed)) {
       base.viewed = Array.from(new Set(raw.viewed.map(Number).filter(z => !!BY_Z[z])));
@@ -223,6 +224,10 @@
   }
   function saveState() {
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) { /* brak dostępu do localStorage */ }
+  }
+  function playerNick() {
+    const nick = state && typeof state.nickname === 'string' ? state.nickname.trim() : '';
+    return nick || 'Gracz';
   }
   function ensureDaily(withActivity = false) {
     const today = dateKey();
@@ -767,7 +772,13 @@
       profile.innerHTML = `
         <div class="profile-head">
           <div class="level-ring"><b>${info.level}</b><small>poziom</small></div>
-          <div><div class="profile-title">${esc(info.title)}</div><div class="profile-sub">${state.xp} XP · ${state.correct} poprawnych odpowiedzi</div></div>
+          <div class="profile-id">
+            <div class="profile-name-row">
+              <span class="profile-title">${esc(playerNick())}</span>
+              <button class="profile-edit-btn" type="button" data-edit-nick aria-label="Zmień nick">${ic('tag')} Zmień nick</button>
+            </div>
+            <div class="profile-sub">${esc(info.title)} · ${state.xp} XP · ${state.correct} poprawnych odpowiedzi</div>
+          </div>
         </div>
         <div class="xp-bar"><span style="width:${info.pct}%"></span></div>
         <div class="xp-meta"><span><b>${info.into}</b> / ${info.next - info.cur} XP do poziomu ${info.level + 1}</span><span>Razem: <b>${state.xp} XP</b></span></div>
@@ -945,7 +956,9 @@
       </section>`;
   }
   function resetProgress() {
+    const keepNick = state ? state.nickname : '';
     state = freshState();
+    state.nickname = keepNick;
     ensureDaily(false);
     saveState();
     updateTopbar();
@@ -999,6 +1012,62 @@
   }
 
   /* ============================================================
+     Nick gracza (pierwsze uruchomienie i edycja)
+     ============================================================ */
+  function renderNicknameModal(opts = {}) {
+    const root = $('#modal-root');
+    if (!root) return;
+    const firstRun = !!opts.firstRun;
+    const value = opts.value != null ? opts.value : (firstRun ? '' : state.nickname);
+    const error = opts.error || '';
+    if (firstRun) lastFocused = document.activeElement;
+    root.innerHTML = `<div class="modal-backdrop" data-modal-backdrop>
+      <div class="modal nick-modal${firstRun ? ' first-run' : ''}" role="dialog" aria-modal="true" aria-labelledby="nick-title">
+        ${firstRun ? '' : `<button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij">${ic('close')}</button>`}
+        <div class="nick-hero">
+          <span class="nick-ico">${ic(firstRun ? 'atom' : 'tag')}</span>
+          <span class="eyebrow plain">${firstRun ? 'Witaj w ChemioMistrzu' : 'Twój profil'}</span>
+        </div>
+        <h2 id="nick-title">${firstRun ? 'Jak mamy Cię nazywać?' : 'Zmień swój nick'}</h2>
+        <p>${firstRun ? 'Wpisz swój nick — zobaczą go rywale w pojedynkach online i zapamiętamy go na tym urządzeniu.' : 'Nowy nick będzie widoczny w pojedynkach online oraz w Twoim profilu.'}</p>
+        <form class="nick-form" data-nick-form novalidate>
+          <label for="nick-input" class="setup-label">Twój nick <span>1–16 znaków</span></label>
+          <input id="nick-input" class="text-input nick-input" type="text" maxlength="16" placeholder="np. Ania" value="${esc(value)}" autocomplete="nickname" spellcheck="false" autocapitalize="words" enterkeyhint="done" aria-describedby="nick-error">
+          <p class="setup-error" id="nick-error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p>
+          <button class="btn btn-primary btn-lg nick-submit" type="submit">${firstRun ? `${ic('play')} Zaczynajmy!` : `${ic('check')} Zapisz nick`}</button>
+        </form>
+        ${firstRun ? `<p class="nick-note">${ic('info')} Postęp i ustawienia zapisują się automatycznie na tym urządzeniu.</p>` : ''}
+      </div>
+    </div>`;
+    document.body.classList.add('modal-open');
+    window.setTimeout(() => {
+      const input = root.querySelector('#nick-input');
+      if (input) {
+        try { input.focus({ preventScroll: true }); if (!firstRun) input.select(); } catch (err) { input.focus(); }
+      }
+    }, 60);
+  }
+  function submitNickname() {
+    const input = $('#nick-input');
+    const raw = String(input ? input.value : '').trim().replace(/\s+/g, ' ').slice(0, 16);
+    if (!raw) {
+      renderNicknameModal({ firstRun: !state.nickname, value: input ? input.value : '', error: 'Wpisz swój nick, żeby zaczynać grę.' });
+      return;
+    }
+    const firstRun = !state.nickname;
+    state.nickname = raw;
+    saveState();
+    playSound('click');
+    closeModal(false);
+    renderHome();
+    if (firstRun) {
+      showToast({ title: 'Cześć!', name: `Miło Cię widzieć, ${raw}`, desc: 'Nick zapisany. Miłej nauki chemii!', icon: 'spark', duration: 3400 });
+    } else {
+      showToast({ title: 'Zapisano', name: `Twój nick: ${raw}`, icon: 'check', duration: 2200 });
+    }
+  }
+
+  /* ============================================================
      Konfiguracja rundy (setup)
      ============================================================ */
   function resolveElementPool(presetId) {
@@ -1042,8 +1111,7 @@
     setup = {
       modeId, style: 'learn', presetId: mode.kind === 'pairs' ? 'first20' : 'all',
       pairsCount: 8, scope: 'all', duelCount: 10,
-      duelDevice: mode.kind === 'duel' && opts.duelDevice === 'online' ? 'online' : 'local',
-      playerName: '', joinCode: normalizeRoomCode(opts.joinCode || ''), joinError: ''
+      duelDevice: mode.kind === 'duel' && opts.duelDevice === 'online' ? 'online' : 'local'
     };
     renderSetupModal(null, true);
   }
@@ -1058,7 +1126,7 @@
       const scopeText = setup.scope === 'element' ? 'tylko pierwiastki' : setup.scope === 'compound' ? 'tylko wzory i skróty' : 'pierwiastki i wzory';
       const n = Number(setup.duelCount) || 10;
       const where = setup.duelDevice === 'online'
-        ? ' · <b>online</b> — osobne urządzenia, wspólny kod pokoju'
+        ? ' · <b>online</b> — dopasujemy przeciwnika'
         : ' · na jednym ekranie';
       return `<b>${n} ${plural(n, 'pytanie', 'pytania', 'pytań')}</b> · ${mode.time || 10} s na pytanie · ${scopeText}${where}`;
     }
@@ -1123,22 +1191,21 @@
           <span class="diff-ico">${ic('users')}</span><div><b>Na jednym ekranie</b><small>Obaj gracze widzą to samo pytanie i odpowiadają klawiszami 1–4 oraz 7–0.</small></div>
         </button>
         <button type="button" class="diff-card online-card${onlineMode ? ' active' : ''}" data-setup-duel-device="online">
-          <span class="diff-ico">${ic('wifi')}</span><div><b>Na osobnych urządzeniach</b><small>Utwórz pokój z kodem albo dołącz kodem od znajomego — każdy gra na swoim telefonie lub komputerze.</small></div>
+          <span class="diff-ico">${ic('wifi')}</span><div><b>Z kimś online</b><small>Każdy gra na swoim telefonie lub komputerze. Znajdziemy Ci przeciwnika, który teraz też szuka gry — bez kodów.</small></div>
         </button>
       </div></div>`;
-      groups += `<div class="setup-group"><div class="setup-label">Liczba pytań <span>${onlineMode ? 'te same pytania na obu urządzeniach' : 'obie osoby odpowiadają na każde pytanie'}</span></div><div class="chip-wrap">` +
+      groups += `<div class="setup-group"><div class="setup-label">Liczba pytań <span>${onlineMode ? 'wspólne dla obu graczy' : 'obie osoby odpowiadają na każde pytanie'}</span></div><div class="chip-wrap">` +
         [6, 10, 14].map(n => `<button type="button" class="pick-chip simple${setup.duelCount === n ? ' active' : ''}" data-setup-duel-count="${n}">${n} ${plural(n, 'pytanie', 'pytania', 'pytań')}</button>`).join('') +
         `</div></div>` +
-        `<div class="setup-group"><div class="setup-label">Zakres pytań <span>${onlineMode ? 'gospodarz ustawia go dla całego pokoju' : 'na jednym ekranie, w tym samym czasie'}</span></div><div class="chip-wrap">` +
+        `<div class="setup-group"><div class="setup-label">Zakres pytań <span>${onlineMode ? 'ustali go gospodarz po dopasowaniu' : 'na jednym ekranie, w tym samym czasie'}</span></div><div class="chip-wrap">` +
         scopes.map(s => `<button type="button" class="pick-chip${setup.scope === s.id ? ' active' : ''}" data-setup-scope="${s.id}">${s.name}<small>${s.desc}</small></button>`).join('') +
         `</div></div>`;
       if (onlineMode) {
-        groups += `<div class="setup-group"><div class="setup-label">Twoje imię <span>opcjonalnie — zobaczy je rywal</span></div>` +
-          `<input class="text-input setup-name-input" type="text" maxlength="16" placeholder="np. Ania" value="${esc(setup.playerName || '')}" data-setup-name autocomplete="off" spellcheck="false"></div>`;
-        groups += `<div class="online-join-box"><div class="setup-label">Masz kod od znajomego? <span>dołącz do jego pokoju</span></div>` +
-          `<div class="join-row"><input class="text-input room-code-input" type="text" maxlength="5" placeholder="KOD" value="${esc(setup.joinCode || '')}" data-setup-code autocomplete="off" spellcheck="false" aria-label="Kod pokoju">` +
-          `<button class="btn btn-ghost" type="button" data-setup-join>${ic('users')} Dołącz do pokoju</button></div>` +
-          `${setup.joinError ? `<p class="setup-error" role="alert">${esc(setup.joinError)}</p>` : ''}</div>`;
+        groups += `<div class="match-nick-box glass">
+          <span class="lobby-avatar">${esc(onlineInitial(playerNick()))}</span>
+          <div><small>Grasz jako</small><b>${esc(playerNick())}</b></div>
+          <span class="lobby-badge ok">${ic('wifi')} Dopasowanie online</span>
+        </div>`;
       }
     } else {
       groups += `<div class="setup-group"><div class="setup-label">Poziom trudności <span>bez presji albo na poważnie</span></div><div class="diff-grid">
@@ -1160,7 +1227,7 @@
         ${groups}
         <div class="setup-foot">
           <div class="setup-summary">${setupSummaryHtml()}</div>
-          <button class="btn btn-primary btn-lg" type="button" data-setup-start>${mode.kind === 'duel' && setup.duelDevice === 'online' ? `${ic('wifi')} Utwórz pokój` : `${ic('play')} Rozpocznij rundę`}</button>
+          <button class="btn btn-primary btn-lg" type="button" data-setup-start>${mode.kind === 'duel' && setup.duelDevice === 'online' ? `${ic('users')} Szukaj przeciwnika` : `${ic('play')} Rozpocznij rundę`}</button>
         </div>
       </div>
     </div>`;
@@ -1194,8 +1261,8 @@
       const cfg = Object.assign({}, setup);
       setup = null;
       playSound('click');
-      openOnlineLobby('host', {
-        name: String(cfg.playerName || '').trim() || 'Gracz 1',
+      openOnlineMatchmaking({
+        name: playerNick(),
         config: { duelCount: cfg.duelCount, scope: cfg.scope }
       });
       return;
@@ -1205,24 +1272,6 @@
     setup = null;
     playSound('click');
     launchMode(modeId, cfg);
-  }
-  function submitSetupJoin() {
-    if (!setup || setup.modeId !== 'duel') return;
-    const code = normalizeRoomCode(setup.joinCode);
-    setup.joinCode = code;
-    if (code.length !== 5) {
-      setup.joinError = 'Wpisz 5-znakowy kod pokoju od gospodarza.';
-      renderSetupModal('[data-setup-code]');
-      return;
-    }
-    const cfg = Object.assign({}, setup);
-    setup = null;
-    playSound('click');
-    openOnlineLobby('guest', {
-      code,
-      name: String(cfg.playerName || '').trim() || 'Gracz 2',
-      config: { duelCount: cfg.duelCount, scope: cfg.scope }
-    });
   }
   function openResetConfirm() {
     openConfirm({
@@ -1729,14 +1778,16 @@
       if (game.modeId === 'challenge') state.challengeCorrect++;
     }
     if (q.topic === 'element') {
-      const z = q.target.z;
+      const z = q.target && q.target.z;
+      if (!z) return;
       if (correct) state.masteryEl[z] = Math.min(3, (state.masteryEl[z] || 0) + 1);
       else {
         state.masteryEl[z] = Math.max(0, (state.masteryEl[z] || 0) - 1);
         state.mistakesEl[z] = (state.mistakesEl[z] || 0) + 1;
       }
     } else {
-      const f = q.target.f;
+      const f = q.target && q.target.f;
+      if (!f) return;
       if (correct) state.masteryCp[f] = Math.min(3, (state.masteryCp[f] || 0) + 1);
       else {
         state.masteryCp[f] = Math.max(0, (state.masteryCp[f] || 0) - 1);
@@ -2070,10 +2121,13 @@
   }
 
   /* ============================================================
-     Pojedynek online — pokoje, transport i synchronizacja
+     Pojedynek online — dopasowanie graczy, transport i synchronizacja
      ============================================================ */
-  const ONLINE_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
-  const ONLINE_TOPIC_PREFIX = 'chemiomistrz/v1/room/';
+  const ONLINE_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
+  const ONLINE_TOPIC_PREFIX = 'chemiomistrz/v2/room/';
+  const ONLINE_QUEUE_TOPIC = 'chemiomistrz/v2/queue';
+  const ONLINE_SEEK_INTERVAL = 1100;
+  const ONLINE_PEER_TTL = 4500;
   const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   function normalizeRoomCode(value) {
@@ -2088,7 +2142,7 @@
     return 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-5);
   }
   function safeOnlineName(value, fallback) {
-    const s = String(value == null ? '' : value).trim().slice(0, 16);
+    const s = String(value == null ? '' : value).trim().replace(/\s+/g, ' ').slice(0, 16);
     return s || fallback;
   }
   function onlineInitial(name) {
@@ -2140,8 +2194,11 @@
     );
     return mqttPacket(0x10, body);
   }
-  function mqttSubscribePacket(topic) {
-    const body = onlineConcat(new Uint8Array([0, 1]), onlineConcat(mqttString(topic), new Uint8Array([0])));
+  function mqttSubscribePacket(topic, packetId = 1) {
+    const body = onlineConcat(
+      new Uint8Array([(packetId >> 8) & 255, packetId & 255]),
+      onlineConcat(mqttString(topic), new Uint8Array([0]))
+    );
     return mqttPacket(0x82, body);
   }
   function mqttPublishPacket(topic, payload) {
@@ -2177,27 +2234,25 @@
     return { topic: onlineText(b.slice(2, 2 + topicLen)), payload: onlineText(b.slice(p)) };
   }
 
-  function openOnlineLobby(role, opts = {}) {
+  function openOnlineMatchmaking(opts = {}) {
     if (online) teardownOnline(true);
     const config = sanitizeDuelConfig(opts.config);
-    const code = role === 'host' ? makeRoomCode() : normalizeRoomCode(opts.code);
-    const fallbackName = role === 'host' ? 'Gracz 1' : 'Gracz 2';
-    const name = safeOnlineName(opts.name, fallbackName);
+    const name = safeOnlineName(opts.name || playerNick(), 'Gracz');
     const prevFocus = document.activeElement;
     setup = null;
     onlineLobbyOpen = true;
     const s = {
-      role, code, config, clientId: onlineId(), seq: 0, topic: ONLINE_TOPIC_PREFIX + code,
-      self: { id: null, name }, host: null, guest: null, opponent: null,
-      phase: 'lobby', finished: false, matched: false,
+      role: 'search', code: '', topic: '', clientId: onlineId(), seq: 0, subId: 0, topics: new Set(),
+      self: { id: null, name }, host: null, guest: null, opponent: null, config,
+      phase: 'search', finished: false, matched: false, searching: true,
       uiStatus: 'connecting', uiError: '',
+      peers: new Map(),
       bc: null, ws: null, connected: false, intentional: false,
       buffer: new Uint8Array(0), seen: new Set(),
       connectTimer: null, pingTimer: null, presenceTimer: null, joinTimer: null, joinTimeoutTimer: null,
       reconnectTimer: null
     };
     s.self.id = s.clientId;
-    if (role === 'host') s.host = s.self; else s.guest = s.self;
     online = s;
     closeModal(false);
     lastFocused = prevFocus;
@@ -2216,12 +2271,12 @@
     stopOnlinePing(s);
     if (s.connectTimer) { clearTimeout(s.connectTimer); s.connectTimer = null; }
     if (s.reconnectTimer) { clearTimeout(s.reconnectTimer); s.reconnectTimer = null; }
-    if (sendLeave && s.connected && s.ws && s.ws.readyState === 1) {
-      try {
-        const msg = { id: s.clientId + ':' + (++s.seq), from: s.clientId, name: s.self.name, room: s.code, t: 'leave', actor: s.role };
-        s.ws.send(mqttPublishPacket(s.topic, JSON.stringify(msg)));
-        if (s.bc) { try { s.bc.postMessage(msg); } catch (err) { /* ignore */ } }
-      } catch (err) { /* ignore */ }
+    if (sendLeave && s.code && s.topic) {
+      const msg = { id: s.clientId + ':' + (++s.seq), from: s.clientId, name: s.self.name, room: s.code, t: 'leave', actor: s.role };
+      if (s.bc) { try { s.bc.postMessage(msg); } catch (err) { /* ignore */ } }
+      if (s.connected && s.ws && s.ws.readyState === 1) {
+        try { s.ws.send(mqttPublishPacket(s.topic, JSON.stringify(msg))); } catch (err) { /* ignore */ }
+      }
     }
     if (s.bc) { try { s.bc.onmessage = null; s.bc.close(); } catch (err) { /* ignore */ } s.bc = null; }
     const ws = s.ws;
@@ -2248,13 +2303,16 @@
     if (s.joinTimer) { clearInterval(s.joinTimer); s.joinTimer = null; }
     if (s.joinTimeoutTimer) { clearTimeout(s.joinTimeoutTimer); s.joinTimeoutTimer = null; }
   }
-  function onlineStartTransport(s) {
+  function onlineAttachRoomChannel(s) {
+    if (s.bc) { try { s.bc.onmessage = null; s.bc.close(); } catch (err) { /* ignore */ } s.bc = null; }
+    if (!s.code || typeof BroadcastChannel === 'undefined') return;
     try {
-      if (typeof BroadcastChannel !== 'undefined') {
-        s.bc = new BroadcastChannel('chemiomistrz-room-' + s.code);
-        s.bc.onmessage = ev => { if (ev && ev.data) onlineHandleRaw(s, ev.data); };
-      }
+      s.bc = new BroadcastChannel('chemiomistrz-room-' + s.code);
+      s.bc.onmessage = ev => { if (ev && ev.data) onlineHandleRaw(s, ev.data); };
     } catch (err) { s.bc = null; }
+  }
+  function onlineStartTransport(s) {
+    onlineAttachRoomChannel(s);
     onlineConnectBroker(s, 0);
   }
   function onlineAbortSocket(ws) {
@@ -2262,13 +2320,24 @@
     try { ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; } catch (err) { /* ignore */ }
     try { ws.close(); } catch (err) { /* ignore */ }
   }
+  function onlineSubscribeTopic(s, topic) {
+    if (!s || !topic || s.topics.has(topic)) return;
+    if (!s.connected || !s.ws || s.ws.readyState !== 1) return;
+    s.topics.add(topic);
+    s.subId = (s.subId || 0) + 1;
+    try { s.ws.send(mqttSubscribePacket(topic, s.subId)); }
+    catch (err) { s.topics.delete(topic); }
+  }
   function onlineConnectBroker(s, idx) {
     if (online !== s || s.intentional || s.connected) return;
     if (idx >= ONLINE_BROKERS.length) {
-      if (s.phase === 'lobby') {
+      if (s.phase === 'search' || s.phase === 'lobby') {
         s.uiStatus = 'error';
-        s.uiError = 'Nie udało się połączyć z serwerem pokoju. Sprawdź połączenie z internetem i spróbuj ponownie.';
-        renderOnlineLobbyModal();
+        s.uiError = 'Nie udało się połączyć z serwerem gry online. Sprawdź połączenie z internetem i spróbuj ponownie.';
+        if (onlineLobbyOpen) renderOnlineLobbyModal();
+      } else if (s.uiError !== 'disconnected') {
+        s.uiError = 'disconnected';
+        showToast({ title: 'Pojedynek online', name: 'Utracono połączenie z serwerem', desc: 'Sprawdź internet — spróbujemy połączyć się ponownie.', icon: 'wifi', duration: 3200 });
       }
       return;
     }
@@ -2310,13 +2379,17 @@
       stopOnlinePing(s);
       const wasConnected = s.connected;
       s.connected = false;
+      s.topics = new Set();
       if (!wasConnected) {
         onlineConnectBroker(s, idx + 1);
         return;
       }
-      if (s.phase === 'lobby') {
+      if (s.phase === 'search' || s.phase === 'lobby') {
         s.uiStatus = 'connecting';
-        renderOnlineLobbyModal();
+        if (onlineLobbyOpen) renderOnlineLobbyModal();
+      } else if (s.uiError !== 'disconnected') {
+        s.uiError = 'disconnected';
+        showToast({ title: 'Pojedynek online', name: 'Utracono połączenie z serwerem', desc: 'Próbujemy połączyć ponownie…', icon: 'wifi', duration: 2800 });
       }
       if (s.reconnectTimer) clearTimeout(s.reconnectTimer);
       s.reconnectTimer = window.setTimeout(() => {
@@ -2340,32 +2413,54 @@
       if (!ok) { s.ws = null; onlineAbortSocket(ws); onlineConnectBroker(s, 1); return; }
       if (s.connectTimer) { clearTimeout(s.connectTimer); s.connectTimer = null; }
       s.connected = true;
-      try { ws.send(mqttSubscribePacket(s.topic)); } catch (err) { /* ignore */ }
+      s.uiError = '';
+      s.topics = new Set();
+      onlineSubscribeTopic(s, ONLINE_QUEUE_TOPIC);
+      if (s.code && s.topic) onlineSubscribeTopic(s, s.topic);
       onlineStartPing(s, ws);
       onlineOnConnected(s);
       return;
     }
     if (pkt.type === 0x30) {
       const info = onlinePublishInfo(pkt);
-      if (!info || info.topic !== s.topic) return;
+      if (!info) return;
       let msg = null;
       try { msg = JSON.parse(info.payload); } catch (err) { return; }
-      onlineHandleRaw(s, msg);
+      if (!msg || typeof msg !== 'object') return;
+      if (info.topic === ONLINE_QUEUE_TOPIC) onlineHandleQueueMsg(s, msg);
+      else if (s.topic && info.topic === s.topic) onlineHandleRaw(s, msg);
     }
   }
   function onlineOnConnected(s) {
     if (online !== s || s.intentional) return;
+    if (s.phase === 'search') {
+      s.uiStatus = 'searching';
+      s.uiError = '';
+      if (onlineLobbyOpen) renderOnlineLobbyModal();
+      startSeekCycle(s);
+      return;
+    }
     if (s.phase === 'lobby') {
       if (s.role === 'host') {
-        s.uiStatus = s.guest && s.matched ? 'joined' : 'waiting';
-        s.uiError = '';
-        renderOnlineLobbyModal();
-        startHostPresence(s);
+        if (s.guest && s.matched) {
+          s.uiStatus = 'joined';
+          if (onlineLobbyOpen) renderOnlineLobbyModal();
+          startHostPresence(s);
+        } else {
+          s.matched = false;
+          s.uiStatus = 'searching';
+          if (onlineLobbyOpen) renderOnlineLobbyModal();
+          startSeekCycle(s);
+        }
       } else if (!s.matched) {
         s.uiStatus = 'joining';
         s.uiError = '';
-        renderOnlineLobbyModal();
+        if (onlineLobbyOpen) renderOnlineLobbyModal();
         startGuestJoinCycle(s);
+      } else {
+        s.uiStatus = 'joined';
+        onlinePublish(s, { t: 'joined', guestId: s.clientId });
+        if (onlineLobbyOpen) renderOnlineLobbyModal();
       }
       return;
     }
@@ -2381,59 +2476,201 @@
       }
     }
   }
-  function onlinePublish(s, payload) {
-    if (!s) return null;
-    const msg = Object.assign({ id: s.clientId + ':' + (++s.seq), from: s.clientId, name: s.self ? s.self.name : '', room: s.code }, payload);
-    try { if (s.bc) s.bc.postMessage(msg); } catch (err) { /* ignore */ }
+  function onlinePublishTo(s, topic, payload, viaChannel = false) {
+    if (!s || !topic) return null;
+    const msg = Object.assign({ id: s.clientId + ':' + (++s.seq), from: s.clientId, name: s.self ? s.self.name : '' }, payload);
+    if (viaChannel && s.bc) { try { s.bc.postMessage(msg); } catch (err) { /* ignore */ } }
     try {
       if (s.connected && s.ws && s.ws.readyState === 1) {
-        s.ws.send(mqttPublishPacket(s.topic, JSON.stringify(msg)));
+        s.ws.send(mqttPublishPacket(topic, JSON.stringify(msg)));
       }
     } catch (err) { /* ignore */ }
     return msg;
+  }
+  function onlinePublish(s, payload) {
+    if (!s || !s.topic) return null;
+    return onlinePublishTo(s, s.topic, Object.assign({ room: s.code }, payload), true);
+  }
+
+  /* --- dopasowanie graczy (kolejka online) --- */
+  function onlinePeerList(s) {
+    const now = Date.now();
+    const out = [];
+    s.peers.forEach((p, id) => {
+      if (now - p.seen > ONLINE_PEER_TTL) s.peers.delete(id);
+      else if (id !== s.clientId) out.push(p);
+    });
+    return out;
+  }
+  function onlineBecomeHost(s) {
+    if (!s || s.phase !== 'search') return false;
+    if (s.role === 'host' && s.code) return true;
+    s.role = 'host';
+    s.code = makeRoomCode();
+    s.topic = ONLINE_TOPIC_PREFIX + s.code;
+    s.host = s.self;
+    s.guest = null;
+    s.matched = false;
+    onlineAttachRoomChannel(s);
+    onlineSubscribeTopic(s, s.topic);
+    return true;
+  }
+  function onlineBecomeGuest(s, offer) {
+    if (!s || s.phase !== 'search' || s.role !== 'search') return false;
+    const code = normalizeRoomCode(offer && offer.code);
+    if (code.length !== 5) return false;
+    const hostInfo = offer && offer.host && typeof offer.host === 'object' ? offer.host : { id: offer && offer.from, name: offer && offer.name };
+    if (!hostInfo || !hostInfo.id || hostInfo.id === s.clientId) return false;
+    s.role = 'guest';
+    s.code = code;
+    s.topic = ONLINE_TOPIC_PREFIX + code;
+    s.host = { id: String(hostInfo.id), name: safeOnlineName(hostInfo.name, 'Gracz') };
+    s.opponent = s.host;
+    s.guest = s.self;
+    s.config = sanitizeDuelConfig(offer.config, s.config);
+    s.matched = false;
+    s.phase = 'lobby';
+    s.searching = false;
+    s.uiStatus = 'joining';
+    s.uiError = '';
+    stopLobbyTimers(s);
+    onlineAttachRoomChannel(s);
+    onlineSubscribeTopic(s, s.topic);
+    if (onlineLobbyOpen) renderOnlineLobbyModal();
+    startGuestJoinCycle(s);
+    return true;
+  }
+  function onlineSendMatchOffer(s, peer) {
+    if (!s || s.role !== 'host' || !s.code || !peer || !peer.id) return;
+    onlinePublishTo(s, ONLINE_QUEUE_TOPIC, {
+      t: 'offer', to: peer.id, code: s.code,
+      host: { id: s.clientId, name: s.self.name }, config: s.config, ts: Date.now()
+    });
+  }
+  function startSeekCycle(s) {
+    stopLobbyTimers(s);
+    if (!s || s.intentional || s.phase !== 'search') return;
+    const send = () => {
+      if (online !== s || s.intentional || s.phase !== 'search') return;
+      const hosting = s.role === 'host' && s.code ? { code: s.code } : null;
+      onlinePublishTo(s, ONLINE_QUEUE_TOPIC, {
+        t: 'seek', player: { id: s.clientId, name: s.self.name }, config: s.config, hosting, ts: Date.now()
+      });
+      if (hosting) onlinePeerList(s).forEach(p => onlineSendMatchOffer(s, p));
+    };
+    send();
+    s.presenceTimer = window.setInterval(send, ONLINE_SEEK_INTERVAL);
+  }
+  function onlineHandleQueueMsg(s, msg) {
+    if (!msg || typeof msg !== 'object' || !msg.t || online !== s) return;
+    if (msg.from === s.clientId) return;
+    if (msg.id) {
+      if (s.seen.has(msg.id)) return;
+      s.seen.add(msg.id);
+      if (s.seen.size > 600) { const first = s.seen.values().next().value; s.seen.delete(first); }
+    }
+    if (msg.t === 'seek') {
+      const p = msg.player && typeof msg.player === 'object' ? msg.player : null;
+      if (!p || !p.id || p.id === s.clientId) return;
+      const peer = { id: String(p.id), name: safeOnlineName(p.name, 'Gracz'), seen: Date.now() };
+      s.peers.set(peer.id, peer);
+      if (s.phase !== 'search') return;
+      if (msg.hosting && normalizeRoomCode(msg.hosting.code).length === 5) {
+        if (s.role === 'search') {
+          onlineBecomeGuest(s, { code: msg.hosting.code, host: { id: peer.id, name: peer.name }, config: msg.config });
+        }
+        return;
+      }
+      if (s.role === 'search') {
+        if (s.clientId < peer.id && onlineBecomeHost(s)) onlineSendMatchOffer(s, peer);
+      } else if (s.role === 'host' && s.code) {
+        onlineSendMatchOffer(s, peer);
+      }
+      return;
+    }
+    if (msg.t === 'offer') {
+      if (s.phase !== 'search' || s.role !== 'search') return;
+      if (msg.to !== s.clientId) return;
+      onlineBecomeGuest(s, msg);
+    }
   }
   function startHostPresence(s) {
     stopLobbyTimers(s);
     if (s.phase !== 'lobby' || s.role !== 'host') return;
     const send = () => {
       if (online !== s || s.intentional || s.phase !== 'lobby' || s.role !== 'host') return;
-      onlinePublish(s, { t: 'host', host: s.self, config: s.config });
+      if (s.guest && s.matched && !s.guestConfirmed && s.matchedAt && Date.now() - s.matchedAt > 7000) {
+        onlineReturnToSearch(s, 'Nie udało się połączyć z tamtym graczem. Szukamy dalej…');
+        return;
+      }
+      onlinePublish(s, { t: 'room', host: s.self, guest: s.guest, config: s.config });
     };
     send();
-    s.presenceTimer = window.setInterval(send, 1200);
+    s.presenceTimer = window.setInterval(send, ONLINE_SEEK_INTERVAL);
   }
   function startGuestJoinCycle(s) {
     stopLobbyTimers(s);
-    if (s.phase !== 'lobby' || s.role !== 'guest' || s.matched) return;
+    if (!s || s.intentional || s.phase !== 'lobby' || s.role !== 'guest' || s.matched) return;
     const send = () => {
       if (online !== s || s.intentional || s.phase !== 'lobby' || s.role !== 'guest' || s.matched) return;
       onlinePublish(s, { t: 'join', guest: s.self });
     };
     if (s.connected) send();
-    s.joinTimer = window.setInterval(send, 1200);
+    s.joinTimer = window.setInterval(send, 1000);
     s.joinTimeoutTimer = window.setTimeout(() => {
       if (online !== s || s.intentional || s.phase !== 'lobby' || s.role !== 'guest' || s.matched) return;
-      if (s.joinTimer) { clearInterval(s.joinTimer); s.joinTimer = null; }
-      s.uiStatus = 'error';
-      s.uiError = `Nie znaleziono pokoju o kodzie ${s.code}. Sprawdź kod i spróbuj ponownie.`;
-      renderOnlineLobbyModal();
-    }, 8000);
+      onlineReturnToSearch(s, 'Tamten gracz właśnie znalazł innego przeciwnika. Szukamy dalej…');
+    }, 4200);
+  }
+  function onlineReturnToSearch(s, notice) {
+    if (!s || online !== s || s.intentional) return;
+    stopLobbyTimers(s);
+    s.phase = 'search';
+    s.matched = false;
+    s.searching = true;
+    s.uiError = '';
+    s.peers = new Map();
+    if (s.role === 'guest') {
+      s.role = 'search';
+      s.code = '';
+      s.topic = '';
+      s.host = null;
+      s.guest = null;
+      s.opponent = null;
+      onlineAttachRoomChannel(s);
+    } else {
+      s.role = 'host';
+      s.host = s.self;
+      s.guest = null;
+    }
+    s.uiStatus = s.connected ? 'searching' : 'connecting';
+    if (s.connected) startSeekCycle(s);
+    if (onlineLobbyOpen) renderOnlineLobbyModal();
+    if (notice) showToast({ title: 'Pojedynek online', name: notice, icon: 'wifi', duration: 3000 });
   }
   function onlineRetry() {
     if (!online) return;
     const s = online;
     playSound('click');
+    s.uiError = '';
     if (s.connected) {
-      if (s.role === 'host') {
-        s.uiStatus = 'waiting'; s.uiError = '';
-        renderOnlineLobbyModal();
-        startHostPresence(s);
-      } else {
-        s.matched = false; s.uiStatus = 'joining'; s.uiError = '';
-        renderOnlineLobbyModal();
-        startGuestJoinCycle(s);
+      if (s.phase === 'search') {
+        s.uiStatus = 'searching';
+        if (onlineLobbyOpen) renderOnlineLobbyModal();
+        startSeekCycle(s);
+        return;
       }
-      return;
+      if (s.phase === 'lobby') {
+        if (s.role === 'host') {
+          if (s.guest && s.matched) { s.uiStatus = 'joined'; startHostPresence(s); }
+          else { s.matched = false; s.uiStatus = 'searching'; startSeekCycle(s); }
+        } else if (!s.matched) {
+          s.uiStatus = 'joining';
+          startGuestJoinCycle(s);
+        }
+        if (onlineLobbyOpen) renderOnlineLobbyModal();
+        return;
+      }
     }
     const ws = s.ws;
     s.ws = null;
@@ -2441,146 +2678,130 @@
     if (s.connectTimer) { clearTimeout(s.connectTimer); s.connectTimer = null; }
     if (s.reconnectTimer) { clearTimeout(s.reconnectTimer); s.reconnectTimer = null; }
     s.connected = false; s.intentional = false; s.uiStatus = 'connecting'; s.uiError = '';
-    s.buffer = new Uint8Array(0);
-    renderOnlineLobbyModal();
+    s.buffer = new Uint8Array(0); s.topics = new Set();
+    if (s.phase === 'search' || s.phase === 'lobby') renderOnlineLobbyModal();
     onlineConnectBroker(s, 0);
   }
 
-  function onlineInviteLink(code) {
-    try {
-      const url = new URL(window.location.href);
-      url.search = '';
-      url.hash = '';
-      url.searchParams.set('pokoj', code);
-      return url.toString();
-    } catch (err) {
-      return `${window.location.origin}${window.location.pathname}?pokoj=${code}`;
-    }
-  }
+  /* --- interfejs dopasowania --- */
   function lobbyConfigSummary(config) {
     const n = config.duelCount;
     const scopeText = config.scope === 'element' ? 'tylko pierwiastki' : config.scope === 'compound' ? 'tylko wzory i skróty' : 'pierwiastki i wzory';
     return `<b>${n} ${plural(n, 'pytanie', 'pytania', 'pytań')}</b> · ${config.time || 10} s na pytanie · ${scopeText}`;
+  }
+  function matchPlayerRow(player, label, extraClass = '') {
+    const name = player && player.name ? player.name : 'Gracz';
+    return `<div class="match-player glass">
+      <span class="lobby-avatar${extraClass ? ' ' + extraClass : ''}">${esc(onlineInitial(name))}</span>
+      <div class="lobby-guest-info"><small>${esc(label)}</small><b>${esc(name)}</b></div>
+      <span class="lobby-badge ok">${ic('check')} Online</span>
+    </div>`;
   }
   function renderOnlineLobbyModal() {
     if (!online) return;
     const s = online;
     const root = $('#modal-root');
     if (!root) return;
-    const isHost = s.role === 'host';
-    const joined = s.uiStatus === 'joined';
-    const transportError = s.uiStatus === 'error';
+    const matchedHost = s.phase === 'lobby' && s.role === 'host' && s.matched && s.guest;
+    const matchedGuest = s.phase === 'lobby' && s.role === 'guest' && s.matched && s.host;
+    const joiningGuest = s.phase === 'lobby' && s.role === 'guest' && !s.matched;
+    const failed = s.uiStatus === 'error';
+    let eyebrow = 'Pojedynek online';
+    let heading = 'Szukanie przeciwnika';
+    let subtitle = 'Dobieramy Cię z graczem, który teraz też szuka rundy.';
     let content = '';
-    if (isHost) {
-      if (joined && s.guest) {
-        content = `<div class="lobby-guest glass">
-            <span class="lobby-avatar">${esc(onlineInitial(s.guest.name))}</span>
-            <div class="lobby-guest-info"><small>Drugi gracz dołączył</small><b>${esc(s.guest.name)}</b></div>
-            <span class="lobby-badge ok">${ic('check')} Gotowy</span>
-          </div>
-          <div class="lobby-summary">${ic('list')} <span>${lobbyConfigSummary(s.config)}</span></div>
-          <button class="btn btn-primary btn-lg lobby-start" type="button" data-online-start>${ic('play')} Rozpocznij pojedynek</button>
-          <p class="lobby-note">${ic('wifi')} Oba urządzenia muszą mieć połączenie z internetem. Pytania i wyniki zsynchronizują się automatycznie.</p>`;
-      } else if (transportError) {
-        content = `<div class="lobby-error" role="alert">${ic('info')}<div><b>Brak połączenia z pokojem</b><p>${esc(s.uiError)}</p></div></div>
-          <button class="btn btn-primary" type="button" data-online-retry>${ic('refresh')} Połącz ponownie</button>`;
-      } else {
-        content = `<div class="lobby-wait">
-            <span class="lobby-spinner" aria-hidden="true"></span>
-            <div><b>${s.uiStatus === 'connecting' ? 'Łączenie z serwerem pokoju…' : 'Czekamy na drugiego gracza…'}</b>
-            <small>${s.uiStatus === 'connecting' ? 'Za chwilę pokój będzie gotowy do udostępnienia.' : 'Wyślij kod lub link znajomemu — pokój jest już otwarty.'}</small></div>
-          </div>
-          <button class="btn btn-primary btn-lg lobby-start" type="button" disabled>${ic('users')} Czekamy na gracza…</button>
-          <ol class="lobby-steps">
-            <li>Wyślij znajomemu <b>kod pokoju</b> lub <b>link zaproszenia</b>.</li>
-            <li>Znajomy otwiera ChemioMistrza na swoim telefonie lub komputerze.</li>
-            <li>Gdy pojawi się tutaj, kliknij <b>Rozpocznij pojedynek</b>.</li>
-          </ol>`;
-      }
-    } else if (transportError) {
-      content = `<div class="lobby-error" role="alert">${ic('info')}<div><b>Nie udało się dołączyć</b><p>${esc(s.uiError)}</p></div></div>
-        <div class="lobby-error-actions">
-          <button class="btn btn-primary" type="button" data-online-retry>${ic('refresh')} Spróbuj ponownie</button>
-          <button class="btn btn-ghost" type="button" data-modal-close>${ic('arrow-left')} Wróć</button>
-        </div>`;
-    } else if (joined && s.host) {
-      content = `<div class="lobby-guest glass">
-          <span class="lobby-avatar host">${esc(onlineInitial(s.host.name))}</span>
-          <div class="lobby-guest-info"><small>Gospodarz pokoju</small><b>${esc(s.host.name)}</b></div>
-          <span class="lobby-badge ok">${ic('check')} Połączono</span>
+
+    if (matchedHost) {
+      eyebrow = 'Przeciwnik znaleziony';
+      heading = 'Masz przeciwnika!';
+      subtitle = 'Oba urządzenia są połączone. Możesz zaczynać pojedynek.';
+      content = `<div class="match-pair">
+          ${matchPlayerRow(s.self, 'Ty')}
+          <span class="match-vs">VS</span>
+          ${matchPlayerRow(s.guest, 'Przeciwnik')}
+        </div>
+        <div class="lobby-summary">${ic('list')} <span>${lobbyConfigSummary(s.config)}</span></div>
+        <button class="btn btn-primary btn-lg lobby-start" type="button" data-online-start>${ic('play')} Rozpocznij pojedynek</button>
+        <p class="lobby-note">${ic('wifi')} Pytania, czas i wyniki zsynchronizują się automatycznie na obu urządzeniach.</p>`;
+    } else if (matchedGuest) {
+      eyebrow = 'Przeciwnik znaleziony';
+      heading = 'Połączono z przeciwnikiem!';
+      subtitle = 'Poczekaj chwilę — gospodarz zaraz rozpocznie pojedynek.';
+      content = `<div class="match-pair">
+          ${matchPlayerRow(s.self, 'Ty')}
+          <span class="match-vs">VS</span>
+          ${matchPlayerRow(s.host, 'Przeciwnik')}
         </div>
         <div class="lobby-summary">${ic('list')} <span>${lobbyConfigSummary(s.config)}</span></div>
         <div class="lobby-wait">
           <span class="lobby-spinner" aria-hidden="true"></span>
-          <div><b>Czekamy, aż gospodarz rozpocznie pojedynek…</b><small>Przygotuj się — pytania pojawią się tutaj automatycznie.</small></div>
+          <div><b>Czekamy na start od gospodarza…</b><small>Pytania pojawią się tutaj automatycznie.</small></div>
+        </div>`;
+    } else if (failed) {
+      heading = 'Brak połączenia';
+      subtitle = 'Nie udało się uruchomić gry online.';
+      content = `<div class="lobby-error" role="alert">${ic('info')}<div><b>Serwer jest chwilowo niedostępny</b><p>${esc(s.uiError || 'Sprawdź połączenie z internetem i spróbuj ponownie.')}</p></div></div>
+        <div class="lobby-error-actions">
+          <button class="btn btn-primary" type="button" data-online-retry>${ic('refresh')} Spróbuj ponownie</button>
+          <button class="btn btn-ghost" type="button" data-online-cancel>${ic('arrow-left')} Wróć</button>
+        </div>`;
+    } else if (joiningGuest) {
+      eyebrow = 'Przeciwnik znaleziony';
+      heading = 'Łączymy z przeciwnikiem…';
+      subtitle = s.host ? `Znaleźliśmy gracza ${s.host.name}. Za chwilę zaczniecie pojedynek.` : 'Za chwilę zaczniecie pojedynek.';
+      content = `<div class="match-pair">
+          ${matchPlayerRow(s.self, 'Ty')}
+          <span class="match-vs">VS</span>
+          ${matchPlayerRow(s.host || { name: 'Gracz' }, 'Przeciwnik')}
+        </div>
+        <div class="lobby-summary">${ic('list')} <span>${lobbyConfigSummary(s.config)}</span></div>
+        <div class="lobby-wait">
+          <span class="lobby-spinner" aria-hidden="true"></span>
+          <div><b>${s.uiStatus === 'connecting' ? 'Łączenie z serwerem gry…' : 'Dobieranie Was w pokój pojedynku…'}</b><small>To zwykle zajmuje tylko chwilę.</small></div>
         </div>`;
     } else {
-      content = `<div class="lobby-wait">
+      const connecting = s.uiStatus === 'connecting';
+      content = `<div class="match-pair single">
+          ${matchPlayerRow(s.self, 'Ty')}
+        </div>
+        <div class="lobby-wait match-search-wait">
           <span class="lobby-spinner" aria-hidden="true"></span>
-          <div><b>${s.uiStatus === 'connecting' ? 'Łączenie z serwerem pokoju…' : 'Szukamy pokoju…'}</b><small>${s.uiStatus === 'connecting' ? 'Za chwilę spróbujemy znaleźć gospodarza.' : 'Sprawdzamy, czy gospodarz jest online i czeka w pokoju.'}</small></div>
+          <div><b>${connecting ? 'Łączenie z serwerem gry…' : 'Szukamy kogoś online…'}</b>
+          <small>${connecting ? 'Za chwilę zaczniemy szukać przeciwnika.' : 'Gdy tylko ktoś dołączy do kolejki, od razu Was połączymy.'}</small></div>
+        </div>
+        <div class="lobby-summary">${ic('list')} <span>${lobbyConfigSummary(s.config)}</span></div>
+        <div class="match-tips">
+          <span>${ic('wifi')} Gra z kimś, kto jest teraz online</span>
+          <span>${ic('users')} Bez kodów i zapraszania</span>
+        </div>
+        <div class="lobby-error-actions">
+          <button class="btn btn-ghost" type="button" data-online-cancel>${ic('close')} Anuluj szukanie</button>
         </div>`;
     }
-    const subtitle = isHost
-      ? 'Zaproś drugiego gracza — każdy zagra na swoim urządzeniu.'
-      : (joined ? 'Jesteś w pokoju. Poczekaj na start od gospodarza.' : 'Łączymy Cię z pokojem o podanym kodzie.');
     root.innerHTML = `<div class="modal-backdrop" data-modal-backdrop>
       <div class="modal online-lobby-modal" role="dialog" aria-modal="true" aria-labelledby="online-lobby-title">
-        <button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij pokój">${ic('close')}</button>
+        <button class="icon-btn modal-close" type="button" data-online-cancel aria-label="Anuluj szukanie">${ic('close')}</button>
         <div class="setup-head">
-          <span class="mode-ico" style="--mc:#f43f5e">${ic(isHost ? 'wifi' : 'users')}</span>
-          <div><span class="eyebrow plain">${isHost ? 'Pojedynek online' : 'Dołączanie do pokoju'}</span><h2 id="online-lobby-title">${isHost ? 'Pokój pojedynku' : (joined ? 'Jesteś w pokoju!' : 'Szukanie pokoju')}</h2><p>${esc(subtitle)}</p></div>
-        </div>
-        <div class="room-code-card">
-          <span class="room-code-label">Kod pokoju</span>
-          <strong class="room-code" id="online-room-code">${esc(s.code)}</strong>
-          <div class="room-code-actions">
-            <button class="btn btn-ghost btn-sm" type="button" data-online-copy="code">${ic('copy')} Kopiuj kod</button>
-            ${isHost ? `<button class="btn btn-ghost btn-sm" type="button" data-online-copy="link">${ic('link')} Kopiuj link zaproszenia</button>` : ''}
-          </div>
+          <span class="mode-ico" style="--mc:#f43f5e">${ic('wifi')}</span>
+          <div><span class="eyebrow plain">${esc(eyebrow)}</span><h2 id="online-lobby-title">${esc(heading)}</h2><p>${esc(subtitle)}</p></div>
         </div>
         ${content}
       </div>
     </div>`;
     document.body.classList.add('modal-open');
   }
-  function copyOnlineValue(kind) {
+  function cancelOnlineMatchmaking() {
     if (!online) return;
-    const isLink = kind === 'link';
-    const value = isLink ? onlineInviteLink(online.code) : online.code;
-    const done = () => {
-      playSound('click');
-      showToast({
-        title: 'Skopiowano', name: isLink ? 'Link zaproszenia' : `Kod pokoju ${online ? online.code : ''}`,
-        desc: isLink ? 'Wyślij go znajomemu — gra otworzy się i dołączy automatycznie.' : 'Znajomy wpisze go w ustawieniach pojedynku online.',
-        icon: isLink ? 'link' : 'copy', duration: 2600
-      });
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(value).then(done).catch(() => {
-        if (onlineFallbackCopy(value)) done();
-        else showToast({ title: 'Nie udało się skopiować', name: 'Skopiuj kod ręcznie', desc: value, icon: 'info', duration: 3400 });
-      });
-    } else if (onlineFallbackCopy(value)) {
-      done();
-    } else {
-      showToast({ title: 'Nie udało się skopiować', name: 'Skopiuj kod ręcznie', desc: value, icon: 'info', duration: 3400 });
+    const inLobby = online.phase !== 'game';
+    setup = null;
+    onlineLobbyOpen = false;
+    teardownOnline(true);
+    closeModal(false);
+    if (inLobby) {
+      showView('modes', { keepScroll: true });
+      openSetup('duel', { duelDevice: 'online' });
     }
   }
-  function onlineFallbackCopy(value) {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = value;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch (err) { return false; }
-  }
-
   function onlineHandleRaw(s, msg) {
     if (!msg || typeof msg !== 'object' || !msg.t || online !== s) return;
     if (msg.from === s.clientId) return;
@@ -2588,10 +2809,9 @@
     if (msg.id) {
       if (s.seen.has(msg.id)) return;
       s.seen.add(msg.id);
-      if (s.seen.size > 500) { const first = s.seen.values().next().value; s.seen.delete(first); }
+      if (s.seen.size > 600) { const first = s.seen.values().next().value; s.seen.delete(first); }
     }
     switch (msg.t) {
-      case 'host': onlineHandleHostPresence(s, msg); break;
       case 'join': onlineHandleJoin(s, msg); break;
       case 'joined': onlineHandleJoinedAck(s, msg); break;
       case 'room': onlineHandleRoom(s, msg); break;
@@ -2604,30 +2824,32 @@
       default: break;
     }
   }
-  function onlineHandleHostPresence(s, msg) {
-    if (s.role !== 'guest' || s.phase !== 'lobby' || s.matched) return;
-    if (!s.opponent && msg.host) {
-      s.opponent = { id: msg.host.id || msg.from, name: safeOnlineName(msg.host.name || msg.name, 'Gracz 1') };
-    }
-  }
   function onlineHandleJoin(s, msg) {
-    if (s.role !== 'host' || s.phase !== 'lobby') return;
+    if (s.role !== 'host' || !s.code) return;
+    if (s.phase !== 'search' && s.phase !== 'lobby') return;
     const gid = (msg.guest && msg.guest.id) || msg.from;
     const gname = safeOnlineName((msg.guest && msg.guest.name) || msg.name, 'Gracz 2');
-    if (!gid) return;
+    if (!gid || gid === s.clientId) return;
     if (s.guest && s.guest.id !== gid) return;
+    if (s.phase === 'lobby' && s.matched) {
+      if (s.guest && s.guest.id === gid) onlinePublish(s, { t: 'room', host: s.self, guest: s.guest, config: s.config });
+      return;
+    }
     const changed = !s.guest || s.guest.id !== gid || s.guest.name !== gname;
+    if (changed) s.guestConfirmed = false;
     s.guest = { id: gid, name: gname };
+    s.phase = 'lobby';
+    s.matched = true;
+    s.matchedAt = Date.now();
+    s.searching = false;
+    s.uiStatus = 'joined';
+    s.uiError = '';
+    stopLobbyTimers(s);
     onlinePublish(s, { t: 'room', host: s.self, guest: s.guest, config: s.config });
-    if (changed || s.uiStatus !== 'joined') {
-      const wasWaiting = s.uiStatus !== 'joined';
-      s.uiStatus = 'joined';
-      s.uiError = '';
-      renderOnlineLobbyModal();
-      if (changed && wasWaiting) {
-        playSound('ach');
-        showToast({ title: 'Pokój gotowy', name: `${gname} dołączył do pojedynku`, desc: 'Możesz rozpocząć rundę.', icon: 'users', duration: 3000 });
-      }
+    if (onlineLobbyOpen) renderOnlineLobbyModal();
+    if (changed) {
+      playSound('ach');
+      showToast({ title: 'Przeciwnik znaleziony!', name: `${gname} dołączył do pojedynku`, desc: 'Kliknij „Rozpocznij pojedynek”, gdy będziesz gotowy.', icon: 'users', duration: 3000 });
     }
   }
   function onlineHandleJoinedAck(s, msg) {
@@ -2639,7 +2861,7 @@
     if (msg.guest && msg.guest.id && msg.guest.id !== s.clientId) return;
     if (!msg.host) return;
     const wasMatched = s.matched;
-    s.host = { id: msg.host.id || msg.from, name: safeOnlineName(msg.host.name || msg.name, 'Gracz 1') };
+    s.host = { id: msg.host.id || msg.from, name: safeOnlineName(msg.host.name || msg.name, 'Gracz') };
     s.opponent = s.host;
     s.config = sanitizeDuelConfig(msg.config, s.config);
     s.matched = true;
@@ -2647,24 +2869,28 @@
     s.uiError = '';
     stopLobbyTimers(s);
     onlinePublish(s, { t: 'joined', guestId: s.clientId });
-    renderOnlineLobbyModal();
-    if (!wasMatched) playSound('click');
+    if (onlineLobbyOpen) renderOnlineLobbyModal();
+    if (!wasMatched) {
+      playSound('ach');
+      showToast({ title: 'Przeciwnik znaleziony!', name: `Połączono z ${s.host.name}`, desc: 'Poczekaj na start od gospodarza.', icon: 'users', duration: 3000 });
+    }
   }
   function onlineHandleLeave(s, msg) {
-    if (s.phase === 'lobby') {
-      if (s.role === 'host' && s.guest && msg.from === s.guest.id) {
-        const leftName = s.guest.name;
-        s.guest = null;
-        s.guestConfirmed = false;
-        s.uiStatus = s.connected ? 'waiting' : (s.uiStatus === 'error' ? 'error' : 'connecting');
-        renderOnlineLobbyModal();
-        showToast({ title: 'Pokój', name: `${leftName} opuścił pokój`, desc: 'Poczekaj na innego gracza albo zamknij pokój.', icon: 'users', duration: 3000 });
-      } else if (s.role === 'guest' && ((s.host && msg.from === s.host.id) || (s.opponent && msg.from === s.opponent.id))) {
-        s.matched = false;
-        s.uiStatus = 'error';
-        s.uiError = 'Gospodarz opuścił pokój. Poproś o nowy kod albo utwórz własny pokój.';
-        stopLobbyTimers(s);
-        renderOnlineLobbyModal();
+    if (s.phase === 'search' || s.phase === 'lobby') {
+      if (s.role === 'host' && s.code) {
+        if (s.guest && msg.from === s.guest.id) {
+          const leftName = s.guest.name;
+          s.guest = null;
+          s.guestConfirmed = false;
+          s.matchedAt = 0;
+          if (s.phase === 'lobby' && s.matched) {
+            onlineReturnToSearch(s, `${leftName} opuścił pojedynek. Szukamy nowego przeciwnika…`);
+          } else if (onlineLobbyOpen) {
+            renderOnlineLobbyModal();
+          }
+        }
+      } else if (s.role === 'guest' && s.phase === 'lobby' && ((s.host && msg.from === s.host.id) || (s.opponent && msg.from === s.opponent.id))) {
+        onlineReturnToSearch(s, 'Przeciwnik opuścił pojedynek. Szukamy nowego gracza…');
       }
       return;
     }
@@ -2675,12 +2901,12 @@
   }
   function onlinePeerQuit(s) {
     const title = s.role === 'host' ? 'Rywal opuścił pojedynek' : 'Gospodarz opuścił pojedynek';
-    const desc = s.role === 'host' ? 'Pokój został zamknięty.' : 'Pokój został zamknięty — utwórz nowy albo dołącz innym kodem.';
+    const desc = s.role === 'host' ? 'Pojedynek został przerwany.' : 'Pojedynek został przerwany — możesz od razu poszukać nowego przeciwnika.';
     teardownOnline(false);
     if (game) clearAllGameTimers();
     game = null;
     showView('modes');
-    showToast({ title: 'Pokój zamknięty', name: title, desc, icon: 'users', duration: 4500 });
+    showToast({ title: 'Pojedynek przerwany', name: title, desc, icon: 'users', duration: 4500 });
   }
 
   /* --- przejście z lobby do gry --- */
@@ -2734,7 +2960,9 @@
       options: (q.options || []).map(opt => ({ html: opt.html })),
       correctIndex: Number(q.correctIndex) || 0,
       explainHtml: q.explainHtml || '', correctHtml: q.correctHtml || '', correctPlain: q.correctPlain || '',
-      shortQ: q.shortQ || '', mono: !!q.mono
+      shortQ: q.shortQ || '', mono: !!q.mono,
+      target: q.topic === 'element' && q.target ? { z: q.target.z }
+        : q.topic === 'compound' && q.target ? { f: q.target.f } : null
     };
   }
   function serializeDuelPlayers() {
@@ -2798,7 +3026,8 @@
       options: qData.options.map(opt => ({ html: opt && opt.html != null ? opt.html : '' })),
       correctIndex: Math.max(0, Math.min(qData.options.length - 1, Number(qData.correctIndex) || 0)),
       explainHtml: qData.explainHtml || '', correctHtml: qData.correctHtml || '', correctPlain: qData.correctPlain || '',
-      shortQ: qData.shortQ || '', mono: !!qData.mono
+      shortQ: qData.shortQ || '', mono: !!qData.mono,
+      target: qData.target && typeof qData.target === 'object' ? qData.target : null
     };
     game.index = idx;
     game.current = q;
@@ -3839,11 +4068,21 @@
      Zdarzenia i inicjalizacja
      ============================================================ */
   function dismissModal() {
-    setup = null;
-    if (onlineLobbyOpen) {
+    const root = $('#modal-root');
+    if (root && root.querySelector('.nick-modal.first-run')) return;
+    if (onlineLobbyOpen && online) {
+      const backToSetup = online.phase !== 'game';
+      setup = null;
       onlineLobbyOpen = false;
       teardownOnline(true);
+      closeModal(false);
+      if (backToSetup) {
+        showView('modes', { keepScroll: true });
+        openSetup('duel', { duelDevice: 'online' });
+      }
+      return;
     }
+    setup = null;
     closeModal();
   }
   function modalIsOpen() {
@@ -3884,6 +4123,11 @@
       e.preventDefault();
       playSound('click');
       dismissModal();
+      return;
+    }
+    if (target.closest('[data-edit-nick]')) {
+      playSound('click');
+      renderNicknameModal({ firstRun: false });
       return;
     }
     const modalMode = target.closest('[data-modal-mode]');
@@ -3936,14 +4180,8 @@
       const duelDeviceBtn = target.closest('[data-setup-duel-device]');
       if (duelDeviceBtn) {
         setup.duelDevice = duelDeviceBtn.dataset.setupDuelDevice === 'online' ? 'online' : 'local';
-        setup.joinError = '';
         playSound('click');
         renderSetupModal(`[data-setup-duel-device="${setup.duelDevice}"]`);
-        return;
-      }
-      const setupJoinBtn = target.closest('[data-setup-join]');
-      if (setupJoinBtn) {
-        submitSetupJoin();
         return;
       }
       const styleBtn = target.closest('[data-setup-style]');
@@ -3973,9 +4211,8 @@
       onlineHostStart();
       return;
     }
-    const onlineCopy = target.closest('[data-online-copy]');
-    if (onlineCopy) {
-      copyOnlineValue(onlineCopy.dataset.onlineCopy);
+    if (target.closest('[data-online-cancel]')) {
+      cancelOnlineMatchmaking();
       return;
     }
     if (target.closest('[data-online-retry]')) {
@@ -4292,6 +4529,7 @@
     document.addEventListener('click', onDocumentClick);
     document.addEventListener('input', onDocumentInput);
     document.addEventListener('keydown', onDocumentKeydown);
+    document.addEventListener('submit', onDocumentSubmit);
     window.addEventListener('hashchange', onHashChange);
 
     const initial = window.location.hash.replace(/^#/, '');
@@ -4299,6 +4537,16 @@
       showView(initial, { keepHash: true, keepScroll: true });
     } else {
       showView('home', { keepHash: true, keepScroll: true });
+    }
+    if (!state.nickname) renderNicknameModal({ firstRun: true });
+  }
+
+  function onDocumentSubmit(e) {
+    const form = e.target;
+    if (!(form instanceof Element)) return;
+    if (form.matches('[data-nick-form]')) {
+      e.preventDefault();
+      submitNickname();
     }
   }
 
