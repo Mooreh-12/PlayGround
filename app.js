@@ -112,6 +112,9 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4L3 10"/><path d="M3 5v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4L21 14"/><path d="M21 19v-5h-5"/></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12.2V4a1 1 0 0 1 1-1h8.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-7.1 7.1a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.2" r="2.6"/><path d="M15.2 14.4a4.6 4.6 0 0 1 6.3 4.2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 8.8a14.2 14.2 0 0 1 19 0"/><path d="M5.8 12.4a9.5 9.5 0 0 1 12.4 0"/><path d="M9 15.9a4.9 4.9 0 0 1 6 0"/><circle cx="12" cy="19.2" r="1.15" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H5.7a2.2 2.2 0 0 0-2.2 2.2v7.6a2.2 2.2 0 0 0 2.2 2.2h2.8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.8a4.2 4.2 0 0 0 5.9.2l2.7-2.7a4.2 4.2 0 0 0-5.9-5.9L11.1 7"/><path d="M14 10.2a4.2 4.2 0 0 0-5.9-.2l-2.7 2.7a4.2 4.2 0 0 0 5.9 5.9l1.5-1.5"/></symbol>
     <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9.5 3 7.5 21"/><path d="M16.5 3l-2 18"/><path d="M4 8.5h16"/><path d="M3 15.5h16"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></symbol>
@@ -268,6 +271,8 @@
   let state = loadState();
   let currentView = 'home';
   let setup = null;
+  let online = null;
+  let onlineLobbyOpen = false;
   let tableTiles = [];
   let lastTableMatches = [];
   let lastFocused = null;
@@ -470,6 +475,8 @@
       if (!game) view = 'home';
     }
     if (view !== 'game') {
+      if (online) teardownOnline(true);
+      onlineLobbyOpen = false;
       clearAllGameTimers();
       game = null;
       modalPausesGame = false;
@@ -1029,12 +1036,14 @@
     }
     return p ? p.name : 'Cała tablica';
   }
-  function openSetup(modeId) {
+  function openSetup(modeId, opts = {}) {
     const mode = MODE_BY_ID[modeId];
     if (!mode) return;
     setup = {
       modeId, style: 'learn', presetId: mode.kind === 'pairs' ? 'first20' : 'all',
-      pairsCount: 8, scope: 'all', duelCount: 10
+      pairsCount: 8, scope: 'all', duelCount: 10,
+      duelDevice: mode.kind === 'duel' && opts.duelDevice === 'online' ? 'online' : 'local',
+      playerName: '', joinCode: normalizeRoomCode(opts.joinCode || ''), joinError: ''
     };
     renderSetupModal(null, true);
   }
@@ -1048,7 +1057,10 @@
     if (mode.kind === 'duel') {
       const scopeText = setup.scope === 'element' ? 'tylko pierwiastki' : setup.scope === 'compound' ? 'tylko wzory i skróty' : 'pierwiastki i wzory';
       const n = Number(setup.duelCount) || 10;
-      return `<b>${n} ${plural(n, 'pytanie', 'pytania', 'pytań')}</b> · ${mode.time || 10} s na pytanie · ${scopeText}`;
+      const where = setup.duelDevice === 'online'
+        ? ' · <b>online</b> — osobne urządzenia, wspólny kod pokoju'
+        : ' · na jednym ekranie';
+      return `<b>${n} ${plural(n, 'pytanie', 'pytania', 'pytań')}</b> · ${mode.time || 10} s na pytanie · ${scopeText}${where}`;
     }
     if (mode.kind === 'pairs') {
       const res = resolveElementPool(setup.presetId);
@@ -1105,12 +1117,29 @@
         { id: 'element', name: 'Pierwiastki', desc: 'symbole, nazwy, liczby atomowe' },
         { id: 'compound', name: 'Wzory i skróty', desc: 'wzory i nazwy związków' }
       ];
-      groups += `<div class="setup-group"><div class="setup-label">Liczba pytań <span>obie osoby odpowiadają na każde pytanie</span></div><div class="chip-wrap">` +
+      const onlineMode = setup.duelDevice === 'online';
+      groups += `<div class="setup-group"><div class="setup-label">Sposób gry <span>jeden ekran albo dwa urządzenia</span></div><div class="diff-grid">
+        <button type="button" class="diff-card${!onlineMode ? ' active' : ''}" data-setup-duel-device="local">
+          <span class="diff-ico">${ic('users')}</span><div><b>Na jednym ekranie</b><small>Obaj gracze widzą to samo pytanie i odpowiadają klawiszami 1–4 oraz 7–0.</small></div>
+        </button>
+        <button type="button" class="diff-card online-card${onlineMode ? ' active' : ''}" data-setup-duel-device="online">
+          <span class="diff-ico">${ic('wifi')}</span><div><b>Na osobnych urządzeniach</b><small>Utwórz pokój z kodem albo dołącz kodem od znajomego — każdy gra na swoim telefonie lub komputerze.</small></div>
+        </button>
+      </div></div>`;
+      groups += `<div class="setup-group"><div class="setup-label">Liczba pytań <span>${onlineMode ? 'te same pytania na obu urządzeniach' : 'obie osoby odpowiadają na każde pytanie'}</span></div><div class="chip-wrap">` +
         [6, 10, 14].map(n => `<button type="button" class="pick-chip simple${setup.duelCount === n ? ' active' : ''}" data-setup-duel-count="${n}">${n} ${plural(n, 'pytanie', 'pytania', 'pytań')}</button>`).join('') +
         `</div></div>` +
-        `<div class="setup-group"><div class="setup-label">Zakres pytań <span>na jednym ekranie, w tym samym czasie</span></div><div class="chip-wrap">` +
+        `<div class="setup-group"><div class="setup-label">Zakres pytań <span>${onlineMode ? 'gospodarz ustawia go dla całego pokoju' : 'na jednym ekranie, w tym samym czasie'}</span></div><div class="chip-wrap">` +
         scopes.map(s => `<button type="button" class="pick-chip${setup.scope === s.id ? ' active' : ''}" data-setup-scope="${s.id}">${s.name}<small>${s.desc}</small></button>`).join('') +
         `</div></div>`;
+      if (onlineMode) {
+        groups += `<div class="setup-group"><div class="setup-label">Twoje imię <span>opcjonalnie — zobaczy je rywal</span></div>` +
+          `<input class="text-input setup-name-input" type="text" maxlength="16" placeholder="np. Ania" value="${esc(setup.playerName || '')}" data-setup-name autocomplete="off" spellcheck="false"></div>`;
+        groups += `<div class="online-join-box"><div class="setup-label">Masz kod od znajomego? <span>dołącz do jego pokoju</span></div>` +
+          `<div class="join-row"><input class="text-input room-code-input" type="text" maxlength="5" placeholder="KOD" value="${esc(setup.joinCode || '')}" data-setup-code autocomplete="off" spellcheck="false" aria-label="Kod pokoju">` +
+          `<button class="btn btn-ghost" type="button" data-setup-join>${ic('users')} Dołącz do pokoju</button></div>` +
+          `${setup.joinError ? `<p class="setup-error" role="alert">${esc(setup.joinError)}</p>` : ''}</div>`;
+      }
     } else {
       groups += `<div class="setup-group"><div class="setup-label">Poziom trudności <span>bez presji albo na poważnie</span></div><div class="diff-grid">
         <button type="button" class="diff-card${setup.style === 'learn' ? ' active' : ''}" data-setup-style="learn">
@@ -1131,7 +1160,7 @@
         ${groups}
         <div class="setup-foot">
           <div class="setup-summary">${setupSummaryHtml()}</div>
-          <button class="btn btn-primary btn-lg" type="button" data-setup-start>${ic('play')} Rozpocznij rundę</button>
+          <button class="btn btn-primary btn-lg" type="button" data-setup-start>${mode.kind === 'duel' && setup.duelDevice === 'online' ? `${ic('wifi')} Utwórz pokój` : `${ic('play')} Rozpocznij rundę`}</button>
         </div>
       </div>
     </div>`;
@@ -1160,11 +1189,40 @@
   }
   function startSetup() {
     if (!setup) return;
+    const mode = MODE_BY_ID[setup.modeId];
+    if (mode && mode.kind === 'duel' && setup.duelDevice === 'online') {
+      const cfg = Object.assign({}, setup);
+      setup = null;
+      playSound('click');
+      openOnlineLobby('host', {
+        name: String(cfg.playerName || '').trim() || 'Gracz 1',
+        config: { duelCount: cfg.duelCount, scope: cfg.scope }
+      });
+      return;
+    }
     const cfg = { style: setup.style, presetId: setup.presetId, pairsCount: setup.pairsCount, scope: setup.scope, duelCount: setup.duelCount };
     const modeId = setup.modeId;
     setup = null;
     playSound('click');
     launchMode(modeId, cfg);
+  }
+  function submitSetupJoin() {
+    if (!setup || setup.modeId !== 'duel') return;
+    const code = normalizeRoomCode(setup.joinCode);
+    setup.joinCode = code;
+    if (code.length !== 5) {
+      setup.joinError = 'Wpisz 5-znakowy kod pokoju od gospodarza.';
+      renderSetupModal('[data-setup-code]');
+      return;
+    }
+    const cfg = Object.assign({}, setup);
+    setup = null;
+    playSound('click');
+    openOnlineLobby('guest', {
+      code,
+      name: String(cfg.playerName || '').trim() || 'Gracz 2',
+      config: { duelCount: cfg.duelCount, scope: cfg.scope }
+    });
   }
   function openResetConfirm() {
     openConfirm({
@@ -1440,6 +1498,7 @@
     if (tag) {
       if (game.mode.kind === 'arcade') tag.textContent = 'Na czas · 60 sekund';
       else if (game.mode.kind === 'pairs') tag.textContent = 'Pamięć · Dopasuj pary';
+      else if (game.mode.kind === 'duel' && game.online) tag.textContent = `Online · pokój ${game.online.code} · ${game.duelTime} s na pytanie`;
       else if (game.mode.kind === 'duel') tag.textContent = `2 graczy · ${game.duelTime} s na pytanie`;
       else tag.textContent = `${game.mode.tagline} · ${game.style === 'challenge' ? 'Tryb wyzwania' : 'Tryb nauki'}`;
     }
@@ -1451,10 +1510,11 @@
     let html = '';
     if (game.mode.kind === 'duel' && game.players) {
       const [p1, p2] = game.players;
-      html += `<span class="hud-chip hud-duel-p1">${ic('users')} Gracz 1 <b>${p1.score}</b></span>`;
+      const duelOnline = !!game.online;
+      html += `<span class="hud-chip hud-duel-p1">${ic('users')} ${esc(p1.name)}${duelOnline && game.online.role === 'host' ? ' <em class="hud-you">Ty</em>' : ''} <b>${p1.score}</b></span>`;
       html += `<span class="hud-chip">${ic('list')} <b>${Math.min(game.index + 1, game.total)}</b>/${game.total}</span>`;
       html += `<span class="hud-chip hud-timer-chip${game.timeLeft <= 3 && !(game.qState && game.qState.resolved) ? ' warn' : ''}" id="hud-timer">${ic('clock')}<b>${Math.max(0, Math.ceil(game.timeLeft))}</b>s</span>`;
-      html += `<span class="hud-chip hud-duel-p2">Gracz 2 <b>${p2.score}</b></span>`;
+      html += `<span class="hud-chip hud-duel-p2">${duelOnline && game.online.role === 'guest' ? '<em class="hud-you">Ty</em> ' : ''}${esc(p2.name)} <b>${p2.score}</b></span>`;
     } else if (game.mode.kind === 'pairs') {
       html += `<span class="hud-chip">${ic('layers')} <b>${game.pairsFound}</b>/${game.pairsTotal} par</span>`;
       html += `<span class="hud-chip">${ic('swap')} <b>${game.moves}</b> ${plural(game.moves, 'ruch', 'ruchy', 'ruchów')}</span>`;
@@ -1496,6 +1556,7 @@
   function launchMode(modeId, config = {}) {
     const mode = MODE_BY_ID[modeId];
     if (!mode) return;
+    if (!config.online && online) teardownOnline(true);
     modalPausesGame = false;
     closeModal(false);
     if (game) clearAllGameTimers();
@@ -1506,9 +1567,10 @@
       scope: ['all', 'element', 'compound'].includes(config.scope) ? config.scope : 'all',
       duelCount: [6, 10, 14].includes(Number(config.duelCount)) ? Number(config.duelCount) : 10
     };
+    const onlineMeta = config.online && typeof config.online === 'object' ? Object.assign({}, config.online) : null;
     const g = {
       modeId, mode, style: conf.style, presetId: conf.presetId, pairsCount: conf.pairsCount, scope: conf.scope,
-      duelCount: conf.duelCount, duelTime: mode.time || 10, players: null, duelQuestionResolved: false,
+      duelCount: conf.duelCount, duelTime: mode.time || 10, players: null, online: onlineMeta, duelQuestionResolved: false,
       isArcade: mode.kind === 'arcade', startedAt: Date.now(), xpEarned: 0, score: 0, combo: 0, maxCombo: 0,
       hearts: 3, correct: 0, wrong: 0, answeredCount: 0, mistakes: [], index: 0, total: ROUND_LENGTH,
       questions: [], current: null, qState: null, finished: false, paused: false, pausedAt: 0,
@@ -1526,7 +1588,8 @@
     if (fill) { fill.style.width = '0%'; fill.classList.remove('danger'); }
     showView('game', { keepHash: true });
     if (mode.kind === 'duel') {
-      startDuelRound(g);
+      if (g.online) startOnlineDuelRound(g);
+      else startDuelRound(g);
     } else if (mode.kind === 'arcade') {
       startArcadeRound(g);
     } else if (mode.kind === 'pairs') {
@@ -1907,7 +1970,14 @@
   }
   function handleTimeout() {
     if (!game || game.finished || !game.current || game.qState.resolved) return;
-    if (game.mode.kind === 'duel') { resolveDuelQuestion({ timeout: true }); return; }
+    if (game.mode.kind === 'duel') {
+      if (game.online) {
+        if (game.online.role === 'host') onlineHostResolve({ timeout: true });
+        return;
+      }
+      resolveDuelQuestion({ timeout: true });
+      return;
+    }
     const q = game.current;
     game.qState.resolved = true;
     stopQuestionTimer();
@@ -2000,6 +2070,1152 @@
   }
 
   /* ============================================================
+     Pojedynek online — pokoje, transport i synchronizacja
+     ============================================================ */
+  const ONLINE_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  const ONLINE_TOPIC_PREFIX = 'chemiomistrz/v1/room/';
+  const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  function normalizeRoomCode(value) {
+    return String(value == null ? '' : value).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  }
+  function makeRoomCode() {
+    let code = '';
+    for (let i = 0; i < 5; i++) code += ROOM_CODE_ALPHABET[Math.floor(Math.random() * ROOM_CODE_ALPHABET.length)];
+    return code;
+  }
+  function onlineId() {
+    return 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-5);
+  }
+  function safeOnlineName(value, fallback) {
+    const s = String(value == null ? '' : value).trim().slice(0, 16);
+    return s || fallback;
+  }
+  function onlineInitial(name) {
+    const s = String(name || '?').trim();
+    return (s ? s.slice(0, 1) : '?').toUpperCase();
+  }
+  function sanitizeDuelConfig(cfg, fallback = {}) {
+    const time = (MODE_BY_ID.duel && MODE_BY_ID.duel.time) || 10;
+    return {
+      duelCount: [6, 10, 14].includes(Number(cfg && cfg.duelCount)) ? Number(cfg.duelCount) : ([6, 10, 14].includes(Number(fallback.duelCount)) ? Number(fallback.duelCount) : 10),
+      scope: ['all', 'element', 'compound'].includes(cfg && cfg.scope) ? cfg.scope : (['all', 'element', 'compound'].includes(fallback.scope) ? fallback.scope : 'all'),
+      time
+    };
+  }
+
+  /* --- minimalny klient MQTT 3.1.1 przez WebSocket (QoS 0) --- */
+  const onlineEncoder = new TextEncoder();
+  const onlineDecoder = new TextDecoder();
+  function onlineBytes(str) { return onlineEncoder.encode(String(str)); }
+  function onlineText(bytes) { return onlineDecoder.decode(bytes); }
+  function onlineConcat(a, b) {
+    const out = new Uint8Array(a.length + b.length);
+    out.set(a, 0); out.set(b, a.length);
+    return out;
+  }
+  function mqttVarLen(n) {
+    const out = [];
+    do {
+      let d = n % 128;
+      n = Math.floor(n / 128);
+      if (n > 0) d |= 128;
+      out.push(d);
+    } while (n > 0);
+    return out;
+  }
+  function mqttString(str) {
+    const b = onlineBytes(str);
+    const head = new Uint8Array([(b.length >> 8) & 255, b.length & 255]);
+    return onlineConcat(head, b);
+  }
+  function mqttPacket(header, body) {
+    const fixed = new Uint8Array([header].concat(mqttVarLen(body.length)));
+    return onlineConcat(fixed, body);
+  }
+  function mqttConnectPacket(clientId) {
+    const body = onlineConcat(
+      onlineConcat(mqttString('MQTT'), new Uint8Array([4, 2, 0, 60])),
+      mqttString(clientId)
+    );
+    return mqttPacket(0x10, body);
+  }
+  function mqttSubscribePacket(topic) {
+    const body = onlineConcat(new Uint8Array([0, 1]), onlineConcat(mqttString(topic), new Uint8Array([0])));
+    return mqttPacket(0x82, body);
+  }
+  function mqttPublishPacket(topic, payload) {
+    return mqttPacket(0x30, onlineConcat(mqttString(topic), onlineBytes(payload)));
+  }
+  function onlineExtractMqtt(buffer) {
+    const packets = [];
+    let offset = 0;
+    while (offset < buffer.length) {
+      const header = buffer[offset];
+      let mult = 1, rem = 0, i = offset + 1, byte = 0, complete = true;
+      do {
+        if (i >= buffer.length) { complete = false; break; }
+        byte = buffer[i++];
+        rem += (byte & 127) * mult;
+        mult *= 128;
+        if (mult > 268435456) { complete = false; break; }
+      } while (byte & 128);
+      if (!complete || i + rem > buffer.length) break;
+      packets.push({ type: header & 0xF0, flags: header & 0x0F, body: buffer.slice(i, i + rem) });
+      offset = i + rem;
+    }
+    return { packets, rest: buffer.slice(offset) };
+  }
+  function onlinePublishInfo(pkt) {
+    const b = pkt.body;
+    if (b.length < 2) return null;
+    const topicLen = (b[0] << 8) | b[1];
+    if (b.length < 2 + topicLen) return null;
+    let p = 2 + topicLen;
+    if (pkt.flags & 0x06) p += 2;
+    if (p >= b.length) return { topic: onlineText(b.slice(2, 2 + topicLen)), payload: '' };
+    return { topic: onlineText(b.slice(2, 2 + topicLen)), payload: onlineText(b.slice(p)) };
+  }
+
+  function openOnlineLobby(role, opts = {}) {
+    if (online) teardownOnline(true);
+    const config = sanitizeDuelConfig(opts.config);
+    const code = role === 'host' ? makeRoomCode() : normalizeRoomCode(opts.code);
+    const fallbackName = role === 'host' ? 'Gracz 1' : 'Gracz 2';
+    const name = safeOnlineName(opts.name, fallbackName);
+    const prevFocus = document.activeElement;
+    setup = null;
+    onlineLobbyOpen = true;
+    const s = {
+      role, code, config, clientId: onlineId(), seq: 0, topic: ONLINE_TOPIC_PREFIX + code,
+      self: { id: null, name }, host: null, guest: null, opponent: null,
+      phase: 'lobby', finished: false, matched: false,
+      uiStatus: 'connecting', uiError: '',
+      bc: null, ws: null, connected: false, intentional: false,
+      buffer: new Uint8Array(0), seen: new Set(),
+      connectTimer: null, pingTimer: null, presenceTimer: null, joinTimer: null, joinTimeoutTimer: null,
+      reconnectTimer: null
+    };
+    s.self.id = s.clientId;
+    if (role === 'host') s.host = s.self; else s.guest = s.self;
+    online = s;
+    closeModal(false);
+    lastFocused = prevFocus;
+    renderOnlineLobbyModal();
+    onlineStartTransport(s);
+    return s;
+  }
+
+  function teardownOnline(sendLeave = true) {
+    const s = online;
+    online = null;
+    onlineLobbyOpen = false;
+    if (!s) return;
+    s.intentional = true;
+    stopLobbyTimers(s);
+    stopOnlinePing(s);
+    if (s.connectTimer) { clearTimeout(s.connectTimer); s.connectTimer = null; }
+    if (s.reconnectTimer) { clearTimeout(s.reconnectTimer); s.reconnectTimer = null; }
+    if (sendLeave && s.connected && s.ws && s.ws.readyState === 1) {
+      try {
+        const msg = { id: s.clientId + ':' + (++s.seq), from: s.clientId, name: s.self.name, room: s.code, t: 'leave', actor: s.role };
+        s.ws.send(mqttPublishPacket(s.topic, JSON.stringify(msg)));
+        if (s.bc) { try { s.bc.postMessage(msg); } catch (err) { /* ignore */ } }
+      } catch (err) { /* ignore */ }
+    }
+    if (s.bc) { try { s.bc.onmessage = null; s.bc.close(); } catch (err) { /* ignore */ } s.bc = null; }
+    const ws = s.ws;
+    s.ws = null;
+    if (ws) {
+      try { ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; } catch (err) { /* ignore */ }
+      if (sendLeave && ws.readyState === 1) {
+        window.setTimeout(() => {
+          try { ws.send(new Uint8Array([0xE0, 0x00])); } catch (err) { /* ignore */ }
+          try { ws.close(); } catch (err) { /* ignore */ }
+        }, 120);
+      } else {
+        try { ws.close(); } catch (err) { /* ignore */ }
+      }
+    }
+  }
+
+  function stopOnlinePing(s) {
+    if (s && s.pingTimer) { clearInterval(s.pingTimer); s.pingTimer = null; }
+  }
+  function stopLobbyTimers(s) {
+    if (!s) return;
+    if (s.presenceTimer) { clearInterval(s.presenceTimer); s.presenceTimer = null; }
+    if (s.joinTimer) { clearInterval(s.joinTimer); s.joinTimer = null; }
+    if (s.joinTimeoutTimer) { clearTimeout(s.joinTimeoutTimer); s.joinTimeoutTimer = null; }
+  }
+  function onlineStartTransport(s) {
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        s.bc = new BroadcastChannel('chemiomistrz-room-' + s.code);
+        s.bc.onmessage = ev => { if (ev && ev.data) onlineHandleRaw(s, ev.data); };
+      }
+    } catch (err) { s.bc = null; }
+    onlineConnectBroker(s, 0);
+  }
+  function onlineAbortSocket(ws) {
+    if (!ws) return;
+    try { ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; } catch (err) { /* ignore */ }
+    try { ws.close(); } catch (err) { /* ignore */ }
+  }
+  function onlineConnectBroker(s, idx) {
+    if (online !== s || s.intentional || s.connected) return;
+    if (idx >= ONLINE_BROKERS.length) {
+      if (s.phase === 'lobby') {
+        s.uiStatus = 'error';
+        s.uiError = 'Nie udało się połączyć z serwerem pokoju. Sprawdź połączenie z internetem i spróbuj ponownie.';
+        renderOnlineLobbyModal();
+      }
+      return;
+    }
+    let ws;
+    try { ws = new WebSocket(ONLINE_BROKERS[idx], 'mqtt'); }
+    catch (err) { onlineConnectBroker(s, idx + 1); return; }
+    ws.binaryType = 'arraybuffer';
+    s.ws = ws;
+    s.buffer = new Uint8Array(0);
+    if (s.connectTimer) { clearTimeout(s.connectTimer); s.connectTimer = null; }
+    s.connectTimer = window.setTimeout(() => {
+      if (online === s && s.ws === ws && !s.connected) {
+        s.ws = null;
+        onlineAbortSocket(ws);
+        onlineConnectBroker(s, idx + 1);
+      }
+    }, 5500);
+    ws.onopen = () => {
+      if (online !== s || s.ws !== ws || s.intentional) return;
+      try { ws.send(mqttConnectPacket(s.clientId)); } catch (err) { /* ignore */ }
+    };
+    ws.onmessage = ev => {
+      if (online !== s || s.ws !== ws) return;
+      let data = null;
+      if (ev.data instanceof ArrayBuffer) data = new Uint8Array(ev.data);
+      else if (ArrayBuffer.isView(ev.data)) data = new Uint8Array(ev.data.buffer, ev.data.byteOffset, ev.data.byteLength);
+      else if (typeof ev.data === 'string') data = onlineBytes(ev.data);
+      if (!data) return;
+      s.buffer = onlineConcat(s.buffer, data);
+      const parsed = onlineExtractMqtt(s.buffer);
+      s.buffer = parsed.rest;
+      parsed.packets.forEach(pkt => onlineHandleMqttPacket(s, ws, pkt));
+    };
+    ws.onerror = () => { /* onclose handles failover */ };
+    ws.onclose = () => {
+      if (online !== s || s.ws !== ws || s.intentional) return;
+      s.ws = null;
+      if (s.connectTimer) { clearTimeout(s.connectTimer); s.connectTimer = null; }
+      stopOnlinePing(s);
+      const wasConnected = s.connected;
+      s.connected = false;
+      if (!wasConnected) {
+        onlineConnectBroker(s, idx + 1);
+        return;
+      }
+      if (s.phase === 'lobby') {
+        s.uiStatus = 'connecting';
+        renderOnlineLobbyModal();
+      }
+      if (s.reconnectTimer) clearTimeout(s.reconnectTimer);
+      s.reconnectTimer = window.setTimeout(() => {
+        if (online === s && !s.intentional && !s.connected) onlineConnectBroker(s, (idx + 1) % ONLINE_BROKERS.length);
+      }, 900);
+    };
+  }
+  function onlineStartPing(s, ws) {
+    stopOnlinePing(s);
+    s.pingTimer = window.setInterval(() => {
+      if (online !== s || s.intentional || s.ws !== ws) return;
+      if (ws.readyState === 1) {
+        try { ws.send(new Uint8Array([0xC0, 0x00])); } catch (err) { /* ignore */ }
+      }
+    }, 20000);
+  }
+  function onlineHandleMqttPacket(s, ws, pkt) {
+    if (online !== s || s.ws !== ws || s.intentional) return;
+    if (pkt.type === 0x20) {
+      const ok = pkt.body.length >= 2 && pkt.body[1] === 0;
+      if (!ok) { s.ws = null; onlineAbortSocket(ws); onlineConnectBroker(s, 1); return; }
+      if (s.connectTimer) { clearTimeout(s.connectTimer); s.connectTimer = null; }
+      s.connected = true;
+      try { ws.send(mqttSubscribePacket(s.topic)); } catch (err) { /* ignore */ }
+      onlineStartPing(s, ws);
+      onlineOnConnected(s);
+      return;
+    }
+    if (pkt.type === 0x30) {
+      const info = onlinePublishInfo(pkt);
+      if (!info || info.topic !== s.topic) return;
+      let msg = null;
+      try { msg = JSON.parse(info.payload); } catch (err) { return; }
+      onlineHandleRaw(s, msg);
+    }
+  }
+  function onlineOnConnected(s) {
+    if (online !== s || s.intentional) return;
+    if (s.phase === 'lobby') {
+      if (s.role === 'host') {
+        s.uiStatus = s.guest && s.matched ? 'joined' : 'waiting';
+        s.uiError = '';
+        renderOnlineLobbyModal();
+        startHostPresence(s);
+      } else if (!s.matched) {
+        s.uiStatus = 'joining';
+        s.uiError = '';
+        renderOnlineLobbyModal();
+        startGuestJoinCycle(s);
+      }
+      return;
+    }
+    if (s.phase === 'game' && game && game.online && game.current) {
+      if (s.role === 'host') {
+        if (game.qState && game.qState.resolved) onlineHostBroadcastResolve();
+        else {
+          onlinePublish(s, {
+            t: 'question', qIndex: game.index, question: serializeDuelQuestion(game.current), total: game.total,
+            config: s.config, host: s.self, guest: s.guest, time: game.duelTime, resync: true
+          });
+        }
+      }
+    }
+  }
+  function onlinePublish(s, payload) {
+    if (!s) return null;
+    const msg = Object.assign({ id: s.clientId + ':' + (++s.seq), from: s.clientId, name: s.self ? s.self.name : '', room: s.code }, payload);
+    try { if (s.bc) s.bc.postMessage(msg); } catch (err) { /* ignore */ }
+    try {
+      if (s.connected && s.ws && s.ws.readyState === 1) {
+        s.ws.send(mqttPublishPacket(s.topic, JSON.stringify(msg)));
+      }
+    } catch (err) { /* ignore */ }
+    return msg;
+  }
+  function startHostPresence(s) {
+    stopLobbyTimers(s);
+    if (s.phase !== 'lobby' || s.role !== 'host') return;
+    const send = () => {
+      if (online !== s || s.intentional || s.phase !== 'lobby' || s.role !== 'host') return;
+      onlinePublish(s, { t: 'host', host: s.self, config: s.config });
+    };
+    send();
+    s.presenceTimer = window.setInterval(send, 1200);
+  }
+  function startGuestJoinCycle(s) {
+    stopLobbyTimers(s);
+    if (s.phase !== 'lobby' || s.role !== 'guest' || s.matched) return;
+    const send = () => {
+      if (online !== s || s.intentional || s.phase !== 'lobby' || s.role !== 'guest' || s.matched) return;
+      onlinePublish(s, { t: 'join', guest: s.self });
+    };
+    if (s.connected) send();
+    s.joinTimer = window.setInterval(send, 1200);
+    s.joinTimeoutTimer = window.setTimeout(() => {
+      if (online !== s || s.intentional || s.phase !== 'lobby' || s.role !== 'guest' || s.matched) return;
+      if (s.joinTimer) { clearInterval(s.joinTimer); s.joinTimer = null; }
+      s.uiStatus = 'error';
+      s.uiError = `Nie znaleziono pokoju o kodzie ${s.code}. Sprawdź kod i spróbuj ponownie.`;
+      renderOnlineLobbyModal();
+    }, 8000);
+  }
+  function onlineRetry() {
+    if (!online) return;
+    const s = online;
+    playSound('click');
+    if (s.connected) {
+      if (s.role === 'host') {
+        s.uiStatus = 'waiting'; s.uiError = '';
+        renderOnlineLobbyModal();
+        startHostPresence(s);
+      } else {
+        s.matched = false; s.uiStatus = 'joining'; s.uiError = '';
+        renderOnlineLobbyModal();
+        startGuestJoinCycle(s);
+      }
+      return;
+    }
+    const ws = s.ws;
+    s.ws = null;
+    onlineAbortSocket(ws);
+    if (s.connectTimer) { clearTimeout(s.connectTimer); s.connectTimer = null; }
+    if (s.reconnectTimer) { clearTimeout(s.reconnectTimer); s.reconnectTimer = null; }
+    s.connected = false; s.intentional = false; s.uiStatus = 'connecting'; s.uiError = '';
+    s.buffer = new Uint8Array(0);
+    renderOnlineLobbyModal();
+    onlineConnectBroker(s, 0);
+  }
+
+  function onlineInviteLink(code) {
+    try {
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.hash = '';
+      url.searchParams.set('pokoj', code);
+      return url.toString();
+    } catch (err) {
+      return `${window.location.origin}${window.location.pathname}?pokoj=${code}`;
+    }
+  }
+  function lobbyConfigSummary(config) {
+    const n = config.duelCount;
+    const scopeText = config.scope === 'element' ? 'tylko pierwiastki' : config.scope === 'compound' ? 'tylko wzory i skróty' : 'pierwiastki i wzory';
+    return `<b>${n} ${plural(n, 'pytanie', 'pytania', 'pytań')}</b> · ${config.time || 10} s na pytanie · ${scopeText}`;
+  }
+  function renderOnlineLobbyModal() {
+    if (!online) return;
+    const s = online;
+    const root = $('#modal-root');
+    if (!root) return;
+    const isHost = s.role === 'host';
+    const joined = s.uiStatus === 'joined';
+    const transportError = s.uiStatus === 'error';
+    let content = '';
+    if (isHost) {
+      if (joined && s.guest) {
+        content = `<div class="lobby-guest glass">
+            <span class="lobby-avatar">${esc(onlineInitial(s.guest.name))}</span>
+            <div class="lobby-guest-info"><small>Drugi gracz dołączył</small><b>${esc(s.guest.name)}</b></div>
+            <span class="lobby-badge ok">${ic('check')} Gotowy</span>
+          </div>
+          <div class="lobby-summary">${ic('list')} <span>${lobbyConfigSummary(s.config)}</span></div>
+          <button class="btn btn-primary btn-lg lobby-start" type="button" data-online-start>${ic('play')} Rozpocznij pojedynek</button>
+          <p class="lobby-note">${ic('wifi')} Oba urządzenia muszą mieć połączenie z internetem. Pytania i wyniki zsynchronizują się automatycznie.</p>`;
+      } else if (transportError) {
+        content = `<div class="lobby-error" role="alert">${ic('info')}<div><b>Brak połączenia z pokojem</b><p>${esc(s.uiError)}</p></div></div>
+          <button class="btn btn-primary" type="button" data-online-retry>${ic('refresh')} Połącz ponownie</button>`;
+      } else {
+        content = `<div class="lobby-wait">
+            <span class="lobby-spinner" aria-hidden="true"></span>
+            <div><b>${s.uiStatus === 'connecting' ? 'Łączenie z serwerem pokoju…' : 'Czekamy na drugiego gracza…'}</b>
+            <small>${s.uiStatus === 'connecting' ? 'Za chwilę pokój będzie gotowy do udostępnienia.' : 'Wyślij kod lub link znajomemu — pokój jest już otwarty.'}</small></div>
+          </div>
+          <button class="btn btn-primary btn-lg lobby-start" type="button" disabled>${ic('users')} Czekamy na gracza…</button>
+          <ol class="lobby-steps">
+            <li>Wyślij znajomemu <b>kod pokoju</b> lub <b>link zaproszenia</b>.</li>
+            <li>Znajomy otwiera ChemioMistrza na swoim telefonie lub komputerze.</li>
+            <li>Gdy pojawi się tutaj, kliknij <b>Rozpocznij pojedynek</b>.</li>
+          </ol>`;
+      }
+    } else if (transportError) {
+      content = `<div class="lobby-error" role="alert">${ic('info')}<div><b>Nie udało się dołączyć</b><p>${esc(s.uiError)}</p></div></div>
+        <div class="lobby-error-actions">
+          <button class="btn btn-primary" type="button" data-online-retry>${ic('refresh')} Spróbuj ponownie</button>
+          <button class="btn btn-ghost" type="button" data-modal-close>${ic('arrow-left')} Wróć</button>
+        </div>`;
+    } else if (joined && s.host) {
+      content = `<div class="lobby-guest glass">
+          <span class="lobby-avatar host">${esc(onlineInitial(s.host.name))}</span>
+          <div class="lobby-guest-info"><small>Gospodarz pokoju</small><b>${esc(s.host.name)}</b></div>
+          <span class="lobby-badge ok">${ic('check')} Połączono</span>
+        </div>
+        <div class="lobby-summary">${ic('list')} <span>${lobbyConfigSummary(s.config)}</span></div>
+        <div class="lobby-wait">
+          <span class="lobby-spinner" aria-hidden="true"></span>
+          <div><b>Czekamy, aż gospodarz rozpocznie pojedynek…</b><small>Przygotuj się — pytania pojawią się tutaj automatycznie.</small></div>
+        </div>`;
+    } else {
+      content = `<div class="lobby-wait">
+          <span class="lobby-spinner" aria-hidden="true"></span>
+          <div><b>${s.uiStatus === 'connecting' ? 'Łączenie z serwerem pokoju…' : 'Szukamy pokoju…'}</b><small>${s.uiStatus === 'connecting' ? 'Za chwilę spróbujemy znaleźć gospodarza.' : 'Sprawdzamy, czy gospodarz jest online i czeka w pokoju.'}</small></div>
+        </div>`;
+    }
+    const subtitle = isHost
+      ? 'Zaproś drugiego gracza — każdy zagra na swoim urządzeniu.'
+      : (joined ? 'Jesteś w pokoju. Poczekaj na start od gospodarza.' : 'Łączymy Cię z pokojem o podanym kodzie.');
+    root.innerHTML = `<div class="modal-backdrop" data-modal-backdrop>
+      <div class="modal online-lobby-modal" role="dialog" aria-modal="true" aria-labelledby="online-lobby-title">
+        <button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij pokój">${ic('close')}</button>
+        <div class="setup-head">
+          <span class="mode-ico" style="--mc:#f43f5e">${ic(isHost ? 'wifi' : 'users')}</span>
+          <div><span class="eyebrow plain">${isHost ? 'Pojedynek online' : 'Dołączanie do pokoju'}</span><h2 id="online-lobby-title">${isHost ? 'Pokój pojedynku' : (joined ? 'Jesteś w pokoju!' : 'Szukanie pokoju')}</h2><p>${esc(subtitle)}</p></div>
+        </div>
+        <div class="room-code-card">
+          <span class="room-code-label">Kod pokoju</span>
+          <strong class="room-code" id="online-room-code">${esc(s.code)}</strong>
+          <div class="room-code-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-online-copy="code">${ic('copy')} Kopiuj kod</button>
+            ${isHost ? `<button class="btn btn-ghost btn-sm" type="button" data-online-copy="link">${ic('link')} Kopiuj link zaproszenia</button>` : ''}
+          </div>
+        </div>
+        ${content}
+      </div>
+    </div>`;
+    document.body.classList.add('modal-open');
+  }
+  function copyOnlineValue(kind) {
+    if (!online) return;
+    const isLink = kind === 'link';
+    const value = isLink ? onlineInviteLink(online.code) : online.code;
+    const done = () => {
+      playSound('click');
+      showToast({
+        title: 'Skopiowano', name: isLink ? 'Link zaproszenia' : `Kod pokoju ${online ? online.code : ''}`,
+        desc: isLink ? 'Wyślij go znajomemu — gra otworzy się i dołączy automatycznie.' : 'Znajomy wpisze go w ustawieniach pojedynku online.',
+        icon: isLink ? 'link' : 'copy', duration: 2600
+      });
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(done).catch(() => {
+        if (onlineFallbackCopy(value)) done();
+        else showToast({ title: 'Nie udało się skopiować', name: 'Skopiuj kod ręcznie', desc: value, icon: 'info', duration: 3400 });
+      });
+    } else if (onlineFallbackCopy(value)) {
+      done();
+    } else {
+      showToast({ title: 'Nie udało się skopiować', name: 'Skopiuj kod ręcznie', desc: value, icon: 'info', duration: 3400 });
+    }
+  }
+  function onlineFallbackCopy(value) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (err) { return false; }
+  }
+
+  function onlineHandleRaw(s, msg) {
+    if (!msg || typeof msg !== 'object' || !msg.t || online !== s) return;
+    if (msg.from === s.clientId) return;
+    if (msg.room && msg.room !== s.code) return;
+    if (msg.id) {
+      if (s.seen.has(msg.id)) return;
+      s.seen.add(msg.id);
+      if (s.seen.size > 500) { const first = s.seen.values().next().value; s.seen.delete(first); }
+    }
+    switch (msg.t) {
+      case 'host': onlineHandleHostPresence(s, msg); break;
+      case 'join': onlineHandleJoin(s, msg); break;
+      case 'joined': onlineHandleJoinedAck(s, msg); break;
+      case 'room': onlineHandleRoom(s, msg); break;
+      case 'leave': onlineHandleLeave(s, msg); break;
+      case 'question': onlineHandleQuestionMsg(s, msg); break;
+      case 'answer': onlineHandleAnswerMsg(s, msg); break;
+      case 'resolve': onlineHandleResolveMsg(s, msg); break;
+      case 'ready': onlineHandleReadyMsg(s, msg); break;
+      case 'finish': onlineHandleFinishMsg(s, msg); break;
+      default: break;
+    }
+  }
+  function onlineHandleHostPresence(s, msg) {
+    if (s.role !== 'guest' || s.phase !== 'lobby' || s.matched) return;
+    if (!s.opponent && msg.host) {
+      s.opponent = { id: msg.host.id || msg.from, name: safeOnlineName(msg.host.name || msg.name, 'Gracz 1') };
+    }
+  }
+  function onlineHandleJoin(s, msg) {
+    if (s.role !== 'host' || s.phase !== 'lobby') return;
+    const gid = (msg.guest && msg.guest.id) || msg.from;
+    const gname = safeOnlineName((msg.guest && msg.guest.name) || msg.name, 'Gracz 2');
+    if (!gid) return;
+    if (s.guest && s.guest.id !== gid) return;
+    const changed = !s.guest || s.guest.id !== gid || s.guest.name !== gname;
+    s.guest = { id: gid, name: gname };
+    onlinePublish(s, { t: 'room', host: s.self, guest: s.guest, config: s.config });
+    if (changed || s.uiStatus !== 'joined') {
+      const wasWaiting = s.uiStatus !== 'joined';
+      s.uiStatus = 'joined';
+      s.uiError = '';
+      renderOnlineLobbyModal();
+      if (changed && wasWaiting) {
+        playSound('ach');
+        showToast({ title: 'Pokój gotowy', name: `${gname} dołączył do pojedynku`, desc: 'Możesz rozpocząć rundę.', icon: 'users', duration: 3000 });
+      }
+    }
+  }
+  function onlineHandleJoinedAck(s, msg) {
+    if (s.role !== 'host' || s.phase !== 'lobby') return;
+    if (s.guest && msg.from === s.guest.id) s.guestConfirmed = true;
+  }
+  function onlineHandleRoom(s, msg) {
+    if (s.role !== 'guest' || s.phase !== 'lobby') return;
+    if (msg.guest && msg.guest.id && msg.guest.id !== s.clientId) return;
+    if (!msg.host) return;
+    const wasMatched = s.matched;
+    s.host = { id: msg.host.id || msg.from, name: safeOnlineName(msg.host.name || msg.name, 'Gracz 1') };
+    s.opponent = s.host;
+    s.config = sanitizeDuelConfig(msg.config, s.config);
+    s.matched = true;
+    s.uiStatus = 'joined';
+    s.uiError = '';
+    stopLobbyTimers(s);
+    onlinePublish(s, { t: 'joined', guestId: s.clientId });
+    renderOnlineLobbyModal();
+    if (!wasMatched) playSound('click');
+  }
+  function onlineHandleLeave(s, msg) {
+    if (s.phase === 'lobby') {
+      if (s.role === 'host' && s.guest && msg.from === s.guest.id) {
+        const leftName = s.guest.name;
+        s.guest = null;
+        s.guestConfirmed = false;
+        s.uiStatus = s.connected ? 'waiting' : (s.uiStatus === 'error' ? 'error' : 'connecting');
+        renderOnlineLobbyModal();
+        showToast({ title: 'Pokój', name: `${leftName} opuścił pokój`, desc: 'Poczekaj na innego gracza albo zamknij pokój.', icon: 'users', duration: 3000 });
+      } else if (s.role === 'guest' && ((s.host && msg.from === s.host.id) || (s.opponent && msg.from === s.opponent.id))) {
+        s.matched = false;
+        s.uiStatus = 'error';
+        s.uiError = 'Gospodarz opuścił pokój. Poproś o nowy kod albo utwórz własny pokój.';
+        stopLobbyTimers(s);
+        renderOnlineLobbyModal();
+      }
+      return;
+    }
+    if ((s.phase === 'game' || s.phase === 'done') && !s.finished) {
+      if (s.role === 'host' && s.guest && msg.from === s.guest.id) onlinePeerQuit(s);
+      else if (s.role === 'guest' && s.host && msg.from === s.host.id) onlinePeerQuit(s);
+    }
+  }
+  function onlinePeerQuit(s) {
+    const title = s.role === 'host' ? 'Rywal opuścił pojedynek' : 'Gospodarz opuścił pojedynek';
+    const desc = s.role === 'host' ? 'Pokój został zamknięty.' : 'Pokój został zamknięty — utwórz nowy albo dołącz innym kodem.';
+    teardownOnline(false);
+    if (game) clearAllGameTimers();
+    game = null;
+    showView('modes');
+    showToast({ title: 'Pokój zamknięty', name: title, desc, icon: 'users', duration: 4500 });
+  }
+
+  /* --- przejście z lobby do gry --- */
+  function onlineHostStart() {
+    const s = online;
+    if (!s || s.role !== 'host' || s.phase !== 'lobby' || !s.guest) return;
+    playSound('click');
+    s.phase = 'game';
+    s.finished = false;
+    onlineLobbyOpen = false;
+    stopLobbyTimers(s);
+    const cfg = {
+      style: 'challenge', presetId: 'all', pairsCount: 8,
+      scope: s.config.scope, duelCount: s.config.duelCount,
+      online: { role: 'host', code: s.code, hostName: s.self.name, guestName: s.guest.name }
+    };
+    closeModal(false);
+    launchMode('duel', cfg);
+  }
+  function startOnlineDuelRound(g) {
+    g.style = 'challenge';
+    g.total = g.duelCount;
+    g.index = 0;
+    const names = [g.online.hostName || 'Gracz 1', g.online.guestName || 'Gracz 2'];
+    g.players = [blankDuelPlayer(names[0]), blankDuelPlayer(names[1])];
+    Object.assign(g.online, {
+      qLoaded: false, qid: '', myReady: false, oppReady: false, oppAnswered: false,
+      myChoice: null, myElapsed: 0, logged: false, guestXp: 0
+    });
+    updateGameHeader();
+    if (g.online.role === 'host') {
+      onlineHostLoadQuestion(0);
+    } else {
+      renderOnlineWaitingStart();
+      renderHud();
+    }
+  }
+  function renderOnlineWaitingStart() {
+    const body = $('#game-body');
+    if (!body) return;
+    body.innerHTML = `<div class="online-wait-start glass">
+      <span class="lobby-spinner" aria-hidden="true"></span>
+      <div><b>Gospodarz zaraz rozpocznie pojedynek…</b><small>Pytania pojawią się tutaj automatycznie.</small></div>
+    </div>`;
+  }
+  function serializeDuelQuestion(q) {
+    return {
+      kind: q.kind || 'choice', qtype: q.qtype || '', topic: q.topic || '',
+      kicker: q.kicker || 'Pytanie', kickerIcon: q.kickerIcon || 'spark',
+      promptHtml: q.promptHtml || '', promptText: q.promptText || '', bylineHtml: q.bylineHtml || '',
+      options: (q.options || []).map(opt => ({ html: opt.html })),
+      correctIndex: Number(q.correctIndex) || 0,
+      explainHtml: q.explainHtml || '', correctHtml: q.correctHtml || '', correctPlain: q.correctPlain || '',
+      shortQ: q.shortQ || '', mono: !!q.mono
+    };
+  }
+  function serializeDuelPlayers() {
+    return game.players.map(p => ({
+      name: p.name, score: p.score, correct: p.correct, wrong: p.wrong, timeouts: p.timeouts,
+      played: p.played, combo: p.combo, maxCombo: p.maxCombo, xp: p.xp,
+      answered: !!p.answered, choice: p.choice == null ? null : p.choice,
+      lastCorrect: !!p.lastCorrect, lastDelta: p.lastDelta, timedOut: !!p.timedOut
+    }));
+  }
+  function applySerializedPlayers(list) {
+    if (!game || !Array.isArray(list) || list.length < 2) return;
+    game.players = list.slice(0, 2).map((p, idx) => ({
+      name: safeOnlineName(p.name, idx === 0 ? 'Gracz 1' : 'Gracz 2'),
+      score: Math.max(0, Number(p.score) || 0), correct: Math.max(0, Number(p.correct) || 0),
+      wrong: Math.max(0, Number(p.wrong) || 0), timeouts: Math.max(0, Number(p.timeouts) || 0),
+      played: Math.max(0, Number(p.played) || 0), combo: Math.max(0, Number(p.combo) || 0),
+      maxCombo: Math.max(0, Number(p.maxCombo) || 0), xp: Math.max(0, Number(p.xp) || 0),
+      answered: !!p.answered, choice: p.choice == null ? null : Number(p.choice),
+      lastCorrect: !!p.lastCorrect, lastDelta: Math.max(0, Number(p.lastDelta) || 0),
+      timedOut: !!p.timedOut
+    }));
+  }
+  function onlineHostLoadQuestion(index) {
+    if (!game || !game.online || game.online.role !== 'host' || game.finished) return;
+    if (index >= game.total) { onlineHostFinish(); return; }
+    game.index = index;
+    const q = buildDuelQuestion(game.scope, game.recent);
+    game.current = q;
+    game.qState = { firstTry: true, resolved: false, wrongRecorded: false, attempts: 0 };
+    game.players.forEach(p => { p.answered = false; p.choice = null; p.lastCorrect = false; p.lastDelta = 0; p.timedOut = false; });
+    const o = game.online;
+    Object.assign(o, {
+      qLoaded: true, qid: `${o.code}:${index}`, myReady: false, oppReady: false, oppAnswered: false,
+      myChoice: null, myElapsed: 0, logged: false, guestXp: 0
+    });
+    game.questionStart = Date.now();
+    game.timeLeft = game.duelTime;
+    renderOnlineQuestion();
+    renderHud();
+    if (online && online.role === 'host') {
+      onlinePublish(online, {
+        t: 'question', qIndex: index, question: serializeDuelQuestion(q), total: game.total,
+        config: online.config, host: online.self, guest: online.guest, time: game.duelTime
+      });
+    }
+    startQuestionTimer();
+  }
+  function applyOnlineGuestQuestion(qData, qIndex) {
+    if (!game || !game.online || game.online.role !== 'guest' || game.finished) return;
+    if (!qData || typeof qData !== 'object' || !Array.isArray(qData.options)) return;
+    const o = game.online;
+    const idx = Number.isInteger(Number(qIndex)) ? Number(qIndex) : game.index;
+    const qid = `${o.code}:${idx}`;
+    if (o.qLoaded && o.qid === qid) return;
+    if (idx < game.index) return;
+    const q = {
+      kind: qData.kind || 'choice', qtype: qData.qtype || '', topic: qData.topic || '',
+      kicker: qData.kicker || 'Pytanie', kickerIcon: qData.kickerIcon || 'spark',
+      promptHtml: qData.promptHtml || '', promptText: qData.promptText || '', bylineHtml: qData.bylineHtml || '',
+      options: qData.options.map(opt => ({ html: opt && opt.html != null ? opt.html : '' })),
+      correctIndex: Math.max(0, Math.min(qData.options.length - 1, Number(qData.correctIndex) || 0)),
+      explainHtml: qData.explainHtml || '', correctHtml: qData.correctHtml || '', correctPlain: qData.correctPlain || '',
+      shortQ: qData.shortQ || '', mono: !!qData.mono
+    };
+    game.index = idx;
+    game.current = q;
+    game.qState = { firstTry: true, resolved: false, wrongRecorded: false, attempts: 0 };
+    game.players.forEach(p => { p.answered = false; p.choice = null; p.lastCorrect = false; p.lastDelta = 0; p.timedOut = false; });
+    Object.assign(o, {
+      qLoaded: true, qid, myReady: false, oppReady: false, oppAnswered: false,
+      myChoice: null, myElapsed: 0, logged: false, guestXp: 0
+    });
+    game.questionStart = Date.now();
+    game.timeLeft = game.duelTime;
+    game.finished = false;
+    renderOnlineQuestion();
+    renderHud();
+    startQuestionTimer();
+  }
+  function renderOnlineQuestion() {
+    if (!game || !game.current || !game.online) return;
+    const q = game.current;
+    const o = game.online;
+    const body = $('#game-body');
+    if (!body) return;
+    const [p1, p2] = game.players;
+    const mySide = o.role === 'host' ? 0 : 1;
+    const connected = !!(online && online.connected);
+    body.innerHTML = `<div class="duel online-duel">
+      <div class="duel-board online-board glass">
+        <div class="duel-player p1">
+          <span class="duel-avatar">${esc(onlineInitial(p1.name))}</span>
+          <div class="duel-player-info"><small>${esc(p1.name)}${o.role === 'host' ? ' · Ty' : ''}</small><strong class="duel-score" id="online-score-0">${p1.score} pkt</strong><span class="duel-combo" id="online-combo-0">${p1.combo >= 2 ? `Seria ×${p1.combo}` : ''}</span></div>
+        </div>
+        <div class="duel-mid">
+          <span class="duel-round">Pytanie <b>${game.index + 1}</b>/${game.total}</span>
+          <div class="duel-timer-bar" aria-hidden="true"><span id="duel-timer-fill"></span></div>
+          <span class="duel-clock"><b id="duel-timer-text">${Math.ceil(game.timeLeft)}</b> s</span>
+          <span class="online-live${connected ? '' : ' off'}">${ic('wifi')} ${connected ? 'Online' : 'Łączenie…'} · pokój ${esc(o.code)}</span>
+        </div>
+        <div class="duel-player p2">
+          <div class="duel-player-info"><small>${esc(p2.name)}${o.role === 'guest' ? ' · Ty' : ''}</small><strong class="duel-score" id="online-score-1">${p2.score} pkt</strong><span class="duel-combo" id="online-combo-1">${p2.combo >= 2 ? `Seria ×${p2.combo}` : ''}</span></div>
+          <span class="duel-avatar">${esc(onlineInitial(p2.name))}</span>
+        </div>
+      </div>
+      <div class="question-card glass duel-question">
+        <div class="q-kicker">${ic(q.kickerIcon || 'spark')} ${esc(q.kicker || 'Pytanie')}</div>
+        <div class="q-prompt">${q.promptHtml}</div>
+        <div class="q-text">${esc(q.promptText || '')}</div>
+        ${q.bylineHtml ? `<div class="q-byline">${q.bylineHtml}</div>` : ''}
+      </div>
+      <div class="online-answer-wrap">
+        <section class="duel-side online-self ${mySide === 0 ? 'p1' : 'p2'}" data-online-side="${mySide}">
+          <div class="duel-side-head">
+            <span class="duel-side-name"><span class="duel-dot"></span>Twoja odpowiedź</span>
+            <span class="duel-side-result" id="online-side-result"></span>
+          </div>
+          <div class="duel-options" id="online-options"></div>
+          <div class="duel-key-hint">Klawisze 1–4 lub kliknij</div>
+        </section>
+        <div class="online-opp-status" id="online-opp-status"></div>
+      </div>
+      <div class="feedback-slot" id="duel-feedback"></div>
+    </div>`;
+    updateOnlineSides();
+    updateOnlineScoreboards();
+    updateDuelTimerBar();
+  }
+  function updateOnlineSides() {
+    if (!game || !game.current || !game.online) return;
+    const q = game.current;
+    const o = game.online;
+    const mySide = o.role === 'host' ? 0 : 1;
+    const p = game.players[mySide];
+    const oppP = game.players[1 - mySide];
+    const resolved = !!(game.qState && game.qState.resolved);
+    const options = document.getElementById('online-options');
+    const sideEl = document.querySelector('.online-self');
+    const result = document.getElementById('online-side-result');
+    const oppStatus = document.getElementById('online-opp-status');
+    if (options) {
+      if (!resolved && p.answered) {
+        options.innerHTML = `<div class="duel-wait">${ic('check')}<span>Odpowiedź zapisana</span><small>${oppP.answered ? 'Zaraz zobaczymy wynik…' : 'Czekamy na rywala…'}</small></div>`;
+      } else {
+        const keys = ['1', '2', '3', '4'];
+        options.innerHTML = (q.options || []).map((opt, i) => {
+          const cls = ['duel-opt'];
+          if (q.mono) cls.push('mono');
+          let mark = '';
+          if (resolved) {
+            if (i === q.correctIndex) { cls.push('correct'); mark = ic('check'); }
+            else if (p.answered && p.choice === i) { cls.push('wrong'); mark = ic('close'); }
+            else cls.push('dimmed');
+          }
+          return `<button type="button" class="${cls.join(' ')}" data-online-answer="${i}" style="--side:${mySide === 0 ? '#2dd4bf' : '#fb7185'}"${resolved || p.answered ? ' disabled' : ''}>` +
+            `<span class="duel-key">${keys[i]}</span><span class="duel-opt-body">${opt.html}</span><span class="duel-mark">${mark}</span></button>`;
+        }).join('');
+      }
+    }
+    if (sideEl) {
+      sideEl.classList.toggle('outcome-ok', resolved && p.lastCorrect);
+      sideEl.classList.toggle('outcome-bad', resolved && !p.lastCorrect);
+    }
+    if (result) {
+      result.className = 'duel-side-result';
+      if (resolved) {
+        result.classList.add(p.lastCorrect ? 'ok' : 'bad');
+        result.textContent = p.timedOut ? 'brak odpowiedzi' : p.lastCorrect ? `+${p.lastDelta} pkt` : 'błędna odpowiedź';
+      } else {
+        result.textContent = '';
+      }
+    }
+    if (oppStatus) {
+      if (resolved) {
+        oppStatus.innerHTML = `<span class="opp-chip ${oppP.lastCorrect ? 'ok' : 'bad'}">${ic(oppP.lastCorrect ? 'check' : 'close')} ${esc(oppP.name)}: ${oppP.timedOut ? 'brak odpowiedzi' : oppP.lastCorrect ? `+${oppP.lastDelta} pkt` : 'błędna odpowiedź'}</span>`;
+      } else if (oppP.answered) {
+        oppStatus.innerHTML = `<span class="opp-chip ok">${ic('check')} ${esc(oppP.name)} już odpowiedział — czekamy na Ciebie</span>`;
+      } else {
+        oppStatus.innerHTML = `<span class="opp-chip">${ic('clock')} ${esc(oppP.name)} jeszcze myśli…</span>`;
+      }
+    }
+  }
+  function updateOnlineScoreboards() {
+    if (!game || !game.players) return;
+    game.players.forEach((p, i) => {
+      const score = document.getElementById(`online-score-${i}`);
+      const combo = document.getElementById(`online-combo-${i}`);
+      if (score) score.textContent = `${p.score} pkt`;
+      if (combo) combo.textContent = p.combo >= 2 ? `Seria ×${p.combo}` : '';
+    });
+  }
+  function applyOnlinePlayerAnswer(sideIdx, optionIdx, elapsedMs) {
+    const p = game.players[sideIdx];
+    const q = game.current;
+    const totalMs = (game.duelTime || 10) * 1000;
+    const ms = Math.max(0, Math.min(Number(elapsedMs) || 0, totalMs));
+    const ratio = Math.max(0, Math.min(1, 1 - ms / totalMs));
+    const correct = optionIdx === q.correctIndex;
+    p.answered = true;
+    p.choice = optionIdx;
+    p.played++;
+    p.timedOut = false;
+    if (correct) {
+      p.correct++;
+      p.combo++;
+      if (p.combo > p.maxCombo) p.maxCombo = p.combo;
+      p.lastCorrect = true;
+      p.lastDelta = 100 + Math.round(ratio * 80) + Math.min(100, (p.combo - 1) * 10);
+      p.score += p.lastDelta;
+      const xp = 6 + Math.round(ratio * 4) + (p.combo >= 3 ? 1 : 0);
+      p.xp += xp;
+      return xp;
+    }
+    p.wrong++;
+    p.combo = 0;
+    p.lastCorrect = false;
+    p.lastDelta = 0;
+    return 0;
+  }
+  function handleOnlineAnswer(optionIdx) {
+    if (!canInteract() || !game || game.mode.kind !== 'duel' || !game.online) return;
+    const q = game.current;
+    const o = game.online;
+    if (!q || !q.options || !game.qState || game.qState.resolved) return;
+    if (!Number.isInteger(optionIdx) || optionIdx < 0 || optionIdx >= q.options.length) return;
+    if (o.role === 'host') {
+      const p = game.players[0];
+      if (p.answered) return;
+      const elapsedMs = Math.max(0, Date.now() - game.questionStart);
+      const xp = applyOnlinePlayerAnswer(0, optionIdx, elapsedMs);
+      o.myChoice = optionIdx;
+      o.myElapsed = elapsedMs;
+      o.logged = true;
+      const correct = optionIdx === q.correctIndex;
+      if (correct) {
+        game.correct++;
+        game.combo = p.combo;
+        if (p.combo > game.maxCombo) game.maxCombo = p.combo;
+        if (p.combo > state.bestCombo) state.bestCombo = p.combo;
+        logFirstAttempt(q, true);
+        if (xp > 0) { addXp(xp); game.xpEarned += xp; }
+      } else {
+        game.wrong++;
+        game.combo = 0;
+        logFirstAttempt(q, false);
+        game.mistakes.push({ q: q.shortQ, a: q.correctPlain, aHtml: q.correctHtml });
+      }
+      commit();
+      playSound(correct ? 'correct' : 'wrong');
+      updateOnlineSides();
+      updateOnlineScoreboards();
+      renderHud();
+      if (game.players[1].answered) onlineHostResolve({ timeout: false });
+    } else {
+      const p = game.players[1];
+      if (p.answered) return;
+      const elapsedMs = Math.max(0, Date.now() - game.questionStart);
+      p.answered = true;
+      p.choice = optionIdx;
+      o.myChoice = optionIdx;
+      o.myElapsed = elapsedMs;
+      commit();
+      playSound('click');
+      updateOnlineSides();
+      renderHud();
+      if (online) onlinePublish(online, { t: 'answer', qIndex: game.index, qid: o.qid, optionIndex: optionIdx, elapsedMs });
+    }
+  }
+  function onlineHostResolve(opts = {}) {
+    if (!game || !game.online || game.online.role !== 'host' || game.qState.resolved) return;
+    game.qState.resolved = true;
+    stopQuestionTimer();
+    const q = game.current;
+    const o = game.online;
+    for (let side = 0; side < 2; side++) {
+      const p = game.players[side];
+      if (p.answered) continue;
+      p.answered = true;
+      p.timedOut = true;
+      p.played++;
+      p.timeouts++;
+      p.wrong++;
+      p.combo = 0;
+      p.lastCorrect = false;
+      p.lastDelta = 0;
+      p.choice = null;
+      if (side === 0) {
+        game.wrong++;
+        game.combo = 0;
+        logFirstAttempt(q, false);
+        game.mistakes.push({ q: q.shortQ, a: q.correctPlain, aHtml: q.correctHtml });
+      }
+    }
+    if (opts.timeout) game.timeLeft = 0;
+    commit();
+    const playersPayload = serializeDuelPlayers();
+    if (online && online.role === 'host') {
+      onlinePublish(online, {
+        t: 'resolve', qIndex: game.index, qid: o.qid, players: playersPayload,
+        correctIndex: q.correctIndex, timeout: !!opts.timeout, guestXp: Math.max(0, Number(o.guestXp) || 0)
+      });
+    }
+    updateDuelTimerBar();
+    updateOnlineSides();
+    updateOnlineScoreboards();
+    renderHud();
+    renderOnlineFeedback();
+  }
+  function onlineHostBroadcastResolve() {
+    if (!game || !game.online || game.online.role !== 'host' || !game.current || !game.qState || !game.qState.resolved) return;
+    const o = game.online;
+    const q = game.current;
+    if (online) {
+      onlinePublish(online, {
+        t: 'resolve', qIndex: game.index, qid: o.qid, players: serializeDuelPlayers(),
+        correctIndex: q.correctIndex, timeout: game.timeLeft <= 0, guestXp: Math.max(0, Number(o.guestXp) || 0)
+      });
+    }
+  }
+  function onlineHandleAnswerMsg(s, msg) {
+    if (s.role !== 'host' || s.phase !== 'game' || !game || !game.online || game.online.role !== 'host' || game.finished) return;
+    if (!game.current || !game.qState || game.qState.resolved) return;
+    if (msg.qid !== game.online.qid) return;
+    if (game.players[1].answered) return;
+    const idx = Number(msg.optionIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= game.current.options.length) return;
+    const elapsed = Math.max(0, Number(msg.elapsedMs) || 0);
+    const xp = applyOnlinePlayerAnswer(1, idx, elapsed);
+    game.online.guestXp = xp;
+    game.online.oppAnswered = true;
+    updateOnlineSides();
+    updateOnlineScoreboards();
+    if (game.players[0].answered) onlineHostResolve({ timeout: false });
+  }
+  function onlineHandleResolveMsg(s, msg) {
+    if (s.role !== 'guest' || !game || !game.online || game.online.role !== 'guest' || game.finished) return;
+    if (msg.qid !== game.online.qid) return;
+    if (!game.qState || game.qState.resolved) return;
+    const q = game.current;
+    const o = game.online;
+    if (!q) return;
+    game.qState.resolved = true;
+    stopQuestionTimer();
+    applySerializedPlayers(msg.players);
+    if (Number.isInteger(Number(msg.correctIndex))) q.correctIndex = Number(msg.correctIndex);
+    const myP = game.players[1];
+    const myCorrect = !!myP.lastCorrect && !myP.timedOut;
+    if (!o.logged) {
+      o.logged = true;
+      logFirstAttempt(q, myCorrect);
+      if (myCorrect) {
+        game.correct++;
+        game.combo = myP.combo;
+        if (myP.combo > game.maxCombo) game.maxCombo = myP.combo;
+        if (myP.combo > state.bestCombo) state.bestCombo = myP.combo;
+      } else {
+        game.wrong++;
+        game.combo = 0;
+        game.mistakes.push({ q: q.shortQ, a: q.correctPlain, aHtml: q.correctHtml });
+      }
+      const xpGain = Math.max(0, Number(msg.guestXp) || 0);
+      if (xpGain > 0) { addXp(xpGain); game.xpEarned += xpGain; }
+      commit();
+      playSound(myCorrect ? 'correct' : 'wrong');
+    }
+    if (msg.timeout) game.timeLeft = 0;
+    updateDuelTimerBar();
+    updateOnlineSides();
+    updateOnlineScoreboards();
+    renderHud();
+    renderOnlineFeedback();
+  }
+  function renderOnlineFeedback() {
+    const slot = $('#duel-feedback');
+    if (!slot || !game || !game.current || !game.online || !game.players) return;
+    const q = game.current;
+    const o = game.online;
+    const [p1, p2] = game.players;
+    const last = game.index + 1 >= game.total;
+    const anyCorrect = p1.lastCorrect || p2.lastCorrect;
+    const outcome = p => p.timedOut ? 'brak odpowiedzi' : p.lastCorrect ? `+${p.lastDelta} pkt` : 'błędna odpowiedź';
+    let nextLabel = last ? 'Zobacz wyniki' : 'Następne pytanie';
+    let disabled = '';
+    if (o.myReady) {
+      nextLabel = o.role === 'host' ? 'Czekamy na rywala…' : 'Czekamy na gospodarza…';
+      disabled = ' disabled';
+    } else if (o.role === 'host' && o.oppReady) {
+      nextLabel = last ? 'Zobacz wyniki (rywal gotowy)' : 'Następne pytanie (rywal gotowy)';
+    }
+    slot.innerHTML = `<div class="feedback duel-feedback ${anyCorrect ? 'ok' : 'bad'}" role="status" aria-live="polite">
+      <span class="fb-icon">${ic(anyCorrect ? 'check' : 'close')}</span>
+      <div class="fb-main">
+        <div class="fb-title">Wynik pytania</div>
+        <div class="duel-fb-row">
+          <span class="duel-fb-pill p1"><b>${esc(p1.name)}${o.role === 'host' ? ' · Ty' : ''}</b> ${outcome(p1)}</span>
+          <span class="duel-fb-pill p2"><b>${esc(p2.name)}${o.role === 'guest' ? ' · Ty' : ''}</b> ${outcome(p2)}</span>
+        </div>
+        <div class="fb-text">${q.explainHtml}</div>
+      </div>
+      <button class="btn ${anyCorrect ? 'btn-primary' : 'btn-ghost'} fb-next" type="button" data-online-next${disabled}>${esc(nextLabel)} ${ic('arrow-right')}</button>
+    </div>`;
+    window.setTimeout(() => {
+      if (!game || game.finished) return;
+      const el = slot.querySelector('.feedback');
+      if (el && el.isConnected && typeof el.scrollIntoView === 'function') {
+        try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (err) { /* ignore */ }
+      }
+    }, 40);
+  }
+  function handleOnlineNext() {
+    if (!game || !game.online || game.finished || !game.qState || !game.qState.resolved) return;
+    const o = game.online;
+    if (o.myReady) return;
+    o.myReady = true;
+    playSound('click');
+    if (o.role === 'host') {
+      if (o.oppReady) { onlineHostAdvance(); return; }
+      renderOnlineFeedback();
+    } else {
+      if (online) onlinePublish(online, { t: 'ready', qIndex: game.index, qid: o.qid });
+      renderOnlineFeedback();
+    }
+  }
+  function onlineHostAdvance() {
+    if (!game || !game.online || game.online.role !== 'host' || game.finished) return;
+    const o = game.online;
+    if (!o.myReady || !o.oppReady) return;
+    if (game.index + 1 >= game.total) onlineHostFinish();
+    else onlineHostLoadQuestion(game.index + 1);
+  }
+  function onlineHostFinish() {
+    if (!game || !game.online || game.online.role !== 'host' || game.finished) return;
+    if (online && online.role === 'host') onlinePublish(online, { t: 'finish', players: serializeDuelPlayers() });
+    finishRound('complete');
+  }
+  function onlineHandleReadyMsg(s, msg) {
+    if (s.role !== 'host' || s.phase !== 'game' || !game || !game.online || game.finished) return;
+    if (!game.qState || !game.qState.resolved) return;
+    if (msg.qid !== game.online.qid) return;
+    game.online.oppReady = true;
+    if (game.online.myReady) onlineHostAdvance();
+    else renderOnlineFeedback();
+  }
+  function onlineHandleFinishMsg(s, msg) {
+    if (s.role !== 'guest' || !game || !game.online || game.finished) return;
+    applySerializedPlayers(msg.players);
+    finishRound('complete');
+  }
+  function onlineHandleQuestionMsg(s, msg) {
+    if (s.role !== 'guest') return;
+    const qData = msg.question;
+    if (!qData || typeof qData !== 'object' || !Array.isArray(qData.options)) return;
+    if (s.phase === 'lobby') {
+      if (!s.matched) {
+        if (msg.guest && msg.guest.id && msg.guest.id !== s.clientId) return;
+        if (msg.host) {
+          s.host = { id: msg.host.id || msg.from, name: safeOnlineName(msg.host.name || msg.name, 'Gracz 1') };
+          s.opponent = s.host;
+        }
+        s.config = sanitizeDuelConfig(msg.config, s.config);
+        s.matched = true;
+      }
+      const hostName = (s.host && s.host.name) || (msg.host && msg.host.name) || 'Gracz 1';
+      const guestName = s.self.name;
+      s.phase = 'game';
+      s.finished = false;
+      onlineLobbyOpen = false;
+      stopLobbyTimers(s);
+      closeModal(false);
+      launchMode('duel', {
+        style: 'challenge', presetId: 'all', pairsCount: 8,
+        scope: s.config.scope, duelCount: s.config.duelCount,
+        online: { role: 'guest', code: s.code, hostName, guestName }
+      });
+    }
+    if (!game || !game.online || game.online.role !== 'guest' || game.finished) return;
+    applyOnlineGuestQuestion(qData, msg.qIndex);
+  }
+
+  /* ============================================================
      Tryb 2 graczy — Pojedynek na czas
      ============================================================ */
   function buildDuelQuestion(scope, recent) {
@@ -2025,15 +3241,17 @@
     }
     return q;
   }
+  function blankDuelPlayer(name) {
+    return {
+      name, score: 0, correct: 0, wrong: 0, timeouts: 0, played: 0, combo: 0, maxCombo: 0, xp: 0,
+      answered: false, choice: null, lastCorrect: false, lastDelta: 0, timedOut: false
+    };
+  }
   function startDuelRound(g) {
     g.style = 'challenge';
     g.total = g.duelCount;
     g.index = 0;
-    const blankPlayer = name => ({
-      name, score: 0, correct: 0, wrong: 0, timeouts: 0, played: 0, combo: 0, maxCombo: 0, xp: 0,
-      answered: false, choice: null, lastCorrect: false, lastDelta: 0, timedOut: false
-    });
-    g.players = [blankPlayer('Gracz 1'), blankPlayer('Gracz 2')];
+    g.players = [blankDuelPlayer('Gracz 1'), blankDuelPlayer('Gracz 2')];
     updateGameHeader();
     loadDuelQuestion(0);
   }
@@ -2413,6 +3631,7 @@
     if (!game || game.finished) return;
     game.finished = true;
     game.finishReason = reason;
+    if (game.online && online) { online.phase = 'done'; online.finished = true; }
     clearAllGameTimers();
     const mode = game.mode;
     const elapsed = Math.max(0.1, (Date.now() - game.startedAt) / 1000);
@@ -2420,6 +3639,8 @@
     let accuracy = 0, bad = false, title = '', subtitle = '', stats = [];
     if (mode.kind === 'duel') {
       const [p1, p2] = game.players || [];
+      const n1 = p1.name || 'Gracz 1';
+      const n2 = p2.name || 'Gracz 2';
       const totalCorrect = p1.correct + p2.correct;
       const totalPlayed = p1.played + p2.played;
       game.correct = totalCorrect;
@@ -2431,15 +3652,15 @@
       ms.best = Math.max(ms.best, game.score);
       accuracy = totalPlayed > 0 ? Math.round(totalCorrect / totalPlayed * 100) : 0;
       bad = false;
-      if (p1.score > p2.score) { title = 'Gracz 1 wygrywa!'; game.duelWinner = 1; }
-      else if (p2.score > p1.score) { title = 'Gracz 2 wygrywa!'; game.duelWinner = 2; }
+      if (p1.score > p2.score) { title = `${n1} wygrywa!`; game.duelWinner = 1; }
+      else if (p2.score > p1.score) { title = `${n2} wygrywa!`; game.duelWinner = 2; }
       else { title = 'Remis!'; game.duelWinner = 0; }
       if (game.duelWinner === 0) subtitle = `Obaj gracze zdobyli po ${p1.score} pkt — rewanż rozstrzygnie sprawę!`;
-      else if (game.duelWinner === 1) subtitle = `Gracz 1 zdobywa ${p1.score} pkt, a Gracz 2 ${p2.score} pkt. Świetny pojedynek!`;
-      else subtitle = `Gracz 2 zdobywa ${p2.score} pkt, a Gracz 1 ${p1.score} pkt. Świetny pojedynek!`;
+      else if (game.duelWinner === 1) subtitle = `${n1} zdobywa ${p1.score} pkt, a ${n2} ${p2.score} pkt. Świetny pojedynek!`;
+      else subtitle = `${n2} zdobywa ${p2.score} pkt, a ${n1} ${p1.score} pkt. Świetny pojedynek!`;
       stats = [
-        { v: p1.score, l: 'Gracz 1 · pkt' },
-        { v: p2.score, l: 'Gracz 2 · pkt' },
+        { v: p1.score, l: `${n1} · pkt` },
+        { v: p2.score, l: `${n2} · pkt` },
         { v: `${p1.correct} : ${p2.correct}`, l: 'poprawne odpowiedzi' },
         { v: `${p1.maxCombo} : ${p2.maxCombo}`, l: 'najdłuższa seria' }
       ];
@@ -2560,7 +3781,7 @@
     const fill = $('#game-progress-fill');
     if (fill) { fill.style.width = '100%'; fill.classList.toggle('danger', !!r.bad); }
     const mode = game.mode;
-    const styleLabel = mode.kind === 'duel' ? 'Pojedynek 2 graczy' : mode.kind === 'pairs' ? 'Pamięć' : mode.kind === 'arcade' ? '60 sekund' : (game.style === 'challenge' ? 'Tryb wyzwania' : 'Tryb nauki');
+    const styleLabel = mode.kind === 'duel' ? (game.online ? `Pojedynek online · pokój ${game.online.code}` : 'Pojedynek 2 graczy') : mode.kind === 'pairs' ? 'Pamięć' : mode.kind === 'arcade' ? '60 sekund' : (game.style === 'challenge' ? 'Tryb wyzwania' : 'Tryb nauki');
     const showConfetti = !r.bad && (mode.kind === 'duel' || (mode.kind === 'pairs' || mode.kind === 'arcade' ? game.correct >= 4 : r.accuracy >= 70));
     const mistakesHtml = game.mistakes.length
       ? `<section class="results-panel glass"><h3>${ic('refresh')} Do powtórki</h3>${game.mistakes.map(m =>
@@ -2586,7 +3807,7 @@
       ${mistakesHtml}
       ${achHtml}
       <div class="results-actions">
-        <button class="btn btn-primary btn-lg" type="button" data-result="again">${ic('refresh')} Zagraj ponownie</button>
+        <button class="btn btn-primary btn-lg" type="button" data-result="again">${ic('refresh')} ${game.online ? 'Nowy pokój' : 'Zagraj ponownie'}</button>
         <button class="btn btn-ghost btn-lg" type="button" data-result="modes">${ic('grid')} Inne tryby</button>
         <button class="btn btn-ghost btn-lg" type="button" data-result="home">${ic('home')} Centrum</button>
       </div>
@@ -2598,6 +3819,12 @@
     if (!game) return;
     playSound('click');
     if (action === 'again') {
+      if (game.online) {
+        teardownOnline(true);
+        showView('modes');
+        openSetup('duel', { duelDevice: 'online' });
+        return;
+      }
       const cfg = { style: game.style, presetId: game.presetId, pairsCount: game.pairsCount, scope: game.scope, duelCount: game.duelCount };
       const modeId = game.modeId;
       launchMode(modeId, cfg);
@@ -2613,6 +3840,10 @@
      ============================================================ */
   function dismissModal() {
     setup = null;
+    if (onlineLobbyOpen) {
+      onlineLobbyOpen = false;
+      teardownOnline(true);
+    }
     closeModal();
   }
   function modalIsOpen() {
@@ -2702,6 +3933,19 @@
         renderSetupModal(`[data-setup-duel-count="${setup.duelCount}"]`);
         return;
       }
+      const duelDeviceBtn = target.closest('[data-setup-duel-device]');
+      if (duelDeviceBtn) {
+        setup.duelDevice = duelDeviceBtn.dataset.setupDuelDevice === 'online' ? 'online' : 'local';
+        setup.joinError = '';
+        playSound('click');
+        renderSetupModal(`[data-setup-duel-device="${setup.duelDevice}"]`);
+        return;
+      }
+      const setupJoinBtn = target.closest('[data-setup-join]');
+      if (setupJoinBtn) {
+        submitSetupJoin();
+        return;
+      }
       const styleBtn = target.closest('[data-setup-style]');
       if (styleBtn) {
         setup.style = styleBtn.dataset.setupStyle === 'challenge' ? 'challenge' : 'learn';
@@ -2724,7 +3968,32 @@
       return;
     }
 
+    /* Pojedynek online — lobby */
+    if (target.closest('[data-online-start]')) {
+      onlineHostStart();
+      return;
+    }
+    const onlineCopy = target.closest('[data-online-copy]');
+    if (onlineCopy) {
+      copyOnlineValue(onlineCopy.dataset.onlineCopy);
+      return;
+    }
+    if (target.closest('[data-online-retry]')) {
+      onlineRetry();
+      return;
+    }
+
     /* Odpowiedzi i gra */
+    const onlineAnsBtn = target.closest('[data-online-answer]');
+    if (onlineAnsBtn) {
+      handleOnlineAnswer(Number(onlineAnsBtn.dataset.onlineAnswer));
+      return;
+    }
+    const onlineNextBtn = target.closest('[data-online-next]');
+    if (onlineNextBtn) {
+      handleOnlineNext();
+      return;
+    }
     const duelBtn = target.closest('[data-duel-answer]');
     if (duelBtn) {
       handleDuelAnswer(Number(duelBtn.dataset.duelAnswer), Number(duelBtn.dataset.duelOption));
@@ -2880,6 +4149,17 @@
       renderFormulas();
     } else if (target.id === 'typed-input') {
       target.classList.remove('wrong');
+    } else if (setup && target.matches('[data-setup-name]')) {
+      setup.playerName = target.value.slice(0, 16);
+    } else if (setup && target.matches('[data-setup-code]')) {
+      const code = normalizeRoomCode(target.value);
+      if (target.value !== code) target.value = code;
+      setup.joinCode = code;
+      if (setup.joinError) {
+        setup.joinError = '';
+        const err = target.closest('.online-join-box')?.querySelector('.setup-error');
+        if (err) err.remove();
+      }
     }
   }
 
@@ -2903,6 +4183,10 @@
     }
     if (modal) {
       if (e.key === 'Tab') { trapModalFocus(e); return; }
+      if (e.key === 'Enter' && e.target instanceof Element) {
+        if (e.target.matches('[data-setup-code]')) { e.preventDefault(); submitSetupJoin(); return; }
+        if (e.target.matches('[data-setup-name]')) { e.preventDefault(); startSetup(); return; }
+      }
       const elModal = modal.querySelector('.el-modal');
       if (elModal && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         const cur = Number(elModal.dataset.elZ);
@@ -2926,6 +4210,17 @@
 
     if (game.mode.kind === 'duel') {
       if (game.paused) return;
+      if (game.online) {
+        if (qState.resolved) {
+          if (e.key === 'Enter') { e.preventDefault(); handleOnlineNext(); }
+          return;
+        }
+        if (/^[1-4]$/.test(e.key) && !e.repeat) {
+          e.preventDefault();
+          handleOnlineAnswer(Number(e.key) - 1);
+        }
+        return;
+      }
       if (qState.resolved) {
         if (e.key === 'Enter') { e.preventDefault(); handleDuelNext(); }
         return;
