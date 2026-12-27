@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "pl.chemiomistrz.app-debug-6:/mipmap-anydpi_ic_launcher.xml.flat",
+        "source": "pl.chemiomistrz.app-main-8:/mipmap-anydpi/ic_launcher.xml"
+    },
+    {
+        "merged": "pl.chemiomistrz.app-debug-6:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "pl.chemiomistrz.app-main-8:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "pl.chemiomistrz.app-debug-6:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "pl.chemiomistrz.app-main-8:/drawable/ic_launcher_foreground.xml"
+    }
+]

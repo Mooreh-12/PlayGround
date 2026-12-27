@@ -381,7 +381,7 @@
     { id: 'name2formula', name: 'Nazwa → Wzór', tagline: 'Skróty i wzory', desc: 'Wybierasz poprawny wzór chemiczny dla podanej nazwy związku.', topic: 'compound', icon: 'book', color: '#f472b6', time: 15, count: true, kind: 'choice' },
     { id: 'pairs', name: 'Dopasuj pary', tagline: 'Pamięć', desc: 'Odkrywaj karty i łącz w pary symbole pierwiastków z ich nazwami.', topic: 'element', icon: 'layers', color: '#60a5fa', time: 0, count: false, kind: 'pairs' },
     { id: 'challenge', name: 'Wyzwanie 60 sekund', tagline: 'Na czas', desc: 'Mieszanka pytań o pierwiastki i wzory. Odpowiadaj szybko i buduj serię!', topic: 'mixed', icon: 'bolt', color: '#f97316', time: 0, count: false, kind: 'arcade' },
-    { id: 'duel', name: 'Pojedynek 2 graczy', tagline: '2 graczy · na czas', desc: 'Zagrajcie we dwoje na jednym ekranie! Odpowiadajcie na te same pytania na czas, zdobywajcie punkty za szybkość i poprawność. Wygrywa lepszy wynik.', topic: 'mixed', icon: 'users', color: '#f43f5e', time: 10, count: false, kind: 'duel' }
+    { id: 'duel', name: 'Pojedynek 2 graczy', tagline: '2 graczy · na czas', desc: 'Zagrajcie we dwoje na jednym ekranie lub na osobnych urządzeniach. Odpowiadajcie na te same pytania na czas, zdobywajcie punkty za szybkość i poprawność. Wygrywa lepszy wynik.', topic: 'mixed', icon: 'users', color: '#f43f5e', time: 10, count: false, kind: 'duel' }
   ];
   const MODE_BY_ID = {};
   MODES.forEach(m => { MODE_BY_ID[m.id] = m; });

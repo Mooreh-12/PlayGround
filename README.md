@@ -16,3 +16,44 @@
 - 👤 [Explore the creator's projects](https://go.ondev.store/Mooreh-12).
 - 🌍 [Create with OMGithub](https://go.ondev.store/).
 <!-- omgithub:readme:end -->
+
+---
+
+## ChemioMistrz — aplikacja do nauki chemii
+
+Polskojęzyczna gra edukacyjna: cała tablica Mendelejewa (118 pierwiastków), 69 wzorów i związków, tryby nauki, wyzwania na czas, pamięć oraz pojedynek 2 graczy.
+
+### Funkcje
+
+- **Pierwsze uruchomienie** — ekran powitalny z prośbą o podanie nicku (zapisywany w `localStorage`, można go później zmienić w profilu na stronie głównej).
+- **Tryb 2 graczy lokalnie** — obaj gracze grają na jednym ekranie.
+- **Tryb 2 graczy online** — szybkie dopasowanie: gracz wybiera „Z kimś online” i klika „Szukaj przeciwnika”. Aplikacja automatycznie łączy go z inną osobą, która teraz szuka gry (kolejka na publicznym brokerze MQTT przez WebSocket, bez kodów pokojów). Po dopasowaniu gospodarz ustala liczbę pytań i zakres, a pytania, czas, odpowiedzi i wyniki są synchronizowane na obu urządzeniach.
+- **Zapis postępu** — XP, poziom, seria, osiągnięcia, błędy i ustawienia w `localStorage`.
+
+### Uruchomienie w przeglądarce
+
+```bash
+./start.sh
+# lub:
+python3 -m http.server 3002 --bind 0.0.0.0
+# http://localhost:3002/
+```
+
+### Android (WebView)
+
+Projekt Android znajduje się w katalogu `android/`. Aplikacja webowa (`index.html`, `styles.css`, `app.js`, `data.js`, `assets/`) jest automatycznie kopiowana do zasobów APK podczas budowy, więc nie ma drugiej kopii kodu.
+
+```bash
+cd android
+# Debug APK:
+gradle assembleDebug
+# Wydanie podpisane (wymaga android/keystore.properties):
+gradle assembleRelease
+```
+
+Gotowe pliki trafiają do `android/app/build/outputs/apk/`, a skopiowane wydania do katalogu `dist/`:
+
+- `dist/ChemioMistrz-1.0.0-debug.apk`
+- `dist/ChemioMistrz-1.0.0-release.apk`
+
+Wymagania: JDK 17+, Android SDK (platforma 36, build-tools 36). Do podpisania wydania skonfiguruj `android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`).
