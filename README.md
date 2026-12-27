@@ -30,7 +30,8 @@ Polskojęzyczna gra edukacyjna: cała tablica Mendelejewa (118 pierwiastków), 6
 - **Tryb 2 graczy online** — szybkie dopasowanie: gracz wybiera „Z kimś online” i klika „Szukaj przeciwnika”. Aplikacja automatycznie łączy go z inną osobą, która teraz szuka gry (kolejka na publicznym brokerze MQTT przez WebSocket, bez kodów pokojów). Po dopasowaniu gospodarz ustala liczbę pytań i zakres, a pytania, czas, odpowiedzi i wyniki są synchronizowane na obu urządzeniach.
 - **Odkrywcy pierwiastków** — 36 polskich sylwetek naukowców ze zdjęciami (Wikimedia Commons), opisem dokonań, ciekawostkami i powiązaniem z pierwiastkami; wyszukiwanie, filtry epok, „Odkrywca dnia” i Quiz odkrywców.
 - **Ciekawostka dnia** — codziennie zmieniająca się ciekawostka chemiczna, możliwość przeglądania całej kolekcji, kopiowania treści i zdobywania XP.
-- **Zapis postępu** — XP, poziom, seria, osiągnięcia, błędy i ustawienia w `localStorage`.
+- **Laboratorium atomów, łączenie pierwiastków i tryb idle** — nagrody z quizów (legendarny, elitarny, unikatowy) trafiają do ekwipunku i ładują automatyczną syntezę (idle), która z czasem przygotowuje kolejne próbki z puli nagród. W reaktorze łączysz pierwiastki według przepisów, tworząc i ulepszając modele 18 atomów z polskimi opisami właściwości i zastosowań.
+- **Zapis postępu** — XP, poziom, seria, osiągnięcia, błędy, ekwipunek, atomy, stan syntezy idle i ustawienia w `localStorage`.
 
 ### Uruchomienie w przeglądarce
 
