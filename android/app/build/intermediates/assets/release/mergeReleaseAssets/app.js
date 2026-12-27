@@ -26,6 +26,14 @@
     unique: { id: 'unique', name: 'Unikatowy', adj: 'unikatowy', short: 'unik.', color: '#38bdf8', icon: 'spark', rank: 1, mistakes: 2, rule: '2 błędy' }
   };
   const RARITY_ORDER = ['unique', 'elite', 'legendary'];
+  const IDLE = {
+    intervalMs: 30000,
+    maxOfflineMs: 8 * 60 * 60 * 1000,
+    maxPending: 12,
+    maxEnergy: 99,
+    energyByRarity: { unique: 1, elite: 2, legendary: 3 },
+    rarityWeights: [{ id: 'unique', w: 72 }, { id: 'elite', w: 22 }, { id: 'legendary', w: 6 }]
+  };
   const CHEMIST_BY_ID = {};
   CHEMISTS.forEach(c => { CHEMIST_BY_ID[c.id] = c; });
   const CHEMIST_RELATED_ELEMENTS = {
@@ -175,8 +183,11 @@
       challengeCorrect: 0, formulaCorrect: 0, pairsCompleted: 0,
       discoverersViewed: [], factsSeen: [], discoveryQuizCorrect: 0,
       discoveryQuizBest: 0, discoveryQuizRuns: 0,
-      inventory: {}, atoms: {}
+      inventory: {}, atoms: {}, idle: freshIdle()
     };
+  }
+  function freshIdle(now = Date.now()) {
+    return { energy: 0, progressMs: 0, pending: [], totalGenerated: 0, totalCollected: 0, lastUpdate: now };
   }
   function nonNegInt(value, fallback = 0) {
     return Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : fallback;
@@ -271,6 +282,19 @@
           at: src && typeof src === 'object' && Number.isFinite(Number(src.at)) ? Number(src.at) : Date.now()
         };
       });
+    }
+    if (raw.idle && typeof raw.idle === 'object') {
+      const src = raw.idle;
+      base.idle.energy = Math.min(IDLE.maxEnergy, nonNegInt(src.energy, 0));
+      base.idle.progressMs = Math.min(IDLE.intervalMs - 1, nonNegInt(src.progressMs, 0));
+      base.idle.pending = Array.isArray(src.pending)
+        ? src.pending.filter(r => RARITIES[r]).slice(-IDLE.maxPending)
+        : [];
+      base.idle.totalGenerated = nonNegInt(src.totalGenerated, 0);
+      base.idle.totalCollected = nonNegInt(src.totalCollected, 0);
+      const last = Number(src.lastUpdate);
+      const now = Date.now();
+      base.idle.lastUpdate = Number.isFinite(last) && last > 0 ? Math.min(last, now) : now;
     }
     return base;
   }
@@ -1457,9 +1481,13 @@
     if (atomTeaser) {
       const tokens = ATOMS.reduce((sum, a) => sum + tokenTotal(a.z), 0);
       const built = ATOMS.filter(a => !!(state.atoms && state.atoms[a.z])).length;
+      const idleNow = ensureIdleState();
+      const idleNote = idleNow.pending.length
+        ? ` Automatyczna synteza ma gotowe ${idleNow.pending.length} ${plural(idleNow.pending.length, 'próbkę', 'próbki', 'próbek')} do odebrania.`
+        : '';
       atomTeaser.textContent = tokens || built
-        ? `W ekwipunku masz ${tokens} ${plural(tokens, 'pierwiastek', 'pierwiastki', 'pierwiastków')}, a w kolekcji ${built} z ${ATOMS.length} atomów. Ukończ kolejny quiz, aby zdobyć następne próbki.`
-        : 'Za ukończony quiz zdobywasz pierwiastki — bez błędów legendarny, z jednym błędem elitarny, z dwoma unikatowy. Zbuduj z nich atomy i poznaj ich właściwości oraz zastosowania.';
+        ? `W ekwipunku masz ${tokens} ${plural(tokens, 'pierwiastek', 'pierwiastki', 'pierwiastków')}, a w kolekcji ${built} z ${ATOMS.length} atomów.${idleNote} Ukończ kolejny quiz, aby zdobyć następne próbki i naładować syntezę idle.`
+        : 'Za ukończony quiz zdobywasz pierwiastki — bez błędów legendarny, z jednym błędem elitarny, z dwoma unikatowy. Nagrody ładują automatyczną syntezę (idle), a łącząc pierwiastki, tworzysz modele atomów i poznajesz ich właściwości oraz zastosowania.';
     }
   }
   function renderModes() {
@@ -1589,6 +1617,49 @@
     }
     return null;
   }
+  function atomIngredients(z) {
+    z = Number(z);
+    const atom = ATOM_BY_Z[z];
+    if (!atom) return [];
+    const counts = {};
+    const order = [];
+    const add = id => {
+      id = Number(id);
+      if (!BY_Z[id]) return;
+      if (!counts[id]) { counts[id] = 0; order.push(id); }
+      counts[id] += 1;
+    };
+    add(z);
+    (Array.isArray(atom.mix) ? atom.mix : []).forEach(add);
+    return order.map(id => ({ z: id, n: counts[id], target: id === z }));
+  }
+  function atomCraftState(z) {
+    z = Number(z);
+    const built = state.atoms && state.atoms[z];
+    const best = bestRarityForZ(z);
+    const ingredients = atomIngredients(z);
+    const missing = ingredients.filter(ing => tokenTotal(ing.z) < ing.n);
+    const hasIngredients = missing.length === 0;
+    const canBuild = !built && !!best && hasIngredients;
+    const needsUpgrade = !!built && !!best && RARITIES[best].rank > RARITIES[built.rarity].rank;
+    const canUpgrade = needsUpgrade && hasIngredients;
+    return {
+      built, best, ingredients, missing, hasIngredients,
+      canBuild, needsUpgrade, canUpgrade, ready: canBuild || canUpgrade
+    };
+  }
+  function consumeCatalystTokens(z, count) {
+    let left = Math.max(0, Math.floor(Number(count) || 0));
+    for (const r of RARITY_ORDER) {
+      while (left > 0) {
+        const inv = state.inventory && state.inventory[z];
+        if (!inv || !(Number(inv[r]) > 0)) break;
+        if (!consumeElementToken(z, r)) break;
+        left -= 1;
+      }
+    }
+    return left === 0;
+  }
   function addElementToken(z, rarityId) {
     if (!BY_Z[z] || !RARITIES[rarityId]) return;
     if (!state.inventory) state.inventory = {};
@@ -1602,6 +1673,87 @@
     if (inv[rarityId] <= 0) delete inv[rarityId];
     if (!Object.keys(inv).length) delete state.inventory[z];
     return true;
+  }
+  function ensureIdleState() {
+    if (!state.idle || typeof state.idle !== 'object') state.idle = freshIdle();
+    const idle = state.idle;
+    if (!Array.isArray(idle.pending)) idle.pending = [];
+    idle.energy = Math.max(0, Math.min(IDLE.maxEnergy, Math.floor(Number(idle.energy) || 0)));
+    idle.progressMs = Math.max(0, Math.min(IDLE.intervalMs - 1, Math.floor(Number(idle.progressMs) || 0)));
+    idle.totalGenerated = Math.max(0, Math.floor(Number(idle.totalGenerated) || 0));
+    idle.totalCollected = Math.max(0, Math.floor(Number(idle.totalCollected) || 0));
+    if (!Number.isFinite(Number(idle.lastUpdate)) || Number(idle.lastUpdate) <= 0) idle.lastUpdate = Date.now();
+    return idle;
+  }
+  function rollIdleRarity() {
+    const total = IDLE.rarityWeights.reduce((sum, r) => sum + r.w, 0);
+    let roll = Math.random() * total;
+    for (const r of IDLE.rarityWeights) {
+      roll -= r.w;
+      if (roll < 0) return r.id;
+    }
+    return 'unique';
+  }
+  function syncIdle(now = Date.now()) {
+    const idle = ensureIdleState();
+    const t = Number(now);
+    if (!Number.isFinite(t)) return 0;
+    if (!Number.isFinite(Number(idle.lastUpdate)) || idle.lastUpdate <= 0) idle.lastUpdate = t;
+    let elapsed = t - Number(idle.lastUpdate);
+    if (elapsed < 0) elapsed = 0;
+    if (elapsed > IDLE.maxOfflineMs) elapsed = IDLE.maxOfflineMs;
+    idle.lastUpdate = t;
+    const full = idle.pending.length >= IDLE.maxPending;
+    if (idle.energy <= 0 || full) {
+      idle.progressMs = 0;
+      return 0;
+    }
+    let bank = idle.progressMs + elapsed;
+    let made = 0;
+    while (idle.energy > 0 && idle.pending.length < IDLE.maxPending && bank >= IDLE.intervalMs) {
+      bank -= IDLE.intervalMs;
+      idle.energy -= 1;
+      idle.pending.push(rollIdleRarity());
+      idle.totalGenerated += 1;
+      made += 1;
+    }
+    idle.progressMs = (idle.energy > 0 && idle.pending.length < IDLE.maxPending)
+      ? Math.min(IDLE.intervalMs - 1, bank)
+      : 0;
+    return made;
+  }
+  function chargeIdleFromReward(rarityId) {
+    syncIdle();
+    const idle = ensureIdleState();
+    const amount = IDLE.energyByRarity[rarityId] || 1;
+    const before = idle.energy;
+    idle.energy = Math.min(IDLE.maxEnergy, before + amount);
+    return idle.energy - before;
+  }
+  function collectIdleSamples() {
+    syncIdle();
+    const idle = ensureIdleState();
+    if (!idle.pending.length) return;
+    const pending = idle.pending.slice();
+    idle.pending = [];
+    const got = [];
+    pending.forEach(rarityId => {
+      const reward = grantElementReward(rarityId);
+      if (reward) { got.push(reward); idle.totalCollected += 1; }
+    });
+    if (!got.length) return;
+    idle.progressMs = 0;
+    addXp(got.length * 3, { silent: true });
+    commit();
+    playSound('win');
+    renderAtoms();
+    const names = got.slice(0, 3).map(g => `${g.name} (${RARITIES[g.rarity].short})`).join(', ');
+    showToast({
+      title: got.length === 1 ? 'Odebrano próbkę z automatycznej syntezy!' : `Odebrano ${got.length} próbek z syntezy!`,
+      name: names + (got.length > 3 ? ` i ${got.length - 3} więcej` : ''),
+      desc: 'Pierwiastki trafiły do ekwipunku. Połącz je w Laboratorium atomów.',
+      icon: 'atom', type: 'ach', duration: 3600
+    });
   }
   function rarityForMistakes(mistakes) {
     if (mistakes === 0) return 'legendary';
@@ -1645,7 +1797,8 @@
     if (!reward) {
       return { granted: false, rarity: null, mistakes, reason: 'Nie udało się wylosować nagrody — spróbuj ponownie.' };
     }
-    return Object.assign({ granted: true, mistakes, reason: '' }, reward);
+    const idleCharge = chargeIdleFromReward(rarityId);
+    return Object.assign({ granted: true, mistakes, reason: '', idleCharge }, reward);
   }
   function rarityBadgeHtml(rarityId, label) {
     const r = RARITIES[rarityId];
@@ -1663,8 +1816,9 @@
         <strong>${esc(el.name)} (${esc(el.symbol)})</strong>
         <p>${reward.alreadyBuilt
           ? `Ten atom masz już w kolekcji${reward.builtRarity ? ` (${esc(RARITIES[reward.builtRarity].name.toLowerCase())})` : ''}. Nowa próbka trafiła do ekwipunku i może ulepszyć model.`
-          : 'Próbka trafiła do ekwipunku. Zbuduj z niej atom w Laboratorium atomów i poznaj jego właściwości oraz zastosowanie.'}
+          : 'Próbka trafiła do ekwipunku. Połącz ją z innymi pierwiastkami w Laboratorium atomów i poznaj właściwości oraz zastosowanie atomu.'}
           W ekwipunku: <b>${reward.owned}</b> ${plural(reward.owned, 'próbka', 'próbki', 'próbek')}.</p>
+        ${reward.idleCharge ? `<p class="reward-idle-note">${ic('bolt')} Automatyczna synteza (idle): <b>+${reward.idleCharge}</b> ${plural(reward.idleCharge, 'ładunek energii', 'ładunki energii', 'ładunków energii')}.</p>` : ''}
       </div>
     </div>`;
   }
@@ -1694,27 +1848,22 @@
     if (!dash) return;
     const totalTokens = ATOMS.reduce((sum, a) => sum + tokenTotal(a.z), 0);
     const builtCount = ATOMS.filter(a => !!(state.atoms && state.atoms[a.z])).length;
-    const readyCount = ATOMS.filter(a => {
-      const best = bestRarityForZ(a.z);
-      if (!best) return false;
-      const built = state.atoms && state.atoms[a.z];
-      return !built || RARITIES[best].rank > RARITIES[built.rarity].rank;
-    }).length;
+    const readyCount = ATOMS.filter(a => atomCraftState(a.z).ready).length;
     const rarityTotals = { legendary: 0, elite: 0, unique: 0 };
     ATOMS.forEach(a => {
       const inv = (state.inventory && state.inventory[a.z]) || {};
       RARITY_ORDER.forEach(r => { rarityTotals[r] += Math.max(0, Number(inv[r]) || 0); });
     });
     dash.innerHTML = `<div class="stats-grid atom-stats">
-        <div class="stat-card glass"><span class="stat-ico" style="--pc:#5eead4">${ic('atom')}</span><div><small>Próbki w ekwipunku</small><b>${totalTokens}</b><em>pierwiastki zdobyte w quizach</em></div></div>
+        <div class="stat-card glass"><span class="stat-ico" style="--pc:#5eead4">${ic('atom')}</span><div><small>Próbki w ekwipunku</small><b>${totalTokens}</b><em>z quizów i automatycznej syntezy</em></div></div>
         <div class="stat-card glass"><span class="stat-ico" style="--pc:#a78bfa">${ic('layers')}</span><div><small>Zbudowane atomy</small><b>${builtCount} / ${ATOMS.length}</b><em>Twoja kolekcja modeli</em></div></div>
-        <div class="stat-card glass"><span class="stat-ico" style="--pc:#38bdf8">${ic('spark')}</span><div><small>Gotowe do syntezy</small><b>${readyCount}</b><em>możesz zbudować lub ulepszyć</em></div></div>
+        <div class="stat-card glass"><span class="stat-ico" style="--pc:#38bdf8">${ic('link')}</span><div><small>Gotowe do połączenia</small><b>${readyCount}</b><em>masz wszystkie składniki</em></div></div>
         <div class="stat-card glass"><span class="stat-ico" style="--pc:#fbbf24">${ic('star')}</span><div><small>Legendarne próbki</small><b>${rarityTotals.legendary}</b><em>za rundę bez błędów</em></div></div>
       </div>
       <div class="reward-rules glass">
         <div class="reward-rules-head">
           <span class="eyebrow plain">${ic('trophy')} Jak zdobywać pierwiastki</span>
-          <small>Ukończ tryb quizu solo lub Quiz odkrywców (liczą się błędy z pierwszej próby).</small>
+          <small>Ukończ tryb quizu solo lub Quiz odkrywców (liczą się błędy z pierwszej próby). Każda nagroda ładuje także generator automatycznej syntezy.</small>
         </div>
         <div class="reward-rule-grid">
           ${['legendary', 'elite', 'unique'].map(id => {
@@ -1731,6 +1880,8 @@
           </div>
         </div>
       </div>`;
+    renderIdlePanel();
+    renderMergePanel();
     renderAtomInventory();
     renderAtomGrid();
   }
@@ -1757,33 +1908,43 @@
       </button>`;
     }).join('');
     wrap.innerHTML = (total === 0
-      ? `<p class="empty-note inv-empty">${ic('info')} Nie masz jeszcze żadnych pierwiastków. Ukończ quiz z maksymalnie 2 błędami, aby zdobyć pierwszą próbkę.</p>`
+      ? `<p class="empty-note inv-empty">${ic('info')} Nie masz jeszcze żadnych pierwiastków. Ukończ quiz z maksymalnie 2 błędami albo odbierz próbki z automatycznej syntezy, aby zacząć.</p>`
       : '') + `<div class="inv-grid">${cards}</div>`;
+  }
+  function ingredientChipHtml(ing) {
+    const el = BY_Z[ing.z];
+    const cat = CATEGORIES[el.cat];
+    const have = tokenTotal(ing.z);
+    const ok = have >= ing.n;
+    return `<span class="recipe-chip${ok ? ' have' : ' lack'}${ing.target ? ' target' : ''}" style="--tc:${cat.color}" title="${ing.target ? 'Próbka celu' : 'Katalizator'}: ${esc(el.name)}">
+      <b>${esc(el.symbol)}</b> ${esc(el.name)}${ing.n > 1 ? ` ×${ing.n}` : ''} <em>${have}/${ing.n}</em>
+    </span>`;
   }
   function atomCardHtml(a) {
     const el = BY_Z[a.z];
     const cat = CATEGORIES[el.cat];
-    const built = state.atoms && state.atoms[a.z];
-    const best = bestRarityForZ(a.z);
+    const cs = atomCraftState(a.z);
+    const { built, best, ingredients, canBuild, canUpgrade, needsUpgrade } = cs;
     const tokens = tokenTotal(a.z);
-    const canBuild = !built && !!best;
-    const canUpgrade = !!built && !!best && RARITIES[best].rank > RARITIES[built.rarity].rank;
     const rarityId = built ? built.rarity : (best || null);
     const rarity = rarityId ? RARITIES[rarityId] : null;
-    const isReady = canBuild || canUpgrade;
-    const reqText = built
-      ? (tokens ? `${tokens} ${plural(tokens, 'próbka', 'próbki', 'próbek')} w ekwipunku` : 'wszystkie próbki wykorzystane')
-      : (tokens ? `masz ${tokens} ${plural(tokens, 'próbkę', 'próbki', 'próbek')}` : 'brak próbki');
     let actions = '';
     if (built) {
-      actions = `<button class="btn btn-ghost btn-sm" type="button" data-show-atom="${a.z}">${ic('search')} Zobacz model</button>` +
-        (canUpgrade ? `<button class="btn btn-primary btn-sm" type="button" data-upgrade-atom="${a.z}">${ic('star')} Ulepsz do: ${esc(RARITIES[best].name.toLowerCase())}</button>` : '');
+      actions = `<button class="btn btn-ghost btn-sm" type="button" data-show-atom="${a.z}">${ic('search')} Zobacz model</button>`;
+      if (needsUpgrade) {
+        actions += canUpgrade
+          ? `<button class="btn btn-primary btn-sm" type="button" data-upgrade-atom="${a.z}">${ic('link')} Połącz i ulepsz do: ${esc(RARITIES[best].name.toLowerCase())}</button>`
+          : `<button class="btn btn-ghost btn-sm" type="button" disabled>${ic('link')} Uzupełnij składniki</button>`;
+      }
     } else if (canBuild) {
-      actions = `<button class="btn btn-primary btn-sm" type="button" data-craft-atom="${a.z}">${ic('atom')} Zbuduj atom</button>`;
+      actions = `<button class="btn btn-primary btn-sm" type="button" data-craft-atom="${a.z}">${ic('link')} Połącz i zbuduj atom</button>`;
+    } else if (best) {
+      actions = `<button class="btn btn-ghost btn-sm" type="button" data-merge-pick="${a.z}">${ic('link')} Uzupełnij składniki</button>`;
     } else {
       actions = `<button class="btn btn-ghost btn-sm" type="button" data-nav="modes">${ic('play')} Zdobądź w quizie</button>`;
     }
-    return `<article class="atom-card glass${built ? ' built' : ''}${isReady ? ' ready' : ''}${rarityId ? ' rarity-' + rarityId : ' none'}" data-atom-card="${a.z}" style="--tc:${cat.color};--rc:${rarity ? rarity.color : '#64748b'}">
+    const mixNote = a.mixNote ? `<span class="recipe-note">${ic('lightbulb')} ${esc(a.mixNote)}</span>` : '';
+    return `<article class="atom-card glass${built ? ' built' : ''}${cs.ready ? ' ready' : ''}${rarityId ? ' rarity-' + rarityId : ' none'}" data-atom-card="${a.z}" style="--tc:${cat.color};--rc:${rarity ? rarity.color : '#64748b'}">
       <div class="atom-card-head">
         <div class="atom-card-viz">${built ? atomVisualHtml(a.z, built.rarity, { compact: true }) : `<span class="atom-locked">${ic('atom')}</span>`}</div>
         <div class="atom-card-title">
@@ -1792,10 +1953,13 @@
           ${built ? rarityBadgeHtml(built.rarity) : `<span class="atom-tagline">${esc(a.tagline)}</span>`}
         </div>
       </div>
-      <p class="atom-card-desc">${built ? esc(a.desc) : 'Zbuduj model atomu, aby poznać jego właściwości i zastosowanie.'}</p>
-      <div class="atom-req">
-        <span class="req-label">${built ? 'Pozostałe próbki' : 'Potrzebna próbka'}</span>
-        <span class="req-chip${tokens ? ' have' : ' lack'}"><b>${esc(el.symbol)}</b> ${esc(el.name)} <em>${esc(reqText)}</em></span>
+      <p class="atom-card-desc">${built ? esc(a.desc) : 'Połącz pierwiastki zgodnie z przepisem, aby zbudować model atomu i poznać jego właściwości oraz zastosowanie.'}</p>
+      <div class="atom-recipe">
+        <div class="atom-recipe-head">
+          <span class="req-label">Połącz pierwiastki</span>
+          ${mixNote}
+        </div>
+        <div class="recipe-chips">${ingredients.map(ingredientChipHtml).join('<span class="recipe-join">+</span>')}</div>
       </div>
       <div class="atom-card-foot">${actions}</div>
     </article>`;
@@ -1810,23 +1974,198 @@
       count.textContent = `${built} / ${ATOMS.length} zbudowanych`;
     }
   }
+  function idleStatusText(idle) {
+    if (idle.pending.length >= IDLE.maxPending) return 'Magazyn pełny — odbierz próbki';
+    if (idle.energy <= 0) return 'Brak energii — zdobądź nagrodę w quizie';
+    return 'Automatyczna synteza pracuje';
+  }
+  function idlePendingHtml() {
+    const idle = ensureIdleState();
+    if (!idle.pending.length) return `<span class="idle-empty">Brak gotowych próbek — generator czeka na kolejny cykl.</span>`;
+    return idle.pending.map(r => {
+      const rr = RARITIES[r];
+      return `<span class="idle-chip rarity-${r}" title="${esc(rr.name)}">${ic(rr.icon)} ${esc(rr.name)}</span>`;
+    }).join('');
+  }
+  function renderIdlePanel() {
+    const wrap = $('#atom-idle');
+    if (!wrap) return;
+    syncIdle();
+    const idle = ensureIdleState();
+    const pending = idle.pending.length;
+    const full = pending >= IDLE.maxPending;
+    const active = idle.energy > 0 && !full;
+    const pct = active ? Math.min(100, Math.round(idle.progressMs / IDLE.intervalMs * 100)) : (full ? 100 : 0);
+    const remain = active ? Math.max(0, Math.ceil((IDLE.intervalMs - idle.progressMs) / 1000)) : 0;
+    wrap.innerHTML = `<div class="panel-head">
+        <div><span class="eyebrow plain">${ic('bolt')} Tryb idle</span><h3 id="atom-idle-title">Automatyczna synteza pierwiastków</h3></div>
+        <span class="idle-energy-badge" title="Energia zdobywana z nagród quizowych">${ic('bolt')} Energia: <b id="idle-energy-count">${idle.energy}</b> / ${IDLE.maxEnergy}</span>
+      </div>
+      <p class="idle-copy">Każda wygrana runda z nagrodą ładuje generator: <b>unikatowy +1</b>, <b>elitarny +2</b>, <b>legendarny +3</b> ładunki. Generator zużywa ładunek co ${formatDuration(IDLE.intervalMs / 1000)} i przygotowuje próbkę z puli nagród — także gdy aplikacja jest zamknięta (do ${IDLE.maxPending} próbek, maks. 8 h).</p>
+      <div class="idle-flow" aria-hidden="true">
+        <span class="idle-flow-pill">${ic('trophy')} Nagroda z quizu</span>
+        <span class="idle-flow-arrow">${ic('arrow-right')}</span>
+        <span class="idle-flow-pill">${ic('bolt')} Energia</span>
+        <span class="idle-flow-arrow">${ic('arrow-right')}</span>
+        <span class="idle-flow-pill">${ic('clock')} ${formatDuration(IDLE.intervalMs / 1000)} / cykl</span>
+        <span class="idle-flow-arrow">${ic('arrow-right')}</span>
+        <span class="idle-flow-pill accent">${ic('atom')} Próbka do ekwipunku</span>
+      </div>
+      <div class="idle-meter">
+        <div class="idle-meter-head">
+          <span id="idle-status">${esc(idleStatusText(idle))}</span>
+          <b id="idle-countdown">${active ? 'za ' + formatDuration(remain) : (full ? 'Pełny magazyn' : (idle.energy <= 0 ? 'Brak energii' : 'Gotowe'))}</b>
+        </div>
+        <div class="idle-bar"><span id="idle-progress-fill" style="width:${pct}%"></span></div>
+      </div>
+      <div class="idle-pending">
+        <div class="idle-pending-head"><span class="req-label">Gotowe próbki (${pending}/${IDLE.maxPending})</span><small>Rzadkość losowana z puli nagród</small></div>
+        <div class="idle-chips">${idlePendingHtml()}</div>
+      </div>
+      <div class="idle-actions">
+        <button class="btn btn-primary" type="button" data-idle-collect${pending ? '' : ' disabled'}>${ic('atom')} Odbierz próbki${pending ? ` (${pending})` : ''}</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-nav="modes">${ic('play')} Zdobywaj energię w quizach</button>
+      </div>`;
+  }
+  function updateIdleLive() {
+    const fill = $('#idle-progress-fill');
+    if (!fill) return;
+    const idle = ensureIdleState();
+    const full = idle.pending.length >= IDLE.maxPending;
+    const active = idle.energy > 0 && !full;
+    const pct = active ? Math.min(100, Math.round(idle.progressMs / IDLE.intervalMs * 100)) : (full ? 100 : 0);
+    fill.style.width = pct + '%';
+    const statusEl = $('#idle-status');
+    if (statusEl) statusEl.textContent = idleStatusText(idle);
+    const cdEl = $('#idle-countdown');
+    if (cdEl) {
+      if (active) {
+        const remain = Math.max(0, Math.ceil((IDLE.intervalMs - idle.progressMs) / 1000));
+        cdEl.textContent = 'za ' + formatDuration(remain);
+      } else {
+        cdEl.textContent = full ? 'Pełny magazyn' : (idle.energy <= 0 ? 'Brak energii' : 'Gotowe');
+      }
+    }
+  }
+  let mergePickZ = ATOMS.length ? ATOMS[0].z : 1;
+  function ingredientSymbols(z) {
+    return atomIngredients(z).map(ing => BY_Z[ing.z].symbol + (ing.n > 1 ? ing.n : '')).join(' + ');
+  }
+  function renderMergePanel() {
+    const wrap = $('#atom-merge');
+    if (!wrap) return;
+    if (!ATOM_BY_Z[mergePickZ]) mergePickZ = ATOMS.length ? ATOMS[0].z : 1;
+    const z = mergePickZ;
+    if (!ATOM_BY_Z[z]) { wrap.innerHTML = ''; return; }
+    const targetEl = BY_Z[z];
+    const recipe = ATOM_BY_Z[z];
+    const cs = atomCraftState(z);
+    const { built, best, ingredients, missing, canBuild, canUpgrade, needsUpgrade } = cs;
+    const selector = ATOMS.map(a => {
+      const el = BY_Z[a.z];
+      const cat = CATEGORIES[el.cat];
+      const st = atomCraftState(a.z);
+      const cls = (a.z === z ? ' active' : '') + (st.ready ? ' ready' : '') + (state.atoms && state.atoms[a.z] ? ' built' : '');
+      return `<button type="button" class="merge-pick${cls}" data-merge-pick="${a.z}" style="--tc:${cat.color}" title="${esc(el.name)}: ${esc(ingredientSymbols(a.z))}">
+        <b>${esc(el.symbol)}</b><small>${esc(el.name)}</small>${st.ready ? '<i class="merge-ready-dot"></i>' : ''}
+      </button>`;
+    }).join('');
+    const ingHtml = ingredients.map((ing, i) => {
+      const el = BY_Z[ing.z];
+      const cat = CATEGORIES[el.cat];
+      const have = tokenTotal(ing.z);
+      const ok = have >= ing.n;
+      return `${i ? '<span class="merge-plus">+</span>' : ''}<div class="merge-ing${ok ? ' ok' : ' miss'}${ing.target ? ' target' : ''}" style="--tc:${cat.color}">
+        <span class="merge-ing-tile"><b>${esc(el.symbol)}</b><small>${el.z}</small></span>
+        <div class="merge-ing-copy">
+          <strong>${esc(el.name)}</strong>
+          <small>${ing.target ? 'próbka celu' : 'katalizator'} · masz ${have}/${ing.n}${ing.target && best ? ` · ${esc(RARITIES[best].name.toLowerCase())}` : ''}</small>
+        </div>
+        <span class="merge-ing-state">${ok ? ic('check') : ic('close')}</span>
+      </div>`;
+    }).join('');
+    let outputLabel = '';
+    if (built && needsUpgrade && best) {
+      outputLabel = canUpgrade
+        ? `Ulepszenie do rangi: ${RARITIES[best].name.toLowerCase()}`
+        : `Uzupełnij składniki, aby ulepszyć do: ${RARITIES[best].name.toLowerCase()}`;
+    } else if (built) {
+      outputLabel = `Model gotowy: ${RARITIES[built.rarity].name.toLowerCase()}`;
+    } else if (best && canBuild) {
+      outputLabel = `Nowy model: ${RARITIES[best].name.toLowerCase()}`;
+    } else if (best) {
+      outputLabel = 'Masz próbkę celu — brakuje katalizatorów';
+    } else {
+      outputLabel = 'Brak próbki celu — zdobądź ją w quizie lub syntezie idle';
+    }
+    const btnLabel = canBuild
+      ? `${ic('link')} Połącz pierwiastki i stwórz atom`
+      : canUpgrade
+        ? `${ic('link')} Połącz i ulepsz atom`
+        : (built && !needsUpgrade ? `${ic('check')} Model już gotowy` : `${ic('link')} Uzupełnij składniki`);
+    const outputRarity = built ? built.rarity : (best || null);
+    const outCat = CATEGORIES[targetEl.cat];
+    const readyCount = ATOMS.filter(a => atomCraftState(a.z).ready).length;
+    wrap.innerHTML = `<div class="panel-head">
+        <div><span class="eyebrow plain">${ic('link')} Reaktor łączenia</span><h3 id="atom-merge-title">Łączenie pierwiastków w atomy</h3></div>
+        <span class="merge-ready-count">${ic('spark')} Gotowe przepisy: ${readyCount}</span>
+      </div>
+      <p class="merge-copy">Wybierz atom, który chcesz stworzyć lub ulepszyć. Połącz jego próbkę z katalizatorami wskazanymi w przepisie — wszystkie składniki są zużywane, a jakość modelu zależy od próbki celu (katalizatory zużywamy od najsłabszych).</p>
+      <div class="merge-picks" role="group" aria-label="Wybierz model atomu do połączenia">${selector}</div>
+      <div class="merge-bench">
+        <div class="merge-recipe-label">
+          <span class="req-label">Przepis na atom ${esc(targetEl.name)} (${esc(targetEl.symbol)})</span>
+          ${recipe.mixNote ? `<span class="recipe-note">${ic('lightbulb')} ${esc(recipe.mixNote)}</span>` : ''}
+        </div>
+        <div class="merge-formula">
+          ${ingHtml}
+          <span class="merge-arrow">${ic('arrow-right')}</span>
+          <div class="merge-output rarity-${outputRarity || 'none'}" style="--tc:${outCat.color}">
+            <span class="merge-out-viz">${built ? atomVisualHtml(z, built.rarity, { compact: true }) : `<span class="atom-locked">${ic('atom')}</span>`}</span>
+            <div class="merge-out-copy"><strong>${esc(targetEl.name)} <span>${esc(targetEl.symbol)}</span></strong><small>${esc(outputLabel)}</small></div>
+          </div>
+        </div>
+        <div class="merge-foot">
+          <span class="merge-hint">${missing.length ? `Brakuje: <b>${missing.map(ing => esc(BY_Z[ing.z].name)).join(', ')}</b>` : ((canBuild || canUpgrade) ? 'Wszystkie składniki są gotowe do połączenia.' : 'Wybierz inny przepis lub zdobądź brakujące próbki.')}</span>
+          <button class="btn btn-primary" type="button" data-merge-build="${z}"${(canBuild || canUpgrade) ? '' : ' disabled'}>${btnLabel}</button>
+        </div>
+      </div>`;
+  }
   function craftAtom(z) {
     z = Number(z);
     const recipe = ATOM_BY_Z[z];
     const el = BY_Z[z];
     if (!recipe || !el) return;
-    const best = bestRarityForZ(z);
-    const built = state.atoms && state.atoms[z];
+    const cs = atomCraftState(z);
+    const { built, best, ingredients, missing } = cs;
+    if (missing.length) {
+      playSound('wrong');
+      const names = missing.map(ing => `${BY_Z[ing.z].name} (${BY_Z[ing.z].symbol})`).join(', ');
+      showToast({
+        title: 'Brak składników do połączenia',
+        name: `Potrzebne próbki: ${names}`,
+        desc: `Przepis na atom ${el.name}: ${ingredients.map(ing => BY_Z[ing.z].symbol + (ing.n > 1 ? '×' + ing.n : '')).join(' + ')}. Zdobywaj pierwiastki w quizach i automatycznej syntezie.`,
+        icon: 'atom', duration: 3600
+      });
+      return;
+    }
     if (!best) {
       playSound('wrong');
-      showToast({ title: 'Brak próbki', name: `Potrzebny pierwiastek: ${el.name}`, desc: 'Ukończ quiz z maksymalnie 2 błędami, aby zdobyć tę próbkę.', icon: 'atom', duration: 3000 });
+      showToast({
+        title: 'Brak próbki celu', name: `Potrzebny pierwiastek: ${el.name} (${el.symbol})`,
+        desc: 'Ukończ quiz z maksymalnie 2 błędami lub odbierz próbkę z syntezy idle.', icon: 'atom', duration: 3000
+      });
       return;
     }
     if (built && RARITIES[best].rank <= RARITIES[built.rarity].rank) {
       openAtomModal(z);
       return;
     }
-    consumeElementToken(z, best);
+    if (!consumeElementToken(z, best)) return;
+    for (const ing of ingredients) {
+      if (ing.target) continue;
+      consumeCatalystTokens(ing.z, ing.n);
+    }
     const wasBuilt = !!built;
     const finalRarity = wasBuilt && RARITIES[built.rarity].rank > RARITIES[best].rank ? built.rarity : best;
     if (!state.atoms) state.atoms = {};
@@ -1836,7 +2175,7 @@
     playSound(wasBuilt ? 'ach' : 'win');
     renderAtoms();
     showToast({
-      title: wasBuilt ? 'Atom ulepszony!' : 'Nowy atom zbudowany!',
+      title: wasBuilt ? 'Atom ulepszony po połączeniu!' : 'Atom zbudowany po połączeniu!',
       name: `${el.name} (${el.symbol})`,
       desc: `${RARITIES[finalRarity].name} model atomu dodany do kolekcji.`,
       icon: 'atom', type: 'ach', duration: 3200
@@ -5405,6 +5744,39 @@
     }
 
     /* Laboratorium atomów */
+    const idleCollect = target.closest('[data-idle-collect]');
+    if (idleCollect) {
+      if (idleCollect.disabled) return;
+      playSound('click');
+      collectIdleSamples();
+      return;
+    }
+    const mergePick = target.closest('[data-merge-pick]');
+    if (mergePick) {
+      const z = Number(mergePick.dataset.mergePick);
+      if (ATOM_BY_Z[z]) {
+        mergePickZ = z;
+        const inPanel = !!mergePick.closest('#atom-merge');
+        renderMergePanel();
+        playSound('click');
+        if (!inPanel) {
+          const panel = $('#atom-merge');
+          if (panel) {
+            try { panel.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* ignore */ }
+            panel.classList.add('is-flash');
+            window.setTimeout(() => { if (panel.isConnected) panel.classList.remove('is-flash'); }, 1100);
+          }
+        }
+      }
+      return;
+    }
+    const mergeBuild = target.closest('[data-merge-build]');
+    if (mergeBuild) {
+      if (mergeBuild.disabled) return;
+      playSound('click');
+      craftAtom(Number(mergeBuild.dataset.mergeBuild));
+      return;
+    }
     const invBtn = target.closest('[data-inv-el]');
     if (invBtn) {
       const z = Number(invBtn.dataset.invEl);
@@ -5679,9 +6051,39 @@
     }
   }
 
+  function idleTick() {
+    const made = syncIdle();
+    if (made > 0) saveState();
+    if (currentView === 'atoms') {
+      if (made > 0) renderIdlePanel();
+      else updateIdleLive();
+    }
+  }
+  function onVisibilityChange() {
+    if (document.hidden) {
+      syncIdle();
+      saveState();
+      return;
+    }
+    const made = syncIdle();
+    saveState();
+    if (currentView === 'atoms') {
+      if (made > 0) renderIdlePanel();
+      else updateIdleLive();
+    }
+    if (made > 0) {
+      showToast({
+        title: 'Automatyczna synteza gotowa!',
+        name: `Przygotowano ${made} ${plural(made, 'próbkę', 'próbki', 'próbek')}`,
+        desc: 'Odbierz je w Laboratorium atomów i połącz w modele.',
+        icon: 'atom', type: 'ach', duration: 3600
+      });
+    }
+  }
   function init() {
     injectSprite();
     ensureDaily(false);
+    const offlineMade = syncIdle();
     saveState();
     initTable();
     updateSoundButton();
@@ -5697,7 +6099,11 @@
     document.addEventListener('input', onDocumentInput);
     document.addEventListener('keydown', onDocumentKeydown);
     document.addEventListener('submit', onDocumentSubmit);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('hashchange', onHashChange);
+    window.addEventListener('pagehide', () => { syncIdle(); saveState(); });
+    window.addEventListener('beforeunload', () => { syncIdle(); saveState(); });
+    window.setInterval(idleTick, 1000);
 
     const initial = window.location.hash.replace(/^#/, '');
     if (VALID_VIEWS.includes(initial) && initial !== 'game') {
@@ -5706,6 +6112,16 @@
       showView('home', { keepHash: true, keepScroll: true });
     }
     if (!state.nickname) renderNicknameModal({ firstRun: true });
+    if (offlineMade > 0) {
+      window.setTimeout(() => {
+        showToast({
+          title: 'Automatyczna synteza gotowa!',
+          name: `Przygotowano ${offlineMade} ${plural(offlineMade, 'próbkę', 'próbki', 'próbek')}`,
+          desc: 'Odbierz je w Laboratorium atomów i połącz w modele.',
+          icon: 'atom', type: 'ach', duration: 3600
+        });
+      }, 900);
+    }
   }
 
   function onDocumentSubmit(e) {

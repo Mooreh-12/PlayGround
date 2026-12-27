@@ -99,7 +99,7 @@
           <div class="atom-teaser-copy">
             <span class="eyebrow plain">Laboratorium atomów</span>
             <h3>Zamień wygrane pierwiastki w modele atomów</h3>
-            <p id="home-atom-teaser-text">Za ukończony quiz zdobywasz pierwiastki — bez błędów legendarny, z jednym błędem elitarny, z dwoma unikatowy. Zbuduj z nich atomy i poznaj ich właściwości oraz zastosowania.</p>
+            <p id="home-atom-teaser-text">Za ukończony quiz zdobywasz pierwiastki — bez błędów legendarny, z jednym błędem elitarny, z dwoma unikatowy. Nagrody ładują automatyczną syntezę (idle), a łącząc pierwiastki, tworzysz modele atomów i poznajesz ich właściwości oraz zastosowania.</p>
           </div>
           <button class="btn btn-primary" type="button" data-nav="atoms"><svg class="icon"><use href="#i-atom"></use></svg> Otwórz laboratorium</button>
         </div>
@@ -226,16 +226,20 @@
         <div>
           <span class="eyebrow plain">Laboratorium atomów</span>
           <h2>Twórz atomy z pierwiastków</h2>
-          <p>Ukończ tryb quizu, aby zdobyć pierwiastek: <b>0 błędów</b> daje pierwiastek legendarny, <b>1 błąd</b> — elitarny, a <b>2 błędy</b> — unikatowy. Za więcej błędów nagroda nie przysługuje. Każdą zdobytą próbkę wykorzystasz do zbudowania modelu atomu i poznania jego właściwości oraz zastosowań.</p>
+          <p>Ukończ tryb quizu, aby zdobyć pierwiastek: <b>0 błędów</b> daje pierwiastek legendarny, <b>1 błąd</b> — elitarny, a <b>2 błędy</b> — unikatowy. Za więcej błędów nagroda nie przysługuje. Nagrody ładują też <b>automatyczną syntezę (idle)</b>, która przygotowuje kolejne próbki z puli nagród. W reaktorze <b>łączysz pierwiastki</b>, tworząc modele atomów i poznając ich właściwości oraz zastosowania.</p>
         </div>
         <div class="formula-actions">
           <button class="btn btn-primary" type="button" data-nav="modes"><svg class="icon"><use href="#i-play"></use></svg> Zagraj po pierwiastki</button>
         </div>
       </div>
       <div id="atom-dashboard"></div>
+      <div class="atom-game-grid">
+        <section class="panel glass idle-panel" id="atom-idle" aria-labelledby="atom-idle-title"></section>
+        <section class="panel glass merge-panel" id="atom-merge" aria-labelledby="atom-merge-title"></section>
+      </div>
       <div class="atom-lab">
         <section class="panel glass" aria-labelledby="atom-inventory-title">
-          <h3 id="atom-inventory-title">Ekwipunek pierwiastków <span>zdobyte w quizach</span></h3>
+          <h3 id="atom-inventory-title">Ekwipunek pierwiastków <span>zdobyte w quizach i syntezie idle</span></h3>
           <div id="atom-inventory"></div>
         </section>
         <section class="panel glass" aria-labelledby="atom-collection-title">

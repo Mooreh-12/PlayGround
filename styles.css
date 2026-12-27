@@ -1416,10 +1416,109 @@ body.in-game .toast-root { top: 18px; }
 .atom-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 22px; border-top: 1px solid var(--line); background: rgba(5, 9, 20, .35); }
 .atom-card .btn-sm, .reward-panel .btn-sm { min-height: 36px; }
 
+/* ---------- idle, łączenie pierwiastków i przepisy ---------- */
+.reward-idle-note { display: flex; align-items: flex-start; gap: 5px; color: #fde68a !important; font-size: 12.5px; line-height: 1.45; }
+.reward-idle-note .icon { width: 14px; height: 14px; margin-top: 2px; color: var(--amber); }
+.reward-idle-note b { color: #fff7d6 !important; }
+
+.atom-game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
+.idle-panel, .merge-panel { padding: 20px; border-radius: 20px; position: relative; overflow: hidden; }
+.idle-panel.is-flash, .merge-panel.is-flash { animation: atomFlash 1.05s ease; }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel-head > div { min-width: 0; }
+.panel-head h3 { font-size: 19px; font-weight: 800; letter-spacing: -.015em; line-height: 1.15; margin-top: 4px; }
+.panel-head .eyebrow { display: inline-flex; align-items: center; gap: 5px; }
+.panel-head .eyebrow .icon { width: 13px; height: 13px; }
+
+.idle-energy-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fde68a; background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .28); white-space: nowrap; }
+.idle-energy-badge b { font-family: var(--mono); font-size: 14px; color: #fff7d6; }
+.idle-energy-badge .icon { width: 14px; height: 14px; }
+.idle-copy, .merge-copy { font-size: 12.8px; color: var(--muted); line-height: 1.6; }
+.idle-copy b, .merge-copy b { color: #e2e8f8; font-weight: 700; }
+.idle-flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+.idle-flow-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 10px; font-size: 10.5px; font-weight: 700; color: var(--muted); background: rgba(255, 255, 255, .035); border: 1px solid var(--line); white-space: nowrap; }
+.idle-flow-pill .icon { width: 13px; height: 13px; }
+.idle-flow-pill.accent { color: #99f6e4; border-color: rgba(45, 212, 191, .28); background: rgba(45, 212, 191, .09); }
+.idle-flow-arrow { color: var(--faint); display: grid; place-items: center; }
+.idle-flow-arrow .icon { width: 13px; height: 13px; }
+.idle-meter { padding: 11px 12px; border-radius: 14px; background: rgba(5, 9, 20, .35); border: 1px solid var(--line); }
+.idle-meter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 7px; }
+.idle-meter-head b { color: #99f6e4; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+.idle-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.idle-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2dd4bf, #38bdf8); transition: width .45s linear; box-shadow: 0 0 12px rgba(45, 212, 191, .4); }
+.idle-pending { margin-top: 12px; padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--line); background: rgba(255, 255, 255, .02); }
+.idle-pending-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.idle-pending-head small { color: var(--faint); font-size: 10.5px; }
+.idle-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.idle-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: var(--rarity, #cbd5ee); background: color-mix(in srgb, var(--rarity, #64748b) 13%, transparent); border: 1px solid color-mix(in srgb, var(--rarity, #64748b) 30%, transparent); }
+.idle-chip .icon { width: 11px; height: 11px; }
+.idle-empty { color: var(--faint); font-size: 11.5px; }
+.idle-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.idle-actions .btn:first-child { flex: 1 1 180px; }
+.idle-actions .btn:last-child { flex: 0 1 auto; }
+
+.merge-ready-count { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: #99f6e4; padding: 4px 9px; border-radius: 999px; background: rgba(45, 212, 191, .08); border: 1px solid rgba(45, 212, 191, .22); white-space: nowrap; }
+.merge-ready-count .icon { width: 13px; height: 13px; }
+.merge-picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
+.merge-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255, 255, 255, .025); color: var(--muted); cursor: pointer; min-width: 0; transition: border-color .15s, background .15s, transform .15s; }
+.merge-pick:hover { border-color: color-mix(in srgb, var(--tc) 55%, transparent); background: rgba(255, 255, 255, .06); transform: translateY(-1px); }
+.merge-pick b { font-family: var(--mono); font-size: 14px; font-weight: 800; color: var(--tc); line-height: 1.1; }
+.merge-pick small { font-size: 9px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.merge-pick.active { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 13%, transparent); color: var(--text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 20%, transparent); }
+.merge-pick.built { opacity: .82; }
+.merge-ready-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, .8); }
+.merge-bench { padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: rgba(5, 9, 20, .3); }
+.merge-recipe-label { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.merge-formula { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.merge-ing { display: flex; align-items: center; gap: 8px; flex: 1 1 150px; min-width: 0; padding: 8px 9px; border-radius: 13px; border: 1px solid var(--line); background: rgba(255, 255, 255, .025); }
+.merge-ing.ok { border-color: rgba(52, 211, 153, .32); background: rgba(52, 211, 153, .06); }
+.merge-ing.miss { border-style: dashed; opacity: .8; }
+.merge-ing.target { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 25%, transparent); }
+.merge-ing-tile { width: 34px; height: 38px; border-radius: 10px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; color: #07101f; background: linear-gradient(155deg, var(--tc), color-mix(in srgb, var(--tc) 65%, #000 35%)); }
+.merge-ing-tile b { font-size: 14px; font-weight: 800; }
+.merge-ing-tile small { font-size: 8px; font-weight: 700; opacity: .72; margin-top: 1px; }
+.merge-ing-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+.merge-ing-copy strong { font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.merge-ing-copy small { font-size: 10px; color: var(--faint); margin-top: 2px; }
+.merge-ing-state { color: var(--faint); flex: none; display: grid; place-items: center; }
+.merge-ing.ok .merge-ing-state { color: #34d399; }
+.merge-ing.miss .merge-ing-state { color: #fb7185; }
+.merge-plus, .merge-arrow { display: grid; place-items: center; color: var(--faint); font-weight: 800; font-size: 15px; flex: none; }
+.merge-arrow .icon { width: 18px; height: 18px; }
+.merge-output { display: flex; align-items: center; gap: 9px; flex: 1 1 170px; min-width: 0; padding: 8px 10px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--rarity, #64748b) 36%, var(--line)); background: color-mix(in srgb, var(--rarity, #64748b) 8%, rgba(255, 255, 255, .02)); }
+.merge-out-viz { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 11px; background: rgba(5, 9, 20, .35); border: 1px solid var(--line); overflow: hidden; }
+.merge-out-viz .atom-viz { width: 100%; height: 100%; }
+.merge-out-viz .atom-locked { width: 28px; height: 28px; }
+.merge-out-viz .atom-locked .icon { width: 16px; height: 16px; }
+.merge-out-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.merge-out-copy strong { font-size: 13px; font-weight: 800; line-height: 1.15; }
+.merge-out-copy strong span { color: var(--muted); font-weight: 600; font-size: .82em; }
+.merge-out-copy small { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+.merge-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-top: 11px; }
+.merge-hint { font-size: 11.5px; color: var(--muted); flex: 1 1 180px; }
+.merge-hint b { color: #fecdd3; }
+.merge-foot .btn { flex: 0 1 auto; }
+
+.atom-recipe { padding-top: 9px; border-top: 1px solid var(--line); margin-top: auto; }
+.atom-recipe-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.recipe-note { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--faint); }
+.recipe-note .icon { width: 12px; height: 12px; color: var(--amber); }
+.recipe-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.recipe-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 9px; font-size: 10.5px; font-weight: 600; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recipe-chip b { font-family: var(--mono); font-weight: 800; color: var(--tc, #5eead4); }
+.recipe-chip em { font-style: normal; color: var(--faint); font-family: var(--mono); font-size: 10px; }
+.recipe-chip.have { border-color: rgba(52, 211, 153, .26); background: rgba(52, 211, 153, .06); }
+.recipe-chip.have em { color: #86efac; }
+.recipe-chip.lack { border-style: dashed; opacity: .78; }
+.recipe-chip.lack em { color: #fda4af; }
+.recipe-chip.target { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 26%, transparent); }
+.recipe-join { color: var(--faint); font-weight: 800; font-size: 11px; }
+
 @media (max-width: 1120px) {
   .nav-btn[data-nav="atoms"] { padding-left: 8px; padding-right: 8px; }
 }
 @media (max-width: 980px) {
+  .atom-game-grid { grid-template-columns: 1fr; }
   .atom-lab { grid-template-columns: 1fr; }
   .inv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .atom-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1435,6 +1534,9 @@ body.in-game .toast-root { top: 18px; }
 @media (max-width: 720px) {
   .atom-teaser { padding: 18px; gap: 13px; }
   .atom-teaser .btn { width: 100%; justify-content: center; }
+  .idle-panel, .merge-panel { padding: 16px; }
+  .merge-picks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .merge-arrow { transform: rotate(90deg); margin: 0 auto; }
   .atom-lab > .panel { padding: 16px; }
   .atom-grid { grid-template-columns: 1fr; }
   .reward-rules { padding: 15px; }
@@ -1449,6 +1551,8 @@ body.in-game .toast-root { top: 18px; }
   .atom-modal .props-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
+  .merge-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .idle-actions .btn, .merge-foot .btn { flex: 1 1 100%; width: 100%; }
   .inv-grid { grid-template-columns: 1fr; }
   .reward-rule-grid { grid-template-columns: 1fr; }
   .reward-rule .rr-count { margin-left: auto; }
