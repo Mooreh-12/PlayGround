@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071b23">
+  <meta name="description" content="Rybna Przystań — sielska gra idle o łowieniu ryb. Twój rybak łowi automatycznie, a Ty rozwijasz sprzęt, odkrywasz gatunki i podróżujesz po coraz dalszych łowiskach.">
+  <title>Rybna Przystań — leniwa gra o łowieniu ryb</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ffb24f'/%3E%3Cpath d='M12 33c7-11 21-12 31-1-10 12-24 10-31 1Zm31 0 9-9v19l-9-9Z' fill='%23123a45'/%3E%3Ccircle cx='36' cy='29' r='2.3' fill='%23fff6df'/%3E%3C/svg%3E">
+  <link rel="preload" href="./assets/fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Ikony wektorowe -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-rod" viewBox="0 0 24 24"><path d="M4 20c4-1 7-3 9-7 2-4 4-7 7-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15 4c2 0 3 1 3 3M18 8c-3 1-4 3-4 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.5" cy="17.5" r="2.3" fill="currentColor" opacity=".45"/></symbol>
+      <symbol id="i-bait" viewBox="0 0 24 24"><path d="M4 16c3-6 8-8 12-6 3 1.5 3 5 0 6.5-2.8 1.3-5.5-.4-5.2-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15 5l2.5 2.5M19 9l1-4M20 5l-4 1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-net" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 4v16M12 4v16M15.5 4v16M4 8.5h16M4 12h16M4 15.5h16" stroke="currentColor" stroke-width="1.1" opacity=".65"/></symbol>
+      <symbol id="i-luck" viewBox="0 0 24 24"><path d="M12 3l2.3 5.2 5.7.5-4.3 3.8 1.3 5.5L12 15l-5 3 1.3-5.5L4 8.7l5.7-.5L12 3Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="19" cy="4" r="1.3" fill="currentColor"/><circle cx="5" cy="19" r="1" fill="currentColor"/></symbol>
+      <symbol id="i-tab-up" viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4.3 9.5 4.5 12 6c2.5-1.5 5.5-1.7 8-0.5v13c-2.5-1.2-5.5-1-8 .5-2.5-1.5-5.5-1.7-8-.5v-13Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 6v13" stroke="currentColor" stroke-width="1.9"/></symbol>
+      <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2Z" fill="currentColor"/></symbol>
+      <symbol id="i-waves" viewBox="0 0 24 24"><path d="M3 9c2.2 0 2.2-2 4.5-2S9.8 9 12 9s2.2-2 4.5-2S18.8 9 21 9M3 14c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2M3 19c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 6 6.4.6-4.8 4.2 1.4 6.2L12 16.6 6.2 19.8l1.4-6.2L2.8 9.4l6.4-.6L12 2.8Z" fill="currentColor"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15.5" r="1.5" fill="currentColor"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5.5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4Z" fill="currentColor"/><path d="M15 9c1.4 1.6 1.4 4.4 0 6M18 6.5c2.8 3 2.8 8 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4Z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.2 4.6.1-1.1-.1-1.1 2-1.5-1.7-3-2.4.8c-.6-.4-1.2-.8-1.9-1L15.7 3h-3.4l-.5 2.4c-.7.2-1.3.5-1.9 1l-2.4-.9-1.7 3 2 1.5-.1 1.1.1 1.1-2 1.5 1.7 3 2.4-.8c.6.4 1.2.8 1.9 1l.5 2.4h3.4l.5-2.4c.7-.2 1.3-.5 1.9-1l2.4.9 1.7-3-2-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11.2A7 7 0 0 0 5 9.8C5 14.9 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.8" r="2.4" fill="currentColor"/></symbol>
+      <symbol id="i-hook" viewBox="0 0 24 24"><path d="M14 3a3 3 0 0 1 3 3v5.5a5 5 0 0 1-10 0V9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M7 9L4 5.5M7 9l3-2.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="17" cy="3.6" r="1.8" fill="currentColor"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.5l1.8 6 6 1.8-6 1.8-1.8 6-1.8-6-6-1.8 6-1.8 1.8-6ZM19 16l.9 2.6 2.6.9-2.6.9L19 23l-.9-2.6-2.6-.9 2.6-.9L19 16ZM5 15l.7 2 2 .7-2 .7L5 20.5l-.7-2-2-.7 2-.7L5 15Z" fill="currentColor"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8.2 8.2 0 0 1 9.5 4.5a8.3 8.3 0 1 0 10 10Z" fill="currentColor"/></symbol>
+      <symbol id="i-mappin" viewBox="0 0 24 24"><path d="M12 21c4-3.4 7-6.8 7-10.6A7 7 0 0 0 5 10.4C5 14.2 8 17.6 12 21Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10.4" r="2.3" fill="currentColor"/></symbol>
+      <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 2.5c1 4-3.2 5.8-3.2 9.4 0 1.1.4 2 1 2.7-2 .2-3.6-1.3-3.8-3.6-1.8 2-2.5 4-2.5 5.8a8.5 8.5 0 0 0 17 0c0-4.4-3.8-7.3-5.1-10.6-.5 2.3-1.7 3.6-3.4 4.2.7-2.7.2-5.5 0-7.9Z" fill="currentColor"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span>
+  </div>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path d="M7 25c5.5-8.8 16.5-9.8 24.5-1.2C23.5 32.5 12.5 33.2 7 25Zm24.5-1.2 9.5-8v18.4l-9.5-8.2Z" fill="#0b2b36"/><circle cx="25.5" cy="22.2" r="2.1" fill="#fff7e2"/><path d="M11 12c3 2.5 4 6.5 2 10M19 8c2 3 2.3 6.5 1 9.5" fill="none" stroke="#fff7e2" stroke-width="2" stroke-linecap="round" opacity=".75"/><path d="M35 36c2.5-1.5 5-1.5 7.5 0" fill="none" stroke="#0b2b36" stroke-width="2.4" stroke-linecap="round" opacity=".65"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1>Rybna Przystań</h1>
+          <p>leniwe łowienie ryb</p>
+        </div>
+      </div>
+
+      <div class="hud">
+        <div class="res-pill coin-pill" id="coinPill" title="Monety — zarabiasz je na każdym połowie">
+          <span class="res-icon coin-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffcf5c"/><circle cx="12" cy="12" r="7.3" fill="none" stroke="#d48420" stroke-width="1.6"/><path d="M7.2 12c1.9-2.8 4.8-2.8 6.9 0-2.1 2.8-5 2.8-6.9 0Zm6.9 0 2.5-2.4v4.8L14.1 12Z" fill="#9a5416"/></svg>
+          </span>
+          <span class="res-text"><strong id="coinValue">0</strong><small id="incomeRate">+0 / s</small></span>
+        </div>
+        <div class="res-pill pearl-pill" id="pearlPill" title="Perły — zdobywasz je za złote rybki, poziomy i zadania">
+          <span class="res-icon pearl-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#d9f1ff"/><circle cx="12" cy="12" r="7" fill="#f8fbff"/><circle cx="9.5" cy="9.5" r="2.6" fill="#fff"/><path d="M6 17c2-2 4-2.5 6-2.5s4 .5 6 2.5" fill="none" stroke="#ffc5df" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></svg>
+          </span>
+          <span class="res-text"><strong id="pearlValue">0</strong><small>perły</small></span>
+        </div>
+        <div class="res-pill level-pill" id="levelPill" title="Poziom Rybaka — każdy poziom daje +4% monet i 1 perlę">
+          <span class="level-badge" id="levelBadge">1</span>
+          <span class="res-text">
+            <strong>Poziom <span id="levelLabel">1</span></strong>
+            <small class="xp-line"><span class="xp-track"><span id="xpFill"></span></span><span id="xpText">0/85</span></small>
+          </span>
+        </div>
+        <button class="icon-btn" id="soundBtn" type="button" aria-label="Dźwięk" title="Dźwięk"><svg><use href="#i-sound"></use></svg></button>
+        <button class="icon-btn" id="settingsBtn" type="button" aria-label="Ustawienia" title="Ustawienia"><svg><use href="#i-gear"></use></svg></button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="stage-card" aria-label="Scena łowiska">
+        <div class="scene" id="scene">
+          <canvas id="sceneCanvas" aria-label="Ilustracja łowiska"></canvas>
+          <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+          <div class="scene-ui">
+            <button class="loc-chip" id="locChip" type="button" data-action="goto-zones" title="Zmień łowisko">
+              <span class="loc-icon"><svg><use href="#i-waves"></use></svg></span>
+              <span class="loc-text"><small id="locClimate">Złota godzina</small><strong id="locName">Cicha Zatoka</strong></span>
+              <span class="loc-mult" id="locMult">×1</span>
+            </button>
+            <div class="auto-pill" id="autoPill"><span class="pulse-dot"></span><span>Auto-łów</span></div>
+            <div class="boost-stack" id="boostStack"></div>
+            <div class="catch-toast" id="catchToast" aria-live="polite"></div>
+            <div class="quest-card" id="questFloat"></div>
+            <div class="levelup-banner" id="levelupBanner" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="cast-btn" id="castBtn" type="button" data-action="cast" aria-label="Podciągnij linkę" title="Podciągnij linkę (Spacja)">
+            <span class="cast-halo"></span>
+            <svg><use href="#i-hook"></use></svg>
+          </button>
+          <div class="cast-info">
+            <div class="cast-row">
+              <strong id="castTitle">Zarzucono — czekamy na branie…</strong>
+              <span class="cast-time" id="castTime">3,2 s</span>
+            </div>
+            <div class="cast-bar" aria-hidden="true">
+              <div class="cast-fill" id="castFill"></div>
+              <div class="cast-knob" id="castKnob"></div>
+            </div>
+            <div class="cast-sub">
+              <span>Kliknij, aby podciągnąć linkę <b>−0,8 s</b></span>
+              <span class="cast-rate" id="castRate">≈ 0 / s</span>
+            </div>
+          </div>
+          <div class="quest-mobile" id="questMobile"></div>
+        </div>
+      </section>
+
+      <aside class="panel" aria-label="Rozwój i kolekcja">
+        <div class="tabs" role="tablist" aria-label="Sekcje gry">
+          <button class="tab active" type="button" role="tab" aria-selected="true" data-action="tab" data-tab="upgrades"><svg><use href="#i-tab-up"></use></svg><span>Rozwój</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="atlas"><svg><use href="#i-book"></use></svg><span>Atlas</span><span class="tab-badge" id="atlasBadge">0/30</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="voyage"><svg><use href="#i-compass"></use></svg><span>Rejs</span></button>
+        </div>
+        <div class="tab-body" id="tabBody">
+          <section class="pane active" id="pane-upgrades" data-pane="upgrades" role="tabpanel"></section>
+          <section class="pane" id="pane-atlas" data-pane="atlas" role="tabpanel"></section>
+          <section class="pane" id="pane-voyage" data-pane="voyage" role="tabpanel"></section>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div>
+  </div>
+
+  <noscript><p style="padding:24px;color:#fff">Włącz JavaScript, aby uruchomić Rybną Przystań.</p></noscript>
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
