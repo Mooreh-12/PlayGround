@@ -30,6 +30,11 @@ export const ICONS = {
   external: stroke('<path d="M13 4h7v7M20 4l-9 9M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4"/>'),
   soundWave: stroke('<path d="M4 12h2M8 8v8M12 4v16M16 7v10M20 10v4"/>'),
   swap: stroke('<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>'),
+  chat: stroke('<path d="M4 5.5h16v11H9l-5 4v-15z"/><path d="M8 9.5h8M8 12.5h5"/>'),
+  trophy: stroke('<path d="M7 4.5h10v5.2a5 5 0 0 1-10 0V4.5z"/><path d="M7 6.5H4.2a2.8 2.8 0 0 0 2.8 2.8M17 6.5h2.8a2.8 2.8 0 0 1-2.8 2.8"/><path d="M12 14.7V19M8 20h8"/>'),
+  logout: stroke('<path d="M10 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10"/><path d="M14.5 8 19 12l-4.5 4M19 12H9.5"/>'),
+  cloud: stroke('<path d="M7.5 18.5h9.8a3.7 3.7 0 0 0 .5-7.4A5.7 5.7 0 0 0 6.6 9.4a4.6 4.6 0 0 0 .9 9.1z"/><path d="M12 12v4.5M9.8 14.3 12 12l2.2 2.3"/>'),
+  send: stroke('<path d="M3.5 11.5 20.5 4l-7 16.5-2.8-5.7-7.2-3.3z"/><path d="M10.7 14.8 20.5 4"/>'),
 
   // ── filled illustrative icons ───────────────────────────────────
   coin: wrap('<circle cx="12" cy="12" r="9" fill="#f2c14e"/><circle cx="12" cy="12" r="7.1" fill="#ffd873" stroke="#9c6a1f" stroke-width="1"/><path d="M12 7.2l1.4 2.8 3.1.5-2.2 2.2.5 3.1L12 14.3l-2.8 1.5.5-3.1-2.2-2.2 3.1-.5L12 7.2z" fill="#9c6a1f"/>'),

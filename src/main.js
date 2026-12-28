@@ -10,6 +10,7 @@ import { getWorld } from './world.js';
 import { renderGame } from './render.js';
 import { renderPortrait } from './art-heroes.js';
 import { icon } from './icons.js';
+import { net, CHAT_CHANNELS } from './net.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -65,6 +66,17 @@ const state = {
   lastChatAt: 0,
   chatIdx: 0,
   bannerTimer: 0,
+  accountMode: 'login',
+  accountDraftName: '',
+  accountMsg: '',
+  accountBusy: false,
+  cloudStatus: 'idle',
+  social: { tab: 'rank', metric: 'level', channel: 'swiat', msg: '', error: '', loading: false },
+  unreadChat: 0,
+  cloudConflictNotified: false,
+  cloudSavedAt: 0,
+  socialPulseAt: 0,
+  remotePlayers: new Map(),
   keys: new Set(),
   joyPointer: null,
   attackPointer: null,
@@ -97,6 +109,7 @@ function writeSave(silent = true) {
     const data = game.serialize();
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     state.lastSaveAt = performance.now();
+    if (net.account) net.queueSave(data);
     if (!silent) toast('Postęp zapisany.', 'info');
     return true;
   } catch { return false; }
@@ -125,8 +138,11 @@ function buildLanding() {
     audio.init(); toggleSound();
   });
   $('#btnHowTo').addEventListener('click', () => { audio.init(); openHelp('landing'); });
+  const accBtn = $('#btnAccount');
+  if (accBtn) accBtn.addEventListener('click', () => { audio.init(); audio.click(); openAccount(); });
   $('#heroName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); audio.init(); startNewGame(); } });
   updateSoundButtons();
+  updateAccountUi();
 }
 
 function buildClassPicker() {
@@ -191,6 +207,43 @@ function refreshLandingMeta() {
   }
 }
 
+function updateAccountUi() {
+  const acc = net.account;
+  const label = $('#accountLabel');
+  if (label) label.textContent = acc ? acc.name : 'Zaloguj się';
+  const btn = $('#btnAccount');
+  if (btn) btn.classList.toggle('on', !!acc);
+  const cloud = $('#metaCloud'), txt = $('#metaCloudText');
+  if (cloud && txt) {
+    cloud.classList.toggle('online', !!acc);
+    if (acc) {
+      const status = net.connected ? 'czat na żywo' : net.streamState === 'connecting' ? 'łączenie…' : 'offline';
+      const cloud = state.cloudStatus === 'saving' ? 'zapisuję…' : state.cloudStatus === 'error' ? 'błąd zapisu' : state.cloudStatus === 'saved' ? 'zapisano' : 'gotowa';
+      txt.textContent = `Konto: ${acc.name} · chmura: ${cloud} · ${status}`;
+    } else {
+      txt.textContent = 'Tryb gościa — zapis lokalny. Zaloguj się, by trafić do rankingu i czatu.';
+    }
+  }
+  updateOnlineBadge();
+}
+
+function updateOnlineBadge() {
+  const n = net.presence?.online || 0;
+  const el = $('#onlineCount');
+  if (el) el.textContent = n > 99 ? '99+' : String(n);
+  const dot = $('#chatDot');
+  if (dot) dot.hidden = state.unreadChat <= 0 || state.modal === 'social';
+  const sp = $('#btnSocial');
+  if (sp) sp.classList.toggle('offline', !net.connected);
+}
+
+// Merge a save coming from the authenticated server into local storage.
+function adoptCloudSave(save) {
+  if (!save || !save.player || !CLASSES[save.player.cls]) return false;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { return false; }
+  return true;
+}
+
 function updateSoundButtons() {
   const btn = $('#btnLandingSound');
   if (btn) btn.innerHTML = `${icon(audio.muted ? 'mute' : 'sound')}<span>${audio.muted ? 'Dźwięk wył.' : 'Dźwięk wł.'}</span>`;
@@ -209,7 +262,11 @@ function toggleSound() {
 // ══════════════════════════════════════════════════════════════
 function startNewGame() {
   if (state.screen === 'game') return;
-  const name = ($('#heroName').value || '').trim() || 'Aldon';
+  const typed = ($('#heroName').value || '').trim();
+  const name = net.account ? net.account.name : (typed || 'Aldon');
+  if (net.account && typed && typed.toLowerCase() !== net.account.name.toLowerCase()) {
+    toast(`Grasz na koncie „${net.account.name}” — imię postaci pochodzi z konta.`, 'info');
+  }
   game.newGame(name, state.selectedClass);
   showGame();
   if (game.isAdmin()) toast('Tryb administratora aktywny — otwórz panel Admin.', 'boss');
@@ -221,6 +278,7 @@ function continueGame() {
   const save = readSave();
   if (!save) { toast('Brak zapisu.', 'warn'); return; }
   game.loadSave(save);
+  if (net.account) game.player.name = net.account.name;
   showGame();
 }
 
@@ -232,6 +290,10 @@ function showGame() {
   resizeCanvas();
   state.lastChatAt = performance.now() + 6000;
   state.lastSaveAt = performance.now();
+  state.unreadChat = 0;
+  state.remotePlayers.clear();
+  updateOnlineBadge();
+  if (net.account) net.startPresence(presencePayload);
   initHUDForPlayer();
   addLog('Witaj w Eldorii! Przemierzaj świat, wykonuj zadania i rośnij w siłę.', 'xp');
   // Paint the first frame synchronously so the canvas never shows an empty
@@ -246,8 +308,11 @@ function showGame() {
 
 function backToLanding() {
   writeSave();
+  if (net.account) net.flushSaveNow();
+  net.stopPresence();
   closeModal(true);
   if (game) { game.active = false; }
+  state.remotePlayers.clear();
   state.screen = 'landing';
   $('#game').classList.remove('active');
   $('#landing').classList.add('active');
@@ -454,6 +519,12 @@ function renderMiniMap() {
       c.fillStyle = m.aggro ? '#ff6b6b' : 'rgba(255,130,110,.72)';
       c.beginPath(); c.arc(mx, my, 2.4, 0, Math.PI * 2); c.fill();
     }
+  }
+  // other online adventurers in this region
+  for (const rp of state.remotePlayers.values()) {
+    const rx = rp.x * sx, ry = rp.y * sy;
+    c.fillStyle = '#8fe0ff'; c.strokeStyle = 'rgba(6,14,20,.85)'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(rx, ry, 3.2, 0, Math.PI * 2); c.fill(); c.stroke();
   }
   // target
   if (game.target && !game.target.dead) {
@@ -684,6 +755,8 @@ function bindTouchControls() {
   $('#btnMenu').addEventListener('click', () => openMenu());
   const adminBtn = $('#btnAdmin');
   if (adminBtn) adminBtn.addEventListener('click', () => openAdmin());
+  const socialBtn = $('#btnSocial');
+  if (socialBtn) socialBtn.addEventListener('click', () => { audio.click(); openSocial('rank'); });
   $('#modalClose').addEventListener('click', () => { if (!state.modalLocked) closeModal(); });
   $('#modalLayer').addEventListener('pointerdown', (e) => {
     if (e.target.dataset.close && !state.modalLocked) closeModal();
@@ -757,6 +830,8 @@ function renderModal() {
   else if (type === 'help') renderHelpModal();
   else if (type === 'admin') renderAdminModal();
   else if (type === 'death') renderDeathModal();
+  else if (type === 'account') renderAccountModal();
+  else if (type === 'social') renderSocialModal();
   hydrateIcons(panel);
   const closeBtn = $('#modalClose');
   closeBtn.hidden = state.modalLocked;
@@ -1075,9 +1150,11 @@ function renderMenuModal() {
       <button class="menu-tile" id="menuSoundBtn" data-m="sound">${icon(audio.muted ? 'mute' : 'sound')}<span>${audio.muted ? 'Włącz dźwięk' : 'Wycisz dźwięk'}<small>Muzyka i efekty generowane na żywo</small></span></button>
       <button class="menu-tile" data-m="save">${icon('check')}<span>Zapisz postęp<small>Automatyczny zapis też działa</small></span></button>
       <button class="menu-tile" data-m="help">${icon('users')}<span>Jak grać<small>Sterowanie klawiaturą i dotykiem</small></span></button>
+      <button class="menu-tile" data-m="social">${icon('trophy')}<span>Społeczność i ranking<small>Czat, gracze online, tabela najlepszych</small></span></button>
+      <button class="menu-tile" data-m="account">${icon(net.account ? 'shield' : 'cloud')}<span>${net.account ? `Konto: ${esc(net.account.name)}` : 'Konto i chmura'}<small>${net.account ? `Zapis w chmurze: ${state.cloudStatus === 'saved' ? 'OK' : 'automatyczny'} · wylogowanie` : 'Zaloguj się lub załóż konto bohatera'}</small></span></button>
       ${game.isAdmin() ? `<button class="menu-tile admin" data-m="admin">${icon('admin')}<span>Panel administratora<small>Kuba — złoto, poziomy, przedmioty, teleport</small></span></button>` : ''}
     </div>`;
-  foot.innerHTML = `<span>Postęp zapisuje się automatycznie.</span><span style="display:flex;gap:7px"><button class="btn danger sm" data-m="title">Wróć do ekranu tytułowego</button><button class="btn primary sm" data-m="resume">Wróć do gry</button></span>`;
+  foot.innerHTML = `<span>${net.account ? `Postęp zapisuje się lokalnie i w chmurze (${esc(net.account.name)}).` : 'Postęp zapisuje się automatycznie lokalnie.'}</span><span style="display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end"><button class="btn danger sm" data-m="title">Wróć do ekranu tytułowego</button><button class="btn primary sm" data-m="resume">Wróć do gry</button></span>`;
   $$('[data-m]', panel).forEach(btn => btn.addEventListener('click', () => {
     const m = btn.dataset.m;
     if (m === 'quests') openQuests();
@@ -1086,6 +1163,8 @@ function renderMenuModal() {
     else if (m === 'sound') toggleSound();
     else if (m === 'save') { const ok = writeSave(true); toast(ok ? 'Postęp zapisany.' : 'Nie udało się zapisać.', ok ? 'loot' : 'warn'); state.lastSaveAt = performance.now() + 99999; }
     else if (m === 'help') openHelp('game');
+    else if (m === 'social') openSocial('rank');
+    else if (m === 'account') openAccount();
     else if (m === 'admin') openAdmin();
     else if (m === 'resume') closeModal();
     else if (m === 'title') backToLanding();
@@ -1111,6 +1190,7 @@ function renderHelpModal() {
       <div><span class="kbd">Mikstury</span> Leczenie oraz mana — po prawej stronie</div>
       <div><span class="kbd">Interakcja</span> Podchodź do NPC i Kamienia Podróży — pojawi się przycisk</div>
       <div><span class="kbd">Dotknij wroga</span> Aby go zaznaczyć i zaatakować z dystansu</div>
+      <div><span class="kbd">Społeczność</span> Przycisk pod strefą: ranking, czat i gracze online w krainie</div>
     </div>
     <div class="section-label">Klawiatura</div>
     <div class="help-list" style="margin-bottom:12px">
@@ -1132,7 +1212,8 @@ function renderHelpModal() {
       <div><span class="kbd">Bezpieczeństwo</span> W obrębie obozu potwory cię nie atakują</div>
       <div><span class="kbd">Elity</span> Złote pierścienie i większe zdrowie — walcz z miksturami</div>
       <div><span class="kbd">Poziom</span> Nowe krainy: Szeptlas (4), Popielne Wzgórza (8), Lodowa Grań (13)</div>
-      <div><span class="kbd">Zapis</span> Gra zapisuje się automatycznie w przeglądarce</div>
+      <div><span class="kbd">Zapis</span> Gra zapisuje się lokalnie, a po zalogowaniu także w chmurze</div>
+      <div><span class="kbd">Konto</span> Zaloguj się, aby pisać na czacie, widzieć innych graczy i trafić do rankingu</div>
     </div>`;
   foot.innerHTML = `<span>Powodzenia, bohaterze!</span><button class="btn primary sm" data-close-h="1">Rozumiem</button>`;
   const b = $('[data-close-h]', foot); if (b) b.addEventListener('click', () => closeModal());
@@ -1250,6 +1331,497 @@ function renderAdminModal() {
   if (close) close.addEventListener('click', () => closeModal());
 }
 
+// ── account (login / register) ──────────────────────────────
+function openAccount() {
+  audio.click();
+  state.accountMsg = '';
+  if (!net.account && !['login', 'register'].includes(state.accountMode)) state.accountMode = 'login';
+  openModal('account');
+}
+
+function fmtDate(ts) {
+  try { return new Date(ts).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  catch { return '—'; }
+}
+
+function renderAccountModal() {
+  const panel = $('#modalPanel'), head = $('#modalHead'), body = $('#modalBody'), foot = $('#modalFoot');
+  panel.classList.add('narrow');
+  const acc = net.account;
+  if (acc) {
+    const save = readSave();
+    const rankInfo = net.leaderboard?.own && net.leaderboard.metric === 'level'
+      ? `#${net.leaderboard.own.rank} w rankingu poziomu` : 'Zapisz postać, aby znaleźć się w rankingu';
+    head.innerHTML = `<span class="mh-ico">${icon('shield')}</span><div><h2>Twoje konto</h2><div class="mh-sub">${esc(acc.name)} · bohater zsynchronizowany z chmurą</div></div>`;
+    body.innerHTML = `
+      <div class="account-card">
+        <div class="account-badge">${icon('crown')}</div>
+        <div class="account-main">
+          <div class="account-name">${esc(acc.name)}</div>
+          <div class="account-sub">Konto utworzone ${fmtDate(acc.createdAt)} · ${esc(rankInfo)}</div>
+        </div>
+      </div>
+      <div class="stat-grid account-stats">
+        <div class="stat-box"><b>${net.connected ? 'Online' : 'Offline'}</b><span>Status czatu</span></div>
+        <div class="stat-box"><b>${net.presence?.online || 0}</b><span>Graczy online</span></div>
+        <div class="stat-box"><b>${save ? `poz. ${save.player.level}` : '—'}</b><span>Zapis w chmurze</span></div>
+      </div>
+      <div class="account-note">${icon('cloud')}<span>Postęp zapisuje się automatycznie lokalnie i w chmurze. Ranking liczy statystyki z zapisu po stronie serwera.${acc.name.trim().toLowerCase() === 'kuba' ? ' Konto administratora nie jest klasyfikowane w rankingu.' : ''}</span></div>`;
+    foot.innerHTML = `<span>${icon('lock')} Sesja chroniona tokenem</span><span style="display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end"><button class="btn ghost sm" data-acc-logout="1">${icon('logout')}<span>Wyloguj się</span></button><button class="btn primary sm" data-acc-social="1">${icon('trophy')}<span>Ranking i czat</span></button></span>`;
+    const social = $('[data-acc-social]', foot);
+    if (social) social.addEventListener('click', () => openSocial('rank'));
+    const logout = $('[data-acc-logout]', foot);
+    if (logout) logout.addEventListener('click', async () => {
+      logout.disabled = true;
+      await doLogout();
+    });
+    return;
+  }
+
+  const mode = state.accountMode;
+  head.innerHTML = `<span class="mh-ico">${icon('users')}</span><div><h2>${mode === 'register' ? 'Załóż konto bohatera' : 'Zaloguj się'}</h2><div class="mh-sub">Chmura, ranking, czat na żywo i obecność graczy w krainach</div></div>`;
+  body.innerHTML = `
+    <div class="auth-tabs">
+      <button class="auth-tab${mode === 'login' ? ' active' : ''}" data-auth-mode="login">Logowanie</button>
+      <button class="auth-tab${mode === 'register' ? ' active' : ''}" data-auth-mode="register">Rejestracja</button>
+    </div>
+    <form class="auth-form" id="accountForm" autocomplete="on" novalidate>
+      <label class="auth-field"><span>Imię bohatera</span><input id="accName" name="username" maxlength="14" placeholder="np. Aldon" autocomplete="username" spellcheck="false" value="${esc(state.accountDraftName || '')}" /></label>
+      <label class="auth-field"><span>Hasło</span><input id="accPass" name="password" type="password" maxlength="128" placeholder="co najmniej 6 znaków" autocomplete="${mode === 'register' ? 'new-password' : 'current-password'}" /></label>
+      ${mode === 'register' ? `<label class="auth-field"><span>Powtórz hasło</span><input id="accPass2" type="password" maxlength="128" placeholder="jeszcze raz" autocomplete="new-password" /></label>` : ''}
+      <div class="auth-error" id="accountError" hidden></div>
+      <button class="btn primary" id="accSubmit" type="submit">${mode === 'register' ? 'Załóż konto i graj' : 'Zaloguj się'}</button>
+    </form>
+    <div class="account-guest-note">${icon('shield')}<span>${mode === 'register' ? 'Nazwy są unikalne. Konto „Kuba” otrzymuje panel administratora i jest wyłączone z rankingu.' : 'Bez konta grasz w trybie gościa — zapis zostaje w tej przeglądarce, a ranking i czat są tylko do czytania.'}</span></div>`;
+  foot.innerHTML = `<span>${icon('cloud')} Hasła są solone i hashowane (scrypt).</span><button class="btn ghost sm" data-auth-close="1">Graj jako gość</button>`;
+
+  $$('[data-auth-mode]', body).forEach(btn => btn.addEventListener('click', () => {
+    const nameEl = $('#accName');
+    state.accountDraftName = nameEl ? nameEl.value : '';
+    state.accountMode = btn.dataset.authMode;
+    state.accountMsg = '';
+    renderModal();
+  }));
+  const setErr = (msg) => {
+    const el = $('#accountError');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  };
+  const form = $('#accountForm');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.accountBusy) return;
+    const name = ($('#accName')?.value || '').trim();
+    const pass = $('#accPass')?.value || '';
+    const pass2 = $('#accPass2')?.value || '';
+    if (name.length < 3) { setErr('Imię bohatera musi mieć co najmniej 3 znaki.'); return; }
+    if (pass.length < 6) { setErr('Hasło musi mieć co najmniej 6 znaków.'); return; }
+    if (mode === 'register' && pass !== pass2) { setErr('Hasła nie są identyczne.'); return; }
+    state.accountBusy = true;
+    state.accountDraftName = name;
+    const btn = $('#accSubmit');
+    if (btn) { btn.disabled = true; btn.textContent = mode === 'register' ? 'Tworzę konto…' : 'Logowanie…'; }
+    setErr('');
+    try {
+      const data = mode === 'register' ? await net.register(name, pass) : await net.login(name, pass);
+      state.accountBusy = false;
+      await onAuthSuccess(data, mode);
+    } catch (err) {
+      state.accountBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = mode === 'register' ? 'Załóż konto i graj' : 'Zaloguj się'; }
+      setErr(err.message || 'Nie udało się połączyć z serwerem.');
+      audio.error();
+    }
+  });
+  const close = $('[data-auth-close]', foot);
+  if (close) close.addEventListener('click', () => closeModal());
+}
+
+async function onAuthSuccess(data, mode) {
+  state.accountMsg = '';
+  state.accountDraftName = '';
+  state.cloudConflictNotified = false;
+  const acc = net.account;
+  let msg;
+  if (state.screen === 'game' && game?.player && !game.player.dead) {
+    // An active session wins over the cloud copy — push it right away.
+    game.player.name = acc.name;
+    const ok = writeSave(true);
+    if (ok) await net.flushSaveNow();
+    msg = `Zalogowano jako ${acc.name} — bieżąca sesja została zsynchronizowana z chmurą.`;
+  } else {
+    const local = readSave();
+    const cloud = data?.save || null;
+    if (cloud && (!local || (cloud.savedAt || 0) > (local.savedAt || 0))) {
+      adoptCloudSave(cloud);
+      msg = `Zalogowano jako ${acc.name}. Wczytano nowszy zapis z chmury.`;
+    } else if (local) {
+      net.queueSave(local, 0);
+      msg = `Zalogowano jako ${acc.name}. Lokalny zapis trafił do chmury.`;
+    } else {
+      msg = `Zalogowano jako ${acc.name}. ${mode === 'register' ? 'Konto utworzone — czas na przygodę!' : 'Miłej przygody!'}`;
+    }
+  }
+  updateAccountUi();
+  refreshLandingMeta();
+  closeModal(true);
+  toast(msg, 'loot');
+  addLog(msg, 'xp');
+  if (state.screen === 'game' && game?.player && !game.player.dead) {
+    if (net.account) net.startPresence(presencePayload);
+    state.lastSaveAt = performance.now();
+    updateHUD(performance.now(), true);
+  }
+  // Refresh public stats in the background so the next modal open is instant.
+  net.fetchLeaderboard('level').catch(() => {});
+}
+
+async function doLogout() {
+  const name = net.account?.name || '';
+  await net.logout();
+  net.stopPresence();
+  state.remotePlayers.clear();
+  state.accountMode = 'login';
+  state.accountDraftName = '';
+  state.unreadChat = 0;
+  state.cloudStatus = 'idle';
+  updateOnlineBadge();
+  updateAccountUi();
+  refreshLandingMeta();
+  closeModal(true);
+  toast(name ? `Wylogowano (${name}). Grasz dalej w trybie gościa.` : 'Wylogowano.', 'info');
+}
+
+// ── community: leaderboard, online players & chat ──────────
+const RANK_METRICS = [['level', 'Poziom'], ['xp', 'Doświadczenie'], ['quests', 'Zadania'], ['wealth', 'Bogactwo'], ['kills', 'Zabójstwa']];
+const CHAT_CHANNEL_META = [
+  { id: 'swiat', label: 'Świat', hint: 'Rozmowy wszystkich graczy' },
+  { id: 'kraina', label: 'Kraina', hint: 'Pomoc i ekipy w krainach' },
+  { id: 'handel', label: 'Handel', hint: 'Ogłoszenia handlowe' },
+  { id: 'gildia', label: 'Gildia', hint: 'Rekrutacja i życie gildii' },
+];
+
+function channelLabel(id) { return CHAT_CHANNEL_META.find(c => c.id === id)?.label || id; }
+function classifiedText(n) { return `${n} ${n === 1 ? 'sklasyfikowany' : 'sklasyfikowanych'}`; }
+function clsLabel(id) { return CLASSES[id]?.name || 'Wędrowiec'; }
+function clsColor(id) { return CLASSES[id]?.color || '#f0c977'; }
+function chatTime(at) {
+  try { return new Date(at).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); }
+  catch { return ''; }
+}
+
+function openSocial(tab = 'rank') {
+  audio.click();
+  if (['rank', 'chat'].includes(tab)) state.social.tab = tab;
+  state.social.error = '';
+  if (state.social.tab === 'chat') state.unreadChat = 0;
+  updateOnlineBadge();
+  openModal('social', { tab: state.social.tab });
+  loadSocialData();
+}
+
+async function loadSocialData() {
+  state.social.loading = true;
+  const tabAtStart = state.social.tab;
+  const channelAtStart = state.social.channel;
+  const jobs = [];
+  if (tabAtStart === 'rank') jobs.push(net.fetchLeaderboard(state.social.metric));
+  if (tabAtStart === 'chat') jobs.push(net.fetchChat(channelAtStart));
+  if (!net.connected) jobs.push(net.fetchPlayers());
+  try {
+    await Promise.all(jobs);
+    state.social.error = '';
+  } catch (err) {
+    state.social.error = err?.message || 'Serwer społeczności jest chwilowo niedostępny.';
+  } finally {
+    state.social.loading = false;
+    if (state.modal === 'social') {
+      updateSocialErrorUi();
+      // Don't remount the chat form after a slow fetch — it would steal focus
+      // and erase whatever the player has already typed into the composer.
+      if (state.social.tab === tabAtStart) {
+        if (state.social.tab === 'chat') {
+          if (state.social.channel === channelAtStart) refreshChatList(true);
+        } else {
+          renderSocialContent();
+        }
+      }
+      updateOnlineBadge();
+      updateSocialPresenceUi();
+    }
+  }
+}
+
+function updateSocialErrorUi() {
+  const el = $('#socialError');
+  if (!el) return;
+  el.textContent = state.social.error || '';
+  el.hidden = !state.social.error;
+}
+
+function socialSubText() {
+  const online = net.presence?.online || 0;
+  const conn = net.connected ? 'czat na żywo' : net.account ? (net.streamState === 'connecting' ? 'łączenie…' : 'ponowne łączenie…') : 'tryb gościa';
+  return `${online} ${online === 1 ? 'gracz' : 'graczy'} online · ${net.account ? `konto: ${esc(net.account.name)}` : 'możesz czytać publiczne dane'} · ${conn}`;
+}
+
+function renderSocialModal() {
+  const panel = $('#modalPanel'), head = $('#modalHead'), body = $('#modalBody'), foot = $('#modalFoot');
+  panel.classList.add('wide');
+  const acc = net.account;
+  head.innerHTML = `<span class="mh-ico">${icon('users')}</span><div><h2>Społeczność Eldorii</h2><div class="mh-sub" id="socialSub">${socialSubText()}</div></div>`;
+  const tab = state.social.tab;
+  body.innerHTML = `
+    <div class="social-tabs">
+      <button class="social-tab${tab === 'rank' ? ' active' : ''}" data-social-tab="rank">${icon('trophy')}<span>Ranking</span></button>
+      <button class="social-tab${tab === 'chat' ? ' active' : ''}" data-social-tab="chat">${icon('chat')}<span>Czat</span></button>
+      <span class="social-live" id="socialLive">${net.connected ? '<i></i>na żywo' : 'offline'}</span>
+    </div>
+    <div class="social-error" id="socialError" ${state.social.error ? '' : 'hidden'}>${esc(state.social.error || '')}</div>
+    <div class="social-content" id="socialContent"></div>`;
+  renderSocialContent();
+  $$('[data-social-tab]', body).forEach(btn => btn.addEventListener('click', () => {
+    const next = btn.dataset.socialTab;
+    if (next === state.social.tab) return;
+    state.social.tab = next;
+    state.social.error = '';
+    if (next === 'chat') state.unreadChat = 0;
+    renderSocialModal();
+    updateOnlineBadge();
+    loadSocialData();
+  }));
+  foot.innerHTML = acc
+    ? `<span>${icon('cloud')} ${esc(acc.name)} · ranking i czat na żywo</span><span style="display:flex;gap:7px"><button class="btn ghost sm" data-social-account="1">${icon('shield')}<span>Konto</span></button><button class="btn primary sm" data-social-close="1">Wróć</button></span>`
+    : `<span>${icon('users')} Tryb gościa — zaloguj się, aby pisać i trafić do rankingu.</span><span style="display:flex;gap:7px"><button class="btn gold sm" data-social-login="1">Zaloguj się</button><button class="btn ghost sm" data-social-close="1">Zamknij</button></span>`;
+  const close = $('[data-social-close]', foot); if (close) close.addEventListener('click', () => closeModal());
+  const accBtn = $('[data-social-account]', foot); if (accBtn) accBtn.addEventListener('click', () => openAccount());
+  const login = $('[data-social-login]', foot); if (login) login.addEventListener('click', () => { state.accountMode = 'login'; openAccount(); });
+}
+
+function renderSocialContent() {
+  const el = $('#socialContent');
+  if (!el) return;
+  if (state.social.tab === 'rank') {
+    el.innerHTML = socialRankHtml();
+    bindSocialRank(el);
+  } else {
+    el.innerHTML = socialChatHtml();
+    bindSocialChat(el);
+    scrollChatToBottom();
+  }
+}
+
+// ── ranking ─────────────────────────────────────────────────
+function rankValueText(m, metric) {
+  if (metric === 'xp') return `${fmt(m.xpTotal || 0)} XP`;
+  if (metric === 'quests') return `${m.quests || 0} zadań`;
+  if (metric === 'wealth') return `${fmt(m.gold || 0)} zł`;
+  if (metric === 'kills') return `${fmt(m.kills || 0)} zabójstw`;
+  return `poziom ${m.level || 1}`;
+}
+
+function socialRankHtml() {
+  const lb = net.leaderboard || {};
+  const metric = state.social.metric;
+  const labels = Object.keys(lb.metrics || {}).length ? lb.metrics : Object.fromEntries(RANK_METRICS);
+  const metricChips = RANK_METRICS.filter(([id]) => labels[id]).map(([id, label]) =>
+    `<button class="chip-btn${metric === id ? ' active' : ''}" data-metric="${id}">${esc(labels[id] || label)}</button>`).join('');
+  const entries = lb.entries || [];
+  const own = lb.own;
+  const rows = entries.length ? entries.map((m, i) => {
+    const rank = m.rank || i + 1;
+    const medal = rank === 1 ? ' gold' : rank === 2 ? ' silver' : rank === 3 ? ' bronze' : '';
+    const isOwn = net.account && m.id === net.account.id;
+    const map = MAPS[m.map]?.name || 'Nieznana kraina';
+    return `<div class="rank-row${medal}${isOwn ? ' own' : ''}">
+      <span class="rk-pos">${rank === 1 ? '★' : rank}</span>
+      <span class="rk-main">
+        <span class="rk-name">${esc(m.name)}${m.online ? '<i class="rk-on" title="Online"></i>' : ''}${net.account && m.id === net.account.id ? '<em>Ty</em>' : ''}</span>
+        <small><span style="color:${clsColor(m.cls)}">${esc(clsLabel(m.cls))}</span> · poz. ${m.level} · ${esc(map)}</small>
+      </span>
+      <span class="rk-val">${esc(rankValueText(m, metric))}<small>${m.gearScore ? `sprzęt ${Math.round(m.gearScore)}` : ''}</small></span>
+    </div>`;
+  }).join('') : `<div class="empty-note">${state.social.loading ? 'Wczytywanie rankingu…' : 'Nikt jeszcze nie zapisał postaci w chmurze. Bądź pierwszy!'}</div>`;
+  const ownLine = own
+    ? `<div class="rank-own">${icon('crown')}<span>Twoja pozycja w rankingu „${esc(labels[metric] || metric)}”: <b>#${own.rank}</b> z ${lb.total || '—'} · ${esc(rankValueText(own, metric))}</span></div>`
+    : net.account
+      ? `<div class="rank-own muted">${icon('cloud')}<span>Twoja postać pojawi się w rankingu po zapisie (automatycznie co kilka sekund lub w menu). Konto administratora „Kuba” nie jest klasyfikowane.</span></div>`
+      : `<div class="rank-own muted">${icon('lock')}<span>Zaloguj się i zapisz postać, aby znaleźć się w rankingu.</span></div>`;
+  const players = (net.presence?.players || []).filter(p => !net.account || p.id !== net.account.id);
+  const onlineHtml = players.length ? players.slice(0, 16).map(p =>
+    `<span class="online-chip" title="${esc(clsLabel(p.cls))} · poz. ${p.level}">
+      <i style="background:${clsColor(p.cls)}"></i>
+      <b>${esc(p.name)}</b><small>${p.level} · ${esc(MAPS[p.map]?.name || p.map)}</small>
+    </span>`).join('') : `<span class="online-empty">${net.connected || !net.account ? 'Brak innych graczy online w tej chwili.' : 'Lista obecności jest niedostępna.'}</span>`;
+  return `
+    <div class="social-section-head"><span class="section-label" style="margin:0">Ranking — ${esc(labels[metric] || metric)}</span><span class="rank-total">${classifiedText(lb.total || entries.length)}</span></div>
+    <div class="chip-row">${metricChips}</div>
+    <div class="rank-list" id="socialRankList">${rows}</div>
+    ${ownLine}
+    <div class="section-label" style="margin-top:14px">Gracze online (${net.presence?.online || 0})</div>
+    <div class="online-list" id="socialOnlineList">${onlineHtml}</div>
+    <div class="rank-note">Ranking jest liczony po stronie serwera na podstawie zapisanych postaci — poziom, doświadczenie, ukończone zadania, złoto i zabójstwa. Znak <i class="rk-on"></i> oznacza gracza obecnie w grze.</div>`;
+}
+
+function bindSocialRank(root) {
+  $$('[data-metric]', root).forEach(btn => btn.addEventListener('click', async () => {
+    const metric = btn.dataset.metric;
+    if (metric === state.social.metric) return;
+    state.social.metric = metric;
+    audio.click();
+    state.social.loading = true;
+    renderSocialContent();
+    try {
+      await net.fetchLeaderboard(metric);
+      state.social.error = '';
+    } catch (err) {
+      state.social.error = err?.message || 'Nie udało się pobrać rankingu.';
+    } finally {
+      state.social.loading = false;
+      if (state.modal === 'social' && state.social.tab === 'rank') {
+        const sub = $('#socialError');
+        if (sub) { sub.textContent = state.social.error; sub.hidden = !state.social.error; }
+        renderSocialContent();
+      }
+    }
+  }));
+}
+
+function updateSocialPresenceUi() {
+  const sub = $('#socialSub');
+  if (sub) sub.innerHTML = socialSubText();
+  const live = $('#socialLive');
+  if (live) live.innerHTML = net.connected ? '<i></i>na żywo' : 'offline';
+  const list = $('#socialOnlineList');
+  if (list) {
+    const players = (net.presence?.players || []).filter(p => !net.account || p.id !== net.account.id);
+    list.innerHTML = players.length ? players.slice(0, 16).map(p =>
+      `<span class="online-chip" title="${esc(clsLabel(p.cls))} · poz. ${p.level}">
+        <i style="background:${clsColor(p.cls)}"></i>
+        <b>${esc(p.name)}</b><small>${p.level} · ${esc(MAPS[p.map]?.name || p.map)}</small>
+      </span>`).join('') : `<span class="online-empty">Brak innych graczy online w tej chwili.</span>`;
+  }
+  const headLabel = $('.social-section-head .rank-total');
+  if (headLabel) {
+    const lb = net.leaderboard || {};
+    headLabel.textContent = classifiedText(lb.total || (lb.entries || []).length);
+  }
+}
+
+// ── chat ────────────────────────────────────────────────────
+function socialChatHtml() {
+  const ch = state.social.channel;
+  const meta = CHAT_CHANNEL_META.find(c => c.id === ch) || CHAT_CHANNEL_META[0];
+  const tabs = CHAT_CHANNEL_META.map(c => `<button class="chip-btn${c.id === ch ? ' active' : ''}" data-channel="${c.id}">${esc(c.label)}</button>`).join('');
+  const composer = net.account
+    ? `<form class="chat-form" id="socialChatForm" autocomplete="off">
+        <input id="socialChatInput" maxlength="200" placeholder="Napisz na kanale ${esc(meta.label)}…" autocomplete="off" spellcheck="false" />
+        <button class="btn primary sm" id="socialSendBtn" type="submit">${icon('send')}<span>Wyślij</span></button>
+      </form>
+      <div class="chat-hint" id="socialChatHint"><span>Kanał: ${esc(meta.label)} — ${esc(meta.hint)}.</span><span id="chatCount">0/200</span></div>`
+    : `<div class="chat-login"><span>${icon('lock')} Zaloguj się, aby pisać na czacie publicznym.</span><button class="btn gold sm" data-social-login="1">Zaloguj się</button></div>`;
+  return `
+    <div class="chip-row">${tabs}</div>
+    <div class="chat-list" id="socialChatList"></div>
+    ${composer}`;
+}
+
+function chatMessagesHtml() {
+  const ch = state.social.channel;
+  const msgs = (net.chat || []).filter(m => m.channel === ch).slice(-90);
+  if (!msgs.length) {
+    return `<div class="chat-empty">${state.social.loading ? 'Wczytywanie wiadomości…' : `Cisza na kanale „${esc(channelLabel(ch))}”. Napisz pierwszą wiadomość!`}</div>`;
+  }
+  return msgs.map(m => {
+    const own = net.account && m.accountId === net.account.id;
+    return `<div class="chat-msg${own ? ' own' : ''}">
+      <span class="cm-time">${esc(chatTime(m.at))}</span>
+      <span class="cm-body">
+        <span class="cm-who" style="color:${clsColor(m.cls)}">${esc(m.name)}<small>${esc(clsLabel(m.cls))} · poz. ${m.level}</small></span>
+        <span class="cm-text">${esc(m.text)}</span>
+      </span>
+    </div>`;
+  }).join('');
+}
+
+function refreshChatList(scroll = false) {
+  const list = $('#socialChatList');
+  if (!list) return;
+  list.innerHTML = chatMessagesHtml();
+  if (scroll) scrollChatToBottom(); else scrollChatToBottom();
+}
+
+function scrollChatToBottom() {
+  const list = $('#socialChatList');
+  if (list) list.scrollTop = list.scrollHeight;
+}
+
+function bindSocialChat(root) {
+  $$('[data-channel]', root).forEach(btn => btn.addEventListener('click', async () => {
+    const ch = btn.dataset.channel;
+    if (ch === state.social.channel) return;
+    state.social.channel = ch;
+    state.social.error = '';
+    audio.click();
+    const input = $('#socialChatInput');
+    if (input) state.social.msg = input.value;
+    renderSocialContent();
+    try { await net.fetchChat(ch); }
+    catch (err) { state.social.error = err?.message || 'Nie udało się pobrać czatu.'; }
+    if (state.modal === 'social' && state.social.tab === 'chat') {
+      const sub = $('#socialError');
+      if (sub) { sub.textContent = state.social.error; sub.hidden = !state.social.error; }
+      refreshChatList(true);
+      const inp = $('#socialChatInput');
+      if (inp && state.social.msg) { inp.value = state.social.msg; state.social.msg = ''; updateChatCount(); }
+    }
+  }));
+  const login = $('[data-social-login]', root);
+  if (login) login.addEventListener('click', () => { state.accountMode = 'login'; openAccount(); });
+  const form = $('#socialChatForm');
+  if (!form) return;
+  const input = $('#socialChatInput');
+  const count = $('#chatCount');
+  const hint = $('#socialChatHint');
+  const updateCount = () => { if (count && input) count.textContent = `${input.value.length}/200`; };
+  updateCount();
+  if (input) {
+    input.value = state.social.msg || '';
+    state.social.msg = '';
+    input.addEventListener('input', updateCount);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    setTimeout(() => { if (state.modal === 'social') input.focus({ preventScroll: true }); }, 50);
+  }
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!net.account) { openAccount(); return; }
+    const text = (input?.value || '').trim();
+    if (!text) { input?.focus(); return; }
+    if (text.length > 200) return;
+    const btn = $('#socialSendBtn');
+    if (btn) btn.disabled = true;
+    try {
+      await net.sendChat(state.social.channel, text);
+      if (input) input.value = '';
+      updateCount();
+      if (hint) hint.firstElementChild.textContent = `Kanał: ${channelLabel(state.social.channel)} — wysłano.`;
+      refreshChatList(true);
+    } catch (err) {
+      if (hint) hint.firstElementChild.textContent = err?.message || 'Nie udało się wysłać wiadomości.';
+      audio.error();
+    } finally {
+      if (btn) btn.disabled = false;
+      input?.focus({ preventScroll: true });
+    }
+  });
+}
+
+function updateChatCount() {
+  const input = $('#socialChatInput'), count = $('#chatCount');
+  if (input && count) count.textContent = `${input.value.length}/200`;
+}
+
 // ── death ───────────────────────────────────────────────────
 function renderDeathModal() {
   const panel = $('#modalPanel'), head = $('#modalHead'), body = $('#modalBody'), foot = $('#modalFoot');
@@ -1340,9 +1912,141 @@ function updateInteractPrompt() {
 }
 
 // ══════════════════════════════════════════════════════════════
-// ambient world chat (MMO flavour)
+// multiplayer presence & live community events
+// ══════════════════════════════════════════════════════════════
+function presencePayload() {
+  if (!game?.player || !game.mapId) return null;
+  const p = game.player;
+  return {
+    map: game.mapId,
+    x: Math.round(p.x * 10) / 10,
+    y: Math.round(p.y * 10) / 10,
+    dir: p.dir || 1,
+    moving: !!p.moving,
+    cls: p.cls,
+    level: p.level,
+    hp: Math.max(0, Math.round(p.hp)),
+  };
+}
+
+function syncRemotePlayers(dt) {
+  if (!game?.mapId) return;
+  const me = net.account?.id;
+  const seen = new Set();
+  for (const p of net.presence?.players || []) {
+    if (p.id === me || p.map !== game.mapId) continue;
+    seen.add(p.id);
+    let rp = state.remotePlayers.get(p.id);
+    if (!rp) {
+      rp = {
+        id: p.id, name: p.name, cls: CLASSES[p.cls] ? p.cls : 'warrior', level: p.level || 1,
+        x: p.x, y: p.y, targetX: p.x, targetY: p.y, dir: p.dir || 1, moving: false, hp: p.hp ?? 1,
+        phase: ((p.id ? p.id.charCodeAt(0) : 1) % 10) * 0.7,
+      };
+      state.remotePlayers.set(p.id, rp);
+    } else {
+      rp.name = p.name;
+      rp.cls = CLASSES[p.cls] ? p.cls : 'warrior';
+      rp.level = p.level || 1;
+      rp.targetX = p.x; rp.targetY = p.y;
+      rp.dir = p.dir || 1; rp.hp = p.hp ?? 1;
+    }
+  }
+  for (const id of [...state.remotePlayers.keys()]) {
+    if (!seen.has(id)) state.remotePlayers.delete(id);
+  }
+  const k = 1 - Math.exp(-Math.max(0, dt) * 7);
+  for (const rp of state.remotePlayers.values()) {
+    const dx = rp.targetX - rp.x, dy = rp.targetY - rp.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 460) { rp.x = rp.targetX; rp.y = rp.targetY; rp.moving = false; }
+    else if (dist > 1.5) {
+      rp.x += dx * k; rp.y += dy * k;
+      rp.moving = dist > 5;
+      rp.phase += dt * 9;
+    } else {
+      rp.moving = false;
+    }
+    if (rp.moving && Math.abs(dx) > 2) rp.dir = dx >= 0 ? 1 : -1;
+  }
+}
+
+function wireNet() {
+  net.on('auth', () => { updateAccountUi(); });
+  net.on('connection', () => {
+    updateAccountUi();
+    updateOnlineBadge();
+    updateSocialPresenceUi();
+  });
+  net.on('presence', () => {
+    updateOnlineBadge();
+    updateSocialPresenceUi();
+  });
+  net.on('leaderboard', () => {
+    if (state.modal === 'social' && state.social.tab === 'rank') {
+      updateSocialPresenceUi();
+      renderSocialContent();
+    }
+  });
+  net.on('chatlog', () => {
+    if (state.modal === 'social' && state.social.tab === 'chat') refreshChatList(true);
+  });
+  net.on('chat', (msg) => {
+    if (!msg) return;
+    const inChat = state.modal === 'social' && state.social.tab === 'chat' && state.social.channel === msg.channel;
+    if (inChat) { refreshChatList(true); return; }
+    if (state.screen === 'game' && game?.player) {
+      addLog(`[${channelLabel(msg.channel)}] ${msg.name}: ${msg.text}`);
+      const own = net.account && msg.accountId === net.account.id;
+      if (!own) { state.unreadChat = Math.min(99, state.unreadChat + 1); updateOnlineBadge(); }
+    }
+  });
+  net.on('saved', () => {
+    state.cloudSavedAt = Date.now();
+    state.cloudStatus = 'saved';
+    updateAccountUi();
+    const sub = $('#socialSub'); if (sub) sub.innerHTML = socialSubText();
+  });
+  net.on('saveError', () => {
+    state.cloudStatus = 'error';
+    updateAccountUi();
+  });
+  net.on('cloudConflict', (save) => {
+    if (!save) return;
+    if (state.screen === 'landing' && !game?.active) {
+      if (adoptCloudSave(save)) { refreshLandingMeta(); updateAccountUi(); }
+      return;
+    }
+    if (!state.cloudConflictNotified) {
+      state.cloudConflictNotified = true;
+      toast('W chmurze jest nowszy zapis z innego urządzenia — bieżąca sesja nie nadpisze tamtego zapisu.', 'warn');
+    }
+  });
+}
+
+async function restoreSession() {
+  try {
+    const data = await net.restore();
+    if (data) {
+      const local = readSave();
+      const cloud = data.save;
+      if (cloud && (!local || (cloud.savedAt || 0) > (local.savedAt || 0))) {
+        adoptCloudSave(cloud);
+        state.cloudStatus = 'saved';
+      } else if (local && (!cloud || (local.savedAt || 0) > (cloud.savedAt || 0))) {
+        net.queueSave(local, 0);
+      }
+    }
+  } catch { /* offline: guest mode keeps working */ }
+  updateAccountUi();
+  refreshLandingMeta();
+}
+
+// ══════════════════════════════════════════════════════════════
+// ambient world chat (MMO flavour — guests only, real chat replaces it)
 // ══════════════════════════════════════════════════════════════
 function maybeWorldChat(now) {
+  if (net.account) return;
   if (now - state.lastChatAt < 17000) return;
   state.lastChatAt = now;
   if (state.modal || state.screen !== 'game' || !game?.player || game.player.dead) return;
@@ -1406,8 +2110,9 @@ function frame(now) {
       if (!state.modal) {
         game.update(dt || 0.016);
         if (game.player && game.map) {
+          syncRemotePlayers(dt || 0.016);
           ctx.save();
-          renderGame(ctx, game, state.canvasW, state.canvasH);
+          renderGame(ctx, game, state.canvasW, state.canvasH, [...state.remotePlayers.values()]);
           ctx.restore();
           updateHUD(now);
         }
@@ -1440,7 +2145,9 @@ function boot() {
   buildLanding();
   bindKeyboard();
   bindTouchControls();
+  wireNet();
   resizeCanvas();
+  void restoreSession();
 
   // Coalesce resize bursts (keyboard dismissal, mobile address bar) into one
   // rAF-aligned canvas update so the view never flickers.
@@ -1466,7 +2173,7 @@ function boot() {
 
   refreshLandingMeta();
   // Debug handle (useful for automated smoke tests and curious players).
-  window.__eldoria = { get game() { return game; }, state, audio, openNpc, openShop, openQuests, openBag, openMap, openAdmin, openMenu };
+  window.__eldoria = { get game() { return game; }, state, audio, net, writeSave, openNpc, openShop, openQuests, openBag, openMap, openAdmin, openMenu, openAccount, openSocial };
   requestAnimationFrame(frame);
   // Warm up the first region while the player looks at the landing screen so
   // pressing Start does not block the main thread on terrain generation.
