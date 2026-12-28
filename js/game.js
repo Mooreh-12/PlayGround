@@ -4,6 +4,7 @@
 import {
   SAVE_KEY, ZONES, SPECIES, SPECIES_BY_ID, SPECIES_BY_ZONE, RARITY, UPGRADES, AMULETS,
   SHOP_GEAR, SHOP_GEAR_BY_ID, BAIT_PACKS, BAIT_BY_ID, SKILLS, SKILL_BY_ID,
+  GEM_PACKS, GEM_PACK_BY_ID, GEM_OFFERS, GEM_OFFER_BY_ID, GEM_PERKS, GEM_PERK_BY_ID, DAILY_REWARDS,
   skillCost, skillTotalSpent, RESPEC_COST, MIN_CAST_TIME, MIN_REST_TIME, MAX_RHYTHM_LEVEL,
   QUESTS, PRESTIGE, MAX_NET_LEVEL, XP_BASE, LEVEL_BONUS,
   formatNumber, formatRate, formatMult, formatPercent, formatWeight, formatTime,
@@ -12,17 +13,20 @@ import {
 import { fishSVG } from './fish-art.js';
 import { SceneRenderer } from './scene.js';
 import { Sfx } from './audio.js';
+import { PAYMENT_CONFIG, isDemoPayments, paymentMethodName, startCheckout } from './payments.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const COIN_SVG = '<svg class="coin-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffcf5c"/><circle cx="12" cy="12" r="7.3" fill="none" stroke="#d48420" stroke-width="1.6"/><path d="M7.2 12c1.9-2.8 4.8-2.8 6.9 0-2.1 2.8-5 2.8-6.9 0Zm6.9 0 2.5-2.4v4.8L14.1 12Z" fill="#9a5416"/></svg>';
 const PEARL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#d9f1ff"/><circle cx="12" cy="12" r="7" fill="#f8fbff"/><circle cx="9.5" cy="9.5" r="2.6" fill="#fff"/><path d="M6 17c2-2 4-2.5 6-2.5s4 .5 6 2.5" fill="none" stroke="#ffc5df" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></svg>';
+const GEM_SVG = '<svg class="gem-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10l3.5 5.3L12 21 3.5 8.8 7 3.5Z" fill="currentColor"/><path d="M3.8 8.8h16.4M7 3.5l1.8 5.3L12 21l3.2-12.2L17 3.5M8.8 8.8 12 3.5l3.2 5.3" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 const icon = (id) => `<svg aria-hidden="true"><use href="#${id}"></use></svg>`;
 
 const UPGRADE_ICONS = { rod: 'i-rod', bait: 'i-bait', net: 'i-net', luck: 'i-luck' };
 const TONE_COLORS = { amber: '#ffc466', rose: '#ff8b7d', teal: '#5fe0cf', violet: '#c19cff' };
 const MAX_BAIT_LEVEL = 40;
+const MAX_BOOST_TIME = 3600;
 const START_SKILL_POINTS = 1;
 const PRESTIGE_SKILL_POINTS = 2;
 
@@ -33,12 +37,20 @@ function pearlWord(n) {
   return 'pereł';
 }
 
+function gemWord(n) {
+  if (n === 1) return 'gem';
+  const d = n % 10, h = n % 100;
+  if (d >= 2 && d <= 4 && !(h >= 12 && h <= 14)) return 'gemy';
+  return 'gemów';
+}
+
 // ------------------------------------------------------------------ state
 function defaultState() {
   return {
-    version: 2,
+    version: 3,
     coins: 0,
     pearls: 0,
+    gems: 0,
     level: 1,
     xp: 0,
     zone: 0,
@@ -48,6 +60,9 @@ function defaultState() {
     bait: null,
     skills: Object.fromEntries(SKILLS.map((sk) => [sk.id, 0])),
     skillPoints: START_SKILL_POINTS,
+    perks: Object.fromEntries(GEM_PERKS.map((p) => [p.id, false])),
+    gemPacks: {},
+    daily: { lastClaim: '', streak: 0 },
     fish: {},
     questIndex: 0,
     stars: 0,
@@ -57,7 +72,8 @@ function defaultState() {
     runEarned: 0,
     stats: {
       fishCaught: 0, earned: 0, rare: 0, golden: 0, upgradesBought: 0,
-      playTime: 0, casts: 0, bestCatch: 0,
+      playTime: 0, casts: 0, bestCatch: 0, gemsEarned: 0, gemsSpent: 0,
+      chestsOpened: 0, purchases: 0, dailyClaims: 0,
     },
     seenIntro: false,
     lastSeen: Date.now(),
@@ -119,11 +135,23 @@ function loadGame() {
     }
     st.sound = data.sound !== false;
     st.runEarned = Math.max(0, num(data.runEarned));
+    st.gems = Math.max(0, Math.floor(num(data.gems)));
+    st.perks = {};
+    for (const p of GEM_PERKS) st.perks[p.id] = Boolean(data.perks?.[p.id]);
+    st.gemPacks = {};
+    if (data.gemPacks && typeof data.gemPacks === 'object') {
+      for (const p of GEM_PACKS) st.gemPacks[p.id] = Math.max(0, Math.floor(num(data.gemPacks[p.id])));
+    }
+    const lastClaim = typeof data.daily?.lastClaim === 'string' ? data.daily.lastClaim : '';
+    st.daily = {
+      lastClaim: /^\d{4}-\d{2}-\d{2}$/.test(lastClaim) ? lastClaim : '',
+      streak: Math.max(0, Math.floor(num(data.daily?.streak))),
+    };
     st.stats = { ...base.stats, ...(data.stats || {}) };
     for (const k of Object.keys(st.stats)) st.stats[k] = Math.max(0, num(st.stats[k]));
     st.seenIntro = Boolean(data.seenIntro);
     st.lastSeen = num(data.lastSeen, Date.now());
-    st.version = 2;
+    st.version = 3;
     return st;
   } catch (err) {
     console.warn('Nie udało się wczytać zapisu:', err);
@@ -136,6 +164,9 @@ let state = loadGame() || defaultState();
 // ------------------------------------------------------------------ derived
 const upgLvl = (id) => state.upgrades[id] || 0;
 const skillRank = (id) => state.skills[id] || 0;
+const hasPerk = (id) => Boolean(state.perks && state.perks[id]);
+
+function gemCoinMult() { return hasPerk('compass') ? 1.15 : 1; }
 
 function gearOf(id) {
   const g = SHOP_GEAR_BY_ID[id];
@@ -180,7 +211,8 @@ function collectorMult() {
   return 1 + uniqueCaught() * perSpecies;
 }
 function rareValueMult(sp) {
-  return sp.rarity >= 3 ? 1 + upgLvl('trophy') * 0.25 + skillRank('treasure') * 0.08 : 1;
+  if (sp.rarity < 3) return 1;
+  return (1 + upgLvl('trophy') * 0.25 + skillRank('treasure') * 0.08) * (hasPerk('trophy') ? 1.2 : 1);
 }
 function rodUpgradeMult() { return Math.pow(1.42, upgLvl('rod')); }
 function rodMult() {
@@ -205,7 +237,7 @@ function baitCastsBonus() {
 
 function netChance() { return Math.min(0.75, upgLvl('net') * (0.75 / MAX_NET_LEVEL)); }
 function extraFishChance() {
-  return Math.min(0.95, netChance() + (gearOf('line').extraFish || 0) + skillRank('hook') * 0.015);
+  return Math.min(0.95, netChance() + (gearOf('line').extraFish || 0) + skillRank('hook') * 0.015 + (hasPerk('net') ? 0.05 : 0));
 }
 function goldenChance() {
   return 0.004 + upgLvl('luck') * 0.0025 + skillRank('gold') * 0.0004 + baitGoldenAdd();
@@ -218,8 +250,8 @@ function questCoinBonus() { return 1 + skillRank('merchant') * 0.08; }
 function offlineProfile() {
   const cooler = gearOf('cooler');
   return {
-    hours: cooler.offlineHours || 8,
-    eff: cooler.offlineEff ?? 0.55,
+    hours: (cooler.offlineHours || 8) + (hasPerk('cooler') ? 2 : 0),
+    eff: Math.min(1, (cooler.offlineEff ?? 0.55) + (hasPerk('cooler') ? 0.1 : 0)),
     merchantMult: 1 + skillRank('merchant') * 0.08,
   };
 }
@@ -294,7 +326,7 @@ function avgCoinsPerCast(zoneIndex = state.zone, useBait = true) {
   const goldChance = useBait ? goldenChance() : Math.max(0, goldenChance() - baitGoldenAdd());
   const goldExpected = 1 + goldChance * 4; // złota ryba = ×5 wartości (czyli +4×)
   const valueBait = baitValueMult(useBait);
-  return avgBase * ZONES[zoneIndex].mult * rodMult() * levelMult() * starMult() * valueBait * fishPerCast * goldExpected;
+  return avgBase * ZONES[zoneIndex].mult * rodMult() * levelMult() * starMult() * valueBait * fishPerCast * goldExpected * gemCoinMult();
 }
 
 function incomePerSecond() {
@@ -318,14 +350,20 @@ const questMobile = $('questMobile');
 const paneUpgrades = $('pane-upgrades');
 const paneShop = $('pane-shop');
 const paneSkills = $('pane-skills');
+const paneGems = $('pane-gems');
 const paneAtlas = $('pane-atlas');
 const paneVoyage = $('pane-voyage');
+const tabBody = $('tabBody');
 const modalBackdrop = $('modalBackdrop');
 const modal = $('modal');
 const toastStack = $('toastStack');
 const soundBtn = $('soundBtn');
 const settingsBtn = $('settingsBtn');
+const dailyBtn = $('dailyBtn');
+const dailyDot = $('dailyDot');
 const coinPill = $('coinPill');
+const gemPill = $('gemPill');
+const pearlPill = $('pearlPill');
 
 const renderer = new SceneRenderer(sceneCanvas);
 const sfx = new Sfx(state.sound);
@@ -345,6 +383,11 @@ let boostHtmlCache = null;
 let lastQuestDoneKey = '';
 let pendingOffline = null;
 let activeTab = 'upgrades';
+let pendingCheckout = null;
+let checkoutBusy = false;
+let checkoutResult = null;
+let pendingChest = null;
+let dailyToast = '';
 
 // ------------------------------------------------------------------ helpers
 function setText(el, text) {
@@ -389,15 +432,141 @@ function skillPointWord(n) {
   return 'punktów umiejętności';
 }
 
+function bumpPill(el) {
+  if (!el) return;
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+}
+
 function grantCoins(amount) {
   if (amount <= 0) return;
   const v = Math.round(amount);
   state.coins += v;
   state.stats.earned += v;
   state.runEarned += v;
-  coinPill.classList.remove('bump');
-  void coinPill.offsetWidth;
-  coinPill.classList.add('bump');
+  bumpPill(coinPill);
+}
+
+function grantGems(amount) {
+  const v = Math.max(0, Math.floor(Number(amount) || 0));
+  if (v <= 0) return 0;
+  state.gems += v;
+  state.stats.gemsEarned += v;
+  bumpPill(gemPill);
+  return v;
+}
+
+function spendGems(amount) {
+  const v = Math.max(0, Math.floor(Number(amount) || 0));
+  if (state.gems < v) return false;
+  state.gems -= v;
+  state.stats.gemsSpent += v;
+  return true;
+}
+
+function addBoost(id, seconds) {
+  if (!id || !(seconds > 0)) return 0;
+  const before = state.boosts[id] || 0;
+  state.boosts[id] = Math.min(MAX_BOOST_TIME, before + seconds);
+  return state.boosts[id] - before;
+}
+
+// ------------------------------------------------------------------ dzienna nagroda
+function dateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function dateKeyTime(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+
+function dayGap(fromKey, toKey) {
+  return Math.round((dateKeyTime(toKey) - dateKeyTime(fromKey)) / 86400000);
+}
+
+function dailyInfo() {
+  const last = state.daily.lastClaim;
+  const streak = state.daily.streak || 0;
+  if (!last) return { available: true, claimedToday: false, streak: 0, nextDay: 1, currentDay: 1, broken: false, gap: null };
+  const gap = dayGap(last, dateKey());
+  if (gap <= 0) {
+    const current = ((Math.max(1, streak) - 1) % 7) + 1;
+    return { available: false, claimedToday: true, streak, nextDay: current, currentDay: current, broken: false, gap };
+  }
+  if (gap === 1) {
+    const next = (streak % 7) + 1;
+    return { available: true, claimedToday: false, streak, nextDay: next, currentDay: next, broken: false, gap };
+  }
+  return { available: true, claimedToday: false, streak: 0, nextDay: 1, currentDay: 1, broken: true, gap };
+}
+
+function updateDailyUi() {
+  const info = dailyInfo();
+  if (dailyBtn) dailyBtn.classList.toggle('has-reward', info.available);
+  if (dailyDot) dailyDot.style.display = info.available ? '' : 'none';
+  if (gemPill) gemPill.classList.toggle('has-daily', info.available);
+  const banner = $('dailyBanner');
+  if (banner) banner.classList.toggle('ready', info.available);
+}
+
+// ------------------------------------------------------------------ skrzynie
+function rollChest(kind = 'chest') {
+  const royal = kind === 'royal' || kind === 'royalChest';
+  const rnd = Math.random;
+  const loot = { kind: royal ? 'royalChest' : 'chest', coins: 0, pearls: 0, gems: 0, boosts: [], bait: null };
+  if (royal) {
+    loot.coins = Math.max(4000, Math.floor(incomePerSecond() * (1500 + rnd() * 1800)));
+    loot.pearls = 3 + Math.floor(rnd() * 5);
+    if (rnd() < 0.65) loot.gems = 18 + Math.floor(rnd() * 28);
+    loot.boosts.push({ id: 'doubleCoins', duration: 300 + Math.floor(rnd() * 301) });
+    if (rnd() < 0.6) loot.boosts.push({ id: 'doubleCatch', duration: 120 + Math.floor(rnd() * 121) });
+    if (rnd() < 0.65) loot.bait = { id: rnd() < 0.5 ? 'celestial' : 'cosmic', casts: 8 + Math.floor(rnd() * 8) };
+  } else {
+    loot.coins = Math.max(400, Math.floor(incomePerSecond() * (300 + rnd() * 600)));
+    if (rnd() < 0.72) loot.pearls = 1 + Math.floor(rnd() * 3);
+    if (rnd() < 0.36) loot.gems = 5 + Math.floor(rnd() * 11);
+    loot.boosts.push({ id: rnd() < 0.6 ? 'doubleCoins' : 'doubleCatch', duration: 120 + Math.floor(rnd() * 181) });
+    if (rnd() < 0.34) loot.bait = { id: rnd() < 0.5 ? 'feast' : 'sun', casts: 5 + Math.floor(rnd() * 6) };
+  }
+  return loot;
+}
+
+function applyChestLoot(loot) {
+  const parts = [];
+  if (loot.coins > 0) {
+    grantCoins(loot.coins);
+    parts.push(`${COIN_SVG}<span>+${formatNumber(loot.coins)} monet</span>`);
+  }
+  if (loot.gems > 0) {
+    const g = grantGems(loot.gems);
+    parts.push(`${GEM_SVG}<span>+${formatNumber(g)} ${gemWord(g)}</span>`);
+  }
+  if (loot.pearls > 0) {
+    state.pearls += loot.pearls;
+    parts.push(`${PEARL_SVG}<span>+${loot.pearls} ${pearlWord(loot.pearls)}</span>`);
+  }
+  for (const b of loot.boosts) {
+    const added = addBoost(b.id, b.duration);
+    const name = b.id === 'doubleCatch' ? '+1 ryba' : '×2 monety';
+    parts.push(`${icon(b.id === 'doubleCatch' ? 'i-hook' : 'i-star')}<span>${name} na ${formatTime(added)}</span>`);
+  }
+  if (loot.bait) {
+    const b = BAIT_BY_ID[loot.bait.id];
+    if (b) {
+      const total = loot.bait.casts + baitCastsBonus();
+      if (state.bait && state.bait.id === b.id) state.bait.casts += total;
+      else state.bait = { id: b.id, casts: total };
+      parts.push(`${icon(b.icon)}<span>${b.name} · ${total} zarzutów</span>`);
+      boostHtmlCache = null;
+      updateBoostUi();
+    }
+  }
+  return parts;
 }
 
 function addXp(amount) {
@@ -461,6 +630,11 @@ function closeModal() {
   modalBackdrop.classList.remove('open');
   modalBackdrop.setAttribute('aria-hidden', 'true');
   modal.dataset.kind = '';
+  pendingCheckout = null;
+  checkoutResult = null;
+  checkoutBusy = false;
+  pendingChest = null;
+  dailyToast = '';
   resetArmed = false;
   clearTimeout(resetArmTimer);
 }
@@ -479,7 +653,7 @@ function openIntroModal() {
     </div>
     <div class="help-card">
       <h4>${icon('i-spark')}Jak grać?</h4>
-      <p>Kliknij wielki przycisk lub naciśnij <kbd>Spacja</kbd>, aby podciągnąć linkę (<b>−0,8 s</b>). Ryby sprzedają się same — monety wydaj na ulepszenia, <b>stały sprzęt</b>, przynęty i nowe łowiska. W <b>Sklepie</b> kupisz trwałe ulepszenia, a w <b>Skillach</b> wydasz punkty zdobywane za poziomy i nowe rejsy. Perły przydają się na amulety i reset umiejętności.</p>
+      <p>Kliknij wielki przycisk lub naciśnij <kbd>Spacja</kbd>, aby podciągnąć linkę (<b>−0,8 s</b>). Ryby sprzedają się same — monety wydaj na ulepszenia, <b>stały sprzęt</b>, przynęty i nowe łowiska. W <b>Sklepie</b> kupisz trwałe ulepszenia, w <b>Skillach</b> wydasz punkty z poziomów, a w zakładce <b>Gemy</b> znajdziesz pakiety premium, skrzynie, boostery i codzienną nagrodę. Perły przydają się na amulety i reset umiejętności.</p>
     </div>
     <div class="modal-actions">
       <button class="btn-primary" type="button" data-action="close-modal">${icon('i-hook')}Zaczynajmy!</button>
@@ -568,6 +742,7 @@ function settingsHtml() {
         <button class="btn-ghost danger ${resetArmed ? 'armed' : ''}" type="button" data-action="reset-save">${resetArmed ? 'Na pewno? Kliknij ponownie' : 'Resetuj postęp'}</button>
         <button class="btn-primary" type="button" data-action="close-modal">Zamknij</button>
       </div>
+      <p class="settings-reset-note">Reset czyści monety, poziomy, atlas i zwykłe ulepszenia. Gemy, stałe ulepszenia z gemów, kupione paczki i codzienna seria zostają.</p>
     </div>
   `;
 }
@@ -601,13 +776,257 @@ function openPrestigeModal() {
   `, 'prestige');
 }
 
+// ------------------------------------------------------------------ sklep z gemami: płatność, skrzynia, nagroda dzienna
+function checkoutHtml() {
+  const pack = pendingCheckout ? GEM_PACK_BY_ID[pendingCheckout.packId] : null;
+  if (!pack) return '';
+
+  if (checkoutResult) {
+    return `
+      ${modalCloseBtn}
+      <div class="modal-icon gem">${GEM_SVG}</div>
+      <h2>Gemy dodane!</h2>
+      <p class="modal-lead">Paczka <b>${pack.name}</b> jest już w Twojej sakiewce. Wydaj gemy na skrzynie, boostery, przynęty premium i stałe ulepszenia.</p>
+      <div class="checkout-success">
+        <span class="checkout-success-gems">${GEM_SVG}<b>+${formatNumber(checkoutResult.amount)}</b></span>
+        <small>${checkoutResult.first ? 'w tym jednorazowy bonus pierwszego zakupu' : 'zakup zakończony'} · nr ${checkoutResult.orderId}</small>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" type="button" data-action="gem-success">${icon('i-gem')}Do sklepu</button>
+        <button class="btn-ghost" type="button" data-action="close-modal">Zamknij</button>
+      </div>
+    `;
+  }
+
+  const first = !(state.gemPacks[pack.id] > 0);
+  const total = pack.base + pack.bonus + (first ? pack.firstBonus : 0);
+  const methods = PAYMENT_CONFIG.methods.map((m) => `
+    <button class="pay-method ${pendingCheckout.method === m.id ? 'active' : ''}" type="button" data-action="gem-method" data-method="${m.id}" ${checkoutBusy ? 'disabled' : ''}>
+      <strong>${m.name}</strong><small>${m.hint}</small>
+    </button>`).join('');
+
+  return `
+    ${modalCloseBtn}
+    <div class="modal-icon gem">${GEM_SVG}</div>
+    <h2>Doładuj gemy</h2>
+    <p class="modal-lead">Paczka <b>${pack.name}</b> · <b>${formatNumber(total)} ${gemWord(total)}</b>${first ? ` <span class="first-tag">×2 pierwszy zakup</span>` : ''}</p>
+    <div class="checkout-summary">
+      <div><span>Paczka</span><strong>${pack.base}${pack.bonus ? ` + ${pack.bonus}` : ''} gemów</strong></div>
+      ${first ? `<div><span>Bonus pierwszego zakupu</span><strong>+${pack.firstBonus}</strong></div>` : ''}
+      <div class="checkout-total"><span>Razem otrzymasz</span><strong>${GEM_SVG}${formatNumber(total)}</strong></div>
+    </div>
+    <div class="pay-methods-label">Wybierz metodę płatności</div>
+    <div class="pay-methods">${methods}</div>
+    ${isDemoPayments() ? `<p class="checkout-demo-note">${icon('i-spark')}Tryb demonstracyjny — żadne prawdziwe pieniądze nie zostaną pobrane. Sklep i saldo działają w pełni.</p>` : `<p class="checkout-demo-note">Płatność obsługiwana bezpiecznie przez operatora.</p>`}
+    <div class="modal-actions">
+      <button class="btn-primary checkout-pay" id="checkoutPayBtn" type="button" data-action="gem-pay" ${checkoutBusy ? 'disabled' : ''}>${checkoutBusy ? '<span class="spinner"></span>Przetwarzanie…' : `${icon('i-gem')}Zapłać ${pack.priceLabel}`}</button>
+      <button class="btn-ghost" type="button" data-action="close-modal" ${checkoutBusy ? 'disabled' : ''}>Anuluj</button>
+    </div>
+  `;
+}
+
+function openCheckout(packId) {
+  const pack = GEM_PACK_BY_ID[packId];
+  if (!pack) return;
+  pendingCheckout = { packId, method: PAYMENT_CONFIG.methods[0]?.id || 'blik' };
+  checkoutBusy = false;
+  checkoutResult = null;
+  sfx.unlock();
+  openModal(checkoutHtml(), 'checkout');
+}
+
+async function confirmCheckout() {
+  if (checkoutBusy || !pendingCheckout || checkoutResult) return;
+  const pack = GEM_PACK_BY_ID[pendingCheckout.packId];
+  if (!pack) return;
+  const method = pendingCheckout.method;
+  checkoutBusy = true;
+  const payBtn = $('checkoutPayBtn');
+  if (payBtn) {
+    payBtn.disabled = true;
+    payBtn.innerHTML = '<span class="spinner"></span>Przetwarzanie…';
+  }
+  modal.querySelectorAll('[data-action="gem-method"]').forEach((b) => { b.disabled = true; });
+  try {
+    const result = await startCheckout(pack, method);
+    if (!pendingCheckout || pendingCheckout.packId !== pack.id) { checkoutBusy = false; return; }
+    checkoutBusy = false;
+    if (!result.ok) {
+      modal.innerHTML = checkoutHtml();
+      return;
+    }
+    const first = !(state.gemPacks[pack.id] > 0);
+    const amount = pack.base + pack.bonus + (first ? pack.firstBonus : 0);
+    state.gemPacks[pack.id] = (state.gemPacks[pack.id] || 0) + 1;
+    state.stats.purchases += 1;
+    grantGems(amount);
+    checkoutResult = { amount, first, orderId: result.orderId, method: paymentMethodName(method) };
+    sfx.quest();
+    showToast(`+${formatNumber(amount)} ${gemWord(amount)} · ${pack.name}`, 'violet', 'i-gem');
+    updateHud();
+    updateDailyUi();
+    if (activeTab === 'gems') renderGems();
+    save();
+    modal.innerHTML = checkoutHtml();
+  } catch (err) {
+    checkoutBusy = false;
+    if (modal.dataset.kind === 'checkout' && pendingCheckout) modal.innerHTML = checkoutHtml();
+    sfx.error();
+    showToast('Płatność nie powiodła się. Spróbuj ponownie.', '', 'i-clock');
+  }
+}
+
+function dailyRewardIcon(r) {
+  if (r.chest) return icon('i-chest');
+  if (r.gems) return GEM_SVG;
+  if (r.coinsSec) return COIN_SVG;
+  if (r.pearls) return PEARL_SVG;
+  if (r.boost) return icon(r.boost.id === 'doubleCatch' ? 'i-hook' : 'i-star');
+  return icon('i-gift');
+}
+
+function dailyHtml() {
+  const info = dailyInfo();
+  const cards = DAILY_REWARDS.map((r) => {
+    let status = 'future';
+    if (info.claimedToday) {
+      if (r.day < info.currentDay) status = 'claimed';
+      else if (r.day === info.currentDay) status = 'claimed today';
+    } else if (!info.broken) {
+      if (r.day < info.nextDay) status = 'claimed';
+      else if (r.day === info.nextDay) status = 'today';
+    } else if (r.day === 1) status = 'today';
+    return `<div class="daily-day ${status.replace(' ', ' is-')}">
+      <span class="dnum">Dzień ${r.day}</span>
+      <span class="dicon">${dailyRewardIcon(r)}</span>
+      <strong>${r.label}</strong>
+      ${status.startsWith('claimed') ? `<span class="dcheck">${icon('i-check')}</span>` : ''}
+    </div>`;
+  }).join('');
+
+  const claimed = dailyToast
+    ? `<div class="daily-claimed"><span class="daily-claimed-title">${icon('i-check')}Odebrano nagrodę!</span><div class="loot-list">${dailyToast.split('|').map((p) => `<div class="loot-item">${p}</div>`).join('')}</div></div>`
+    : '';
+
+  return `
+    ${modalCloseBtn}
+    <div class="modal-icon gift">${icon('i-gift')}</div>
+    <h2>Codzienna nagroda</h2>
+    <p class="modal-lead">${info.claimedToday
+    ? `Wracaj jutro po kolejną nagrodę! ${info.streak > 1 ? `Twoja seria: <b>${info.streak} dni</b>.` : ''}`
+    : info.broken
+      ? `Twoja seria została przerwana — zaczynasz od <b>dnia 1</b>. Odbierz nagrodę i wracaj codziennie!`
+      : `Dzień <b>${info.nextDay} z 7</b> czeka na Ciebie.${info.streak > 0 ? ` Seria: <b>${info.streak} ${info.streak === 1 ? 'dzień' : 'dni'}</b>.` : ''}`}</p>
+    <div class="daily-grid">${cards}</div>
+    ${claimed}
+    <div class="modal-actions">
+      ${info.available
+    ? `<button class="btn-primary" type="button" data-action="daily-claim">${icon('i-gift')}Odbierz dzień ${info.nextDay}</button>`
+    : `<button class="btn-primary" type="button" data-action="close-modal">${icon('i-check')}Do zobaczenia jutro!</button>`}
+    </div>
+  `;
+}
+
+function openDailyModal() {
+  dailyToast = '';
+  sfx.unlock();
+  openModal(dailyHtml(), 'daily');
+}
+
+function claimDaily() {
+  const info = dailyInfo();
+  if (!info.available) { sfx.error(); return; }
+  const reward = DAILY_REWARDS[info.nextDay - 1];
+  const parts = [];
+  state.daily.streak = info.broken ? 1 : info.streak + 1;
+  state.daily.lastClaim = dateKey();
+  state.stats.dailyClaims += 1;
+
+  if (reward.gems) {
+    const g = grantGems(reward.gems);
+    parts.push(`${GEM_SVG}<span>+${formatNumber(g)} ${gemWord(g)}</span>`);
+  }
+  if (reward.coinsSec) {
+    const coins = Math.max(150, Math.floor(incomePerSecond() * reward.coinsSec));
+    grantCoins(coins);
+    parts.push(`${COIN_SVG}<span>+${formatNumber(coins)} monet</span>`);
+  }
+  if (reward.pearls) {
+    state.pearls += reward.pearls;
+    parts.push(`${PEARL_SVG}<span>+${reward.pearls} ${pearlWord(reward.pearls)}</span>`);
+  }
+  if (reward.boost) {
+    const added = addBoost(reward.boost.id, reward.boost.duration);
+    const name = reward.boost.id === 'doubleCatch' ? '+1 ryba' : '×2 monety';
+    parts.push(`${icon(reward.boost.id === 'doubleCatch' ? 'i-hook' : 'i-star')}<span>${name} na ${formatTime(added)}</span>`);
+  }
+  if (reward.chest) {
+    const loot = rollChest(reward.chest);
+    state.stats.chestsOpened += 1;
+    parts.push(...applyChestLoot(loot));
+  }
+
+  dailyToast = parts.join('|');
+  sfx.quest();
+  showToast(`Dzień ${info.nextDay}: codzienna nagroda odebrana!`, 'gold', 'i-gift');
+  updateBoostUi();
+  updateHud();
+  updateDailyUi();
+  if (activeTab === 'gems') renderGems();
+  renderQuests();
+  save();
+  modal.innerHTML = dailyHtml();
+}
+
+function chestHtml() {
+  if (!pendingChest) return '';
+  const royal = pendingChest.kind === 'royalChest';
+  return `
+    ${modalCloseBtn}
+    <div class="modal-icon chest ${royal ? 'gold' : ''}">${icon(royal ? 'i-crown' : 'i-chest')}</div>
+    <h2>${royal ? 'Królewska skrzynia otwarta!' : 'Skrzynia skarbów otwarta!'}</h2>
+    <p class="modal-lead">${royal ? 'Sporo dobrego! Królewska skrzynia sypnęła skarbami.' : 'Zajrzałeś do środka i znalazłeś całkiem niezły łup.'}</p>
+    <div class="loot-list">${pendingChest.parts.map((p) => `<div class="loot-item">${p}</div>`).join('')}</div>
+    <div class="modal-actions">
+      <button class="btn-primary" type="button" data-action="close-modal">${icon('i-check')}Super!</button>
+      <button class="btn-ghost" type="button" data-action="chest-again" data-offer-id="${pendingChest.kind}">${icon('i-chest')}Otwórz kolejną</button>
+    </div>
+  `;
+}
+
+function openGemChest(offerId) {
+  const offer = GEM_OFFER_BY_ID[offerId];
+  if (!offer) return;
+  if (state.gems < offer.cost) {
+    sfx.error();
+    showToast(`Potrzebujesz ${offer.cost} ${gemWord(offer.cost)} na tę skrzynię (brakuje ${offer.cost - state.gems})`, '', 'i-gem');
+    return;
+  }
+  spendGems(offer.cost);
+  state.stats.chestsOpened += 1;
+  const loot = rollChest(offerId);
+  const parts = applyChestLoot(loot);
+  pendingChest = { kind: offerId, parts };
+  sfx.quest();
+  updateHud();
+  updateDailyUi();
+  if (activeTab === 'gems') renderGems();
+  updateBoostUi();
+  save();
+  openModal(chestHtml(), 'chest');
+}
+
 // ------------------------------------------------------------------ render: HUD
 function updateHud() {
   setText($('coinValue'), formatNumber(state.coins));
   setText($('incomeRate'), '+' + formatRate(incomePerSecond()) + ' / s');
+  setText($('gemValue'), formatNumber(state.gems));
+  setText($('gemShopWalletValue'), formatNumber(state.gems));
+  setText($('coinShopWalletValue'), formatNumber(state.coins));
   setText($('pearlValue'), formatNumber(state.pearls));
   setText($('shopWalletValue'), formatNumber(state.coins));
   setText($('skillPointsValue'), String(state.skillPoints));
+  updateDailyUi();
   setText($('levelLabel'), String(state.level));
   setText($('levelBadge'), String(state.level));
   const need = xpNeeded(state.level);
@@ -673,6 +1092,7 @@ function updateAffordability() {
     const cost = Number(el.dataset.cost);
     let have = state.coins;
     if (currency === 'pearls') have = state.pearls;
+    else if (currency === 'gems') have = state.gems;
     else if (currency === 'skillPoints') have = state.skillPoints;
     const ok = have >= cost;
     el.classList.toggle('can', ok);
@@ -933,7 +1353,7 @@ function renderShop() {
       </div>`;
 
   const baitBonus = baitCastsBonus();
-  const baitHtml = BAIT_PACKS.map((b) => {
+  const baitHtml = BAIT_PACKS.filter((b) => b.currency !== 'gems').map((b) => {
     const on = bait && state.bait.id === b.id;
     const totalCasts = b.casts + baitBonus;
     const pay = b.currency === 'pearls'
@@ -1047,6 +1467,115 @@ function renderSkills() {
     <p class="panel-note">Umiejętności działają we wszystkich łowiskach i zostają po nowym rejsie</p>
   `;
   updateAffordability();
+}
+
+// ------------------------------------------------------------------ render: gemy
+function renderGems() {
+  const info = dailyInfo();
+  const packsHtml = GEM_PACKS.map((p) => {
+    const bought = state.gemPacks[p.id] || 0;
+    const first = bought === 0;
+    const total = p.base + p.bonus + (first ? p.firstBonus : 0);
+    return `<button class="gem-pack ${p.color}${p.badge ? ' featured' : ''}" type="button" data-action="gem-buy" data-pack-id="${p.id}" aria-label="Kup paczkę ${p.name} za ${p.priceLabel}">
+      ${p.badge ? `<span class="pack-badge">${p.badge}</span>` : ''}
+      <span class="pack-art">${GEM_SVG}<b>${formatNumber(p.base)}</b></span>
+      <span class="pack-name">${p.name}</span>
+      <span class="pack-gain">${p.bonus ? `+${formatNumber(p.bonus)} bonus · ` : ''}razem ${formatNumber(total)}</span>
+      <span class="pack-first ${first ? 'on' : ''}">${first ? `+${formatNumber(p.firstBonus)} na pierwszy zakup` : `Kupiono ${bought}×`}</span>
+      <span class="pack-price">${p.priceLabel}</span>
+    </button>`;
+  }).join('');
+
+  const offersHtml = GEM_OFFERS.map((o) => {
+    const chest = o.id === 'chest' || o.id === 'royalChest';
+    const action = chest ? 'open-chest' : 'buy-gem-offer';
+    return `<div class="gem-offer ${o.color}" data-offer="${o.id}">
+      <div class="offer-head">
+        <span class="offer-icon ${o.color}">${icon(o.icon)}</span>
+        <span class="offer-name">${o.name}</span>
+      </div>
+      <p>${o.desc}</p>
+      <button class="offer-buy" type="button" data-action="${action}" data-offer-id="${o.id}" data-currency="gems" data-cost="${o.cost}">${GEM_SVG}<span>${o.cost}</span><small>${chest ? 'Otwórz' : 'Kup'}</small></button>
+    </div>`;
+  }).join('');
+
+  const perksHtml = GEM_PERKS.map((p) => {
+    const owned = hasPerk(p.id);
+    return `<div class="upg perk-row ${owned ? 'owned' : ''}" data-perk="${p.id}" style="--upg-color:${TONE_COLORS[p.color] || '#ffc466'}">
+      <div class="upg-icon ${p.color}">${icon(p.icon)}</div>
+      <div class="upg-main">
+        <div class="upg-title"><h3>${p.name}</h3><span class="upg-level">${owned ? 'Aktywne' : 'Na stałe'}</span></div>
+        <div class="upg-effect"><b>${p.desc}</b></div>
+      </div>
+      ${owned
+    ? `<button class="buy-btn maxed" type="button" disabled><span class="buy-cost">${icon('i-check')}</span><small>Masz</small></button>`
+    : `<button class="buy-btn perk-buy" type="button" data-action="buy-perk" data-perk-id="${p.id}" data-currency="gems" data-cost="${p.cost}"><span class="buy-cost">${GEM_SVG}${p.cost}</span><small>Kup</small></button>`}
+    </div>`;
+  }).join('');
+
+  const bait = activeBait();
+  const baitHtml = BAIT_PACKS.filter((b) => b.currency === 'gems').map((b) => {
+    const on = bait && state.bait.id === b.id;
+    const totalCasts = b.casts + baitCastsBonus();
+    return `<button class="bait-card${on ? ' active' : ''}" type="button" data-action="buy-bait" data-bait-id="${b.id}" data-currency="gems" data-cost="${b.cost}">
+      <span class="bait-icon ${b.color}">${icon(b.icon)}</span>
+      <span class="bait-info">
+        <strong>${b.name}</strong>
+        <small>${b.desc}${baitCastsBonus() > 0 ? ` · +${baitCastsBonus()} z pudełka` : ''}</small>
+      </span>
+      <span class="bait-foot">
+        <span class="bait-casts">${totalCasts} zarzutów${on ? ' · aktywna' : ''}</span>
+        <span class="bait-cost">${GEM_SVG}${formatNumber(b.cost)}</span>
+      </span>
+    </button>`;
+  }).join('');
+
+  const dailySummary = info.available
+    ? `Dzień ${info.nextDay} z 7 czeka — odbierz ${DAILY_REWARDS[info.nextDay - 1].label}${info.streak > 0 ? ` · seria ${info.streak} dni` : ''}.`
+    : `Dzisiejsza nagroda odebrana. Wróć jutro${info.streak > 1 ? ` · seria ${info.streak} dni` : ''}.`;
+
+  paneGems.innerHTML = `
+    <div class="pane-head">
+      <div>
+        <h2>Sklep z gemami</h2>
+        <p>Doładuj gemy za prawdziwe pieniądze i wymieniaj je na skrzynie, boostery, przynęty premium oraz stałe ulepszenia.</p>
+      </div>
+      <div class="wallet-chip gem-wallet">${GEM_SVG}<span id="gemShopWalletValue">${formatNumber(state.gems)}</span></div>
+    </div>
+    <div class="daily-banner ${info.available ? 'ready' : ''}" id="dailyBanner">
+      <div class="daily-banner-icon">${icon('i-gift')}</div>
+      <div class="daily-banner-text"><strong>Codzienna nagroda</strong><small>${dailySummary}</small></div>
+      <button class="daily-banner-btn" type="button" data-action="daily-open">${info.available ? 'Odbierz' : 'Zobacz'}</button>
+    </div>
+
+    <div class="sub-head">
+      <h3>${icon('i-gem')}Doładuj gemy</h3>
+      <span>za prawdziwe pieniądze</span>
+    </div>
+    <div class="gem-pack-grid">${packsHtml}</div>
+    ${isDemoPayments() ? `<p class="gem-demo-note">${icon('i-spark')}Płatności demonstracyjne — nie pobieramy prawdziwych pieniędzy. Sklep i saldo działają w pełni.</p>` : ''}
+
+    <div class="sub-head">
+      <h3>${icon('i-chest')}Skrzynie i boostery</h3>
+      <span>wydaj gemy</span>
+    </div>
+    <div class="gem-offer-grid">${offersHtml}</div>
+
+    <div class="sub-head">
+      <h3>${icon('i-bait')}Przynęty premium</h3>
+      <span>na zarzuty</span>
+    </div>
+    <div class="bait-grid">${baitHtml}</div>
+
+    <div class="sub-head">
+      <h3>${icon('i-crown')}Stałe ulepszenia</h3>
+      <span>zostają na zawsze</span>
+    </div>
+    <div class="upg-list">${perksHtml}</div>
+    <p class="panel-note">Gemy, stałe ulepszenia i codzienna seria zostają po nowym rejsie • skrzynie można otwierać wielokrotnie</p>
+  `;
+  updateAffordability();
+  updateDailyUi();
 }
 
 // ------------------------------------------------------------------ render: atlas
@@ -1171,8 +1700,11 @@ function setTab(tab) {
   if (tab === 'upgrades') renderUpgrades();
   if (tab === 'shop') renderShop();
   if (tab === 'skills') renderSkills();
+  if (tab === 'gems') renderGems();
   if (tab === 'atlas' && atlasDirty) renderAtlas();
   if (tab === 'voyage') renderVoyage();
+  if (tabBody) tabBody.scrollTop = 0;
+  updateDailyUi();
 }
 
 // ------------------------------------------------------------------ gameplay
@@ -1222,7 +1754,7 @@ function rollCatch() {
   const sizeFrac = (weight - sp.w[0]) / Math.max(0.0001, sp.w[1] - sp.w[0]);
   const golden = Math.random() < goldenChance();
   const variance = 0.88 + Math.random() * 0.42;
-  let value = sp.base * rareValueMult(sp) * zone.mult * rodMult() * levelMult() * starMult() * baitValueMult() * variance * (0.88 + sizeFrac * 0.32);
+  let value = sp.base * rareValueMult(sp) * zone.mult * rodMult() * levelMult() * starMult() * baitValueMult() * variance * (0.88 + sizeFrac * 0.32) * gemCoinMult();
   if (golden) value *= 5;
   if (state.boosts.doubleCoins > 0) value *= 2;
   return {
@@ -1469,7 +2001,7 @@ function buyAmulet(id) {
     return;
   }
   state.pearls -= a.cost;
-  state.boosts[a.id] = Math.min(900, (state.boosts[a.id] || 0) + a.duration);
+  addBoost(a.id, a.duration);
   sfx.quest();
   showToast(`Aktywny amulet: ${a.name} (${a.duration} s)`, 'pink', 'i-spark');
   updateBoostUi();
@@ -1510,17 +2042,21 @@ function buyGear(id) {
 function buyBait(id) {
   const b = BAIT_BY_ID[id];
   if (!b) return;
-  const currency = b.currency === 'pearls' ? 'pearls' : 'coins';
-  const have = currency === 'pearls' ? state.pearls : state.coins;
+  const currency = b.currency === 'pearls' ? 'pearls' : b.currency === 'gems' ? 'gems' : 'coins';
+  const have = currency === 'pearls' ? state.pearls : currency === 'gems' ? state.gems : state.coins;
   if (have < b.cost) {
     sfx.error();
     const missing = Math.ceil(b.cost - have);
-    showToast(currency === 'pearls'
+    const msg = currency === 'pearls'
       ? `Potrzebujesz ${b.cost} ${pearlWord(b.cost)} na tę przynętę (brakuje ${missing})`
-      : `Brakuje ${formatNumber(missing)} monet na tę przynętę`, '', 'i-clock');
+      : currency === 'gems'
+        ? `Potrzebujesz ${b.cost} ${gemWord(b.cost)} na tę przynętę (brakuje ${missing})`
+        : `Brakuje ${formatNumber(missing)} monet na tę przynętę`;
+    showToast(msg, '', 'i-clock');
     return;
   }
   if (currency === 'pearls') state.pearls -= b.cost;
+  else if (currency === 'gems') spendGems(b.cost);
   else state.coins -= b.cost;
   const totalCasts = b.casts + baitCastsBonus();
   if (state.bait && state.bait.id === b.id) state.bait.casts += totalCasts;
@@ -1528,6 +2064,49 @@ function buyBait(id) {
   sfx.quest();
   showToast(`Aktywna przynęta: ${b.name} (${totalCasts} zarzutów)`, 'pink', b.icon);
   renderShop();
+  if (activeTab === 'gems') renderGems();
+  boostHtmlCache = null;
+  updateBoostUi();
+  updateHud();
+  save();
+}
+
+function buyGemOffer(id) {
+  const o = GEM_OFFER_BY_ID[id];
+  if (!o || o.id === 'chest' || o.id === 'royalChest') return;
+  if (state.gems < o.cost) {
+    sfx.error();
+    showToast(`Brakuje ${o.cost - state.gems} ${gemWord(o.cost - state.gems)} na „${o.name}”`, '', 'i-gem');
+    return;
+  }
+  spendGems(o.cost);
+  let added = 0;
+  let boostName = '';
+  if (o.id === 'boostGold') { added = addBoost('doubleCoins', 600); boostName = '×2 monety'; }
+  if (o.id === 'boostCatch') { added = addBoost('doubleCatch', 300); boostName = '+1 ryba'; }
+  sfx.quest();
+  showToast(`${o.name} aktywny: ${boostName} na ${formatTime(added)}`, 'gold', o.icon);
+  boostHtmlCache = null;
+  updateBoostUi();
+  updateHud();
+  if (activeTab === 'gems') renderGems();
+  save();
+}
+
+function buyPerk(id) {
+  const p = GEM_PERK_BY_ID[id];
+  if (!p) return;
+  if (hasPerk(id)) { sfx.error(); return; }
+  if (state.gems < p.cost) {
+    sfx.error();
+    showToast(`Brakuje ${p.cost - state.gems} ${gemWord(p.cost - state.gems)} na „${p.name}”`, '', 'i-gem');
+    return;
+  }
+  spendGems(p.cost);
+  state.perks[id] = true;
+  sfx.upgrade();
+  showToast(`Stałe ulepszenie aktywne: ${p.name}`, 'gold', p.icon);
+  renderGems();
   boostHtmlCache = null;
   updateBoostUi();
   updateHud();
@@ -1640,6 +2219,7 @@ function confirmPrestige() {
   renderUpgrades();
   if (activeTab === 'shop') renderShop();
   if (activeTab === 'skills') renderSkills();
+  if (activeTab === 'gems') renderGems();
   renderVoyage();
   renderQuests();
   renderAtlas();
@@ -1672,9 +2252,27 @@ function refreshSoundUi() {
 
 function resetProgress() {
   try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
-  const sound = state.sound;
+  const keep = {
+    sound: state.sound,
+    gems: state.gems,
+    perks: { ...state.perks },
+    gemPacks: { ...state.gemPacks },
+    daily: { ...state.daily },
+    stats: {
+      gemsEarned: state.stats.gemsEarned,
+      gemsSpent: state.stats.gemsSpent,
+      purchases: state.stats.purchases,
+      chestsOpened: state.stats.chestsOpened,
+      dailyClaims: state.stats.dailyClaims,
+    },
+  };
   state = defaultState();
-  state.sound = sound;
+  state.sound = keep.sound;
+  state.gems = keep.gems;
+  state.perks = { ...state.perks, ...keep.perks };
+  state.gemPacks = { ...keep.gemPacks };
+  state.daily = { ...keep.daily };
+  Object.assign(state.stats, keep.stats);
   state.seenIntro = true;
   closeModal();
   renderer.setZone(0);
@@ -1689,6 +2287,7 @@ function resetProgress() {
   renderUpgrades();
   if (activeTab === 'shop') renderShop();
   if (activeTab === 'skills') renderSkills();
+  if (activeTab === 'gems') renderGems();
   renderVoyage();
   renderAtlas();
   renderQuests();
@@ -1728,6 +2327,43 @@ function handleAction(action, el, event) {
       break;
     case 'skill-respec':
       respecSkills();
+      break;
+    case 'gem-buy':
+      openCheckout(el.dataset.packId);
+      break;
+    case 'gem-pay':
+      confirmCheckout();
+      break;
+    case 'gem-method':
+      if (!checkoutBusy && pendingCheckout && !checkoutResult) {
+        pendingCheckout.method = el.dataset.method;
+        modal.innerHTML = checkoutHtml();
+      }
+      break;
+    case 'gem-success':
+      closeModal();
+      setTab('gems');
+      break;
+    case 'daily-open':
+      openDailyModal();
+      break;
+    case 'daily-claim':
+      claimDaily();
+      break;
+    case 'open-chest':
+      openGemChest(el.dataset.offerId);
+      break;
+    case 'chest-again': {
+      const id = el.dataset.offerId;
+      closeModal();
+      openGemChest(id);
+      break;
+    }
+    case 'buy-gem-offer':
+      buyGemOffer(el.dataset.offerId);
+      break;
+    case 'buy-perk':
+      buyPerk(el.dataset.perkId);
       break;
     case 'zone':
       selectZone(el.dataset.zoneId);

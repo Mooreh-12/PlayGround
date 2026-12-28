@@ -336,9 +336,55 @@ export const BAIT_PACKS = [
   { id: 'dragon', name: 'Smocza przynęta', icon: 'i-fire', color: 'rose', cost: 60000000, currency: 'coins', casts: 15, valueMult: 1.9, rareMult: 1.35, desc: '+90% wartości i +35% rzadkich ryb' },
   { id: 'sun', name: 'Przynęta słońca', icon: 'i-spark', color: 'amber', cost: 8, currency: 'pearls', casts: 18, valueMult: 2.0, rareMult: 1.4, goldenAdd: 0.0015, desc: '+100% wartości, +40% rzadkich ryb i +0,15% złotych' },
   { id: 'void', name: 'Przynęta próżni', icon: 'i-moon', color: 'violet', cost: 80, currency: 'pearls', casts: 25, valueMult: 3.2, rareMult: 1.8, goldenAdd: 0.003, desc: '+220% wartości, +80% rzadkich ryb i +0,3% złotych' },
+  { id: 'royal', name: 'Królewska przynęta', icon: 'i-crown', color: 'amber', cost: 14, currency: 'gems', casts: 20, valueMult: 2.2, rareMult: 1.5, desc: '+120% wartości i +50% rzadkich ryb' },
+  { id: 'celestial', name: 'Boska przynęta', icon: 'i-gem', color: 'violet', cost: 30, currency: 'gems', casts: 25, valueMult: 3.0, rareMult: 2.0, goldenAdd: 0.003, desc: '+200% wartości, +100% rzadkich ryb i +0,3% złotych' },
 ];
 
 export const BAIT_BY_ID = Object.fromEntries(BAIT_PACKS.map((b) => [b.id, b]));
+
+// ------------------------------------------------------------------ GEMY
+// Pakiety gemów kupowane za prawdziwe pieniądze (płatność obsługuje js/payments.js).
+export const GEM_PACKS = [
+  { id: 'gems_80', name: 'Sakiewka', base: 80, bonus: 0, firstBonus: 80, price: 4.99, priceLabel: '4,99 zł', color: 'teal' },
+  { id: 'gems_240', name: 'Skrzynka', base: 240, bonus: 24, firstBonus: 240, price: 12.99, priceLabel: '12,99 zł', color: 'teal' },
+  { id: 'gems_650', name: 'Kufer', base: 650, bonus: 90, firstBonus: 650, price: 29.99, priceLabel: '29,99 zł', color: 'violet' },
+  { id: 'gems_1400', name: 'Skarbiec', base: 1400, bonus: 280, firstBonus: 1400, price: 49.99, priceLabel: '49,99 zł', color: 'amber', badge: 'Najpopularniejszy' },
+  { id: 'gems_3000', name: 'Bursztynowa komnata', base: 3000, bonus: 750, firstBonus: 3000, price: 99.99, priceLabel: '99,99 zł', color: 'amber' },
+  { id: 'gems_7500', name: 'Gwiezdny zapas', base: 7500, bonus: 2250, firstBonus: 7500, price: 199.99, priceLabel: '199,99 zł', color: 'violet', badge: 'Najlepsza wartość' },
+];
+
+export const GEM_PACK_BY_ID = Object.fromEntries(GEM_PACKS.map((p) => [p.id, p]));
+
+// Oferty w sklepie za gemy (jednorazowe zużycie waluty).
+export const GEM_OFFERS = [
+  { id: 'chest', name: 'Skrzynia skarbów', icon: 'i-chest', color: 'teal', cost: 35, desc: 'Monety, perły, booster lub przynęta. Zawsze coś w środku!' },
+  { id: 'royalChest', name: 'Królewska skrzynia', icon: 'i-crown', color: 'amber', cost: 120, desc: 'Gwarantowane perły i monety oraz szansa na gemy, booster i przynętę premium.' },
+  { id: 'boostGold', name: 'Amulet ×2 monet', icon: 'i-star', color: 'amber', cost: 20, desc: 'Podwaja monety z połowów na 10 minut.' },
+  { id: 'boostCatch', name: 'Amulet +1 ryba', icon: 'i-hook', color: 'teal', cost: 30, desc: 'Każdy połów daje dodatkową rybę przez 5 minut.' },
+];
+
+export const GEM_OFFER_BY_ID = Object.fromEntries(GEM_OFFERS.map((o) => [o.id, o]));
+
+// Stałe ulepszenia kupowane za gemy — zostają na zawsze (także po nowym rejsie).
+export const GEM_PERKS = [
+  { id: 'compass', name: 'Złoty kompas', icon: 'i-compass', color: 'amber', cost: 220, desc: '+15% monet z połowów i dochodu offline.' },
+  { id: 'net', name: 'Srebrna sieć', icon: 'i-net', color: 'teal', cost: 160, desc: '+5% szansy na dodatkową rybę w każdym zarzucie.' },
+  { id: 'trophy', name: 'Kryształowa gablota', icon: 'i-star', color: 'violet', cost: 180, desc: '+20% wartości rzadkich ryb (3★ i 4★).' },
+  { id: 'cooler', name: 'Kocioł czasu', icon: 'i-clock', color: 'rose', cost: 140, desc: '+2 godz. limitu offline i +10% wydajności offline.' },
+];
+
+export const GEM_PERK_BY_ID = Object.fromEntries(GEM_PERKS.map((p) => [p.id, p]));
+
+// Codzienna nagroda — 7-dniowy cykl, nagroda za kolejny dzień.
+export const DAILY_REWARDS = [
+  { day: 1, gems: 10, label: '10 gemów' },
+  { day: 2, coinsSec: 900, label: '15 min monet' },
+  { day: 3, pearls: 2, label: '2 perły' },
+  { day: 4, gems: 25, label: '25 gemów' },
+  { day: 5, boost: { id: 'doubleCatch', duration: 300 }, label: '+1 ryba · 5 min' },
+  { day: 6, gems: 35, pearls: 2, label: '35 gemów + 2 perły' },
+  { day: 7, gems: 60, chest: 'royal', label: '60 gemów + skrzynia' },
+];
 
 // ------------------------------------------------------------------ SKILLE
 export const SKILLS = [
