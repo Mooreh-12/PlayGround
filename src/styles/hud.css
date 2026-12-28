@@ -5,6 +5,7 @@
 #hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
 #hud > * { pointer-events: auto; }
 #hud #world-labels, #hud #float-layer, #hud .announce-banner, #hud .world-strip, #hud .mode-badge { pointer-events: none; }
+#hud #world-labels { z-index: 1; }
 
 /* ---------- ramka postaci ---------- */
 .player-frame {

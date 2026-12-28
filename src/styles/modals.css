@@ -354,3 +354,50 @@ input[type='range']::-moz-range-thumb { width: 15px; height: 15px; border-radius
   .forge-plus-box strong { font-size: 20px; }
   .menu-layout { grid-template-columns: 1fr; }
 }
+
+
+/* ==========================================================================
+   Telefon w poziomie (landscape) — kompaktowe modale
+   ========================================================================== */
+@media (orientation: landscape) and (max-height: 560px) {
+  .modal-backdrop { padding: 5px; align-items: center; }
+  .modal-window { width: min(97vw, 980px); max-height: calc(100vh - 34px); max-height: calc(100dvh - 34px); border-radius: 13px; }
+  .modal-window.win-map { width: min(97vw, 1040px); }
+  .modal-window.win-admin { width: min(97vw, 1060px); height: calc(100vh - 34px); height: calc(100dvh - 34px); max-height: calc(100vh - 34px); max-height: calc(100dvh - 34px); }
+  .modal-head { padding: 6px 44px 6px 11px; gap: 9px; }
+  .mh-icon { width: 29px; height: 29px; font-size: 15px; border-radius: 8px; }
+  .mh-text h2 { font-size: 15px; }
+  .mh-text p { font-size: 9.5px; margin-top: 0; }
+  .mh-extra { gap: 5px; }
+  .modal-close { top: 5px; right: 5px; width: 27px; height: 27px; border-radius: 8px; font-size: 15px; }
+  .modal-body { padding: 8px 10px 10px; }
+  .char-banner { padding: 7px 9px; margin-bottom: 8px; gap: 9px; }
+  .char-big-emblem { width: 38px; height: 38px; font-size: 20px; border-radius: 9px; }
+  .char-banner-main h3 { font-size: 15px; }
+  .char-banner-main p { margin: 1px 0 4px; font-size: 10.5px; }
+  .section-title { margin: 1px 0 6px; font-size: 10px; }
+  .char-cols, .inv-layout, .quests-layout, .map-layout, .forge-layout, .menu-layout, .admin-grid { gap: 10px; }
+  .item-detail { margin-top: 8px; padding: 8px 10px; min-height: 0; }
+  .death-skull { font-size: 36px; margin-bottom: 2px; }
+  .death-title { font-size: 22px; margin-bottom: 4px; }
+  .death-sub { font-size: 11.5px; margin-bottom: 10px; }
+  .death-window .modal-body { padding: 12px 18px 14px; }
+}
+/* przywracamy dwie kolumny na szerokich telefonach w poziomie */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 600px) {
+  .modal-backdrop { align-items: center; }
+  .modal-window { width: min(96vw, 960px) !important; border-radius: 13px; }
+  .modal-window.win-map { width: min(96vw, 1040px) !important; }
+  .modal-window.win-admin { width: min(96vw, 1060px) !important; }
+  .char-cols { grid-template-columns: 1fr 1fr; }
+  .menu-layout { grid-template-columns: 1fr 1fr; }
+  .inv-layout { grid-template-columns: 200px minmax(0, 1fr); }
+  .quests-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  .quests-layout .quest-side { max-height: none; overflow: visible; }
+  .forge-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  .map-layout { grid-template-columns: minmax(0, 1fr) 214px; }
+  .admin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-window { height: calc(100vh - 34px); height: calc(100dvh - 34px); max-height: calc(100vh - 34px); max-height: calc(100dvh - 34px); }
+  .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inv-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}

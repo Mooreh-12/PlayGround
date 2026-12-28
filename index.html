@@ -183,7 +183,7 @@
             <div class="start-titles">
               <p class="start-kicker">OTWARTY ŚWIAT · MMORPG FANTASY</p>
               <h1>KRONIKI <span>AETHERII</span></h1>
-              <p class="start-tagline">Stań w obronie Wilczej Polany, pokonaj kamienie Metin i zmierz się z cieniem Vorthraxa.</p>
+              <p class="start-tagline">Stań w obronie Wilczej Polany, pokonaj kamienie Metin, przemierz Bagno Milczenia i zmierz się z cieniem Vorthraxa.</p>
             </div>
           </header>
 
@@ -204,10 +204,11 @@
               <div id="start-summary"></div>
               <button id="btn-start" class="btn gold big" aria-label="Start" type="button"><i data-lucide="swords"></i><span id="btn-start-label">Rozpocznij przygodę</span></button>
               <button id="btn-delete-save" class="btn ghost small hidden" type="button"><i data-lucide="trash-2"></i> Usuń zapis i zacznij od nowa</button>
+              <a id="link-apk" class="btn ghost small apk-link" href="./Kroniki-Aetherii.apk" download="Kroniki-Aetherii.apk"><i data-lucide="download"></i> Pobierz aplikację na Androida (APK)</a>
               <p class="start-note">Gra działa w przeglądarce — postęp zapisuje się automatycznie na tym urządzeniu.</p>
               <div class="start-chips">
                 <span><i data-lucide="map"></i> Otwarty świat</span>
-                <span><i data-lucide="scroll-text"></i> 8 zadań</span>
+                <span><i data-lucide="scroll-text"></i> 15 zadań</span>
                 <span><i data-lucide="fish"></i> Rybołówstwo</span>
                 <span><i data-lucide="users"></i> Świat online</span>
               </div>
@@ -220,6 +221,16 @@
             <span><i data-lucide="hand"></i> F — interakcja</span>
             <span><i data-lucide="shield"></i> F8 — panel admina (Kuba)</span>
           </footer>
+        </div>
+      </div>
+
+      <!-- ============================== OBKRĘĆ TELEFON ============================== -->
+      <div id="rotate-hint" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
+        <div class="rotate-card panel ornate">
+          <div class="rotate-phone" aria-hidden="true"><i data-lucide="smartphone"></i></div>
+          <strong id="rotate-title">Obróć telefon do poziomu</strong>
+          <span>Poziomy układ pokazuje więcej świata i mieści wszystkie przyciski sterowania.</span>
+          <button type="button" id="btn-rotate-dismiss" class="btn ghost small">Graj pionowo</button>
         </div>
       </div>
 

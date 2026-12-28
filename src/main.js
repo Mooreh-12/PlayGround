@@ -244,12 +244,29 @@ function initEngine() {
 }
 
 function onResize() {
-  if (!game.renderer || !game.camera) return;
-  const w = window.innerWidth, h = window.innerHeight;
-  game.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, game.lowQuality ? 1 : 1.75));
-  game.renderer.setSize(w, h);
-  game.camera.aspect = w / Math.max(1, h);
-  game.camera.updateProjectionMatrix();
+  if (game.renderer && game.camera) {
+    const w = window.innerWidth, h = window.innerHeight;
+    game.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, game.lowQuality ? 1 : 1.75));
+    game.renderer.setSize(w, h);
+    game.camera.aspect = w / Math.max(1, h);
+    game.camera.updateProjectionMatrix();
+  }
+  updateOrientationHint();
+}
+
+// ===========================================================================
+// Podpowiedź obrotu telefonu (gra w poziomie na urządzeniach dotykowych)
+// ===========================================================================
+let rotateHintDismissed = false;
+
+function updateOrientationHint() {
+  const hint = $('#rotate-hint');
+  if (!hint) return;
+  const portrait = window.innerHeight > window.innerWidth;
+  const touch = document.body.classList.contains('mobile-ui');
+  const show = touch && portrait && !rotateHintDismissed && !game.active;
+  hint.classList.toggle('hidden', !show);
+  if (show) refreshIconsSafe(hint);
 }
 
 function syncCameraMatrices() {
@@ -391,8 +408,8 @@ function startSummaryHtml(c, nick, saved) {
     <div class="sum-list">
       <div class="sum-item">${icon('swords')} ${esc(c.basicName)} — atak podstawowy</div>
       <div class="sum-item">${icon('sparkles')} ${(SKILLS[c.id] || []).length} umiejętności klasowe</div>
-      <div class="sum-item">${icon('map')} 5 stref otwartego świata Aetherii</div>
-      <div class="sum-item">${icon('scroll-text')} 8 zadań, w tym finał z Vorthraxem</div>
+      <div class="sum-item">${icon('map')} 8 stref otwartego świata Aetherii</div>
+      <div class="sum-item">${icon('scroll-text')} 15 zadań, w tym finał z Vorthraxem</div>
       <div class="sum-item">${icon('fish')} Rybołówstwo, kuźnia i zioła</div>
     </div>
     ${savedNote}`;
@@ -539,6 +556,7 @@ function startGame(state) {
 
   const zone = zoneAt(px, pz);
   game.uiZoneName = zone.name;
+  updateOrientationHint();
   announce({ title: zone.name, sub: zone.sub, duration: 2800 });
   toast({
     title: `Witaj, ${game.state.nick}!`,
@@ -587,6 +605,7 @@ function logout() {
   startScreen?.classList.remove('hidden');
   renderStart();
   refreshIconsSafe(startScreen);
+  updateOrientationHint();
 }
 
 function respawnPlayer() {
@@ -1912,6 +1931,15 @@ function refreshIconsSafe(root = document) {
 }
 
 function boot() {
+  const isApp = /KronikiAetherii/i.test(navigator.userAgent || '');
+  if (isApp) {
+    document.body.classList.add('in-app');
+    $('#link-apk')?.classList.add('hidden');
+  }
+  $('#btn-rotate-dismiss')?.addEventListener('click', () => {
+    rotateHintDismissed = true;
+    updateOrientationHint();
+  });
   try {
     initEngine();
   } catch (err) {
@@ -1923,6 +1951,7 @@ function boot() {
   renderStart();
   applyAudioSettings();
   refreshIconsSafe();
+  updateOrientationHint();
   // ukryj ekran ładowania po pierwszej klatce
   window.requestAnimationFrame(() => {
     loadingScreen?.classList.add('fade');

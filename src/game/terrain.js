@@ -10,6 +10,27 @@ export const DOCK_RECTS = [
   { x1: 26.55, x2: 30.02, z1: 17.15, z2: 22.85 },
 ];
 
+// Wspólne trakty i ścieżki (używane przez render świata i rysowanie mapy)
+export const ROAD_LINES = [
+  [[0, 20.5], [-9, 19], [-18, 16], [-28, 10], [-42, 4], [-54, 9]],                               // trakt do lasu
+  [[-1, 20.5], [7, 20.2], [15, 20.2], [19.5, 20], [24, 20]],                                  // droga na pomost
+  [[0, 20.5], [-1.5, 12], [-2.8, 2], [-4.5, -10], [-4, -22], [4, -31], [16, -35], [28, -37.5], [36, -39]], // trakt do ruin
+  [[-4.5, -10], [-10, -22], [-14, -36], [-12.5, -50], [-8.5, -61], [-8, -70]],                // trakt do cytadeli
+  [[-3, 2], [-12, -12], [-23, -26], [-36, -31], [-48, -31], [-53, -33.5], [-55, -35.5]],      // trakt na bagna
+  [[-20, 16], [-28, 17], [-36, 14], [-44, 17], [-53, 14]],                                    // leśna ścieżka
+  [[14, -28], [23, -31], [27, -40], [30, -51], [24, -60]],                                    // południowa ścieżka ruin
+  [[16, -35], [26, -32], [36, -27], [44, -21], [50, -15], [55, -10], [57.8, -6.2]],           // trakt na Słoneczne Wzgórza
+  [[36, -39], [43, -42], [49, -44], [54, -45], [58, -46.5]],                                  // trakt na Urwiska Garra
+];
+
+// Punkty orientacyjne (wspólne dla świata i dużej mapy)
+export const LANDMARKS = [
+  { id: 'watchtower', name: 'Strażnica Wandy', x: 63.5, z: -8.5, color: '#e6b84f' },
+  { id: 'bandit_camp', name: 'Obóz zbójów', x: 61.5, z: -13.5, color: '#d59a5a' },
+  { id: 'bog_hut', name: 'Chata Mireny', x: -58.8, z: -34.4, color: '#8fe3a8' },
+  { id: 'crag_mine', name: 'Kopalnia Garra', x: 64.5, z: -49.0, color: '#ff9a4e' },
+];
+
 export function isOnDock(x, z) {
   for (const r of DOCK_RECTS) {
     if (x >= r.x1 && x <= r.x2 && z >= r.z1 && z <= r.z2) return true;
@@ -63,7 +84,9 @@ export function isWalkable(x, z) {
   if (r > 89) return false;
   if (isOnDock(x, z)) return true;
   const h = heightAt(x, z);
-  if (h < WATER_Y - 0.02) return false;
+  // Woda blokuje ruch tylko w obrębie niecki Jeziora Mgieł. Poza nią zagłębienia
+  // terenu (bagna, doliny) są normalnym, przechodnim gruntem.
+  if (lakeDistance(x, z) < 21.4 && h < WATER_Y - 0.02) return false;
   if (h > 12) return false;
   return true;
 }
@@ -110,6 +133,22 @@ export function terrainColorAt(x, z, h) {
   // Ruiny Valdoru — szaro-fioletowa posoka
   const ruins = 1 - smoothstep(13, 28, Math.hypot(x - 36, z + 39));
   col = mixWith(col, mixHex('#564950', '#6b5a66', n * 0.8 + n2 * 0.2), ruins * 0.92);
+
+  // Słoneczne Wzgórza — złociste trawy
+  const hills = 1 - smoothstep(10, 24, Math.hypot(x - 62, z + 10));
+  col = mixWith(col, mixHex('#b3933c', '#d9b957', clamp(n * 0.7 + n2 * 0.4, 0, 1)), hills * 0.82);
+
+  // Bagno Milczenia — mokra, ciemna zieleń i muł
+  const bog = 1 - smoothstep(9, 24, Math.hypot(x + 58, z + 36));
+  let bogCol = mixHex('#39483a', '#565843', clamp(n * 0.75 + n2 * 0.35, 0, 1));
+  if (n2 > 0.62) bogCol = mixHex('#2f4039', '#3f5446', n);
+  col = mixWith(col, bogCol, bog * 0.86);
+
+  // Urwiska Garra — spękana skała z rdzawym żarem
+  const crags = 1 - smoothstep(8, 21, Math.hypot(x - 65, z + 50));
+  let cragCol = mixHex('#5d4a41', '#8a6247', clamp(n * 0.7 + n2 * 0.4, 0, 1));
+  if (n > 0.78 && n2 > 0.5) cragCol = mixHex('#8f4a2c', '#c26a35', n);
+  col = mixWith(col, cragCol, crags * 0.88);
 
   // Cytadela Cienia — zwęglona ziemia z żarzącymi się żyłami
   const cit = 1 - smoothstep(17, 31, Math.hypot((x + 8) / 1.05, z + 69));

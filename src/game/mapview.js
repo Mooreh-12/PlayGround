@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Kroniki Aetherii — mapa świata (minimapa + duża mapa)
 // ---------------------------------------------------------------------------
-import { heightAt, terrainColorAt, lakeDistance, WATER_Y } from './terrain.js';
+import { heightAt, terrainColorAt, lakeDistance, WATER_Y, ROAD_LINES, LANDMARKS } from './terrain.js';
 import { ZONES, WILDERNESS_ZONE } from '../data.js';
 
 // Prostok bistych współrzędnych świata mapy: 244 x 200 jednostek (aspekt 1.22:1)
@@ -11,16 +11,6 @@ export const WORLD_MAP_H = 400;
 
 function lerp(a, b, t) { return a + (b - a) * t; }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-
-const ROAD_LINES = [
-  [[0, 20.5], [-9, 19], [-18, 16], [-28, 10], [-42, 4], [-56, 8], [-68, 16]],
-  [[-1, 20.5], [7, 20.2], [15, 20.2], [19.5, 20], [24, 20]],
-  [[0, 20.5], [-1.5, 12], [-2.8, 2], [-4.5, -10], [-4, -22], [4, -31], [16, -35], [28, -37.5], [36, -39]],
-  [[-4.5, -10], [-10, -22], [-14, -36], [-12.5, -50], [-8.5, -61], [-8, -70]],
-  [[-3, 2], [-12, -12], [-23, -26], [-36, -31], [-48, -30], [-62, -30]],
-  [[-20, 16], [-28, 17], [-36, 14], [-44, 17], [-53, 14], [-66, 12]],
-  [[14, -28], [23, -31], [27, -40], [30, -51], [24, -60]],
-];
 
 export function buildWorldMapCanvas() {
   const c = document.createElement('canvas');
@@ -158,6 +148,40 @@ export function drawMapScene(ctx, mapCanvas, view, data) {
       ctx.fillStyle = '#e8dfcb';
       ctx.strokeText(zone.rec, px, ly + 15 * scale);
       ctx.fillText(zone.rec, px, ly + 15 * scale);
+    }
+  }
+
+  // punkty orientacyjne
+  for (const lm of LANDMARKS) {
+    if (!visible(lm.x, lm.z)) continue;
+    const [px, py] = pt(lm.x, lm.z);
+    const r = view.mode === 'big' ? 6 : 3.4;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.beginPath();
+    if (lm.id === 'watchtower') {
+      ctx.moveTo(-r, r); ctx.lineTo(-r * 0.68, -r); ctx.lineTo(r * 0.68, -r); ctx.lineTo(r, r); ctx.closePath();
+    } else if (lm.id === 'bog_hut') {
+      ctx.moveTo(-r, -r * 0.1); ctx.lineTo(0, -r); ctx.lineTo(r, -r * 0.1); ctx.lineTo(r, r * 0.8); ctx.lineTo(-r, r * 0.8); ctx.closePath();
+    } else if (lm.id === 'crag_mine') {
+      ctx.moveTo(-r, r); ctx.lineTo(-r * 0.65, -r * 0.7); ctx.lineTo(0, -r * 0.15); ctx.lineTo(r * 0.65, -r * 0.7); ctx.lineTo(r, r); ctx.closePath();
+    } else {
+      ctx.moveTo(0, -r); ctx.lineTo(r, 0); ctx.lineTo(0, r); ctx.lineTo(-r, 0); ctx.closePath();
+    }
+    ctx.fillStyle = lm.color + 'cc';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(6, 10, 16, 0.85)';
+    ctx.lineWidth = view.mode === 'big' ? 1.4 : 1;
+    ctx.stroke();
+    ctx.restore();
+    if (view.mode === 'big') {
+      ctx.font = '700 10.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(4, 7, 12, 0.85)';
+      ctx.strokeText(lm.name, px, py + r + 13);
+      ctx.fillStyle = lm.color;
+      ctx.fillText(lm.name, px, py + r + 13);
     }
   }
 

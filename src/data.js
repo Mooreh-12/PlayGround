@@ -275,12 +275,21 @@ export const ITEMS = {
   metin_shard: { name: 'Odłamek Metinu', type: 'material', rarity: 'rare', icon: 'gem', color: '#b09cff', desc: 'Drżący kryształ nasycony mroczną energią. Kowal Grunwald używa go do ulepszania broni.', price: 80, sell: 36, stack: true },
   shadow_essence: { name: 'Esencja cienia', type: 'material', rarity: 'rare', icon: 'droplet', color: '#9c7bff', desc: 'Gęsta kropla cienia, wciąż pulsująca złowrogim blaskiem.', price: 95, sell: 42, stack: true },
   dragon_scale: { name: 'Łuska Vorthraxa', type: 'material', rarity: 'epic', icon: 'shield', color: '#ff8559', desc: 'Czarna łuska przesiąknięta żarem. Dowód, że smok Cienia został pokonany.', price: 260, sell: 110, stack: true },
+  spider_venom: { name: 'Jad pająka', type: 'material', rarity: 'uncommon', icon: 'droplet', color: '#9be36c', desc: 'Gęsta, zielonkawa wydzielina jadowitych pająków. Alchemicy płacą za nią sowicie.', price: 26, sell: 13, stack: true },
+  toad_gland: { name: 'Gruczoł ropuchy', type: 'material', rarity: 'uncommon', icon: 'droplet', color: '#b6d86a', desc: 'Śliski gruczoł bagiennej ropuchy. Podstawowy składnik lekarstwa na bagną gorączkę.', price: 30, sell: 15, stack: true },
+  wisp_dust: { name: 'Proch ognika', type: 'material', rarity: 'uncommon', icon: 'sparkles', color: '#a8ffb0', desc: 'Ledwie wyczuwalny pył, który zostaje po zgaszeniu błędnego ognika.', price: 32, sell: 16, stack: true },
+  bandit_seal: { name: 'Pieczęć zbója', type: 'material', rarity: 'common', icon: 'gavel', color: '#c9a06a', desc: 'Mosiężna pieczęć noszona przez wzgórzowych zbójów. Dowód dla łowców nagród.', price: 24, sell: 12, stack: true },
+  iron_ore: { name: 'Bryła żelaza', type: 'material', rarity: 'uncommon', icon: 'pickaxe', color: '#a9b2bd', desc: 'Ciężka bryła rudy żelaza. Harlan potrafi zamienić ją w stal najwyższej próby.', price: 40, sell: 20, stack: true },
+  ember_core: { name: 'Żarzące serce', type: 'material', rarity: 'rare', icon: 'flame', color: '#ff9a4e', desc: 'Płonący rdzeń z piersi ognistego stworzenia. Wciąż parzy przez rękawicę.', price: 85, sell: 40, stack: true },
+  ancient_relic: { name: 'Runowy relikt Valdoru', type: 'material', rarity: 'rare', icon: 'gem', color: '#c7a8ff', desc: 'Kawałek kamienia z wyrytą pieczęcią dawnego Valdoru. Wciąż tli się w nim stara magia.', price: 70, sell: 34, stack: true },
 
   // — ryby —
   fish_boot: { name: 'Stary but', type: 'fish', rarity: 'junk', icon: 'footprints', color: '#9b8f7d', desc: 'Ktoś kiedyś zgubił go w Jeziorze Mgieł. Wciąż lekko śmierdzi wędkarstwem.', price: 3, sell: 3, xp: 6, stack: true, minW: 0.3, maxW: 0.7 },
   fish_okon: { name: 'Okoń', type: 'fish', rarity: 'common', icon: 'fish', color: '#79b6c9', desc: 'Poskramiacz wód jeziora. Smakuje najlepiej wędzony.', price: 48, sell: 48, xp: 16, stack: true, minW: 0.3, maxW: 1.2 },
   fish_szczupak: { name: 'Szczupak', type: 'fish', rarity: 'uncommon', icon: 'fish', color: '#8fcf7c', desc: 'Drapieżnik o zielonych bokach. Wymaga cierpliwości i mocnego kołowrotka.', price: 130, sell: 130, xp: 28, stack: true, minW: 1.2, maxW: 4.8 },
+  fish_rak: { name: 'Rak błotny', type: 'fish', rarity: 'uncommon', icon: 'fish', color: '#d19163', desc: 'Wielki rak z Bagna Milczenia. Podobno smakuje lepiej, niż wygląda.', price: 190, sell: 190, xp: 36, stack: true, minW: 0.2, maxW: 0.9 },
   fish_sum: { name: 'Sum', type: 'fish', rarity: 'rare', icon: 'fish', color: '#9a8cff', desc: 'Wąsaty władca głębin. Miejscowi mówią, że pamięta czasy przed Metinami.', price: 320, sell: 320, xp: 48, stack: true, minW: 3.0, maxW: 12.0 },
+  fish_wegorz: { name: 'Węgorz głębinowy', type: 'fish', rarity: 'rare', icon: 'fish', color: '#7c9cff', desc: 'Wijący się jak cień węgorz z najciemniejszych odmętów. Prawdziwa nagroda dla wytrawnego wędkarza.', price: 480, sell: 480, xp: 64, stack: true, minW: 1.5, maxW: 5.5 },
   fish_karp: { name: 'Złoty Karp', type: 'fish', rarity: 'epic', icon: 'fish', color: '#ffd15c', desc: 'Legenda Jeziora Mgieł. Podobno spełnia jedno życzenie — jeśli wypuścisz go z powrotem. Nikt jednak nie próbował.', price: 980, sell: 980, xp: 85, stack: true, minW: 2.5, maxW: 9.0 },
 
   // — broń startowa —
@@ -315,6 +324,10 @@ export const ITEMS = {
   // — amulety —
   trinket_wolf: { name: 'Kieł Wilczego Boga', type: 'trinket', slot: 'trinket', rarity: 'rare', icon: 'gem', color: '#c0a7ff', lvl: 4, stats: { atk: 3, crit: 0.03 }, price: 420, sell: 100, stack: false, desc: 'Amulet z kłem i odłamkiem Metinu. Wzmacnia cios i czujność.' },
   trinket_angler: { name: 'Wisiorek Głębin', type: 'trinket', slot: 'trinket', rarity: 'rare', icon: 'gem', color: '#7bd7ff', lvl: 3, stats: { hp: 50, mp: 25 }, price: 500, sell: 125, stack: false, desc: 'Perła z Jeziora Mgieł oprawiona w srebro. Doda ci tchu i wytrzymałości.' },
+  trinket_hills: { name: 'Amulet Łowczyni', type: 'trinket', slot: 'trinket', rarity: 'rare', icon: 'gem', color: '#e6c44f', lvl: 6, stats: { atk: 5, crit: 0.04 }, price: 760, sell: 190, stack: false, desc: 'Sokoli szpon na rzemieniu ze Słonecznych Wzgórz. Wyostrza zmysły i pewność ręki.' },
+  trinket_bog: { name: 'Bursztyn z Bagien', type: 'trinket', slot: 'trinket', rarity: 'rare', icon: 'gem', color: '#8fe3a8', lvl: 7, stats: { hp: 80, mp: 35, def: 2 }, price: 700, sell: 175, stack: false, desc: 'Zielonkawy bursztyn z Bagna Milczenia. Według Mireny chroni przed gorączką i złą mgłą.' },
+  trinket_titan: { name: 'Klejnot Górskiego Tytana', type: 'trinket', slot: 'trinket', rarity: 'epic', icon: 'gem', color: '#d8b27a', lvl: 11, stats: { atk: 8, def: 5, hp: 90 }, price: 1800, sell: 450, stack: false, desc: 'Oprawiony w stal kamień z żyły pod Urwiskami Garra. Dawni górnicy wierzyli, że nie pozwala upaść.' },
+  trinket_ember: { name: 'Serce Popiołów', type: 'trinket', slot: 'trinket', rarity: 'epic', icon: 'gem', color: '#ff8a4c', lvl: 13, stats: { atk: 11, crit: 0.05, mp: 40 }, price: 2400, sell: 600, stack: false, desc: 'Wiecznie ciepły kryształ z popiołów Ignara. Twój gniew płonie przy nim jaśniej.' },
 };
 
 export const RARITY_LABEL = {
@@ -345,6 +358,8 @@ export function getShopStock(cls, level) {
     { id: 'armor_scale', price: 1500, minLevel: 10 },
     { id: 'trinket_wolf', price: 420, minLevel: 4 },
     { id: 'trinket_angler', price: 500, minLevel: 3 },
+    { id: 'trinket_hills', price: 760, minLevel: 6 },
+    { id: 'trinket_bog', price: 700, minLevel: 7 },
     { id: 'elixir', price: 180, minLevel: 5 },
   ].filter((s) => !s.minLevel || level >= s.minLevel - 1);
 }
@@ -377,6 +392,13 @@ export const TITLES = {
   pogromca_cienia: 'Pogromca Cienia',
   mistrz_wedki: 'Mistrz Wędki',
   kowalski_mistrz: 'Mistrz Kowalskiego Młota',
+  lowca_dzikow: 'Łowca Dzików',
+  straznik_wzgorz: 'Stróż Słonecznych Wzgórz',
+  lowca_pajakow: 'Pogromca Jadowitych Pająków',
+  zielarz_bagien: 'Zielarz Bagien',
+  lowca_ognikow: 'Łowca Błędnych Ogników',
+  gornik_urwisk: 'Górnik Urwisk Garra',
+  pogromca_ignara: 'Pogromca Ignara',
   wladca: 'Władca Aetherii',
 };
 
@@ -461,9 +483,91 @@ export const QUESTS = {
     rewards: { xp: 250, gold: 160, items: [{ id: 'metin_shard', qty: 2 }], title: 'kowalski_mistrz' },
     hint: 'Kowal Grunwald pracuje przy kuźni po zachodniej stronie placu.',
   },
+  q_boars: {
+    id: 'q_boars', title: 'Kły i racice', giver: 'marek', level: 2, requires: [], category: 'side',
+    summary: 'Strażnik Marek ma dość dzików wyrywających płoty przy trakcie. Poprosił cię o oczyszczenie leśnych ostępów.',
+    storyStart: 'Dzicze Kły wchodzą nocą do zagród i ryją wszystko, co zasadzimy. Upoluj sześć z nich w Szeptym Lesie, zanim mieszkańcy zostaną bez zapasów na zimę.',
+    storyProgress: 'Dziki trzymają się gęstwiny na zachód od wioski. Są twarde, ale powolne — nie daj się przyprzeć do drzewa.',
+    storyDone: 'Ha! Teraz przynajmniej płoty wytrzymają do wiosny. Weź te mikstury i medal — od dziś jesteś naszym łowcą dzików.',
+    objectives: [{ type: 'kill', target: 'boar', count: 6, label: 'Pokonaj Dzicze Kły' }],
+    rewards: { xp: 320, gold: 150, items: [{ id: 'hp_small', qty: 3 }], title: 'lowca_dzikow' },
+    hint: 'Dzicze Kły krążą w głębi Szeptego Lasu, na zachodzie.',
+  },
+  q_hills1: {
+    id: 'q_hills1', title: 'Zbóje ze Wzgórz', giver: 'wanda', level: 5, requires: [], category: 'side',
+    summary: 'Wzgórzowi zbóje plądrują karawany na trakcie do Słonecznych Wzgórz. Łowczyni Wanda chce, byś przeciął ten proceder.',
+    storyStart: 'Od tygodnia karawany z południa nie docierają do wioski. Zbóje rozbili obóz na Słonecznych Wzgórzach i ściągają myto od każdego wędrowca. Rozpraw się z sześcioma z nich, a kupcy odetchną.',
+    storyProgress: 'Zbóje nie walczą honorowo — jeden zasłania drugiego. Trzymaj się z dala od ich obozowiska, dopóki nie odzyskasz sił.',
+    storyDone: 'Dobra robota. Zbóje już nie będą się przechwalać przy ognisku. Weź ten mieszek złota — kupcy zrzucili się na nagrodę.',
+    objectives: [{ type: 'kill', target: 'bandit', count: 6, label: 'Pokonaj wzgórzowych zbójów' }],
+    rewards: { xp: 540, gold: 280, items: [{ id: 'hp_large', qty: 2 }], title: 'straznik_wzgorz' },
+    hint: 'Słoneczne Wzgórza leżą na północny wschód od wioski, za Jeziorem Mgieł.',
+  },
+  q_hills2: {
+    id: 'q_hills2', title: 'Jad pod słońcem', giver: 'wanda', level: 6, requires: ['q_hills1'], category: 'side',
+    summary: 'Na Słonecznych Wzgórzach zalęgły się jadowite pająki. Wanda potrzebuje kłów i jadu, by chronić pasterzy.',
+    storyStart: 'Zbóje zniknęli, ale ich obozowiska zajęły jadowite pająki. Pasterze boją się wypasać owce. Zabij pięć pająków i przynieś mi trzy fiolki jadu — zrobię z nich maść na ukąszenia.',
+    storyProgress: 'Pająki kryją się w wysokiej trawie i przy skałach. Szukaj ich w wysokich zaroślach na wschód od obozu.',
+    storyDone: 'Świetnie! Ten amulet z sokolego szponu będzie cię strzegł lepiej niż jakikolwiek pasterz. Noś go z dumą.',
+    objectives: [
+      { type: 'kill', target: 'spider', count: 5, label: 'Pokonaj jadowite pająki' },
+      { type: 'collect', item: 'spider_venom', count: 3, label: 'Zdobądź jad pająka' },
+    ],
+    rewards: { xp: 720, gold: 320, items: [{ id: 'trinket_hills', qty: 1 }], title: 'lowca_pajakow' },
+    hint: 'Jad wypada z jadowitych pająków na Słonecznych Wzgórzach.',
+  },
+  q_bog1: {
+    id: 'q_bog1', title: 'Bagno Milczenia', giver: 'mirena', level: 6, requires: [], category: 'side',
+    summary: 'Bagienne ropuchy zatruwają wodę wokół chaty Mireny. Zielarka poprosiła o ich przetrzebienie.',
+    storyStart: 'Odkąd woda w bagnie zgęstniała, ropuchy rozrosły się do rozmiarów psów i zatruwają każdą kroplę. Zabij sześć z nich, zanim ich jad dotrze do wioski.',
+    storyProgress: 'Ropuchy są powolne, ale ich skóra parzy. Nie stój w miejscu, gdy plują jadem.',
+    storyDone: 'Dziękuję ci. Woda znów zaczyna oddychać. Przyjmij tę miksturę — uwarzyłam ją z ziół, które rosną tylko na bagnie.',
+    objectives: [{ type: 'kill', target: 'toad', count: 6, label: 'Pokonaj bagienne ropuchy' }],
+    rewards: { xp: 660, gold: 300, items: [{ id: 'hp_large', qty: 2 }, { id: 'mp_large', qty: 2 }], title: 'zielarz_bagien' },
+    hint: 'Bagno Milczenia leży na północny zachód od Szeptego Lasu.',
+  },
+  q_bog2: {
+    id: 'q_bog2', title: 'Światła nad moczarami', giver: 'mirena', level: 7, requires: ['q_bog1'], category: 'side',
+    summary: 'Błędne ogniki zwabiają wędrowców w głąb bagna. Mirena potrzebuje ich prochu do ochronnych amuletów.',
+    storyStart: 'Błędne ogniki to nie dusze — to iskry starej magii, które gasną, gdy je rozproszysz. Zabij sześć ogników i przynieś mi cztery szczypty ich prochu. Będę mogła chronić podróżnych.',
+    storyProgress: 'Ogniki pojawiają się wieczorem nad wodą. Zbierz proch, zanim zdąży się rozwiać.',
+    storyDone: 'Ten bursztyn z bagien chronił moją rodzinę od pokoleń. Teraz należy do ciebie. Niech strzeże cię przed złą mgłą.',
+    objectives: [
+      { type: 'kill', target: 'wisp', count: 6, label: 'Rozprosz błędne ogniki' },
+      { type: 'collect', item: 'wisp_dust', count: 4, label: 'Zdobądź proch ognika' },
+    ],
+    rewards: { xp: 820, gold: 380, items: [{ id: 'trinket_bog', qty: 1 }], title: 'lowca_ognikow' },
+    hint: 'Proch ognika wypada z błędnych ogników unoszących się nad bagnem.',
+  },
+  q_crags1: {
+    id: 'q_crags1', title: 'Żyły Urwisk Garra', giver: 'garrick', level: 9, requires: [], category: 'side',
+    summary: 'Ogniste żywiołaki obudziły się w kopalni Garricka. Górnik potrzebuje zarówno czystej drogi, jak i rudy żelaza.',
+    storyStart: 'Kopalnia w Urwiskach Garra była moją żyłą złota, dopóki nie obudziły się ogniste żywiołaki. Rozbij sześć z nich i przynieś mi cztery bryły żelaza — pokażę ci, co znaczy prawdziwa stal.',
+    storyProgress: 'Żywiołaki strzegą żył żelaza wśród skał. Ich żar topi skórę, więc miej oczy szeroko otwarte.',
+    storyDone: 'Ha! Czysta ruda i żaden żywiołak nie stanie na drodze. Weź te mikstury i wracaj do mnie, gdy będziesz gotów na prawdziwe wyzwanie.',
+    objectives: [
+      { type: 'kill', target: 'ember', count: 6, label: 'Pokonaj ogniste żywiołaki' },
+      { type: 'collect', item: 'iron_ore', count: 4, label: 'Zdobądź bryły żelaza' },
+    ],
+    rewards: { xp: 1020, gold: 480, items: [{ id: 'hp_large', qty: 3 }], title: 'gornik_urwisk' },
+    hint: 'Urwiska Garra leżą na wschód od Ruin Valdoru. Rudę upuszczają żywiołaki i kamienne golemy.',
+  },
+  q_crags2: {
+    id: 'q_crags2', title: 'Serce w popiołach', giver: 'garrick', level: 10, requires: ['q_crags1'], category: 'side',
+    summary: 'Ignar, Ognisty Tytan, zbudził się w najgłębszej części kopalni. Garrick chce, byś raz na zawsze zgasił jego płomień.',
+    storyStart: 'To Ignar obudził żywiołaki — zapomniany strażnik górskiej żyły. Jego serce wciąż płonie w popiołach. Pokonaj go, a kopalnia znów będzie bezpieczna.',
+    storyProgress: 'Ignar jest ogromny i twardy jak skała. Uważaj na jego ciosy i trzymaj się z dala od rozżarzonych szczelin.',
+    storyDone: 'Nie myślałem, że kiedykolwiek to powiem, ale... dziękuję. Klejnot z jego serca jest twój. Noś go dumnie, bohaterze gór.',
+    objectives: [{ type: 'kill', target: 'titan', count: 1, label: 'Pokonaj Ignara, Ognistego Tytana' }],
+    rewards: { xp: 1500, gold: 700, items: [{ id: 'trinket_titan', qty: 1 }], title: 'pogromca_ignara' },
+    hint: 'Ignar czuwa przy północnej krawędzi Urwisk Garra.',
+  },
 };
 
-export const QUEST_ORDER = ['q_wolves', 'q_herbs', 'q_goblins', 'q_metin', 'q_boss', 'q_fish1', 'q_fish2', 'q_smith'];
+export const QUEST_ORDER = [
+  'q_wolves', 'q_herbs', 'q_goblins', 'q_metin', 'q_boss', 'q_fish1', 'q_fish2', 'q_smith',
+  'q_boars', 'q_hills1', 'q_hills2', 'q_bog1', 'q_bog2', 'q_crags1', 'q_crags2',
+];
 
 // ---------------------------------------------------------------------------
 // POSTACIE NEBIOSKIE (NPC)
@@ -490,6 +594,26 @@ export const NPCS = [
     model: 'fisher', color: '#3f8b86', accent: '#e7c46a', quests: ['q_fish1', 'q_fish2'], fishing: true,
     greeting: 'Jezioro Mgieł budzi się o świcie, a zasypia o zmierzchu. Ryby biorą najlepiej, gdy się nie spieszyć. Chcesz spróbować?',
   },
+  {
+    id: 'marek', name: 'Strażnik Marek', title: 'Straż Wilczej Polany', x: 5.0, z: 8.2, rot: Math.PI,
+    model: 'guard', color: '#8b96a8', accent: '#e7c46a', quests: ['q_boars'],
+    greeting: 'Stój i mów, kim jesteś! ...A, to ty, wędrowcze. Dobrze, że jesteś — dziki z lasu znowu ryją nasze zagrody. Pomożesz?',
+  },
+  {
+    id: 'wanda', name: 'Łowczyni Wanda', title: 'Strażniczka Słonecznych Wzgórz', x: 60.0, z: -6.0, rot: 2.4,
+    model: 'hunter', color: '#7ea24f', accent: '#e7c46a', quests: ['q_hills1', 'q_hills2'],
+    greeting: 'Wzgórza wyglądają spokojnie, dopóki nie spojrzysz w wysoką trawę. Zbóje, pająki... Powiedz tylko, czego szukasz.',
+  },
+  {
+    id: 'mirena', name: 'Mirena', title: 'Zielarka Bagien', x: -56.0, z: -32.0, rot: 0.6,
+    model: 'herbalist', color: '#4f9a7d', accent: '#b9e3a0', quests: ['q_bog1', 'q_bog2'],
+    greeting: 'Nie bój się mgły, dziecko. Bagno nie zabija tych, którzy słuchają jego szeptu. Ale ropuchy i ogniki — owszem.',
+  },
+  {
+    id: 'garrick', name: 'Garrick', title: 'Górnik Urwisk', x: 61.0, z: -48.0, rot: -0.7,
+    model: 'miner', color: '#b0703c', accent: '#f0b25a', quests: ['q_crags1', 'q_crags2'],
+    greeting: 'Hej, ty! Widzisz tę kopalnię? Do wczoraj była moją. Teraz chodzą po niej ogniste bestie. Przydałaby się pomocna dłoń.',
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -501,6 +625,9 @@ export const ZONES = [
   { id: 'forest', name: 'Szepty Las', sub: 'Cienie między drzewami', x: -42, z: 4, r: 27, rec: 'Poziom 2–6', color: '#78c879', desc: 'Gęsty, wilgotny las pełen wilków, dzików i ziół księżycowych. Mówią, że drzewa szepczą imiona tych, którzy zginęli w ruinach.' },
   { id: 'lake', name: 'Jezioro Mgieł', sub: 'Srebrzysta toń', x: 39, z: 20, r: 24, rec: 'Poziom 1–8', color: '#6fc4ea', desc: 'Największe jezioro Aetherii. Z pomostu można łowić ryby — od pospolitych okoni po legendarnego Złotego Karpia.' },
   { id: 'ruins', name: 'Ruiny Valdoru', sub: 'Szept Metinów', x: 36, z: -39, r: 26, rec: 'Poziom 6–11', color: '#b59aff', desc: 'Zapomniane ruiny miasta, które pochłonęła mroczna energia. Krążą tu szkielety, a kamienie Metin pulsują fioletowym blaskiem.' },
+  { id: 'hills', name: 'Słoneczne Wzgórza', sub: 'Złote trawy i zbójnickie szlaki', x: 62, z: -10, r: 22, rec: 'Poziom 5–8', color: '#e6b84f', desc: 'Rozległe, złociste wzgórza na wschodzie. Ukrywają się tu wzgórzowi zbóje, jadowite pająki i stara strażnica Łowczyni Wandy.' },
+  { id: 'bog', name: 'Bagno Milczenia', sub: 'Mgła, ropuchy i błędne ogniki', x: -58, z: -36, r: 23, rec: 'Poziom 6–9', color: '#5fae8e', desc: 'Mroczne moczary na zachodzie, gdzie woda stoi nieruchomo, a nad trzcinami unoszą się błędne ogniki. W chacie na palach mieszka zielarka Mirena.' },
+  { id: 'crags', name: 'Urwiska Garra', sub: 'Kopalnia i żar pod skałą', x: 65, z: -50, r: 19, rec: 'Poziom 9–13', color: '#e07b48', desc: 'Poszarpane skalne urwiska na północnym wschodzie. W opuszczonej kopalni Garricka obudziły się ogniste żywiołaki, a wśród popiołów czuwa Ignar.' },
   { id: 'citadel', name: 'Cytadela Cienia', sub: 'Siedlisko Vorthraxa', x: -8, z: -69, r: 29, rec: 'Poziom 12–20', color: '#ff8363', desc: 'Obsydianowe iglice i lawa sącząca się z pękniętej ziemi. To tutaj czai się Vorthrax, Cień Aetherii.' },
 ];
 
@@ -542,7 +669,31 @@ export const ENEMY_TYPES = {
   },
   golem: {
     id: 'golem', name: 'Kamienny Strażnik', lvl: 12, elite: true, hp: 920, atk: 46, def: 20, xp: 390, speed: 3.2, aggro: 8, attackRange: 2.8, attackCd: 2.1, radius: 1.15, respawn: 38, scale: 1.38, kind: 'golem',
-    loot: [{ id: 'metin_shard', chance: 1, min: 2, max: 2 }, { id: 'trinket_wolf', chance: 0.25, min: 1, max: 1 }, { id: 'hp_large', chance: 0.35, min: 1, max: 1 }], gold: [42, 65],
+    loot: [{ id: 'metin_shard', chance: 1, min: 2, max: 2 }, { id: 'trinket_wolf', chance: 0.25, min: 1, max: 1 }, { id: 'hp_large', chance: 0.35, min: 1, max: 1 }, { id: 'iron_ore', chance: 0.9, min: 1, max: 2 }], gold: [42, 65],
+  },
+  spider: {
+    id: 'spider', name: 'Jadowity Pająk', lvl: 5, hp: 155, atk: 18, def: 4, xp: 68, speed: 5.6, aggro: 8, attackRange: 2.0, attackCd: 1.3, radius: 0.82, respawn: 16, scale: 1, kind: 'spider',
+    loot: [{ id: 'spider_venom', chance: 0.72, min: 1, max: 1 }, { id: 'hp_small', chance: 0.06, min: 1, max: 1 }], gold: [7, 12],
+  },
+  bandit: {
+    id: 'bandit', name: 'Wzgórzowy Zbój', lvl: 6, hp: 215, atk: 24, def: 8, xp: 94, speed: 4.9, aggro: 9, attackRange: 2.2, attackCd: 1.5, radius: 0.85, respawn: 20, scale: 1, kind: 'bandit',
+    loot: [{ id: 'bandit_seal', chance: 0.75, min: 1, max: 1 }, { id: 'hp_small', chance: 0.1, min: 1, max: 1 }, { id: 'mp_small', chance: 0.08, min: 1, max: 1 }], gold: [14, 24],
+  },
+  toad: {
+    id: 'toad', name: 'Bagienna Ropucha', lvl: 6, hp: 240, atk: 22, def: 8, xp: 98, speed: 3.4, aggro: 8, attackRange: 2.3, attackCd: 1.9, radius: 0.95, respawn: 20, scale: 1.05, kind: 'toad',
+    loot: [{ id: 'toad_gland', chance: 0.72, min: 1, max: 1 }, { id: 'hp_small', chance: 0.08, min: 1, max: 1 }], gold: [10, 16],
+  },
+  wisp: {
+    id: 'wisp', name: 'Błędny Ognik', lvl: 8, hp: 250, atk: 31, def: 6, xp: 132, speed: 5.1, aggro: 10, attackRange: 2.4, attackCd: 1.6, radius: 0.8, respawn: 22, scale: 1, kind: 'wisp',
+    loot: [{ id: 'wisp_dust', chance: 0.74, min: 1, max: 1 }, { id: 'mp_small', chance: 0.15, min: 1, max: 1 }], gold: [15, 24],
+  },
+  ember: {
+    id: 'ember', name: 'Ognisty Żywiołak', lvl: 10, hp: 430, atk: 38, def: 12, xp: 192, speed: 4.3, aggro: 9, attackRange: 2.4, attackCd: 1.7, radius: 0.9, respawn: 26, scale: 1.05, kind: 'ember',
+    loot: [{ id: 'ember_core', chance: 0.55, min: 1, max: 1 }, { id: 'iron_ore', chance: 0.62, min: 1, max: 1 }, { id: 'mp_small', chance: 0.12, min: 1, max: 1 }], gold: [20, 32],
+  },
+  titan: {
+    id: 'titan', name: 'Ignar, Ognisty Tytan', lvl: 12, elite: true, hp: 1150, atk: 48, def: 18, xp: 520, speed: 3.4, aggro: 10, attackRange: 2.9, attackCd: 2.0, radius: 1.25, respawn: 60, scale: 1.35, kind: 'titan',
+    loot: [{ id: 'ember_core', chance: 1, min: 2, max: 3 }, { id: 'iron_ore', chance: 1, min: 2, max: 4 }, { id: 'trinket_titan', chance: 0.2, min: 1, max: 1 }, { id: 'hp_large', chance: 0.45, min: 1, max: 1 }], gold: [65, 95],
   },
   metin: {
     id: 'metin', name: 'Zbrukany Metin', lvl: 7, hp: 285, atk: 21, def: 8, xp: 145, speed: 0, aggro: 0, attackRange: 2.6, attackCd: 2.4, radius: 1.7, respawn: 34, scale: 1, kind: 'metin', stationary: true,
@@ -569,6 +720,21 @@ export const ENEMY_SPAWNS = [
   ['wraith', 36, -56, 4], ['wraith', 50, -41, 4],
   ['golem', 41, -48, 2, 'Strażnik Bramy'],
   ['metin', 34, -38, 0], ['metin', 45, -51, 0], ['metin', 25, -48, 0],
+  // Słoneczne Wzgórza — zbóje i pająki
+  ['bandit', 55, -6, 4], ['bandit', 57, -14, 4], ['bandit', 66, -4, 4], ['bandit', 69, -13, 4],
+  ['bandit', 62, -18, 4], ['bandit', 71, -7, 3], ['bandit', 52, -11, 3],
+  ['spider', 54, -17, 4], ['spider', 59, -21, 4], ['spider', 67, -2, 4], ['spider', 73, -12, 4],
+  ['spider', 65, -22, 4], ['spider', 50, -14, 3],
+  // Bagno Milczenia — ropuchy i ogniki
+  ['toad', -52, -30, 4], ['toad', -60, -27, 4], ['toad', -64, -33, 4], ['toad', -55, -40, 4],
+  ['toad', -67, -43, 4], ['toad', -49, -38, 3], ['toad', -62, -45, 3],
+  ['wisp', -63, -38, 4], ['wisp', -52, -44, 4], ['wisp', -68, -29, 3], ['wisp', -46, -27, 3],
+  ['wisp', -67, -48, 3], ['wisp', -48, -46, 3],
+  // Urwiska Garra — żywiołaki, golemy i Ignar
+  ['ember', 56, -52, 4], ['ember', 64, -53, 4], ['ember', 68, -48, 4], ['ember', 60, -58, 4],
+  ['ember', 67, -60, 4], ['ember', 52, -48, 3],
+  ['golem', 70, -54, 2, 'Górski Kolos'],
+  ['titan', 65, -59, 0, 'Ignar, Ognisty Tytan'],
   // cytadela
   ['skeleton', -18, -63, 4, 'Sługa Cienia'], ['skeleton', 3, -63, 4, 'Sługa Cienia'], ['skeleton', -21, -76, 4, 'Sługa Cienia'],
   ['wraith', 4, -78, 4, 'Herold Cienia'], ['wraith', -20, -86, 3, 'Herold Cienia'],
@@ -577,6 +743,12 @@ export const ENEMY_SPAWNS = [
 
 export const HERB_SPOTS = [
   [-26, 16], [-33, 19], [-39, 9], [-27, 1], [-44, 15], [-36, -8], [-21, -14], [-13, 10], [-49, 3], [-31, -18], [-53, 17], [-19, 20],
+  // Słoneczne Wzgórza
+  [58, -9], [64, -10], [68, -17], [53, -4],
+  // Bagno Milczenia
+  [-59, -29], [-64, -39], [-51, -34], [-61, -47],
+  // Urwiska Garra
+  [57, -49], [63, -46], [68, -56], [55, -57],
 ];
 
 export const FISHING_SPOTS = [
@@ -603,10 +775,12 @@ export function rollFish(fishLevel = 1) {
   const lvl = fishLevel - 1;
   const weights = [
     { id: 'fish_boot', w: Math.max(2, 7 - lvl * 0.8), rarity: 'junk' },
-    { id: 'fish_okon', w: Math.max(30, 58 - lvl * 3), rarity: 'common' },
-    { id: 'fish_szczupak', w: 22 + lvl * 0.6, rarity: 'uncommon' },
-    { id: 'fish_sum', w: 9 + lvl * 1.9, rarity: 'rare' },
-    { id: 'fish_karp', w: 1.8 + lvl * 0.75, rarity: 'epic' },
+    { id: 'fish_okon', w: Math.max(28, 54 - lvl * 2.6), rarity: 'common' },
+    { id: 'fish_szczupak', w: 20 + lvl * 0.5, rarity: 'uncommon' },
+    { id: 'fish_rak', w: 5 + lvl * 1.1, rarity: 'uncommon' },
+    { id: 'fish_sum', w: 8 + lvl * 1.8, rarity: 'rare' },
+    { id: 'fish_wegorz', w: 1.5 + lvl * 1.25, rarity: 'rare' },
+    { id: 'fish_karp', w: 1.6 + lvl * 0.75, rarity: 'epic' },
   ];
   const total = weights.reduce((a, b) => a + b.w, 0);
   let roll = Math.random() * total;

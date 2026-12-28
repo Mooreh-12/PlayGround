@@ -4,8 +4,9 @@
   "description": "Kroniki Aetherii — trójwymiarowe MMORPG fantasy w przeglądarce",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3002",
-    "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 4173"
+    "build": "vite build --base ./",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "build:apk": "npm run build && bash scripts/build-apk.sh"
   },
   "type": "module",
   "dependencies": {

@@ -9,7 +9,7 @@ import {
   CloudFog, CloudRain, CloudSun, Wind, Snowflake, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, MousePointerClick, Keyboard, Info,
   CircleAlert, CircleCheck, CircleX, TriangleAlert, Search, Filter, SlidersHorizontal, RotateCcw, Download, Trash2, Unlock, Radio,
   Wifi, WifiOff, Sparkle, CircleDot, Square, Maximize, Minimize, Hand, Move, Medal, Milestone, ListChecks, Package, Gavel,
-  Stethoscope, Scroll, Axe, Bell, CircleHelp, CirclePlus, CircleMinus, Minus, Plus, UserRound,
+  Stethoscope, Scroll, Axe, Bell, CircleHelp, CirclePlus, CircleMinus, Minus, Plus, UserRound, Smartphone,
 } from 'lucide';
 
 const ICONS = {
@@ -23,7 +23,7 @@ const ICONS = {
   Wind, Snowflake, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, MousePointerClick, Keyboard, Info, CircleAlert, CircleCheck, CircleX,
   TriangleAlert, Search, Filter, SlidersHorizontal, RotateCcw, Download, Trash2, Unlock, Radio, Wifi, WifiOff, Sparkle, CircleDot,
   Square, Maximize, Minimize, Hand, Move, Medal, Milestone, ListChecks, Package, Gavel, Stethoscope, Scroll, Axe, Bell, CircleHelp,
-  CirclePlus, CircleMinus, Minus, Plus, UserRound,
+  CirclePlus, CircleMinus, Minus, Plus, UserRound, Smartphone,
 };
 
 export function refreshIcons(root = document) {
