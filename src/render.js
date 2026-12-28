@@ -7,6 +7,9 @@ import { CLASSES, POTIONS, RARITY } from './data-core.js';
 
 const FONT = '"Manrope", system-ui, sans-serif';
 const DISPLAY = '"Cinzel", Georgia, serif';
+const LOW_POWER = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+let vignetteCache = { key: '', grad: null };
+let edgeCache = null;
 
 function drawHpBar(ctx, x, y, w, h, pct, color, bg = 'rgba(6,10,16,.78)') {
   roundRect(ctx, x - w / 2, y, w, h, h / 2); ctx.fillStyle = bg; ctx.fill();
@@ -47,14 +50,19 @@ function drawWorld(ctx, g, W, H) {
   ctx.scale(zoom, zoom);
   ctx.translate(-camX, -camY);
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  // 'high' resamples the 2750x1875 ground with an expensive filter every frame;
+  // on phones 'low' is nearly indistinguishable and much faster.
+  ctx.imageSmoothingQuality = LOW_POWER ? 'low' : 'medium';
   ctx.drawImage(world.ground, 0, 0, map.size[0], map.size[1]);
 
-  // soft boundary shade
-  const edge = ctx.createLinearGradient(0, 0, 0, H / zoom);
-  edge.addColorStop(0, 'rgba(4,8,10,.18)'); edge.addColorStop(0.2, 'rgba(4,8,10,0)');
-  edge.addColorStop(0.8, 'rgba(4,8,10,0)'); edge.addColorStop(1, 'rgba(4,8,10,.22)');
-  ctx.fillStyle = edge; ctx.fillRect(vx0, vy0, W / zoom, H / zoom);
+  // soft boundary shade (cached per viewport height to avoid a per-frame gradient)
+  if (!edgeCache || edgeCache.key !== `${H}:${zoom}`) {
+    const eg = ctx.createLinearGradient(0, 0, 0, H / zoom);
+    eg.addColorStop(0, 'rgba(4,8,10,.18)'); eg.addColorStop(0.2, 'rgba(4,8,10,0)');
+    eg.addColorStop(0.8, 'rgba(4,8,10,0)'); eg.addColorStop(1, 'rgba(4,8,10,.22)');
+    edgeCache = { key: `${H}:${zoom}`, grad: eg };
+  }
+  ctx.fillStyle = edgeCache.grad; ctx.fillRect(vx0, vy0, W / zoom, H / zoom);
 
   const time = g.time;
 
@@ -132,11 +140,11 @@ function drawWorld(ctx, g, W, H) {
       const mark = n._mark;
       if (mark) {
         const bob = Math.sin(time * 3.4 + n.x) * 3;
-        ctx.fillStyle = mark === '!' ? '#ffd166' : mark === '?' ? '#8dffb5' : '#ffe6a8';
         ctx.font = `800 30px ${DISPLAY}`;
-        ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6;
+        ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(6,10,14,.65)';
+        ctx.strokeText(mark, n.x, n.y - 132 + bob);
+        ctx.fillStyle = mark === '!' ? '#ffd166' : mark === '?' ? '#8dffb5' : '#ffe6a8';
         ctx.fillText(mark, n.x, n.y - 132 + bob);
-        ctx.shadowBlur = 0;
       }
       ctx.restore();
     } else if (it.kind === 'mob') {
@@ -163,9 +171,11 @@ function drawWorld(ctx, g, W, H) {
         ctx.save();
         ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
         ctx.font = `${m.elite ? 700 : 600} ${m.elite ? 13 : 11}px ${FONT}`;
+        const label = `${m.def.name}  ${m.level}`;
+        ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(5,9,12,.75)';
+        ctx.strokeText(label, m.x, top - 4);
         ctx.fillStyle = m.elite ? '#ffd08a' : 'rgba(255,244,230,.92)';
-        ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 4;
-        ctx.fillText(`${m.def.name}  ${m.level}`, m.x, top - 4);
+        ctx.fillText(label, m.x, top - 4);
         ctx.restore();
       }
       if (m.poisonT > 0) {
@@ -350,10 +360,14 @@ function drawWorld(ctx, g, W, H) {
   // corner world compass hints when target is off-screen (desktop benefit)
   ctx.restore();
 
-  // subtle screen vignette
-  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.72);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.32)');
-  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  // subtle screen vignette (cached gradient; recreated only when the view changes)
+  const vgKey = `${W}x${H}`;
+  if (vignetteCache.key !== vgKey) {
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.32)');
+    vignetteCache = { key: vgKey, grad: vg };
+  }
+  ctx.fillStyle = vignetteCache.grad; ctx.fillRect(0, 0, W, H);
 
   // low-HP warning pulse
   if (!p.dead && p.hp / p.maxHp < 0.28) {
