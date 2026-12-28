@@ -6,6 +6,7 @@ import { MAPS, NPCS, MAP_ORDER, MOBS, WORLD_CHAT } from './data-world.js';
 import { QUESTS } from './data-quests.js';
 import { GameAudio } from './audio.js';
 import { Game } from './game.js';
+import { getWorld } from './world.js';
 import { renderGame } from './render.js';
 import { renderPortrait } from './art-heroes.js';
 import { icon } from './icons.js';
@@ -207,6 +208,7 @@ function toggleSound() {
 // start / continue / leave game
 // ══════════════════════════════════════════════════════════════
 function startNewGame() {
+  if (state.screen === 'game') return;
   const name = ($('#heroName').value || '').trim() || 'Aldon';
   game.newGame(name, state.selectedClass);
   showGame();
@@ -215,6 +217,7 @@ function startNewGame() {
 }
 
 function continueGame() {
+  if (state.screen === 'game') return;
   const save = readSave();
   if (!save) { toast('Brak zapisu.', 'warn'); return; }
   game.loadSave(save);
@@ -223,14 +226,22 @@ function continueGame() {
 
 function showGame() {
   state.screen = 'game';
+  closeModal(true);
   $('#landing').classList.remove('active');
   $('#game').classList.add('active');
-  closeModal(true);
   resizeCanvas();
   state.lastChatAt = performance.now() + 6000;
   state.lastSaveAt = performance.now();
   initHUDForPlayer();
   addLog('Witaj w Eldorii! Przemierzaj świat, wykonuj zadania i rośnij w siłę.', 'xp');
+  // Paint the first frame synchronously so the canvas never shows an empty
+  // frame between the landing screen and the game world.
+  if (game.player && game.map) {
+    ctx.save();
+    renderGame(ctx, game, state.canvasW, state.canvasH);
+    ctx.restore();
+    updateHUD(performance.now(), true);
+  }
 }
 
 function backToLanding() {
@@ -273,6 +284,7 @@ function initHUDForPlayer() {
       ${p.level < a.lvl ? `<span class="lvl-req">Poz. ${a.lvl}</span>` : ''}
       <span class="cd" hidden></span>
     </button>`).join('');
+  state.abilityBtns = $$('.cbtn.ability', cluster);
   $$('.cbtn.ability', cluster).forEach(btn => {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
@@ -325,7 +337,7 @@ function updateHUD(now, force = false) {
   }
 
   // ability cooldowns
-  const abBtns = $$('.cbtn.ability');
+  const abBtns = state.abilityBtns || [];
   abBtns.forEach((btn, i) => {
     const a = cls.abilities[i];
     if (!a) return;
@@ -369,21 +381,19 @@ function updateHUD(now, force = false) {
     }
   }
 
-  // tracker rebuild (every 500ms or when dirty)
+  // tracker + quest badge rebuild (every 500ms or when dirty)
   if (state.questDirty || now - state.lastTrackerAt > 500) {
     state.lastTrackerAt = now;
     state.questDirty = false;
     renderQuestTracker();
-  }
-
-  // quest badge on HUD button
-  const active = game.activeQuests();
-  const readyCount = active.filter(q => q.status === 'ready').length;
-  const badge = $('#questBadge');
-  const total = readyCount || active.length;
-  if (badge) {
-    if (total > 0) { badge.hidden = false; badge.textContent = String(total); badge.classList.toggle('ready', readyCount > 0); }
-    else badge.hidden = true;
+    const active = game.activeQuests();
+    const readyCount = active.filter(q => q.status === 'ready').length;
+    const badge = $('#questBadge');
+    const total = readyCount || active.length;
+    if (badge) {
+      if (total > 0) { badge.hidden = false; badge.textContent = String(total); badge.classList.toggle('ready', readyCount > 0); }
+      else badge.hidden = true;
+    }
   }
 }
 
@@ -1348,16 +1358,26 @@ function maybeWorldChat(now) {
 // ══════════════════════════════════════════════════════════════
 // canvas sizing & main loop
 // ══════════════════════════════════════════════════════════════
-function resizeCanvas() {
+const IS_COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+function resizeCanvas(force = false) {
   if (!canvas) return;
   const rect = canvas.getBoundingClientRect();
-  const w = Math.max(320, rect.width || window.innerWidth);
-  const h = Math.max(240, rect.height || window.innerHeight);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(320, Math.round(rect.width || window.innerWidth));
+  const h = Math.max(240, Math.round(rect.height || window.innerHeight));
+  // Phones get a slightly lower internal resolution cap: a full-screen canvas
+  // at DPR 3 is 4-5x the pixels and was the main cause of entry/frame stutter.
+  const dprCap = IS_COARSE ? 1.5 : 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  // Only reallocate the canvas when the pixel size actually changed. Resetting
+  // canvas.width/height clears it, which caused flicker on mobile browsers
+  // where the address bar / on-screen keyboard fires a burst of resize events.
+  if (!force && canvas.width === pw && canvas.height === ph && state.canvasW === w && state.canvasH === h && state.dpr === dpr) return;
   state.canvasW = w; state.canvasH = h; state.dpr = dpr;
   state.viewW = w; state.viewH = h;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
+  if (canvas.width !== pw) canvas.width = pw;
+  if (canvas.height !== ph) canvas.height = ph;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // configure ability buttons for touch vs keyboard labels
   updateControlHints();
@@ -1373,27 +1393,39 @@ function updateControlHints() {
 }
 
 function frame(now) {
-  const dt = Math.min((now - frame.last) / 1000 || 0.016, 0.05);
-  frame.last = now;
-  if (state.screen === 'game' && game) {
-    game.update(dt);
-    if (game.player && game.map) {
-      ctx.save();
-      renderGame(ctx, game, state.canvasW, state.canvasH);
-      ctx.restore();
-      updateHUD(now);
-    }
-    audio.tick();
-    maybeWorldChat(now);
-    if (now - state.lastSaveAt > 9000 && !game.player?.dead) {
-      state.lastSaveAt = now;
-      if (!state.modal) writeSave(true);
-    }
-  } else if (state.screen === 'landing' && landingPortraitCanvas && now - state.lastPortraitAt > 70) {
-    state.lastPortraitAt = now;
-    drawLandingPortrait(now);
-  }
+  // Schedule the next frame first: a single unexpected error during update or
+  // render must never stop the loop permanently (which froze the whole game).
   requestAnimationFrame(frame);
+  const dt = Math.min(Math.max((now - frame.last) / 1000, 0), 0.05);
+  frame.last = now;
+  if (document.hidden) return;
+  try {
+    if (state.screen === 'game' && game) {
+      // While a modal is open the world is paused; skip redrawing the canvas and
+      // updating the HUD behind it, so the UI stays responsive on low-end phones.
+      if (!state.modal) {
+        game.update(dt || 0.016);
+        if (game.player && game.map) {
+          ctx.save();
+          renderGame(ctx, game, state.canvasW, state.canvasH);
+          ctx.restore();
+          updateHUD(now);
+        }
+      }
+      audio.tick();
+      maybeWorldChat(now);
+      if (now - state.lastSaveAt > 9000 && !game.player?.dead) {
+        state.lastSaveAt = now;
+        if (!state.modal) writeSave(true);
+      }
+    } else if (state.screen === 'landing' && landingPortraitCanvas && now - state.lastPortraitAt > 70) {
+      state.lastPortraitAt = now;
+      drawLandingPortrait(now);
+    }
+  } catch (err) {
+    // Keep the game loop alive even if a transient draw error occurs.
+    console.error('Eldoria frame error', err);
+  }
 }
 frame.last = performance.now();
 
@@ -1410,10 +1442,15 @@ function boot() {
   bindTouchControls();
   resizeCanvas();
 
-  window.addEventListener('resize', () => {
-    resizeCanvas();
-  });
-  window.addEventListener('orientationchange', () => setTimeout(() => resizeCanvas(), 180));
+  // Coalesce resize bursts (keyboard dismissal, mobile address bar) into one
+  // rAF-aligned canvas update so the view never flickers.
+  let resizeRaf = 0;
+  const scheduleResize = () => {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; resizeCanvas(); });
+  };
+  window.addEventListener('resize', scheduleResize);
+  window.addEventListener('orientationchange', () => setTimeout(() => { resizeCanvas(); scheduleResize(); }, 120));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state.screen === 'game') writeSave(true);
     if (!document.hidden && state.screen === 'game') frame.last = performance.now();
@@ -1431,6 +1468,11 @@ function boot() {
   // Debug handle (useful for automated smoke tests and curious players).
   window.__eldoria = { get game() { return game; }, state, audio, openNpc, openShop, openQuests, openBag, openMap, openAdmin, openMenu };
   requestAnimationFrame(frame);
+  // Warm up the first region while the player looks at the landing screen so
+  // pressing Start does not block the main thread on terrain generation.
+  const warm = () => { try { getWorld('meadow'); } catch { /* retried on demand */ } };
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 1200 });
+  else setTimeout(warm, 300);
 }
 
 boot();
