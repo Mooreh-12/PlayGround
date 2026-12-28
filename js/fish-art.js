@@ -224,6 +224,19 @@ function patternArt(type, sp) {
       return `<g fill="none" stroke="${a}" stroke-width="3.2" stroke-linecap="round" opacity=".9"><path d="M 38 44 C 52 30 62 54 78 40 C 92 28 102 48 118 40"/><path d="M 48 56 C 60 46 68 60 82 52 C 94 46 102 55 110 52" opacity=".55"/></g>
         <g fill="${a}" opacity=".7"><circle cx="56" cy="32" r="2.4"/><circle cx="86" cy="30" r="2"/><circle cx="98" cy="54" r="2.6"/><circle cx="40" cy="52" r="1.8"/></g>
         <ellipse cx="78" cy="26" rx="30" ry="4" fill="#ffcf5c" opacity=".2"/>`;
+    case 'spotbars':
+      return `<g fill="${a}" opacity=".46"><path d="M 46 20 q 4 22 0 44 l 9 0 q 5 -22 0 -46 Z"/><path d="M 64 17 q 4 25 0 50 l 9 0 q 5 -25 0 -52 Z"/><path d="M 82 19 q 4 23 0 46 l 9 0 q 4 -23 0 -48 Z"/><path d="M 100 24 q 3 18 0 36 l 8 0 q 3 -18 0 -38 Z"/></g>
+        <g fill="${a}" opacity=".6"><circle cx="56" cy="34" r="2.4"/><circle cx="74" cy="48" r="2.8"/><circle cx="90" cy="32" r="2.2"/><circle cx="68" cy="28" r="1.8"/><circle cx="94" cy="52" r="2"/></g>
+        <ellipse cx="78" cy="26" rx="34" ry="4" fill="#ffffff" opacity=".18"/>`;
+    case 'finlets':
+      return `<g fill="${a}" opacity=".9"><path d="M 104 24 l 6 -5 l 0 9 Z"/><path d="M 111 27 l 6 -4 l 0 8 Z"/><path d="M 96 58 l 5 5 l 1 -9 Z"/><path d="M 103 56 l 5 5 l 0 -9 Z"/><path d="M 110 53 l 4 5 l 1 -8 Z"/></g>
+        <g fill="${a}" opacity=".5"><circle cx="50" cy="36" r="2.2"/><circle cx="60" cy="42" r="2.6"/><circle cx="72" cy="36" r="2"/><circle cx="84" cy="42" r="2.4"/><circle cx="64" cy="50" r="2"/><circle cx="80" cy="52" r="2.2"/></g>
+        <ellipse cx="78" cy="26" rx="34" ry="4" fill="#ffffff" opacity=".18"/>`;
+    case 'rayspots':
+      return `<g fill="${a}" opacity=".82"><circle cx="88" cy="30" r="3.4"/><circle cx="74" cy="40" r="2.8"/><circle cx="98" cy="42" r="2.6"/><circle cx="62" cy="48" r="2.2"/><circle cx="84" cy="54" r="2.4"/></g>
+        <ellipse cx="82" cy="34" rx="28" ry="5" fill="#ffffff" opacity=".2"/>`;
+    case 'lavacracks':
+      return `<g fill="none" stroke="${a}" stroke-width="2.8" stroke-linecap="round" opacity=".85"><path d="M 38 44 C 54 30 64 52 80 40 C 94 30 104 48 120 40"/><path d="M 50 55 C 62 46 70 58 84 51"/></g>`;
     case 'angel':
       return `<g fill="${a}" opacity=".72"><path d="M 56 22 q 6 20 0 42 l 8 0 q 5 -21 0 -44 Z"/><path d="M 72 18 q 6 25 0 50 l 8 0 q 5 -26 0 -50 Z"/><path d="M 88 24 q 5 18 0 38 l 7 0 q 4 -19 0 -40 Z"/></g>
         <ellipse cx="76" cy="26" rx="28" ry="4" fill="#ffffff" opacity=".3"/>`;

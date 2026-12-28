@@ -37,6 +37,10 @@
       <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8.2 8.2 0 0 1 9.5 4.5a8.3 8.3 0 1 0 10 10Z" fill="currentColor"/></symbol>
       <symbol id="i-mappin" viewBox="0 0 24 24"><path d="M12 21c4-3.4 7-6.8 7-10.6A7 7 0 0 0 5 10.4C5 14.2 8 17.6 12 21Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10.4" r="2.3" fill="currentColor"/></symbol>
       <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 2.5c1 4-3.2 5.8-3.2 9.4 0 1.1.4 2 1 2.7-2 .2-3.6-1.3-3.8-3.6-1.8 2-2.5 4-2.5 5.8a8.5 8.5 0 0 0 17 0c0-4.4-3.8-7.3-5.1-10.6-.5 2.3-1.7 3.6-3.4 4.2.7-2.7.2-5.5 0-7.9Z" fill="currentColor"/></symbol>
+      <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7 3.5h10l3.5 5.3L12 21 3.5 8.8 7 3.5Z" fill="currentColor"/><path d="M3.8 8.8h16.4M7 3.5l1.8 5.3L12 21l3.2-12.2L17 3.5M8.8 8.8 12 3.5l3.2 5.3" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 10h16v10.5H4V10Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 6.8h18v3.7H3V6.8ZM12 6.8v13.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.8C10.8 3.6 7.2 3 6.3 5.1 5.5 7 9 6.8 12 6.8Zm0 0c1.2-3.2 4.8-3.8 5.7-1.7.8 1.9-2.7 1.7-5.7 1.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+      <symbol id="i-chest" viewBox="0 0 24 24"><path d="M3.5 10.5c0-3 2.2-5.5 5-5.5h7c2.8 0 5 2.5 5 5.5v8.5h-17v-8.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3.5 10.5h17M3.5 14.2h17M10.2 10.5h3.6v4.2h-3.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="1" fill="currentColor"/></symbol>
+      <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 18.5 4.5 8l4.7 4L12 5l2.8 7 4.7-4L21 18.5H3Z" fill="currentColor"/><path d="M4.2 21h15.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="4.2" r="1.5" fill="currentColor"/></symbol>
     </defs>
   </svg>
 
@@ -63,6 +67,12 @@
           </span>
           <span class="res-text"><strong id="coinValue">0</strong><small id="incomeRate">+0 / s</small></span>
         </div>
+        <div class="res-pill gem-pill" id="gemPill" title="Gemy — waluta premium do sklepu z gemami">
+          <span class="res-icon gem-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M7 3.5h10l3.5 5.3L12 21 3.5 8.8 7 3.5Z" fill="#7cf0e7"/><path d="M3.8 8.8h16.4M7 3.5l1.8 5.3L12 21l3.2-12.2L17 3.5M8.8 8.8 12 3.5l3.2 5.3" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round" opacity=".75"/></svg>
+          </span>
+          <span class="res-text"><strong id="gemValue">0</strong><small>gemy</small></span>
+        </div>
         <div class="res-pill pearl-pill" id="pearlPill" title="Perły — zdobywasz je za złote rybki, poziomy i zadania">
           <span class="res-icon pearl-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#d9f1ff"/><circle cx="12" cy="12" r="7" fill="#f8fbff"/><circle cx="9.5" cy="9.5" r="2.6" fill="#fff"/><path d="M6 17c2-2 4-2.5 6-2.5s4 .5 6 2.5" fill="none" stroke="#ffc5df" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></svg>
@@ -76,6 +86,7 @@
             <small class="xp-line"><span class="xp-track"><span id="xpFill"></span></span><span id="xpText">0/85</span></small>
           </span>
         </div>
+        <button class="icon-btn daily-btn" id="dailyBtn" type="button" data-action="daily-open" aria-label="Codzienna nagroda" title="Codzienna nagroda"><svg><use href="#i-gift"></use></svg><span class="reward-dot" id="dailyDot" aria-hidden="true"></span></button>
         <button class="icon-btn" id="soundBtn" type="button" aria-label="Dźwięk" title="Dźwięk"><svg><use href="#i-sound"></use></svg></button>
         <button class="icon-btn" id="settingsBtn" type="button" aria-label="Ustawienia" title="Ustawienia"><svg><use href="#i-gear"></use></svg></button>
       </div>
@@ -126,11 +137,17 @@
       <aside class="panel" aria-label="Rozwój i kolekcja">
         <div class="tabs" role="tablist" aria-label="Sekcje gry">
           <button class="tab active" type="button" role="tab" aria-selected="true" data-action="tab" data-tab="upgrades"><svg><use href="#i-tab-up"></use></svg><span>Rozwój</span></button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="atlas"><svg><use href="#i-book"></use></svg><span>Atlas</span><span class="tab-badge" id="atlasBadge">0/30</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="shop"><svg><use href="#i-gear"></use></svg><span>Sklep</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="skills"><svg><use href="#i-spark"></use></svg><span>Skille</span><span class="tab-badge gold" id="skillBadge">1</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="gems"><svg><use href="#i-gem"></use></svg><span>Gemy</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="atlas"><svg><use href="#i-book"></use></svg><span>Atlas</span><span class="tab-badge" id="atlasBadge">0/50</span></button>
           <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="voyage"><svg><use href="#i-compass"></use></svg><span>Rejs</span></button>
         </div>
         <div class="tab-body" id="tabBody">
           <section class="pane active" id="pane-upgrades" data-pane="upgrades" role="tabpanel"></section>
+          <section class="pane" id="pane-shop" data-pane="shop" role="tabpanel"></section>
+          <section class="pane" id="pane-skills" data-pane="skills" role="tabpanel"></section>
+          <section class="pane" id="pane-gems" data-pane="gems" role="tabpanel"></section>
           <section class="pane" id="pane-atlas" data-pane="atlas" role="tabpanel"></section>
           <section class="pane" id="pane-voyage" data-pane="voyage" role="tabpanel"></section>
         </div>
