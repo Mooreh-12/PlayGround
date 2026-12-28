@@ -107,7 +107,7 @@ export function createUI(game) {
   // =========================================================================
   // Pasek postaci / cel / boss / świat
   // =========================================================================
-  function refreshHud(game) {
+  function refreshHud() {
     const s = game.state;
     if (!s) return;
     const c = CLASSES[s.cls];

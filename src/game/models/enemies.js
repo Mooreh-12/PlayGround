@@ -578,8 +578,8 @@ function createMetin() {
     }
     const glow = 0.45 + Math.sin(t * 2.4) * 0.12;
     this.core.material.emissiveIntensity = glow;
-    this.rune.material.emissiveIntensity = 2.1 + Math.sin(t * 3.1) * 0.6;
-    this.runeBlue.material.emissiveIntensity = 1.9 + Math.cos(t * 2.7) * 0.5;
+    this.rune.emissiveIntensity = 2.1 + Math.sin(t * 3.1) * 0.6;
+    this.runeBlue.emissiveIntensity = 1.9 + Math.cos(t * 2.7) * 0.5;
     if (this.hit > 0) {
       this.hit -= dt;
       this.rig.rotation.z = Math.sin((this.hit / 0.22) * Math.PI) * 0.07;

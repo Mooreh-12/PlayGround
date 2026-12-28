@@ -189,7 +189,7 @@ function initEngine() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, game.lowQuality ? 1 : 1.75));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = game.lowQuality ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = game.lowQuality ? THREE.BasicShadowMap : THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -1876,14 +1876,16 @@ game.onPlayerChat = onPlayerChat;
 // ===========================================================================
 // Pętla animacji
 // ===========================================================================
-const clock = new THREE.Clock();
 let elapsed = 0;
 let frameErrors = 0;
+let lastFrameAt = performance.now();
 
-function animate() {
+function animate(now = performance.now()) {
   window.requestAnimationFrame(animate);
   try {
-    const dt = Math.min(0.05, Math.max(0.0001, clock.getDelta()));
+    const rawDt = (now - lastFrameAt) / 1000;
+    lastFrameAt = now;
+    const dt = Math.min(0.05, Math.max(0.0001, rawDt > 0 ? rawDt : 0.016));
     elapsed += dt;
     if (game.active && game.state && game.player) {
       updateGame(dt, elapsed);

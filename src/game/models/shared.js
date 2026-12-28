@@ -73,7 +73,7 @@ export function mat(color, opts = {}) {
     metalness: opts.metal ?? 0.05,
     flatShading: opts.flat ?? true,
     emissive: opts.emissive ?? 0x000000,
-    emissiveIntensity: opts.ei ?? 0,
+    emissiveIntensity: opts.ei ?? opts.emissiveIntensity ?? 0,
     transparent: !!opts.transparent,
     opacity: opts.opacity ?? 1,
     side: opts.side ?? THREE.FrontSide,

@@ -217,7 +217,7 @@ function buildCampfire(parent, colliders, animated) {
     part(g, G.cyl, wood, [lx, 0.28, lz], [0.33, 2.0, 0.33], [Math.PI / 2, 0, ry]);
     part(g, G.cyl, mat(0x8b6a47, { rough: 0.9 }), [lx, 0.28, lz], [0.29, 2.02, 0.29], [Math.PI / 2, 0, ry], false);
   }
-  animated.flames.push({ meshes: flames, light, glow, baseIntensity: 26 });
+  animated.flames.push({ meshes: flames, light, glow, baseIntensity: 26, phase: 0.6 });
   colliders.push({ x, z, r: 1.05, kind: 'prop' });
 }
 

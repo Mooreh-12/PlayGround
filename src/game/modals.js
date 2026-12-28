@@ -550,18 +550,19 @@ export function createModals(game) {
       winClass: 'win-map', iconName: 'map', title: 'Mapa świata', sub: 'Aetheria — otwarty świat bez wczytywania ekranów',
       extra: `<span class="chip">${icon('compass')} Pozycja: ${Math.round(game.player?.x || 0)}, ${Math.round(game.player?.z || 0)}</span>`,
       body,
-      after: () => {
-        const canvas = $('#big-map-canvas');
-        if (!canvas || !game.mapCanvas) return;
-        canvas.width = 1000;
-        canvas.height = Math.round(1000 * (200 / 244));
-        const ctx = canvas.getContext('2d');
-        const view = { mode: 'big', w: canvas.width, h: canvas.height };
-        const data = game.ui.getMapData();
-        data.zones = ZONES;
-        try { drawMapScene(ctx, game.mapCanvas, view, data); } catch (err) { console.warn('map draw', err); }
-      },
     });
+  }
+
+  function bindMap() {
+    const canvas = $('#big-map-canvas');
+    if (!canvas || !game.mapCanvas) return;
+    canvas.width = 1000;
+    canvas.height = Math.round(1000 * (200 / 244));
+    const ctx = canvas.getContext('2d');
+    const view = { mode: 'big', w: canvas.width, h: canvas.height };
+    const data = game.ui.getMapData();
+    data.zones = ZONES;
+    try { drawMapScene(ctx, game.mapCanvas, view, data); } catch (err) { console.warn('map draw', err); }
   }
 
   // =========================================================================
@@ -1224,6 +1225,7 @@ export function createModals(game) {
   const binders = {
     character: bindCharacter,
     inventory: bindInventory,
+    map: bindMap,
     quests: bindQuests,
     shop: bindShop,
     forge: bindForge,

@@ -7,7 +7,7 @@ import {
   ENEMY_SPAWNS, HERB_SPOTS, NPCS, FISHING_SPOTS,
 } from '../data.js';
 import {
-  heightAt, groundHeight, terrainColorAt, WATER_Y, LAKE, WORLD_BOUNDS, lakeDistance, hash2,
+  heightAt, groundHeight, terrainColorAt, WATER_Y, LAKE, WORLD_BOUNDS, lakeDistance, hash2, DOCK_Y,
 } from './terrain.js';
 import { glowTexture, cloudTexture, runeCircleTexture, smokeTexture } from './textures.js';
 import { buildVillage } from './structures/village.js';
@@ -200,6 +200,74 @@ export function createWorld(scene, renderer) {
   water.position.set(LAKE.x, WATER_Y, LAKE.z);
   water.renderOrder = 1;
   scene.add(water);
+
+  // ---- drewniany pomost nad Jeziorem Mgieł ----
+  {
+    const dummy = new THREE.Object3D();
+    const woodPlank = mat(0xffffff, { rough: 0.88 });
+    const woodDark = mat(0x4d3520, { rough: 0.92 });
+    const planks = [];
+    // główne przejście od brzegu do platformy
+    for (let x = 16.75; x <= 26.35; x += 0.56) planks.push({ x, z: 20.0, sx: 0.48, sz: 2.62 });
+    // platforma na końcu pomostu
+    for (let z = 17.45; z <= 22.65; z += 0.56) planks.push({ x: 28.3, z, sx: 3.4, sz: 0.48 });
+    const deckGeo = new THREE.BoxGeometry(1, 1, 1);
+    const deck = new THREE.InstancedMesh(deckGeo, woodPlank, planks.length);
+    const palette = [0x8f6539, 0x7d5630, 0x9a6e42, 0x855c34, 0x74502c];
+    planks.forEach((p, i) => {
+      dummy.position.set(p.x, DOCK_Y - 0.07, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(p.sx, 0.14, p.sz);
+      dummy.updateMatrix();
+      deck.setMatrixAt(i, dummy.matrix);
+      deck.setColorAt(i, new THREE.Color(palette[i % palette.length]));
+    });
+    deck.instanceMatrix.needsUpdate = true;
+    if (deck.instanceColor) deck.instanceColor.needsUpdate = true;
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    scene.add(deck);
+
+    // pale podtrzymujące i barierki
+    const beams = [];
+    for (let x = 17.2; x <= 29.6; x += 2.6) {
+      beams.push({ x, y: 0.34, z: 18.78, sx: 0.22, sy: 1.75, sz: 0.22 });
+      beams.push({ x, y: 0.34, z: 21.22, sx: 0.22, sy: 1.75, sz: 0.22 });
+    }
+    for (const [x, z] of [[26.68, 17.3], [29.92, 17.3], [26.68, 22.7], [29.92, 22.7]]) {
+      beams.push({ x, y: 0.3, z, sx: 0.26, sy: 1.85, sz: 0.26 });
+    }
+    // poręcze wzdłuż przejścia (zostawiamy wejście na platformę)
+    beams.push({ x: 21.5, y: 1.16, z: 18.8, sx: 10.2, sy: 0.12, sz: 0.14 });
+    beams.push({ x: 21.5, y: 1.16, z: 21.2, sx: 10.2, sy: 0.12, sz: 0.14 });
+    // poręcze platformy
+    beams.push({ x: 28.3, y: 1.16, z: 17.25, sx: 3.35, sy: 0.12, sz: 0.14 });
+    beams.push({ x: 28.3, y: 1.16, z: 22.75, sx: 3.35, sy: 0.12, sz: 0.14 });
+    beams.push({ x: 29.97, y: 1.16, z: 20.0, sx: 0.14, sy: 0.12, sz: 5.5 });
+    beams.push({ x: 26.62, y: 1.16, z: 17.98, sx: 0.14, sy: 0.12, sz: 1.5 });
+    beams.push({ x: 26.62, y: 1.16, z: 22.02, sx: 0.14, sy: 0.12, sz: 1.5 });
+    const beamGeo = new THREE.BoxGeometry(1, 1, 1);
+    const beamMesh = new THREE.InstancedMesh(beamGeo, woodDark, beams.length);
+    beams.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(b.sx, b.sy, b.sz);
+      dummy.updateMatrix();
+      beamMesh.setMatrixAt(i, dummy.matrix);
+    });
+    beamMesh.instanceMatrix.needsUpdate = true;
+    beamMesh.castShadow = true;
+    beamMesh.receiveShadow = true;
+    scene.add(beamMesh);
+
+    // latarnia na końcu pomostu
+    const lampGroup = makeGroup(scene, [29.55, 0.5, 17.45]);
+    part(lampGroup, G.cyl6, woodDark, [0, 1.45, 0], [0.09, 2.9, 0.09]);
+    part(lampGroup, G.box, woodDark, [0, 2.86, 0], [0.52, 0.08, 0.52]);
+    part(lampGroup, G.box, mat(0xffd27a, { emissive: 0xffb347, emissiveIntensity: 2.0, rough: 0.4 }), [0, 2.54, 0], [0.3, 0.42, 0.3], [0, 0, 0], false);
+    part(lampGroup, G.cone, woodDark, [0, 3.02, 0], [0.46, 0.3, 0.46]);
+    glowSprite(lampGroup, '#ffd27a', [0, 2.58, 0], 2.6, 0.45);
+  }
 
   // lilie i trzciny na jeziorze
   {
@@ -644,16 +712,17 @@ export function createWorld(scene, renderer) {
     }
     // płomienie
     for (const f of animated.flames) {
+      const ph = f.phase ?? 0;
       f.meshes.forEach((m, i) => {
         if (!flameBases.has(m)) flameBases.set(m, m.scale.clone());
         const base = flameBases.get(m);
-        const k = 0.86 + 0.26 * Math.abs(Math.sin(time * 8.5 + i * 1.9 + f.phase));
+        const k = 0.86 + 0.26 * Math.abs(Math.sin(time * 8.5 + i * 1.9 + ph));
         m.scale.set(base.x * (0.94 + 0.1 * Math.sin(time * 12 + i)), base.y * k, base.z * (0.94 + 0.1 * Math.cos(time * 10 + i)));
         m.rotation.y = time * (1.4 + i * 0.4) + i;
         m.rotation.z = Math.sin(time * 5 + i * 2) * 0.09;
       });
-      if (f.light) f.light.intensity = f.baseIntensity * (0.84 + 0.2 * Math.sin(time * 11 + f.phase) + 0.07 * Math.sin(time * 23.3 + f.phase));
-      if (f.embers) f.embers.material.emissiveIntensity = 2.1 + 0.45 * Math.sin(time * 6 + f.phase);
+      if (f.light) f.light.intensity = (f.baseIntensity ?? 20) * (0.84 + 0.2 * Math.sin(time * 11 + ph) + 0.07 * Math.sin(time * 23.3 + ph));
+      if (f.embers) f.embers.material.emissiveIntensity = 2.1 + 0.45 * Math.sin(time * 6 + ph);
     }
     // latarnie — mocniejsze nocą
     const night = animated.nightFactor ?? 0;
