@@ -44,8 +44,8 @@ echo "[2/6] aapt2 link"
   --java "$BUILD/gen" \
   --min-sdk-version 26 \
   --target-sdk-version 35 \
-  --version-code 1 \
-  --version-name 1.0 \
+  --version-code 2 \
+  --version-name 1.1.0 \
   --auto-add-overlay \
   -A "$BUILD/assets" \
   "$BUILD/res.zip"
@@ -74,5 +74,12 @@ echo "[6/6] podpisywanie"
 mkdir -p "$ROOT/public" "$ROOT/dist"
 cp "$ROOT/Kroniki-Aetherii.apk" "$ROOT/public/Kroniki-Aetherii.apk"
 cp "$ROOT/Kroniki-Aetherii.apk" "$ROOT/dist/Kroniki-Aetherii.apk"
+SHA="$(sha256sum "$ROOT/Kroniki-Aetherii.apk" | awk '{print $1}')"
+for page in "$ROOT/public/pobierz.html" "$ROOT/dist/pobierz.html"; do
+  if [ -f "$page" ]; then
+    sed -i -E "s#<code>[0-9a-fA-F]{64}</code>#<code>${SHA}</code>#g" "$page"
+  fi
+done
+echo "SHA-256: $SHA"
 echo "Gotowe: $ROOT/Kroniki-Aetherii.apk"
 ls -lh "$ROOT/Kroniki-Aetherii.apk"

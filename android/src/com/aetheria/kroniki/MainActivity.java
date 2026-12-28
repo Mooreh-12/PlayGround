@@ -1,22 +1,31 @@
 package com.aetheria.kroniki;
 
 import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -26,6 +35,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class MainActivity extends Activity {
+    private static final String TAG = "KronikiAetherii";
     private static final String APP_HOST = "appassets.local";
     private static final String START_URL = "https://" + APP_HOST + "/index.html";
     private static final String USER_AGENT_TAG = " KronikiAetherii/1.0";
@@ -38,7 +48,10 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setupWindow();
         enterImmersiveMode();
+        showWebView();
+    }
 
+    private void showWebView() {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(13, 16, 23));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -62,9 +75,21 @@ public class MainActivity extends Activity {
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(true);
         ws.setTextZoom(100);
+        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
         ws.setUserAgentString(ws.getUserAgentString() + USER_AGENT_TAG);
 
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage message) {
+                String line = message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")";
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    Log.e(TAG, "JS: " + line);
+                } else {
+                    Log.d(TAG, "JS: " + line);
+                }
+                return true;
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -74,15 +99,82 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
+                if (path.endsWith(".apk") || path.endsWith("pobierz.html")) return true;
                 return !"https".equals(uri.getScheme()) || !APP_HOST.equals(uri.getHost());
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                Log.e(TAG, "WebView error: " + error.getErrorCode() + " " + error.getDescription() + " uri=" + request.getUrl());
+                if (request.isForMainFrame()) {
+                    showNativeError("Nie udało się wczytać gry.\n" + error.getDescription() + " (" + error.getErrorCode() + ")");
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+                Log.e(TAG, "HTTP error " + errorResponse.getStatusCode() + " uri=" + request.getUrl());
+                if (request.isForMainFrame()) {
+                    showNativeError("Błąd wczytywania zasobów gry (HTTP " + errorResponse.getStatusCode() + ").");
+                }
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                Log.e(TAG, "WebView render process gone, crashed=" + detail.didCrash());
+                showNativeError("Proces graficzny gry został zatrzymany przez system.\nDotknij „Spróbuj ponownie”.");
+                return true;
             }
         });
 
         setContentView(webView);
-        if (savedInstanceState == null) {
-            webView.loadUrl(START_URL);
-        } else {
-            webView.restoreState(savedInstanceState);
+        if (getLastNonConfigurationInstance() instanceof Bundle) {
+            // nie używane — stan zapisujemy niżej
+        }
+        webView.loadUrl(START_URL);
+    }
+
+    private void showNativeError(String message) {
+        try {
+            float d = getResources().getDisplayMetrics().density;
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER);
+            box.setBackgroundColor(Color.rgb(13, 16, 23));
+            int pad = Math.round(24 * d);
+            box.setPadding(pad, pad, pad, pad);
+
+            TextView text = new TextView(this);
+            text.setText("Kroniki Aetherii\n\n" + message);
+            text.setTextColor(Color.rgb(244, 234, 215));
+            text.setTextSize(16);
+            text.setGravity(Gravity.CENTER);
+            text.setLineSpacing(0, 1.15f);
+
+            Button retry = new Button(this);
+            retry.setText("Spróbuj ponownie");
+            retry.setAllCaps(false);
+            retry.setOnClickListener(v -> {
+                if (webView != null) {
+                    webView.destroy();
+                    webView = null;
+                }
+                showWebView();
+            });
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Math.round(20 * d);
+            box.addView(text);
+            box.addView(retry, lp);
+            if (webView != null) {
+                webView.destroy();
+                webView = null;
+            }
+            setContentView(box);
+        } catch (Throwable t) {
+            Log.e(TAG, "showNativeError failed", t);
         }
     }
 
@@ -91,7 +183,7 @@ public class MainActivity extends Activity {
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = window.getAttributes();
-            // nie pozwalamy, aby HUD lub joystick trafiły pod wcięcie ekranu / notcha
+            // HUD i joystick nie mogą trafić pod wcięcie ekranu / notcha.
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
             window.setAttributes(lp);
         }
@@ -103,12 +195,7 @@ public class MainActivity extends Activity {
     private void enterImmersiveMode() {
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false);
-            WindowInsetsController controller = window.getInsetsController();
-            if (controller != null) {
-                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
+            Api30Immersive.enter(window);
         } else {
             window.getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -117,6 +204,18 @@ public class MainActivity extends Activity {
                             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    @TargetApi(Build.VERSION_CODES.R)
+    private static class Api30Immersive {
+        static void enter(Window window) {
+            window.setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
         }
     }
 
@@ -195,8 +294,12 @@ public class MainActivity extends Activity {
             String encoding = isTextMime(mime) ? "utf-8" : null;
             Map<String, String> headers = new HashMap<>();
             headers.put("Cache-Control", "no-cache");
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Access-Control-Allow-Headers", "*");
+            headers.put("Cross-Origin-Resource-Policy", "cross-origin");
             return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
         } catch (IOException e) {
+            Log.w(TAG, "Asset not found: " + assetPath);
             return errorResponse(404, "Not Found");
         }
     }
