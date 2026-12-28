@@ -60,9 +60,11 @@ const state = {
   saveDirtyAt: 0,
   lastSaveAt: 0,
   lastMiniAt: 0,
-  lastPortraitAt: 0,
   lastMarkerAt: 0,
   lastTrackerAt: 0,
+  quality: 1,
+  perfAcc: 0,
+  perfFrames: 0,
   lastChatAt: 0,
   chatIdx: 0,
   bannerTimer: 0,
@@ -90,6 +92,53 @@ const state = {
 let game = null;
 let canvas, ctx;
 let pfPortraitCanvas, miniCanvas, landingPortraitCanvas;
+let hudEls = null;
+
+// ══════════════════════════════════════════════════════════════
+// portraits — painted once per class/size instead of being cleared and
+// redrawn in the animation loop (which looked like flicker on phones)
+// ══════════════════════════════════════════════════════════════
+function paintPortrait(cv, kind, key, force = false) {
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  const cssW = rect.width || cv.clientWidth || 0;
+  const cssH = rect.height || cv.clientHeight || 0;
+  // Hidden canvases (e.g. minimap/portrait behind a modal) are painted when shown.
+  if (cssW < 2 || cssH < 2) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const pw = Math.max(1, Math.round(cssW * dpr));
+  const ph = Math.max(1, Math.round(cssH * dpr));
+  const sig = `${kind}|${key}|${pw}x${ph}`;
+  if (!force && cv.dataset.portraitSig === sig) return;
+  cv.dataset.portraitSig = sig;
+  if (cv.width !== pw) cv.width = pw;
+  if (cv.height !== ph) cv.height = ph;
+  renderPortrait(cv, kind, key, 0.35);
+}
+
+function refreshPortraits() {
+  if (state.screen === 'landing' && landingPortraitCanvas) {
+    paintPortrait(landingPortraitCanvas, 'hero', state.selectedClass);
+  }
+  if (state.screen === 'game' && pfPortraitCanvas && game?.player) {
+    paintPortrait(pfPortraitCanvas, 'hero', game.player.cls);
+  }
+  if (state.modal === 'npc') {
+    const cvs = $('#npcPortrait');
+    const npc = NPCS[state.modalData?.npcId];
+    if (cvs && npc) paintPortrait(cvs, 'npc', npc.look);
+  }
+}
+
+function cacheHudEls() {
+  hudEls = {
+    hp: $('#pfHp'), hpText: $('#pfHpText'), mana: $('#pfMana'), manaText: $('#pfManaText'),
+    xp: $('#pfXp'), lvl: $('#pfLvl'), gold: $('#pfGold'), title: $('#pfTitle'),
+    hpPot: $('#cntHpPot'), mpPot: $('#cntMpPot'), hpBtn: $('#btnPotionHp'), mpBtn: $('#btnPotionMp'),
+    tf: $('#targetFrame'), tfName: $('#tfName'), tfLvl: $('#tfLvl'), tfHp: $('#tfHp'), tfSub: $('#tfSub'),
+    coords: $('#miniCoords'), badge: $('#questBadge'), questTracker: $('#questTracker'),
+  };
+}
 
 // ══════════════════════════════════════════════════════════════
 // save / load
@@ -176,12 +225,7 @@ function selectClass(clsId) {
   $('#classAbilities').innerHTML = c.abilities.map(a => `
     <div class="cab"><span class="cab-ico">${icon(a.icon)}</span><span><b>${esc(a.name)}</b> — ${esc(a.desc.split('.')[0])}.</span><small>Poz. ${a.lvl} · ${a.mana} many</small></div>`).join('');
   landingPortraitCanvas = $('#classPortrait');
-  drawLandingPortrait(performance.now());
-}
-
-function drawLandingPortrait(now) {
-  if (!landingPortraitCanvas) return;
-  renderPortrait(landingPortraitCanvas, 'hero', state.selectedClass, now / 1000);
+  paintPortrait(landingPortraitCanvas, 'hero', state.selectedClass);
 }
 
 function buildRegionsStrip() {
@@ -304,6 +348,7 @@ function showGame() {
     ctx.restore();
     updateHUD(performance.now(), true);
   }
+  scheduleFrame();
 }
 
 function backToLanding() {
@@ -350,7 +395,8 @@ function initHUDForPlayer() {
       <span class="cd" hidden></span>
     </button>`).join('');
   state.abilityBtns = $$('.cbtn.ability', cluster);
-  $$('.cbtn.ability', cluster).forEach(btn => {
+  state.abilityMeta = state.abilityBtns.map((btn, i) => ({ btn, a: cls.abilities[i], cd: btn.querySelector('.cd'), lock: btn.querySelector('.lvl-req') }));
+  state.abilityBtns.forEach(btn => {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
       if (state.modal || !game) return;
@@ -358,6 +404,7 @@ function initHUDForPlayer() {
       flashButton(btn);
     });
   });
+  refreshPortraits();
   updateHUD(performance.now(), true);
   renderMiniMap();
 }
@@ -367,69 +414,61 @@ function setBar(el, pct) { if (!el) return; const v = `${clamp(pct, 0, 1) * 100}
 
 function updateHUD(now, force = false) {
   if (!game || !game.player || state.screen !== 'game') return;
-  const p = game.player, cls = CLASSES[p.cls];
+  if (!hudEls) cacheHudEls();
+  const p = game.player, h = hudEls;
   // bars
-  setBar($('#pfHp'), p.hp / p.maxHp);
-  setText($('#pfHpText'), `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`);
-  setBar($('#pfMana'), p.mana / p.maxMana);
-  setText($('#pfManaText'), `${Math.max(0, Math.floor(p.mana))} / ${p.maxMana}`);
+  setBar(h.hp, p.hp / p.maxHp);
+  setText(h.hpText, `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`);
+  setBar(h.mana, p.mana / p.maxMana);
+  setText(h.manaText, `${Math.max(0, Math.floor(p.mana))} / ${p.maxMana}`);
   const need = xpNeeded(p.level);
-  setBar($('#pfXp'), p.level >= MAX_LEVEL ? 1 : p.xp / need);
-  setText($('#pfLvl'), String(p.level));
-  setText($('#pfGold'), fmt(p.gold));
-  setText($('#pfTitle'), p.title || '');
-  setText($('#cntHpPot'), String((p.potions.potion_hp || 0) + (p.potions.potion_hp2 || 0)));
-  setText($('#cntMpPot'), String((p.potions.potion_mp || 0) + (p.potions.potion_mp2 || 0)));
-  const hpBtn = $('#btnPotionHp'), mpBtn = $('#btnPotionMp');
-  if (hpBtn) hpBtn.classList.toggle('off', !((p.potions.potion_hp || 0) + (p.potions.potion_hp2 || 0)));
-  if (mpBtn) mpBtn.classList.toggle('off', !((p.potions.potion_mp || 0) + (p.potions.potion_mp2 || 0)));
+  setBar(h.xp, p.level >= MAX_LEVEL ? 1 : p.xp / need);
+  setText(h.lvl, String(p.level));
+  setText(h.gold, fmt(p.gold));
+  setText(h.title, p.title || '');
+  const hpCount = (p.potions.potion_hp || 0) + (p.potions.potion_hp2 || 0);
+  const mpCount = (p.potions.potion_mp || 0) + (p.potions.potion_mp2 || 0);
+  setText(h.hpPot, String(hpCount));
+  setText(h.mpPot, String(mpCount));
+  if (h.hpBtn) h.hpBtn.classList.toggle('off', !hpCount);
+  if (h.mpBtn) h.mpBtn.classList.toggle('off', !mpCount);
 
   // target frame
-  const tf = $('#targetFrame');
+  const tf = h.tf;
   const t = game.target && !game.target.dead ? game.target : null;
   if (t) {
-    tf.hidden = false;
-    setText($('#tfName'), t.def.name);
-    setText($('#tfLvl'), `Poz. ${t.level}`);
-    setBar($('#tfHp'), t.hp / t.maxHp);
-    const sub = $('#tfSub');
+    if (tf.hidden) tf.hidden = false;
+    setText(h.tfName, t.def.name);
+    setText(h.tfLvl, `Poz. ${t.level}`);
+    setBar(h.tfHp, t.hp / t.maxHp);
     const goldTxt = t.def.gold ? `${t.def.gold[0]}–${t.def.gold[1]} zł` : '';
-    const subTxt = `${t.elite ? '★ Elita · ' : ''}Nagroda: ${t.xp} XP${goldTxt ? ` · ${goldTxt}` : ''}`;
-    setText(sub, subTxt);
-    sub.style.color = t.elite ? '#ffcf8e' : 'var(--muted)';
+    setText(h.tfSub, `${t.elite ? '★ Elita · ' : ''}Nagroda: ${t.xp} XP${goldTxt ? ` · ${goldTxt}` : ''}`);
+    const col = t.elite ? '#ffcf8e' : 'var(--muted)';
+    if (h.tfSub.style.color !== col) h.tfSub.style.color = col;
   } else if (!tf.hidden) {
     tf.hidden = true;
   }
 
   // ability cooldowns
-  const abBtns = state.abilityBtns || [];
-  abBtns.forEach((btn, i) => {
-    const a = cls.abilities[i];
-    if (!a) return;
+  const hasWarcry = p.buffs.some(b => b.id === 'warcry');
+  for (const m of state.abilityMeta || []) {
+    const a = m.a, btn = m.btn, cdEl = m.cd;
+    if (!a || !btn) continue;
     const cd = p.cooldowns[a.id] || 0;
-    const cdEl = btn.querySelector('.cd');
     const locked = p.level < a.lvl;
     const noMana = p.mana < a.mana;
     btn.classList.toggle('ready-glow', !locked && cd <= 0 && !noMana);
-    btn.classList.toggle('active', p.buffs.some(b => b.id === 'warcry') && a.id === 'warcry');
+    btn.classList.toggle('active', hasWarcry && a.id === 'warcry');
     if (cd > 0) { cdEl.hidden = false; cdEl.textContent = cd >= 1 ? Math.ceil(cd) : cd.toFixed(1); }
     else if (!cdEl.hidden) cdEl.hidden = true;
-    let lock = btn.querySelector('.lvl-req');
-    if (locked && !lock) {
-      lock = document.createElement('span'); lock.className = 'lvl-req'; lock.textContent = `Poz. ${a.lvl}`; btn.appendChild(lock);
-    } else if (!locked && lock) lock.remove();
-  });
-
-  // portrait animation (~8 fps)
-  if (pfPortraitCanvas && now - state.lastPortraitAt > 120) {
-    state.lastPortraitAt = now;
-    renderPortrait(pfPortraitCanvas, 'hero', p.cls, now / 1000);
+    if (locked && !m.lock) {
+      m.lock = document.createElement('span'); m.lock.className = 'lvl-req'; m.lock.textContent = `Poz. ${a.lvl}`; btn.appendChild(m.lock);
+    } else if (!locked && m.lock) { m.lock.remove(); m.lock = null; }
   }
 
   // minimap (10 fps)
   if (miniCanvas && now - state.lastMiniAt > 95) { state.lastMiniAt = now; renderMiniMap(); }
-  const coords = $('#miniCoords');
-  if (coords) setText(coords, `${Math.round(p.x)}, ${Math.round(p.y)}`);
+  if (h.coords) setText(h.coords, `${Math.round(p.x)}, ${Math.round(p.y)}`);
 
   // npc quest markers (every 350ms)
   if (now - state.lastMarkerAt > 350) {
@@ -453,7 +492,7 @@ function updateHUD(now, force = false) {
     renderQuestTracker();
     const active = game.activeQuests();
     const readyCount = active.filter(q => q.status === 'ready').length;
-    const badge = $('#questBadge');
+    const badge = hudEls?.badge;
     const total = readyCount || active.length;
     if (badge) {
       if (total > 0) { badge.hidden = false; badge.textContent = String(total); badge.classList.toggle('ready', readyCount > 0); }
@@ -463,7 +502,7 @@ function updateHUD(now, force = false) {
 }
 
 function renderQuestTracker() {
-  const wrap = $('#questTracker');
+  const wrap = hudEls?.questTracker || $('#questTracker');
   if (!wrap || !game?.player) return;
   const list = game.activeQuests().sort((a, b) => (a.status === 'ready' ? -1 : 0) - (b.status === 'ready' ? -1 : 0));
   if (!list.length) { wrap.innerHTML = ''; return; }
@@ -812,6 +851,7 @@ function closeModal(silent = false) {
   $('#modalPanel').className = 'modal-panel glass-strong';
   if (game) game.modal = false;
   if (!silent && was) audio.close();
+  scheduleFrame();
 }
 function renderModal() {
   const type = state.modal;
@@ -901,7 +941,7 @@ function renderNpcModal() {
   foot.innerHTML = `<span>${icon('coin')} Złoto: <b style="color:#ffe19a">${fmt(game.player.gold)}</b></span><button class="btn ghost sm" data-close-npc="1">Zakończ rozmowę</button>`;
 
   const cvs = $('#npcPortrait');
-  if (cvs) renderPortrait(cvs, 'npc', npc.look, game.time);
+  if (cvs) paintPortrait(cvs, 'npc', npc.look);
   $$('[data-qact]', body).forEach(btn => btn.addEventListener('click', () => {
     const qid = btn.dataset.qid;
     if (btn.dataset.qact === 'accept') game.acceptQuest(qid);
@@ -2066,13 +2106,17 @@ const IS_COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)')
 
 function resizeCanvas(force = false) {
   if (!canvas) return;
+  // Re-paint cached portraits only when their CSS box changed (orientation
+  // switch, responsive breakpoint); otherwise this is a fast no-op.
+  refreshPortraits();
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(320, Math.round(rect.width || window.innerWidth));
   const h = Math.max(240, Math.round(rect.height || window.innerHeight));
   // Phones get a slightly lower internal resolution cap: a full-screen canvas
   // at DPR 3 is 4-5x the pixels and was the main cause of entry/frame stutter.
-  const dprCap = IS_COARSE ? 1.5 : 2;
-  const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  // state.quality is lowered automatically when frames run long (see frame()).
+  const dprCap = (IS_COARSE ? 1.5 : 2) * state.quality;
+  const dpr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, dprCap));
   const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
   // Only reallocate the canvas when the pixel size actually changed. Resetting
   // canvas.width/height clears it, which caused flicker on mobile browsers
@@ -2096,36 +2140,55 @@ function updateControlHints() {
   if (qKey) qKey.textContent = name === 'touch' ? '•' : 'E';
 }
 
+let frameRaf = 0;
+function scheduleFrame() {
+  if (frameRaf || document.hidden || state.screen !== 'game' || state.modal) return;
+  frame.last = performance.now();
+  frameRaf = requestAnimationFrame(frame);
+}
+
 function frame(now) {
+  frameRaf = 0;
+  // The loop only runs while the world is actually visible: landing screen and
+  // open modals need no canvas repaints and previously burned phone battery /
+  // stole GPU time from the UI.
+  if (document.hidden || state.screen !== 'game' || state.modal) return;
+  const rawMs = now - frame.last;
+  const dt = Math.min(Math.max(rawMs / 1000, 0), 0.05);
+  frame.last = now;
   // Schedule the next frame first: a single unexpected error during update or
   // render must never stop the loop permanently (which froze the whole game).
-  requestAnimationFrame(frame);
-  const dt = Math.min(Math.max((now - frame.last) / 1000, 0), 0.05);
-  frame.last = now;
-  if (document.hidden) return;
+  frameRaf = requestAnimationFrame(frame);
   try {
-    if (state.screen === 'game' && game) {
-      // While a modal is open the world is paused; skip redrawing the canvas and
-      // updating the HUD behind it, so the UI stays responsive on low-end phones.
-      if (!state.modal) {
-        game.update(dt || 0.016);
-        if (game.player && game.map) {
-          syncRemotePlayers(dt || 0.016);
-          ctx.save();
-          renderGame(ctx, game, state.canvasW, state.canvasH, [...state.remotePlayers.values()]);
-          ctx.restore();
-          updateHUD(now);
+    if (!game) return;
+    if (rawMs > 0 && rawMs < 100) {
+      state.perfAcc += rawMs;
+      state.perfFrames++;
+      if (state.perfFrames >= 30) {
+        const avg = state.perfAcc / state.perfFrames;
+        state.perfAcc = 0; state.perfFrames = 0;
+        // Step the internal resolution down (never up, to avoid oscillation)
+        // when the device cannot hold ~55 fps. At the 0.56 floor a 390px phone
+        // renders at ~328 physical pixels wide — soft but still fluid even on
+        // older mobile GPUs in landscape.
+        if (avg > 18.8 && state.quality > 0.56) {
+          state.quality = Math.max(0.56, state.quality - 0.14);
+          resizeCanvas();
         }
       }
-      audio.tick();
-      maybeWorldChat(now);
-      if (now - state.lastSaveAt > 9000 && !game.player?.dead) {
-        state.lastSaveAt = now;
-        if (!state.modal) writeSave(true);
-      }
-    } else if (state.screen === 'landing' && landingPortraitCanvas && now - state.lastPortraitAt > 70) {
-      state.lastPortraitAt = now;
-      drawLandingPortrait(now);
+    }
+    game.update(dt || 0.016);
+    if (game.player && game.map) {
+      syncRemotePlayers(dt || 0.016);
+      ctx.save();
+      renderGame(ctx, game, state.canvasW, state.canvasH, [...state.remotePlayers.values()]);
+      ctx.restore();
+      updateHUD(now);
+    }
+    maybeWorldChat(now);
+    if (now - state.lastSaveAt > 9000 && !game.player?.dead) {
+      state.lastSaveAt = now;
+      writeSave(true);
     }
   } catch (err) {
     // Keep the game loop alive even if a transient draw error occurs.
@@ -2146,6 +2209,11 @@ function boot() {
   bindKeyboard();
   bindTouchControls();
   wireNet();
+  cacheHudEls();
+  // Start touch devices a little below the raw 1.5x cap: the adaptive loop
+  // can lower it further on weak phones, while this keeps the first frames
+  // fluid on mid-range hardware from the start.
+  if (IS_COARSE) state.quality = 0.88;
   resizeCanvas();
   void restoreSession();
 
@@ -2160,7 +2228,7 @@ function boot() {
   window.addEventListener('orientationchange', () => setTimeout(() => { resizeCanvas(); scheduleResize(); }, 120));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state.screen === 'game') writeSave(true);
-    if (!document.hidden && state.screen === 'game') frame.last = performance.now();
+    if (!document.hidden && state.screen === 'game') scheduleFrame();
   });
   window.addEventListener('pagehide', () => { if (state.screen === 'game') writeSave(true); });
   window.addEventListener('beforeunload', () => { if (state.screen === 'game') writeSave(true); });
@@ -2172,14 +2240,16 @@ function boot() {
   }, { passive: false });
 
   refreshLandingMeta();
+  // Keep the generative score scheduling notes independently of the render
+  // loop: the world loop pauses during modals and on the landing screen.
+  setInterval(() => { if (!document.hidden) audio.tick(); }, 250);
   // Debug handle (useful for automated smoke tests and curious players).
   window.__eldoria = { get game() { return game; }, state, audio, net, writeSave, openNpc, openShop, openQuests, openBag, openMap, openAdmin, openMenu, openAccount, openSocial };
-  requestAnimationFrame(frame);
   // Warm up the first region while the player looks at the landing screen so
   // pressing Start does not block the main thread on terrain generation.
   const warm = () => { try { getWorld('meadow'); } catch { /* retried on demand */ } };
-  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 1200 });
-  else setTimeout(warm, 300);
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 250 });
+  else setTimeout(warm, 120);
 }
 
 boot();

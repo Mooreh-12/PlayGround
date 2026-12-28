@@ -77,7 +77,9 @@ function drawWorld(ctx, g, W, H, remotes = []) {
 
   // ── sorted entities ──────────────────────────────────────────
   const items = [];
-  const padX = 220, padY = 320;
+  // Tightened culling margins: props extend ~120px sideways and ~230px up,
+  // so the old 220/320 margin made phones draw dozens of off-screen sprites.
+  const padX = 145, padY = 245;
   for (const pr of world.props) {
     if (pr.x < vx0 - padX || pr.x > vx1 + padX || pr.y < vy0 - padY || pr.y > vy1 + padY) continue;
     items.push({ y: pr.sortY ?? pr.y, kind: 'prop', o: pr });
@@ -244,7 +246,7 @@ function drawWorld(ctx, g, W, H, remotes = []) {
     const bob = Math.sin(time * 5 + k.x * 0.03) * 2;
     ctx.save();
     if (k.kind === 'gold') {
-      ctx.shadowColor = 'rgba(255,200,80,.8)'; ctx.shadowBlur = 12;
+      if (!LOW_POWER) { ctx.shadowColor = 'rgba(255,200,80,.8)'; ctx.shadowBlur = 12; }
       ctx.fillStyle = '#ffd35e'; ctx.beginPath(); ctx.arc(bx, by - 8 + bob, 6.5, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#9a6a1c'; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(bx - 2, by - 10 + bob, 1.8, 0, TAU); ctx.fill();
@@ -253,7 +255,7 @@ function drawWorld(ctx, g, W, H, remotes = []) {
       const col = k.kind === 'gear'
         ? (RARITY[k.gear?.rarity]?.color || '#ffb84d')
         : isPotion ? (POTIONS[k.itemId].kind === 'hp' ? '#ff7b8a' : '#7fc8ff') : '#ffe08a';
-      ctx.shadowColor = col; ctx.shadowBlur = 16;
+      if (!LOW_POWER) { ctx.shadowColor = col; ctx.shadowBlur = 16; }
       ctx.fillStyle = col;
       ctx.beginPath();
       const cy = by - 12 + bob;
@@ -276,13 +278,13 @@ function drawWorld(ctx, g, W, H, remotes = []) {
       ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(7, -4); ctx.lineTo(7, 4); ctx.closePath(); ctx.fill();
     } else if (pr.kind === 'icelance') {
       ctx.rotate(ang);
-      ctx.shadowColor = '#9fe8ff'; ctx.shadowBlur = 16;
+      if (!LOW_POWER) { ctx.shadowColor = '#9fe8ff'; ctx.shadowBlur = 16; }
       ctx.fillStyle = '#c7f0ff';
       ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-12, -5); ctx.lineTo(-6, 0); ctx.lineTo(-12, 5); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
     } else {
       // fire / fireball
-      ctx.shadowColor = '#ff8a3a'; ctx.shadowBlur = 22;
+      if (!LOW_POWER) { ctx.shadowColor = '#ff8a3a'; ctx.shadowBlur = 22; }
       const r = pr.kind === 'fireball' ? 11 : 8;
       const gr = ctx.createRadialGradient(0, 0, 1, 0, 0, r + 4);
       gr.addColorStop(0, '#fff6cf'); gr.addColorStop(0.45, '#ffb347'); gr.addColorStop(1, 'rgba(255,90,30,0)');

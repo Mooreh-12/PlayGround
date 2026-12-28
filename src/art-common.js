@@ -56,10 +56,8 @@ export function glow(ctx, x, y, r, color, alpha = 0.5) {
 }
 
 export function groundShadow(ctx, x, y, rx, ry, a = 0.28) {
-  ctx.save();
   ctx.fillStyle = `rgba(4,9,8,${a})`;
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill();
-  ctx.restore();
 }
 
 export function vGrad(ctx, y0, y1, stops) {
@@ -72,18 +70,31 @@ export function leafCluster(ctx, x, y, r, base, mid, light, seed = 1) {
   const blobs = [
     [0, 0, 1], [-0.62, 0.12, 0.72], [0.6, 0.1, 0.74], [-0.3, -0.52, 0.68], [0.34, -0.46, 0.66],
   ];
-  ctx.fillStyle = base;
-  for (const [dx, dy, s] of blobs) { ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, r * s, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = mid;
-  for (const [dx, dy, s] of blobs) { ctx.beginPath(); ctx.arc(x + dx * r - r * 0.08, y + dy * r - r * 0.16, r * s * 0.8, 0, TAU); ctx.fill(); }
+  // One path + one fill per colour instead of 17 separate fill() calls per
+  // cluster: same foliage, far fewer canvas commands on mobile GPUs.
+  const blobsPath = (ox, oy, scale, alpha) => {
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    for (const [dx, dy, s] of blobs) {
+      const bx = x + dx * r + ox, by = y + dy * r + oy, br = r * s * scale;
+      ctx.moveTo(bx + br, by);
+      ctx.arc(bx, by, br, 0, TAU);
+    }
+    ctx.fill();
+  };
+  ctx.fillStyle = base; blobsPath(0, 0, 1, 1);
+  ctx.fillStyle = mid; blobsPath(-r * 0.08, -r * 0.16, 0.8, 1);
   ctx.fillStyle = light;
-  const n = 7;
-  for (let i = 0; i < n; i++) {
+  ctx.globalAlpha = 0.75;
+  ctx.beginPath();
+  for (let i = 0; i < 7; i++) {
     const a = seed * 1.7 + i * 2.4;
     const d = r * (0.15 + 0.55 * ((Math.sin(seed * 3.1 + i * 5.3) + 1) / 2));
     const rr = r * (0.14 + 0.12 * ((Math.sin(seed + i * 2.2) + 1) / 2));
-    ctx.globalAlpha = 0.75;
-    ctx.beginPath(); ctx.arc(x + Math.cos(a) * d - r * 0.1, y + Math.sin(a) * d - r * 0.22, rr, 0, TAU); ctx.fill();
+    const lx = x + Math.cos(a) * d - r * 0.1, ly = y + Math.sin(a) * d - r * 0.22;
+    ctx.moveTo(lx + rr, ly);
+    ctx.arc(lx, ly, rr, 0, TAU);
   }
+  ctx.fill();
   ctx.globalAlpha = 1;
 }
