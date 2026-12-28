@@ -1,0 +1,1432 @@
+// ---------------------------------------------------------------------------
+// Rybna Przystań — główna logika gry
+// ---------------------------------------------------------------------------
+import {
+  SAVE_KEY, ZONES, SPECIES, SPECIES_BY_ID, SPECIES_BY_ZONE, RARITY, UPGRADES, AMULETS,
+  QUESTS, PRESTIGE, MAX_NET_LEVEL, XP_BASE, LEVEL_BONUS,
+  formatNumber, formatRate, formatMult, formatPercent, formatWeight, formatTime,
+  formatClock, xpNeeded, rarityStars,
+} from './data.js';
+import { fishSVG } from './fish-art.js';
+import { SceneRenderer } from './scene.js';
+import { Sfx } from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const COIN_SVG = '<svg class="coin-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffcf5c"/><circle cx="12" cy="12" r="7.3" fill="none" stroke="#d48420" stroke-width="1.6"/><path d="M7.2 12c1.9-2.8 4.8-2.8 6.9 0-2.1 2.8-5 2.8-6.9 0Zm6.9 0 2.5-2.4v4.8L14.1 12Z" fill="#9a5416"/></svg>';
+const PEARL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#d9f1ff"/><circle cx="12" cy="12" r="7" fill="#f8fbff"/><circle cx="9.5" cy="9.5" r="2.6" fill="#fff"/><path d="M6 17c2-2 4-2.5 6-2.5s4 .5 6 2.5" fill="none" stroke="#ffc5df" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></svg>';
+const icon = (id) => `<svg aria-hidden="true"><use href="#${id}"></use></svg>`;
+
+const UPGRADE_ICONS = { rod: 'i-rod', bait: 'i-bait', net: 'i-net', luck: 'i-luck' };
+const MAX_BAIT_LEVEL = 22;
+
+function pearlWord(n) {
+  if (n === 1) return 'perła';
+  const d = n % 10, h = n % 100;
+  if (d >= 2 && d <= 4 && !(h >= 12 && h <= 14)) return 'perły';
+  return 'pereł';
+}
+
+// ------------------------------------------------------------------ state
+function defaultState() {
+  return {
+    version: 1,
+    coins: 0,
+    pearls: 0,
+    level: 1,
+    xp: 0,
+    zone: 0,
+    unlocked: ZONES.map((_, i) => i === 0),
+    upgrades: { rod: 0, bait: 0, net: 0, luck: 0 },
+    fish: {},
+    questIndex: 0,
+    stars: 0,
+    prestiges: 0,
+    boosts: { doubleCoins: 0, doubleCatch: 0 },
+    sound: true,
+    runEarned: 0,
+    stats: {
+      fishCaught: 0, earned: 0, rare: 0, golden: 0, upgradesBought: 0,
+      playTime: 0, casts: 0, bestCatch: 0,
+    },
+    seenIntro: false,
+    lastSeen: Date.now(),
+  };
+}
+
+let hadSave = false;
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    hadSave = true;
+    const data = JSON.parse(raw);
+    const base = defaultState();
+    const st = { ...base, ...data };
+    const num = (v, fallback = 0) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+    st.coins = Math.max(0, num(data.coins));
+    st.pearls = Math.max(0, Math.floor(num(data.pearls)));
+    st.level = Math.max(1, Math.floor(num(data.level, 1)));
+    st.xp = Math.max(0, num(data.xp));
+    st.zone = clamp(Math.floor(num(data.zone)), 0, ZONES.length - 1);
+    st.unlocked = ZONES.map((_, i) => Array.isArray(data.unlocked) ? Boolean(data.unlocked[i]) : i === 0);
+    st.unlocked[0] = true;
+    if (!st.unlocked[st.zone]) st.zone = 0;
+    st.upgrades = { ...base.upgrades, ...(data.upgrades || {}) };
+    for (const k of Object.keys(st.upgrades)) st.upgrades[k] = Math.max(0, Math.floor(num(st.upgrades[k])));
+    st.fish = {};
+    if (data.fish && typeof data.fish === 'object') {
+      for (const [id, rec] of Object.entries(data.fish)) {
+        if (!SPECIES_BY_ID[id] || !rec) continue;
+        st.fish[id] = { count: Math.max(1, Math.floor(num(rec.count, 1))), best: Math.max(0, num(rec.best)) };
+      }
+    }
+    st.questIndex = clamp(Math.floor(num(data.questIndex)), 0, QUESTS.length);
+    st.stars = Math.max(0, Math.floor(num(data.stars)));
+    st.prestiges = Math.max(0, Math.floor(num(data.prestiges)));
+    st.boosts = { doubleCoins: Math.max(0, num(data.boosts?.doubleCoins)), doubleCatch: Math.max(0, num(data.boosts?.doubleCatch)) };
+    st.sound = data.sound !== false;
+    st.runEarned = Math.max(0, num(data.runEarned));
+    st.stats = { ...base.stats, ...(data.stats || {}) };
+    for (const k of Object.keys(st.stats)) st.stats[k] = Math.max(0, num(st.stats[k]));
+    st.seenIntro = Boolean(data.seenIntro);
+    st.lastSeen = num(data.lastSeen, Date.now());
+    return st;
+  } catch (err) {
+    console.warn('Nie udało się wczytać zapisu:', err);
+    return null;
+  }
+}
+
+let state = loadGame() || defaultState();
+
+// ------------------------------------------------------------------ derived
+const upgLvl = (id) => state.upgrades[id] || 0;
+
+function rodMult() { return Math.pow(1.42, upgLvl('rod')); }
+function castDuration() { return Math.max(0.65, 3.2 * Math.pow(0.93, upgLvl('bait'))); }
+function netChance() { return Math.min(0.75, upgLvl('net') * (0.75 / MAX_NET_LEVEL)); }
+function goldenChance() { return 0.004 + upgLvl('luck') * 0.0025; }
+function starMult() { return 1 + state.stars * PRESTIGE.starBonus; }
+function levelMult() { return 1 + (state.level - 1) * LEVEL_BONUS; }
+function boostMult(id) { return state.boosts[id] > 0 ? 2 : 1; }
+
+function upgradeCost(id) {
+  const u = UPGRADES.find((x) => x.id === id);
+  return Math.floor(u.baseCost * Math.pow(u.costRate, upgLvl(id)));
+}
+
+function upgradeMaxed(id) {
+  if (id === 'net') return upgLvl('net') >= MAX_NET_LEVEL;
+  if (id === 'bait') return castDuration() <= 0.6501 || upgLvl('bait') >= MAX_BAIT_LEVEL;
+  return false;
+}
+
+function unlockedCount() { return state.unlocked.filter(Boolean).length; }
+function uniqueCaught() { return Object.keys(state.fish).length; }
+
+function questValue(type) {
+  switch (type) {
+    case 'fish': return state.stats.fishCaught;
+    case 'upgrades': return state.stats.upgradesBought;
+    case 'earned': return state.stats.earned;
+    case 'zone': return unlockedCount();
+    case 'rare': return state.stats.rare;
+    case 'golden': return state.stats.golden;
+    default: return 0;
+  }
+}
+
+function boostMultLabel() {
+  const active = [];
+  if (state.boosts.doubleCoins > 0) active.push('×2 monety');
+  if (state.boosts.doubleCatch > 0) active.push('+1 ryba');
+  return active.join(' · ');
+}
+
+function zoneWeights(zoneIndex) {
+  const luck = upgLvl('luck');
+  return SPECIES_BY_ZONE[zoneIndex].map((sp) => ({
+    sp,
+    w: RARITY[sp.rarity].weight * (1 + luck * (sp.rarity - 1) * 0.045),
+  }));
+}
+
+function pickSpecies(zoneIndex) {
+  const list = zoneWeights(zoneIndex);
+  const total = list.reduce((s, e) => s + e.w, 0);
+  let r = Math.random() * total;
+  for (const e of list) {
+    r -= e.w;
+    if (r <= 0) return e.sp;
+  }
+  return list[list.length - 1].sp;
+}
+
+function avgCoinsPerCast(zoneIndex = state.zone) {
+  const list = zoneWeights(zoneIndex);
+  const total = list.reduce((s, e) => s + e.w, 0);
+  const avgBase = list.reduce((s, e) => s + e.w * e.sp.base, 0) / total;
+  const fishPerCast = 1 + netChance() + (state.boosts.doubleCatch > 0 ? 1 : 0);
+  const goldExpected = 1 + goldenChance() * 4; // złota ryba = ×5 wartości (czyli +4×)
+  return avgBase * ZONES[zoneIndex].mult * rodMult() * levelMult() * starMult() * fishPerCast * goldExpected;
+}
+
+function incomePerSecond() {
+  return avgCoinsPerCast() * boostMult('doubleCoins') / (castDuration() + 0.45);
+}
+
+// ------------------------------------------------------------------ DOM refs
+const sceneCanvas = $('sceneCanvas');
+const fxLayer = $('fxLayer');
+const castBtn = $('castBtn');
+const castTitle = $('castTitle');
+const castTime = $('castTime');
+const castFill = $('castFill');
+const castKnob = $('castKnob');
+const castRate = $('castRate');
+const catchToast = $('catchToast');
+const levelupBanner = $('levelupBanner');
+const boostStack = $('boostStack');
+const questFloat = $('questFloat');
+const questMobile = $('questMobile');
+const paneUpgrades = $('pane-upgrades');
+const paneAtlas = $('pane-atlas');
+const paneVoyage = $('pane-voyage');
+const modalBackdrop = $('modalBackdrop');
+const modal = $('modal');
+const toastStack = $('toastStack');
+const soundBtn = $('soundBtn');
+const settingsBtn = $('settingsBtn');
+const coinPill = $('coinPill');
+
+const renderer = new SceneRenderer(sceneCanvas);
+const sfx = new Sfx(state.sound);
+
+// ------------------------------------------------------------------ runtime
+let cast = { phase: 'cast', elapsed: 0, duration: 3.2, targetX: 0.42 };
+let lastTs = 0;
+let uiAccum = 0;
+let atlasFilter = 'all';
+let atlasDirty = true;
+let catchToastTimer = 0;
+let levelBannerTimer = 0;
+let resetArmTimer = 0;
+let resetArmed = false;
+let questHtmlCache = '';
+let boostHtmlCache = '';
+let lastQuestDoneKey = '';
+let pendingOffline = null;
+
+// ------------------------------------------------------------------ helpers
+function setText(el, text) {
+  if (el && el._txt !== text) { el.textContent = text; el._txt = text; }
+}
+function setStyle(el, prop, value) {
+  if (!el) return;
+  const key = '_s_' + prop;
+  if (el[key] !== value) { el.style[prop] = value; el[key] = value; }
+}
+function setClass(el, cls, on) {
+  if (el) el.classList.toggle(cls, Boolean(on));
+}
+
+function save(updateSeen = true) {
+  if (updateSeen) state.lastSeen = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (err) { /* ignore quota */ }
+}
+
+function showToast(text, tone = '', iconId = 'i-spark') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + tone;
+  el.innerHTML = `${icon(iconId)}<span>${text}</span>`;
+  toastStack.appendChild(el);
+  while (toastStack.children.length > 3) toastStack.firstElementChild.remove();
+  setTimeout(() => {
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 320);
+  }, 2600);
+}
+
+function rewardLabel(reward) {
+  if (reward.coins) return `${COIN_SVG.replace('class="coin-svg" ', '')}${formatNumber(reward.coins)}`;
+  if (reward.pearls) return `${PEARL_SVG}${reward.pearls} ${pearlWord(reward.pearls)}`;
+  return '';
+}
+
+function grantCoins(amount) {
+  if (amount <= 0) return;
+  const v = Math.round(amount);
+  state.coins += v;
+  state.stats.earned += v;
+  state.runEarned += v;
+  coinPill.classList.remove('bump');
+  void coinPill.offsetWidth;
+  coinPill.classList.add('bump');
+}
+
+function addXp(amount) {
+  if (amount <= 0) return;
+  state.xp += amount;
+  let gained = 0;
+  while (state.xp >= xpNeeded(state.level)) {
+    state.xp -= xpNeeded(state.level);
+    state.level += 1;
+    state.pearls += 1;
+    gained += 1;
+  }
+  if (gained > 0) onLevelUp(gained);
+}
+
+function onLevelUp(gained) {
+  sfx.levelUp();
+  levelupBanner.innerHTML = `${icon('i-star')}<span>Poziom ${state.level}!${gained > 1 ? ` (+${gained})` : ''}</span>`;
+  levelupBanner.classList.remove('show');
+  void levelupBanner.offsetWidth;
+  levelupBanner.classList.add('show');
+  clearTimeout(levelBannerTimer);
+  levelBannerTimer = setTimeout(() => levelupBanner.classList.remove('show'), 2000);
+  showToast(`Poziom ${state.level}! +${gained} ${pearlWord(gained)} i +4% monet`, 'pink', 'i-star');
+  spawnLevelFx();
+}
+
+function spawnLevelFx() {
+  const cx = renderer.w / 2;
+  const cy = renderer.h * 0.42;
+  for (let i = 0; i < 14; i++) {
+    const spark = document.createElement('div');
+    spark.className = 'fx-spark';
+    spark.style.left = cx + 'px';
+    spark.style.top = cy + 'px';
+    fxLayer.appendChild(spark);
+    const ang = (Math.PI * 2 * i) / 14 + Math.random() * 0.4;
+    const dist = 60 + Math.random() * 90;
+    spark.animate(
+      [
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(0.2)`, opacity: 0 },
+      ],
+      { duration: 700 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.3,1)' },
+    ).onfinish = () => spark.remove();
+  }
+}
+
+// ------------------------------------------------------------------ modals
+function openModal(html, kind = '') {
+  modal.innerHTML = html;
+  modal.dataset.kind = kind;
+  modalBackdrop.classList.add('open');
+  modalBackdrop.setAttribute('aria-hidden', 'false');
+}
+function closeModal() {
+  modalBackdrop.classList.remove('open');
+  modalBackdrop.setAttribute('aria-hidden', 'true');
+  modal.dataset.kind = '';
+  resetArmed = false;
+  clearTimeout(resetArmTimer);
+}
+const modalCloseBtn = `<button class="modal-close" type="button" data-action="close-modal" aria-label="Zamknij">${icon('i-close')}</button>`;
+
+function openIntroModal() {
+  openModal(`
+    ${modalCloseBtn}
+    <div class="modal-icon gold">${icon('i-hook')}</div>
+    <h2>Witamy w Rybnej Przystani!</h2>
+    <p class="modal-lead">Twój rybak łowi <b>automatycznie</b>, nawet gdy nie patrzysz. Ty decydujesz, jak szybko rozwiniesz przystań.</p>
+    <div class="modal-stats">
+      <div class="modal-stat">${icon('i-hook')}<strong>Auto</strong><small>ciągły połów</small></div>
+      <div class="modal-stat">${icon('i-compass')}<strong>6</strong><small>łowisk</small></div>
+      <div class="modal-stat">${icon('i-book')}<strong>${SPECIES.length}</strong><small>gatunków</small></div>
+    </div>
+    <div class="help-card">
+      <h4>${icon('i-spark')}Jak grać?</h4>
+      <p>Kliknij wielki przycisk lub naciśnij <kbd>Spacja</kbd>, aby podciągnąć linkę (<b>−0,8 s</b>). Ryby sprzedają się same — monety wydaj na ulepszenia, amulety i nowe łowiska. Perły zdobywasz za poziomy, złote rybki i zadania.</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" type="button" data-action="close-modal">${icon('i-hook')}Zaczynajmy!</button>
+    </div>
+  `, 'intro');
+}
+
+function openOfflineModal(info) {
+  openModal(`
+    ${modalCloseBtn}
+    <div class="modal-icon gold">${icon('i-moon')}</div>
+    <h2>Twój rybak nie próżnował!</h2>
+    <p class="modal-lead">Nie było Cię <b>${formatTime(info.away)}</b>. Przez ten czas rybak złowił <b>${formatNumber(info.fish)} ryb</b> i zarobił <b>${formatNumber(info.coins)} monet</b>.</p>
+    <div class="modal-stats">
+      <div class="modal-stat">${icon('i-star')}<strong>${formatNumber(info.coins)}</strong><small>monet</small></div>
+      <div class="modal-stat">${icon('i-hook')}<strong>${formatNumber(info.fish)}</strong><small>ryb</small></div>
+      <div class="modal-stat">${icon('i-clock')}<strong>${formatTime(info.away)}</strong><small>nieobecności</small></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" type="button" data-action="close-modal">${icon('i-check')}Odbierz</button>
+    </div>
+  `, 'offline');
+}
+
+function openFishModal(sp) {
+  const rec = state.fish[sp.id];
+  const locked = !rec;
+  const zone = ZONES[sp.zone];
+  let statsHtml;
+  if (locked) {
+    statsHtml = `
+      <div><strong>?</strong><small>Złowiono</small></div>
+      <div><strong>?</strong><small>Rekord</small></div>
+      <div><strong>${formatNumber(sp.base)}</strong><small>Wartość bazowa</small></div>`;
+  } else {
+    statsHtml = `
+      <div><strong>${formatNumber(rec.count)}</strong><small>Złowiono</small></div>
+      <div><strong>${formatWeight(rec.best)}</strong><small>Rekord</small></div>
+      <div><strong>${formatNumber(sp.base)}</strong><small>Wartość bazowa</small></div>`;
+  }
+  openModal(`
+    ${modalCloseBtn}
+    <div class="fish-detail">
+      <div class="fish-detail-art r${sp.rarity}${locked ? ' locked' : ''}">
+        <span class="fish-detail-badge r${sp.rarity}">${locked ? 'Nieodkryta' : RARITY[sp.rarity].label}</span>
+        ${fishSVG(sp)}
+      </div>
+      <h2>${locked ? '???' : sp.name}</h2>
+      <div class="stars-line">${rarityStars(sp.rarity)}</div>
+      <p class="desc">${locked ? `Ten gatunek wciąż ukrywa się przed Tobą. Spróbuj szczęścia na łowisku <b>${zone.name}</b> (${zone.climate.toLowerCase()}).` : sp.desc}</p>
+      <div class="fish-detail-stats">${statsHtml}</div>
+      <div class="modal-actions">
+        <button class="btn-primary" type="button" data-action="close-modal">${locked ? 'Poszukam go!' : 'Piękna ryba!'}</button>
+      </div>
+    </div>
+  `, 'fish');
+}
+
+function settingsHtml() {
+  const s = state.stats;
+  return `
+    ${modalCloseBtn}
+    <div class="modal-settings">
+      <h2>Ustawienia</h2>
+      <p class="modal-lead">Dostosuj grę i sprawdź swoje statystyki.</p>
+      <button class="setting-row" type="button" data-action="toggle-sound">
+        <span><strong>Dźwięki gry</strong><small>Delikatne melodie połowu i ulepszeń</small></span>
+        <span class="switch ${state.sound ? 'on' : ''}" aria-hidden="true"></span>
+      </button>
+      <div class="help-card">
+        <h4>${icon('i-spark')}Skróty i wskazówki</h4>
+        <p><kbd>Spacja</kbd> — podciągnij linkę (−0,8 s).<br>Auto-łów działa cały czas, a postęp zapisuje się automatycznie. Po powrocie rybak odda Ci połowy z czasu nieobecności (do 8 godzin).</p>
+      </div>
+      <div class="settings-stats">
+        <div><strong>${formatNumber(s.fishCaught)}</strong><small>Złowione ryby</small></div>
+        <div><strong>${formatNumber(s.earned)}</strong><small>Zarobione monety</small></div>
+        <div><strong>${formatNumber(uniqueCaught())}/${SPECIES.length}</strong><small>Atlas</small></div>
+        <div><strong>${formatTime(s.playTime)}</strong><small>Czas gry</small></div>
+        <div><strong>${formatNumber(s.golden)}</strong><small>Złote rybki</small></div>
+        <div><strong>${state.stars} ★</strong><small>Gwiazdy emerytalne</small></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost danger ${resetArmed ? 'armed' : ''}" type="button" data-action="reset-save">${resetArmed ? 'Na pewno? Kliknij ponownie' : 'Resetuj postęp'}</button>
+        <button class="btn-primary" type="button" data-action="close-modal">Zamknij</button>
+      </div>
+    </div>
+  `;
+}
+
+function openSettings() {
+  resetArmed = false;
+  openModal(settingsHtml(), 'settings');
+}
+
+function openPrestigeModal() {
+  const gain = PRESTIGE.starsFor(state.runEarned);
+  if (gain <= 0) {
+    sfx.error();
+    showToast(`Potrzebujesz ${formatNumber(PRESTIGE.threshold)} monet w tym rejsie, aby odpocząć`, '', 'i-clock');
+    return;
+  }
+  openModal(`
+    ${modalCloseBtn}
+    <div class="modal-icon gold">${icon('i-star')}</div>
+    <h2>Nowy rejs?</h2>
+    <p class="modal-lead">Zaczniesz od <b>poziomu 1</b>, z pustą skrzynką i tylko pierwszym łowiskiem. Zachowasz atlas, perły, zadania, statystyki oraz <b>${state.stars + gain} gwiazd</b> (+${Math.round((state.stars + gain) * PRESTIGE.starBonus * 100)}% monet na zawsze).</p>
+    <div class="modal-stats">
+      <div class="modal-stat">${icon('i-star')}<strong>+${gain} ★</strong><small>zdobyte gwiazdy</small></div>
+      <div class="modal-stat">${icon('i-rod')}<strong>+${Math.round((state.stars + gain) * PRESTIGE.starBonus * 100)}%</strong><small>bonus monet</small></div>
+      <div class="modal-stat">${icon('i-book')}<strong>${uniqueCaught()}/${SPECIES.length}</strong><small>atlas zostaje</small></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" type="button" data-action="prestige-confirm">${icon('i-compass')}Tak, nowy rejs!</button>
+      <button class="btn-ghost" type="button" data-action="close-modal">Jeszcze nie</button>
+    </div>
+  `, 'prestige');
+}
+
+// ------------------------------------------------------------------ render: HUD
+function updateHud() {
+  setText($('coinValue'), formatNumber(state.coins));
+  setText($('incomeRate'), '+' + formatRate(incomePerSecond()) + ' / s');
+  setText($('pearlValue'), formatNumber(state.pearls));
+  setText($('levelLabel'), String(state.level));
+  setText($('levelBadge'), String(state.level));
+  const need = xpNeeded(state.level);
+  setStyle($('xpFill'), 'width', clamp((state.xp / need) * 100, 0, 100).toFixed(1) + '%');
+  setText($('xpText'), `${formatNumber(state.xp)}/${formatNumber(need)}`);
+  setText($('atlasBadge'), `${uniqueCaught()}/${SPECIES.length}`);
+  setText(castRate, '≈ ' + formatRate(incomePerSecond()) + ' / s');
+}
+
+function updateSceneChip() {
+  const zone = ZONES[state.zone];
+  setText($('locClimate'), zone.climate);
+  setText($('locName'), zone.name);
+  setText($('locMult'), '×' + formatMult(zone.mult));
+}
+
+function updateCastUi() {
+  const total = cast.phase === 'cast' ? cast.duration : 0.5;
+  const pct = clamp(cast.elapsed / total, 0, 1) * 100;
+  setStyle(castFill, 'width', pct.toFixed(1) + '%');
+  setStyle(castKnob, 'left', pct.toFixed(1) + '%');
+  if (cast.phase === 'cast') {
+    const rem = Math.max(0, cast.duration - cast.elapsed);
+    const biting = rem <= 0.55;
+    setText(castTitle, biting ? 'Branie! Podciągnij linkę!' : 'Zarzucono — czekamy na branie…');
+    setText(castTime, rem.toFixed(1).replace('.', ',') + ' s');
+    setClass(castBtn, 'biting', biting);
+  } else {
+    setText(castTitle, 'Złowiono! Zarzucamy ponownie…');
+    setText(castTime, '0,0 s');
+    setClass(castBtn, 'biting', false);
+  }
+}
+
+function updateBoostUi() {
+  const parts = [];
+  for (const a of AMULETS) {
+    const left = state.boosts[a.id] || 0;
+    if (left > 0) {
+      const blue = a.id === 'doubleCatch' ? ' blue' : '';
+      parts.push(`<div class="boost-pill${blue}">${icon(a.id === 'doubleCatch' ? 'i-hook' : 'i-star')}<span>${a.name}</span><b>${formatClock(left)}</b></div>`);
+    }
+  }
+  const html = parts.join('');
+  if (html !== boostHtmlCache) {
+    boostHtmlCache = html;
+    boostStack.innerHTML = html;
+  }
+}
+
+function updateAffordability() {
+  document.querySelectorAll('[data-cost]').forEach((el) => {
+    const currency = el.dataset.currency || 'coins';
+    const cost = Number(el.dataset.cost);
+    const ok = (currency === 'pearls' ? state.pearls : state.coins) >= cost;
+    el.classList.toggle('can', ok);
+    const row = el.closest('.upg');
+    if (row) row.classList.toggle('affordable', ok);
+  });
+  updatePrestigeUi();
+}
+
+function updatePrestigeUi() {
+  const card = $('prestigeCard');
+  if (!card) return;
+  const gain = PRESTIGE.starsFor(state.runEarned);
+  card.classList.toggle('ready', gain > 0);
+  let progress;
+  if (gain <= 0) {
+    progress = state.runEarned / PRESTIGE.threshold;
+  } else {
+    const prev = PRESTIGE.threshold * Math.pow(gain / 3, 2);
+    const next = PRESTIGE.threshold * Math.pow((gain + 1) / 3, 2);
+    progress = (state.runEarned - prev) / Math.max(1, next - prev);
+  }
+  setStyle($('prestigeBarFill'), 'width', (clamp(progress, 0, 1) * 100).toFixed(1) + '%');
+  setText($('prestigeGain'), '+' + gain + ' ★');
+  setText($('prestigeBonus'), '+' + Math.round(state.stars * PRESTIGE.starBonus * 100) + '%');
+  setText($('prestigeTotal'), state.stars + ' ★');
+  const btn = $('prestigeBtn');
+  if (btn) {
+    btn.classList.toggle('can', gain > 0);
+    setText(btn, gain > 0 ? `Przejdź na emeryturę · +${gain} ★` : `Potrzebujesz ${formatNumber(Math.max(0, PRESTIGE.threshold - state.runEarned))} monet`);
+  }
+}
+
+// ------------------------------------------------------------------ render: quests
+function renderQuests() {
+  const q = QUESTS[state.questIndex];
+  let desktopHtml;
+  let mobileHtml;
+  if (!q) {
+    desktopHtml = `<div class="quest-card done">
+      <div class="quest-top"><span class="quest-kicker">Zadania ukończone</span><span class="quest-reward">${icon('i-star')}Legenda</span></div>
+      <div class="quest-title">Jesteś legendą przystani!</div>
+      <div class="quest-foot"><span class="quest-hint">Wszystkie zadania wykonane. Miłego łowienia!</span></div>
+    </div>`;
+    mobileHtml = `<div class="quest-card done"><div class="quest-top"><div class="quest-headline"><span class="quest-title">Wszystkie zadania ukończone!</span></div></div></div>`;
+  } else {
+    const val = Math.min(questValue(q.type), q.target);
+    const pct = clamp(val / q.target, 0, 1) * 100;
+    const done = val >= q.target;
+    const count = `${formatNumber(val)}/${formatNumber(q.target)}`;
+    const reward = rewardLabel(q.reward);
+    desktopHtml = `<div class="quest-card ${done ? 'done' : ''}">
+      <div class="quest-top">
+        <span class="quest-kicker">Zadanie ${state.questIndex + 1}/${QUESTS.length}</span>
+        <span class="quest-reward">${reward}</span>
+      </div>
+      <div class="quest-title">${q.title}</div>
+      <div class="quest-progress">
+        <div class="quest-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+        <span class="quest-count">${count}</span>
+      </div>
+      <div class="quest-foot">
+        ${done
+    ? `<button class="quest-claim" type="button" data-action="quest-claim">${icon('i-check')}Odbierz nagrodę</button>`
+    : `<span class="quest-hint">${q.text}</span>`}
+      </div>
+    </div>`;
+    mobileHtml = `<div class="quest-card ${done ? 'done' : ''}">
+      <div class="quest-top">
+        <div class="quest-headline">
+          <span class="quest-kicker">Zadanie ${state.questIndex + 1}/${QUESTS.length}</span>
+          <span class="quest-title">${q.text}</span>
+        </div>
+        <div class="quest-progress">
+          <div class="quest-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+          <span class="quest-count">${count}</span>
+        </div>
+        <div class="quest-foot">
+          ${done
+    ? `<button class="quest-claim" type="button" data-action="quest-claim">${icon('i-check')}Odbierz</button>`
+    : ''}
+        </div>
+      </div>
+    </div>`;
+  }
+  const key = desktopHtml + '|' + mobileHtml;
+  if (key !== questHtmlCache) {
+    questHtmlCache = key;
+    questFloat.innerHTML = desktopHtml;
+    questMobile.innerHTML = mobileHtml;
+  }
+  const doneKey = q ? `${state.questIndex}:${questValue(q.type) >= q.target}` : 'done';
+  if (q && doneKey.endsWith(':true') && lastQuestDoneKey !== doneKey) {
+    if (lastQuestDoneKey !== '') showToast(`Zadanie gotowe: ${q.title}`, 'gold', 'i-check');
+  }
+  lastQuestDoneKey = doneKey;
+}
+
+function claimQuest() {
+  const q = QUESTS[state.questIndex];
+  if (!q) return;
+  if (questValue(q.type) < q.target) { sfx.error(); return; }
+  const reward = q.reward;
+  const parts = [];
+  if (reward.coins) { grantCoins(reward.coins); parts.push(`${formatNumber(reward.coins)} monet`); }
+  if (reward.pearls) {
+    state.pearls += reward.pearls;
+    const w = reward.pearls === 1 ? 'perłę' : reward.pearls % 10 >= 2 && reward.pearls % 10 <= 4 && !(reward.pearls % 100 >= 12 && reward.pearls % 100 <= 14) ? 'perły' : 'pereł';
+    parts.push(`${reward.pearls} ${w}`);
+  }
+  state.questIndex += 1;
+  lastQuestDoneKey = '';
+  sfx.quest();
+  showToast(`Zadanie ukończone: ${q.title} · +${parts.join(' i +')}`, 'gold', 'i-check');
+  renderQuests();
+  renderUpgrades();
+  renderVoyage();
+  renderAtlas();
+  updateHud();
+  save();
+}
+
+// ------------------------------------------------------------------ render: upgrades
+function upgradeEffectHtml(id) {
+  const lvl = upgLvl(id);
+  switch (id) {
+    case 'rod':
+      return `<b>Wartość ryb ×${formatMult(rodMult())}</b> <i>· +42% / poz.</i>`;
+    case 'bait':
+      return `<b>Czas brania ${castDuration().toFixed(2).replace('.', ',')} s</b> <i>· min. 0,65 s</i>`;
+    case 'net':
+      return `<b>Dodatkowa ryba: ${formatPercent(netChance())}</b> <i>· maks. 75%</i>`;
+    case 'luck':
+      return `<b>Złote rybki: ${formatPercent(goldenChance(), 1)}</b> <i>· więcej rzadkich</i>`;
+    default:
+      return '';
+  }
+}
+
+function renderUpgrades() {
+  const upgHtml = UPGRADES.map((u) => {
+    const lvl = upgLvl(u.id);
+    const maxed = upgradeMaxed(u.id);
+    const cost = upgradeCost(u.id);
+    return `<div class="upg" data-upg="${u.id}">
+      <div class="upg-icon ${u.color}">${icon(UPGRADE_ICONS[u.id])}</div>
+      <div class="upg-main">
+        <div class="upg-title"><h3>${u.name}</h3><span class="upg-level">Poz. ${lvl}</span></div>
+        <div class="upg-effect">${upgradeEffectHtml(u.id)}</div>
+      </div>
+      ${maxed
+    ? `<button class="buy-btn maxed" type="button" disabled><span class="buy-cost">MAX</span><small>Maks.</small></button>`
+    : `<button class="buy-btn" type="button" data-action="buy-upgrade" data-upg-click="${u.id}" data-currency="coins" data-cost="${cost}"><span class="buy-cost">${COIN_SVG}${formatNumber(cost)}</span><small>Kup</small></button>`}
+    </div>`;
+  }).join('');
+
+  const amuletsHtml = AMULETS.map((a) => {
+    const gold = a.id === 'doubleCoins';
+    const active = (state.boosts[a.id] || 0) > 0;
+    const left = state.boosts[a.id] || 0;
+    return `<div class="amulet">
+      <div class="amulet-icon ${gold ? 'gold' : ''}">${icon(gold ? 'i-star' : 'i-hook')}</div>
+      <div class="amulet-info">
+        <strong>${a.name}</strong>
+        <small>${a.desc} · ${a.duration} s${active ? ` · <b style="color:#ffe3a4">aktywne ${formatClock(left)}</b>` : ''}</small>
+      </div>
+      <button class="amulet-btn ${gold ? 'gold' : ''}" type="button" data-action="buy-amulet" data-amulet="${a.id}" data-currency="pearls" data-cost="${a.cost}" title="Koszt: ${a.cost} perły">${PEARL_SVG.replace('class="coin-svg" ', '')}${a.cost}</button>
+    </div>`;
+  }).join('');
+
+  paneUpgrades.innerHTML = `
+    <div class="section-head">
+      <div>
+        <h2>Rozwój sprzętu</h2>
+        <p>Ulepszaj wędkę, przynętę, sieć i szczęście. Każdy poziom działa od razu.</p>
+      </div>
+    </div>
+    <div class="upg-list">${upgHtml}</div>
+    <div class="sub-head">
+      <h3>${icon('i-spark')}Amulety</h3>
+      <span>${state.pearls} ${pearlWord(state.pearls)}</span>
+    </div>
+    ${amuletsHtml}
+    <p class="panel-note">Perły zdobywasz za poziomy rybaka, złote rybki i zadania • bonus poziomu: +${Math.round((state.level - 1) * LEVEL_BONUS * 100)}% monet</p>
+  `;
+  updateAffordability();
+}
+
+// ------------------------------------------------------------------ render: atlas
+function renderAtlas() {
+  const caught = uniqueCaught();
+  const chips = [`<button class="chip ${atlasFilter === 'all' ? 'active' : ''}" type="button" data-action="atlas-filter" data-zone="all">Wszystkie</button>`]
+    .concat(ZONES.map((z, i) => {
+      const list = SPECIES_BY_ZONE[i];
+      const got = list.filter((s) => state.fish[s.id]).length;
+      return `<button class="chip ${String(atlasFilter) === String(i) ? 'active' : ''}" type="button" data-action="atlas-filter" data-zone="${i}">${z.short} ${got}/${list.length}</button>`;
+    })).join('');
+
+  let cards = '';
+  ZONES.forEach((z, zi) => {
+    if (atlasFilter !== 'all' && Number(atlasFilter) !== zi) return;
+    for (const sp of SPECIES_BY_ZONE[zi]) {
+      const rec = state.fish[sp.id];
+      const locked = !rec;
+      cards += `<button class="fish-card r${sp.rarity}${locked ? ' locked' : ''}" type="button" data-action="fish-info" data-fish="${sp.id}">
+        <div class="fish-art-wrap">${fishSVG(sp)}</div>
+        <div class="fish-info">
+          <span class="fish-name">${locked ? '???' : sp.name}</span>
+          <span class="fish-stars">${rarityStars(sp.rarity)}</span>
+          <span class="fish-meta">${locked ? `Nieodkryta · ${z.short}` : `${formatNumber(rec.count)} szt. · rekord ${formatWeight(rec.best)}`}</span>
+        </div>
+      </button>`;
+    }
+  });
+
+  paneAtlas.innerHTML = `
+    <div class="pane-head">
+      <div>
+        <h2>Atlas ryb</h2>
+        <p>Każdy złowiony gatunek trafia do Twojej kolekcji.</p>
+      </div>
+      <div class="atlas-progress"><b>${caught}</b><span>/ ${SPECIES.length}</span></div>
+    </div>
+    <div class="atlas-bar"><span style="width:${((caught / SPECIES.length) * 100).toFixed(1)}%"></span></div>
+    <div class="chips">${chips}</div>
+    <div class="atlas-grid">${cards || '<div class="atlas-empty">Brak ryb w tej części atlasu.</div>'}</div>
+  `;
+  atlasDirty = false;
+}
+
+// ------------------------------------------------------------------ render: voyage
+function renderVoyage() {
+  const zonesHtml = ZONES.map((z, i) => {
+    const unlocked = state.unlocked[i];
+    const active = state.zone === i;
+    const list = SPECIES_BY_ZONE[i];
+    const got = list.filter((s) => state.fish[s.id]).length;
+    if (active) {
+      // aktywna karta
+    }
+    let btn;
+    if (active) {
+      btn = `<button class="zone-btn here" type="button" aria-current="true">${icon('i-pin')}Tutaj łowisz</button>`;
+    } else if (unlocked) {
+      btn = `<button class="zone-btn can" type="button" data-action="zone" data-zone-id="${z.id}">${icon('i-waves')}Popłyń</button>`;
+    } else if (i > 0 && state.unlocked[i - 1]) {
+      btn = `<button class="zone-btn" type="button" data-action="zone" data-zone-id="${z.id}" data-currency="coins" data-cost="${z.cost}">${COIN_SVG}${formatNumber(z.cost)}</button>`;
+    } else {
+      btn = `<button class="zone-btn" type="button" disabled>${icon('i-lock')}Zablokowane</button>`;
+    }
+    return `<div class="zone-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-zone-card="${i}">
+      <div class="zone-art" style="background:${z.art}">
+        <span class="zone-num">ŁOWISKO ${String(i + 1).padStart(2, '0')}</span>
+        <span class="zone-name">${z.name}</span>
+        <span class="zone-mult">×${formatMult(z.mult)}</span>
+      </div>
+      <div class="zone-body">
+        <div class="zone-info">
+          <p>${z.tagline}</p>
+          <span class="zone-meta">${icon('i-mappin')}${got}/${list.length} gatunków · ${z.climate}</span>
+        </div>
+        ${btn}
+      </div>
+    </div>`;
+  }).join('');
+
+  const gain = PRESTIGE.starsFor(state.runEarned);
+  const nextStars = state.stars + gain;
+  paneVoyage.innerHTML = `
+    <div class="pane-head">
+      <div>
+        <h2>Rejs po łowiskach</h2>
+        <p>Każde kolejne łowisko daje większy mnożnik wartości ryb i nowe gatunki.</p>
+      </div>
+    </div>
+    <div class="zone-list">${zonesHtml}</div>
+    <div class="prestige-card ${gain > 0 ? 'ready' : ''}" id="prestigeCard">
+      <div class="prestige-head">
+        <div class="prestige-icon">${icon('i-star')}</div>
+        <div>
+          <h3>Drugi oddech</h3>
+          <p>Zacznij rejs od nowa, zachowując atlas, perły i zadania. Każda gwiazda daje +${Math.round(PRESTIGE.starBonus * 100)}% monet na zawsze.</p>
+        </div>
+      </div>
+      <div class="prestige-stats">
+        <div><small>Gwiazdy</small><strong id="prestigeTotal">${state.stars} ★</strong></div>
+        <div><small>Bonus monet</small><strong id="prestigeBonus">+${Math.round(state.stars * PRESTIGE.starBonus * 100)}%</strong></div>
+        <div><small>Po resecie</small><strong id="prestigeGain">+${gain} ★</strong></div>
+      </div>
+      <div class="prestige-bar"><span id="prestigeBarFill"></span></div>
+      <button class="prestige-btn ${gain > 0 ? 'can' : ''}" id="prestigeBtn" type="button" data-action="prestige"></button>
+    </div>
+    <p class="panel-note">Postęp zapisuje się automatycznie • offline do 8 godzin</p>
+  `;
+  updatePrestigeUi();
+  updateAffordability();
+}
+
+// ------------------------------------------------------------------ tabs
+function setTab(tab) {
+  document.querySelectorAll('.tab').forEach((t) => {
+    const on = t.dataset.tab === tab;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
+  if (tab === 'atlas' && atlasDirty) renderAtlas();
+  if (tab === 'voyage') updatePrestigeUi();
+}
+
+// ------------------------------------------------------------------ gameplay
+function startNewCast() {
+  cast = {
+    phase: 'cast',
+    elapsed: 0,
+    duration: castDuration(),
+    targetX: 0.26 + Math.random() * 0.36,
+  };
+  renderer.setCast(cast);
+  setClass(castBtn, 'biting', false);
+}
+
+function tickBoosts(dt) {
+  let changed = false;
+  for (const a of AMULETS) {
+    if (state.boosts[a.id] > 0) {
+      state.boosts[a.id] = Math.max(0, state.boosts[a.id] - dt);
+      if (state.boosts[a.id] <= 0) {
+        state.boosts[a.id] = 0;
+        showToast(`Amulet wygasł: ${a.name}`, '', 'i-clock');
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+function rollCatch() {
+  const sp = pickSpecies(state.zone);
+  const zone = ZONES[state.zone];
+  const r = Math.random();
+  const weight = sp.w[0] + (sp.w[1] - sp.w[0]) * Math.pow(r, 1.5);
+  const sizeFrac = (weight - sp.w[0]) / Math.max(0.0001, sp.w[1] - sp.w[0]);
+  const golden = Math.random() < goldenChance();
+  const variance = 0.88 + Math.random() * 0.42;
+  let value = sp.base * zone.mult * rodMult() * levelMult() * starMult() * variance * (0.88 + sizeFrac * 0.32);
+  if (golden) value *= 5;
+  if (state.boosts.doubleCoins > 0) value *= 2;
+  return {
+    sp,
+    weight,
+    golden,
+    value: Math.max(1, Math.round(value)),
+    isNew: !state.fish[sp.id],
+    rarity: sp.rarity,
+  };
+}
+
+function resolveCatch() {
+  let count = 1;
+  if (Math.random() < netChance()) count += 1;
+  if (state.boosts.doubleCatch > 0) count += 1;
+
+  const catches = [];
+  for (let i = 0; i < count; i++) catches.push(rollCatch());
+
+  let totalCoins = 0;
+  let totalXp = 0;
+  let rareCount = 0;
+  let goldenCount = 0;
+  let anyNew = false;
+
+  for (const c of catches) {
+    const rec = state.fish[c.sp.id];
+    if (rec) {
+      rec.count += 1;
+      rec.best = Math.max(rec.best, c.weight);
+    } else {
+      state.fish[c.sp.id] = { count: 1, best: c.weight };
+      atlasDirty = true;
+    }
+    if (c.isNew) anyNew = true;
+    totalCoins += c.value;
+    totalXp += 4 + c.rarity * 2 + state.zone * 2;
+    if (c.rarity >= 3) { state.stats.rare += 1; rareCount += 1; }
+    if (c.golden) { state.stats.golden += 1; goldenCount += 1; }
+    if (c.value > state.stats.bestCatch) state.stats.bestCatch = c.value;
+  }
+
+  state.stats.fishCaught += catches.length;
+  state.stats.casts += 1;
+
+  // główna ryba = najcenniejsza z połowu
+  const primary = catches.reduce((a, b) => (b.value > a.value ? b : a), catches[0]);
+
+  grantCoins(totalCoins);
+  if (goldenCount > 0) state.pearls += goldenCount;
+  addXp(totalXp);
+
+  sfx.catchFish(primary.rarity, primary.golden);
+
+  // scena: faza zacięcia
+  cast = { phase: 'caught', elapsed: 0, duration: 0.5, targetX: cast.targetX };
+  renderer.setCast(cast);
+
+  const pos = getBobberPos();
+  renderer.spawnSplash(pos.x, pos.y, primary.golden ? 28 : primary.rarity >= 3 ? 22 : 14,
+    primary.golden ? [255, 220, 130] : [210, 245, 250]);
+
+  showCatchToast(primary, catches.length, totalCoins, anyNew, goldenCount);
+  spawnCatchFx(primary, totalCoins, pos);
+
+  if (atlasDirty) renderAtlas();
+  renderQuests();
+  updateHud();
+}
+
+function getBobberPos() {
+  const b = renderer.bobber;
+  if (b && Number.isFinite(b.targetX) && Number.isFinite(b.targetY)) {
+    return { x: b.targetX, y: b.targetY };
+  }
+  return { x: renderer.w * (cast.targetX || 0.42), y: renderer.h * 0.75 };
+}
+
+function showCatchToast(primary, count, totalCoins, anyNew, goldenCount) {
+  const sp = primary.sp;
+  const goldTag = primary.golden ? '<span class="new-tag">ZŁOTA!</span>' : '';
+  const newTag = anyNew && !primary.golden ? '<span class="new-tag">NOWA!</span>' : (anyNew ? '<span class="new-tag">NOWA!</span>' : '');
+  const extra = count > 1 ? ` · +${count - 1} ${count - 1 === 1 ? 'ryba' : 'ryby'}` : '';
+  catchToast.className = 'catch-toast' + (primary.golden ? ' golden' : '');
+  catchToast.innerHTML = `
+    <div class="toast-art">${fishSVG(sp)}</div>
+    <div class="toast-text">
+      <span class="toast-name">${sp.name}${newTag}${goldTag}</span>
+      <span class="toast-meta">${RARITY[sp.rarity].label} · ${formatWeight(primary.weight)}${extra}</span>
+    </div>
+    <span class="toast-reward">+${formatNumber(totalCoins)}</span>
+  `;
+  void catchToast.offsetWidth;
+  catchToast.classList.add('show', 'pop');
+  clearTimeout(catchToastTimer);
+  catchToastTimer = setTimeout(() => catchToast.classList.remove('show', 'pop'), 1900);
+}
+
+function spawnCatchFx(primary, totalCoins, pos) {
+  const x = clamp(pos.x, 30, Math.max(30, renderer.w - 30));
+  const y = clamp(pos.y, 30, Math.max(30, renderer.h - 30));
+  const rare = primary.rarity >= 3;
+
+  // fala
+  const ring = document.createElement('div');
+  ring.className = 'fx-ring';
+  ring.style.left = x + 'px';
+  ring.style.top = y + 'px';
+  ring.style.width = ring.style.height = (26 + (primary.golden ? 14 : 0)) + 'px';
+  fxLayer.appendChild(ring);
+  ring.animate(
+    [
+      { transform: 'translate(-50%,-50%) scale(0.2)', opacity: 0.85 },
+      { transform: 'translate(-50%,-50%) scale(3.2)', opacity: 0 },
+    ],
+    { duration: 700, easing: 'cubic-bezier(.2,.7,.3,1)' },
+  ).onfinish = () => ring.remove();
+
+  // ryba lecąca do wyniku
+  const fishEl = document.createElement('div');
+  fishEl.className = 'fx-fish' + (primary.golden ? ' golden' : '');
+  fishEl.innerHTML = fishSVG(primary.sp);
+  fishEl.style.left = x + 'px';
+  fishEl.style.top = y + 'px';
+  fxLayer.appendChild(fishEl);
+  const dx = renderer.w * 0.5 - x;
+  const dy = 66 - y;
+  fishEl.animate(
+    [
+      { transform: 'translate(0, 0) scale(0.45) rotate(-12deg)', opacity: 0 },
+      { offset: 0.22, transform: 'translate(0, -18px) scale(1.1) rotate(4deg)', opacity: 1 },
+      { offset: 0.62, transform: 'translate(0, -22px) scale(1) rotate(-3deg)', opacity: 1 },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.42) rotate(10deg)`, opacity: 0 },
+    ],
+    { duration: 820, easing: 'cubic-bezier(.3,.6,.2,1)' },
+  ).onfinish = () => fishEl.remove();
+
+  // nagroda
+  const reward = document.createElement('div');
+  reward.className = 'fx-reward' + (primary.golden ? ' golden' : rare ? ' rare' : '');
+  reward.textContent = '+' + formatNumber(totalCoins);
+  reward.style.left = x + 'px';
+  reward.style.top = (y - 18) + 'px';
+  fxLayer.appendChild(reward);
+  reward.animate(
+    [
+      { transform: 'translate(-50%,-50%) scale(0.7)', opacity: 0 },
+      { offset: 0.2, transform: 'translate(-50%,-70%) scale(1.08)', opacity: 1 },
+      { transform: 'translate(-50%,-190%) scale(1)', opacity: 0 },
+    ],
+    { duration: 1050, easing: 'cubic-bezier(.2,.8,.3,1)' },
+  ).onfinish = () => reward.remove();
+
+  // iskry
+  const sparks = primary.golden ? 14 : rare ? 9 : 3;
+  for (let i = 0; i < sparks; i++) {
+    const s = document.createElement('div');
+    s.className = 'fx-spark';
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    if (primary.golden) { s.style.background = '#ffe9a6'; s.style.boxShadow = '0 0 10px rgba(255,210,110,.95)'; }
+    else if (rare) { s.style.background = '#d9c1ff'; s.style.boxShadow = '0 0 8px rgba(180,130,255,.9)'; }
+    fxLayer.appendChild(s);
+    const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.5;
+    const dist = 34 + Math.random() * 70;
+    s.animate(
+      [
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(0.2)`, opacity: 0 },
+      ],
+      { duration: 550 + Math.random() * 450, easing: 'cubic-bezier(.2,.7,.3,1)' },
+    ).onfinish = () => s.remove();
+  }
+}
+
+function pull() {
+  if (modalBackdrop.classList.contains('open')) return;
+  sfx.unlock();
+  if (cast.phase !== 'cast') return;
+  castBtn.classList.add('pressed');
+  setTimeout(() => castBtn.classList.remove('pressed'), 110);
+  sfx.pull();
+  cast.elapsed += 0.8;
+  renderer.setCast(cast);
+  const pos = getBobberPos();
+  renderer.spawnSplash(pos.x, pos.y, 5, [220, 248, 255]);
+  if (cast.elapsed >= cast.duration) resolveCatch();
+}
+
+// ------------------------------------------------------------------ actions
+function buyUpgrade(id) {
+  const u = UPGRADES.find((x) => x.id === id);
+  if (!u) return;
+  if (upgradeMaxed(id)) { sfx.error(); return; }
+  const cost = upgradeCost(id);
+  if (state.coins < cost) {
+    sfx.error();
+    showToast(`Brakuje ${formatNumber(cost - Math.floor(state.coins))} monet`, '', 'i-clock');
+    return;
+  }
+  state.coins -= cost;
+  state.upgrades[id] += 1;
+  state.stats.upgradesBought += 1;
+  sfx.upgrade();
+  renderUpgrades();
+  const row = paneUpgrades.querySelector(`.upg[data-upg="${id}"]`);
+  if (row) {
+    row.classList.add('bought');
+    setTimeout(() => row.classList.remove('bought'), 500);
+  }
+  renderQuests();
+  updateHud();
+  save();
+}
+
+function buyAmulet(id) {
+  const a = AMULETS.find((x) => x.id === id);
+  if (!a) return;
+  if (state.pearls < a.cost) {
+    sfx.error();
+    showToast(`Potrzebujesz ${a.cost} ${a.cost === 1 ? 'perły' : 'pereł'} na ten amulet`, '', 'i-clock');
+    return;
+  }
+  state.pearls -= a.cost;
+  state.boosts[a.id] = Math.min(900, (state.boosts[a.id] || 0) + a.duration);
+  sfx.quest();
+  showToast(`Aktywny amulet: ${a.name} (${a.duration} s)`, 'pink', 'i-spark');
+  updateBoostUi();
+  renderUpgrades();
+  updateHud();
+  save();
+}
+
+function selectZone(id) {
+  const idx = ZONES.findIndex((z) => z.id === id);
+  if (idx < 0) return;
+  if (state.zone === idx) return;
+  if (!state.unlocked[idx]) {
+    const cost = ZONES[idx].cost;
+    if (idx > 0 && !state.unlocked[idx - 1]) {
+      sfx.error();
+      showToast('Najpierw odkryj poprzednie łowisko', '', 'i-lock');
+      return;
+    }
+    if (state.coins < cost) {
+      sfx.error();
+      showToast(`Brakuje ${formatNumber(cost - Math.floor(state.coins))} monet na to łowisko`, '', 'i-clock');
+      return;
+    }
+    state.coins -= cost;
+    state.unlocked[idx] = true;
+    showToast(`Odblokowano łowisko: ${ZONES[idx].name}!`, 'green', 'i-compass');
+  }
+  state.zone = idx;
+  renderer.setZone(idx);
+  sfx.zone();
+  startNewCast();
+  updateSceneChip();
+  renderVoyage();
+  renderQuests();
+  updateHud();
+  save();
+}
+
+function confirmPrestige() {
+  const gain = PRESTIGE.starsFor(state.runEarned);
+  if (gain <= 0) { closeModal(); return; }
+  state.stars += gain;
+  state.prestiges += 1;
+  state.coins = 0;
+  state.level = 1;
+  state.xp = 0;
+  state.zone = 0;
+  state.unlocked = ZONES.map((_, i) => i === 0);
+  state.upgrades = { rod: 0, bait: 0, net: 0, luck: 0 };
+  state.runEarned = 0;
+  state.boosts = { doubleCoins: 0, doubleCatch: 0 };
+  closeModal();
+  renderer.setZone(0);
+  startNewCast();
+  updateSceneChip();
+  renderUpgrades();
+  renderVoyage();
+  renderQuests();
+  renderAtlas();
+  boostHtmlCache = '';
+  updateBoostUi();
+  updateHud();
+  sfx.zone();
+  showToast(`Nowy rejs rozpoczęty! Zdobyto ${gain} ★ (+${Math.round(gain * PRESTIGE.starBonus * 100)}% monet)`, 'gold', 'i-star');
+  save();
+}
+
+function toggleSound() {
+  state.sound = !state.sound;
+  sfx.setEnabled(state.sound);
+  refreshSoundUi();
+  if (state.sound) sfx.upgrade();
+  if (modal.dataset.kind === 'settings') {
+    modal.innerHTML = settingsHtml();
+  }
+  save();
+}
+
+function refreshSoundUi() {
+  setClass(soundBtn, 'off', !state.sound);
+  const use = soundBtn.querySelector('use');
+  if (use) use.setAttribute('href', state.sound ? '#i-sound' : '#i-mute');
+  soundBtn.title = state.sound ? 'Dźwięk włączony' : 'Dźwięk wyłączony';
+  soundBtn.setAttribute('aria-label', soundBtn.title);
+}
+
+function resetProgress() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
+  const sound = state.sound;
+  state = defaultState();
+  state.sound = sound;
+  state.seenIntro = true;
+  closeModal();
+  renderer.setZone(0);
+  startNewCast();
+  updateSceneChip();
+  boostHtmlCache = '';
+  questHtmlCache = '';
+  lastQuestDoneKey = '';
+  updateBoostUi();
+  refreshSoundUi();
+  sfx.setEnabled(state.sound);
+  renderUpgrades();
+  renderVoyage();
+  renderAtlas();
+  renderQuests();
+  updateHud();
+  sfx.zone();
+  showToast('Postęp zresetowany — miłego łowienia!', 'green', 'i-check');
+  save();
+}
+
+function handleAction(action, el, event) {
+  switch (action) {
+    case 'cast': {
+      event.preventDefault();
+      pull();
+      break;
+    }
+    case 'tab':
+      setTab(el.dataset.tab);
+      break;
+    case 'goto-zones':
+      setTab('voyage');
+      break;
+    case 'buy-upgrade':
+      buyUpgrade(el.dataset.upgClick);
+      break;
+    case 'buy-amulet':
+      buyAmulet(el.dataset.amulet);
+      break;
+    case 'zone':
+      selectZone(el.dataset.zoneId);
+      break;
+    case 'atlas-filter':
+      atlasFilter = el.dataset.zone === 'all' ? 'all' : Number(el.dataset.zone);
+      renderAtlas();
+      break;
+    case 'fish-info': {
+      const sp = SPECIES_BY_ID[el.dataset.fish];
+      if (sp) openFishModal(sp);
+      break;
+    }
+    case 'quest-claim':
+      claimQuest();
+      break;
+    case 'prestige':
+      openPrestigeModal();
+      break;
+    case 'prestige-confirm':
+      confirmPrestige();
+      break;
+    case 'close-modal':
+      closeModal();
+      break;
+    case 'toggle-sound':
+      toggleSound();
+      break;
+    case 'reset-save':
+      if (!resetArmed) {
+        resetArmed = true;
+        modal.innerHTML = settingsHtml();
+        clearTimeout(resetArmTimer);
+        resetArmTimer = setTimeout(() => {
+          if (resetArmed && modal.dataset.kind === 'settings') {
+            resetArmed = false;
+            modal.innerHTML = settingsHtml();
+          }
+        }, 4000);
+      } else {
+        resetArmed = false;
+        clearTimeout(resetArmTimer);
+        resetProgress();
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+// ------------------------------------------------------------------ offline
+function applyOffline(awaySeconds) {
+  const secs = Math.min(awaySeconds, 8 * 3600);
+  if (secs < 10) return null;
+  const fishPerCast = 1 + netChance();
+  const cycle = castDuration() + 0.45;
+  const casts = secs / cycle;
+  const fishCount = Math.max(1, Math.floor(casts * fishPerCast));
+  const coins = Math.floor(casts * avgCoinsPerCast() * boostMult('doubleCoins'));
+  const xp = Math.floor(casts * fishPerCast * 8);
+  if (coins <= 0) return null;
+
+  state.coins += coins;
+  state.stats.earned += coins;
+  state.runEarned += coins;
+  state.stats.fishCaught += fishCount;
+  state.stats.casts += Math.floor(casts);
+  if (coins > state.stats.bestCatch) state.stats.bestCatch = coins;
+  addXp(xp);
+
+  // amulety również płyną z czasem
+  const rest = Math.max(0, awaySeconds - secs);
+  if (rest > 0 && state.boosts.doubleCoins > 0) state.boosts.doubleCoins = 0;
+  if (rest > 0 && state.boosts.doubleCatch > 0) state.boosts.doubleCatch = 0;
+
+  return { away: secs, fish: fishCount, coins };
+}
+
+function applyAwayDecay(awaySeconds) {
+  for (const a of AMULETS) {
+    if (state.boosts[a.id] > 0) state.boosts[a.id] = Math.max(0, state.boosts[a.id] - awaySeconds);
+  }
+}
+
+// ------------------------------------------------------------------ init
+function renderAll() {
+  refreshSoundUi();
+  updateSceneChip();
+  renderUpgrades();
+  renderAtlas();
+  renderVoyage();
+  renderQuests();
+  boostHtmlCache = '';
+  updateBoostUi();
+  updateHud();
+  setTab('upgrades');
+  updateCastUi();
+}
+
+function boot() {
+  refreshSoundUi();
+  renderer.setZone(state.zone);
+
+  const now = Date.now();
+  const away = Math.max(0, (now - state.lastSeen) / 1000);
+  if (hadSave && away > 10) {
+    applyAwayDecay(away);
+    pendingOffline = applyOffline(away);
+  }
+
+  startNewCast();
+  renderAll();
+
+  if (pendingOffline) {
+    // pokaż okno offline po starcie (po zamknięciu ekranu powitalnego, jeśli jest)
+    showToast(`Rybak zarobił offline +${formatNumber(pendingOffline.coins)} monet`, 'gold', 'i-moon');
+  }
+  if (!state.seenIntro) {
+    openIntroModal();
+    state.seenIntro = true;
+  } else if (pendingOffline) {
+    openOfflineModal(pendingOffline);
+  }
+  save();
+
+  // zdarzenia UI
+  document.addEventListener('click', (event) => {
+    const el = event.target.closest('[data-action]');
+    if (!el) return;
+    handleAction(el.dataset.action, el, event);
+  });
+  soundBtn.addEventListener('click', () => { sfx.unlock(); toggleSound(); });
+  settingsBtn.addEventListener('click', () => { sfx.unlock(); openSettings(); });
+  modalBackdrop.addEventListener('click', (event) => {
+    if (event.target === modalBackdrop) closeModal();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Escape' && modalBackdrop.classList.contains('open')) {
+      closeModal();
+      return;
+    }
+    if (event.code === 'Space' || event.key === ' ') {
+      const tag = (event.target && event.target.tagName) || '';
+      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (modalBackdrop.classList.contains('open')) return;
+      event.preventDefault();
+      pull();
+    }
+  });
+  document.addEventListener('pointerdown', () => sfx.unlock(), { passive: true });
+
+  // autozapis (w tle nie przesuwamy znacznika ostatniej obecności)
+  setInterval(() => save(!document.hidden), 5000);
+  window.addEventListener('beforeunload', () => save(!document.hidden));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) save(true);
+    else { lastTs = 0; save(true); }
+  });
+
+  // pętla gry
+  lastTs = 0;
+  requestAnimationFrame(function frame(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.1, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+
+    state.stats.playTime += dt;
+    tickBoosts(dt);
+
+    if (cast.phase === 'cast') {
+      cast.elapsed += dt;
+      if (cast.elapsed >= cast.duration) resolveCatch();
+    } else {
+      cast.elapsed += dt;
+      if (cast.elapsed >= cast.duration) startNewCast();
+    }
+
+    renderer.setCast(cast);
+    renderer.render(dt);
+
+    uiAccum += dt;
+    updateCastUi();
+    updateHud();
+    if (uiAccum >= 0.25) {
+      uiAccum = 0;
+      updateAffordability();
+      updateBoostUi();
+      renderQuests();
+    }
+
+    requestAnimationFrame(frame);
+  });
+}
+
+boot();
+
+// eksport dla testów / konsoli
+if (typeof window !== 'undefined') {
+  window.__rybna = {
+    get state() { return state; },
+    get cast() { return cast; },
+    pull,
+    resolveCatch,
+    applyOffline,
+    openOfflineModal,
+    save,
+  };
+}
