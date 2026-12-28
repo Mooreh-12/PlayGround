@@ -1,8 +1,17 @@
 // Paints each region's terrain onto an offscreen canvas (cached per visit).
-import { TAU, poly } from './art-common.js';
-import { MAPS } from './data-world.js';
+import { TAU, poly } from './art-common.js?v=20261228-1';
+import { MAPS } from './data-world.js?v=20261228-1';
 
 export const GS = 1.25;
+// The terrain canvas is uploaded as a single GPU texture. Many mobile GPUs cap
+// textures at 2048px; a 2750px-wide map silently fails to draw there, leaving
+// the black canvas backdrop visible behind NPCs and trees. Keep the cached
+// terrain within that limit (scaling down only when the map is larger).
+const MAX_GROUND_DIM = 2048;
+
+export function groundScale(map) {
+  return Math.min(GS, MAX_GROUND_DIM / Math.max(map.size[0], map.size[1]));
+}
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -529,10 +538,12 @@ export function getGround(mapId) {
     return v;
   }
   const map = MAPS[mapId];
+  const gs = groundScale(map);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(map.size[0] * GS); canvas.height = Math.round(map.size[1] * GS);
+  canvas.width = Math.max(1, Math.round(map.size[0] * gs));
+  canvas.height = Math.max(1, Math.round(map.size[1] * gs));
   const ctx = canvas.getContext('2d');
-  ctx.scale(GS, GS);
+  ctx.scale(gs, gs);
   const rng = mulberry32(hashStr(mapId) ^ 0x9e3779b9);
   PAINTERS[map.biome](ctx, map, rng);
   // soft outer edge shadow

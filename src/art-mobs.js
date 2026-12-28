@@ -1,5 +1,5 @@
 // Creatures of Eldoria — every monster is drawn procedurally.
-import { TAU, rgba, roundRect, ellipse, poly, line, glow, groundShadow } from './art-common.js';
+import { TAU, rgba, roundRect, ellipse, poly, line, glow, groundShadow } from './art-common.js?v=20261228-1';
 
 // ── small critters ───────────────────────────────────────────────
 function rat(ctx, m, t) {
