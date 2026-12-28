@@ -1,0 +1,184 @@
+/* ==========================================================================
+   Układ mobilny / dotykowy — joystick, przyciski, zwijany czat, responsywne ekrany
+   ========================================================================== */
+
+body.mobile-ui #action-bar { display: none; }
+body.mobile-ui #mobile-controls { display: block; position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+body.mobile-ui #mobile-controls > * { pointer-events: auto; }
+body.mobile-ui .quest-tracker { display: none; }
+body.mobile-ui .world-strip .zone-chip, body.mobile-ui .world-strip .world-meta { display: none; }
+body.mobile-ui .world-strip { top: calc(64px + var(--safe-t)); max-width: 88vw; z-index: 12; }
+body.mobile-ui .announce-banner { top: 27vh; }
+body.mobile-ui #toast-layer { top: calc(98px + var(--safe-t)); width: min(320px, 82vw); }
+
+/* ramka postaci */
+body.mobile-ui .player-frame { top: calc(8px + var(--safe-t)); left: calc(8px + var(--safe-l)); width: 194px; padding: 6px 8px 6px 6px; gap: 7px; border-radius: 11px; }
+body.mobile-ui .pf-portrait { width: 42px; height: 46px; }
+body.mobile-ui .pf-emblem { width: 42px; height: 42px; font-size: 22px; border-radius: 10px; }
+body.mobile-ui .pf-level-badge { min-width: 20px; height: 18px; font-size: 10px; border-radius: 6px; right: -4px; }
+body.mobile-ui .pf-main { gap: 2.5px; }
+body.mobile-ui #pf-name { font-size: 12.5px; }
+body.mobile-ui .pf-title { display: none; }
+body.mobile-ui .bar { height: 13px; border-radius: 5px; }
+body.mobile-ui .bar > span { font-size: 9px; }
+body.mobile-ui .bar.xp.thin { height: 6px; }
+body.mobile-ui .bar.xp.thin > span { display: none; }
+body.mobile-ui .buff-chip { font-size: 8.5px; padding: 0 5px; }
+
+/* minimapa i przyciski */
+body.mobile-ui .top-right { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); gap: 4px; }
+body.mobile-ui .minimap-wrap { width: 128px; padding: 5px 6px 6px; border-radius: 10px; }
+body.mobile-ui .minimap-head { font-size: 8.5px; margin-bottom: 3px; }
+body.mobile-ui #minimap-coords { display: none; }
+body.mobile-ui #minimap-canvas { border-radius: 6px; }
+body.mobile-ui .minimap-foot { margin-top: 3px; flex-direction: column; align-items: flex-start; gap: 0; }
+body.mobile-ui .minimap-foot strong { font-size: 9.5px; max-width: 112px; }
+body.mobile-ui .minimap-foot span { font-size: 8.5px; }
+body.mobile-ui .top-buttons { max-width: 128px; gap: 4px; justify-content: flex-end; }
+body.mobile-ui .icon-btn { width: 30px; height: 30px; font-size: 14px; border-radius: 8px; }
+body.mobile-ui .icon-btn kbd { display: none; }
+
+/* cel / boss */
+body.mobile-ui .target-frame { top: calc(66px + var(--safe-t)); left: calc(8px + var(--safe-l)); transform: none; width: 188px; padding: 6px 8px 6px 6px; gap: 7px; border-radius: 10px; z-index: 2; }
+body.mobile-ui .target-emblem { width: 32px; height: 32px; font-size: 16px; border-radius: 8px; }
+body.mobile-ui #target-name { font-size: 11.5px; }
+body.mobile-ui #target-level { font-size: 9px; }
+body.mobile-ui .target-frame .bar { height: 14px; }
+body.mobile-ui .boss-bar { top: calc(66px + var(--safe-t)); left: calc(8px + var(--safe-l)); transform: none; width: calc(100% - 156px); padding: 0; z-index: 2; }
+body.mobile-ui .boss-head { gap: 4px; flex-wrap: wrap; }
+body.mobile-ui .boss-head strong { font-size: 10.5px; letter-spacing: 0.03em; }
+body.mobile-ui .boss-head span { font-size: 9px; }
+body.mobile-ui .boss-bar .bar { height: 16px; }
+body.mobile-ui #hud.boss-active .target-frame { top: calc(116px + var(--safe-t)); }
+
+/* czat jako panel wysuwany */
+body.mobile-ui .chat-panel {
+  display: none; position: absolute; left: 8px; right: 8px; bottom: calc(8px + var(--safe-b)); width: auto; height: min(300px, 42vh);
+  z-index: 30; border-color: var(--line-strong); background: linear-gradient(165deg, rgba(20, 24, 36, 0.985), rgba(8, 10, 16, 0.99));
+}
+body.mobile-ui.chat-open .chat-panel { display: flex; }
+body.mobile-ui .chat-close { display: grid; }
+body.mobile-ui .chat-input-row { min-height: 34px; }
+body.mobile-ui #chat-input { font-size: 16px; padding: 6px 8px; }
+body.mobile-ui .chat-messages { font-size: 12px; }
+
+/* joystick */
+#joystick {
+  position: absolute; left: calc(14px + var(--safe-l)); bottom: calc(16px + var(--safe-b)); width: 124px; height: 124px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(46, 56, 78, 0.55), rgba(8, 11, 18, 0.62) 70%);
+  border: 1.5px solid rgba(230, 195, 117, 0.35); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 0 24px rgba(0, 0, 0, 0.45);
+  touch-action: none; backdrop-filter: blur(4px);
+}
+#joy-ring { position: absolute; inset: 16px; border-radius: 50%; border: 1px dashed rgba(230, 195, 117, 0.22); pointer-events: none; }
+#joy-knob {
+  position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, rgba(255, 238, 196, 0.95), rgba(214, 168, 79, 0.9) 55%, rgba(122, 86, 33, 0.95));
+  border: 1.5px solid rgba(255, 238, 196, 0.8); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 2px 3px rgba(255, 255, 255, 0.45);
+  pointer-events: none; will-change: transform; transition: transform 0.06s linear;
+}
+#joystick.active #joy-knob { transition: none; }
+
+/* przyciski mobilne */
+.mobile-round-btn {
+  position: absolute; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; color: var(--gold-bright);
+  background: linear-gradient(180deg, rgba(38, 46, 64, 0.92), rgba(12, 15, 24, 0.95)); border: 1.5px solid rgba(230, 195, 117, 0.38);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48); touch-action: manipulation;
+}
+.mobile-round-btn:active { transform: scale(0.93); filter: brightness(1.2); }
+#btn-chat-mobile { left: calc(14px + var(--safe-l)); bottom: calc(150px + var(--safe-b)); }
+#btn-target-mobile { right: calc(10px + var(--safe-r)); bottom: calc(128px + var(--safe-b)); }
+#btn-chat-mobile.has-unread::after { content: ''; position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: #ff7a6e; box-shadow: 0 0 8px #ff7a6e; }
+
+/* pasek akcji mobilny */
+#mobile-action-bar {
+  position: absolute; right: calc(8px + var(--safe-r)); bottom: calc(10px + var(--safe-b));
+  display: grid; grid-template-columns: repeat(4, 45px); grid-auto-rows: 49px; gap: 5px; padding: 6px;
+  border-radius: 15px; background: linear-gradient(180deg, rgba(20, 24, 36, 0.86), rgba(7, 9, 15, 0.92));
+  border: 1px solid var(--line); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); backdrop-filter: blur(6px);
+}
+#mobile-action-bar .slot { width: 45px; height: 49px; border-radius: 10px; gap: 0; touch-action: manipulation; }
+#mobile-action-bar .slot-name { display: none; }
+#mobile-action-bar .slot-icon { font-size: 20px; }
+#mobile-action-bar .slot-key { font-size: 8px; top: 1px; left: 3px; padding: 0 3px; }
+#mobile-action-bar .slot-cost { font-size: 8px; top: 2px; right: 3px; }
+#mobile-action-bar .slot-count { right: 3px; bottom: 2px; font-size: 9px; padding: 0 3px; }
+#mobile-action-bar .slot-cd { font-size: 13px; border-radius: 9px; }
+#mobile-action-bar .slot-tip { display: none; }
+#mobile-action-bar .slot.attack { border-color: rgba(230, 195, 117, 0.68); background: linear-gradient(180deg, rgba(92, 72, 36, 0.92), rgba(34, 25, 12, 0.96)); }
+#mobile-action-bar .slot.interact { border-color: rgba(126, 211, 108, 0.55); }
+
+/* podpowiedź interakcji i łowienie */
+body.mobile-ui .interact-prompt { bottom: calc(136px + var(--safe-b)); font-size: 12px; z-index: 11; }
+body.mobile-ui .fishing-ui { bottom: calc(128px + var(--safe-b)); width: min(360px, calc(100vw - 20px)); z-index: 18; }
+body.mobile-ui .fishing-ui .fishing-hold { padding: 11px 14px; font-size: 14px; }
+
+/* toasty i etykiety świata na małych ekranach */
+body.mobile-ui .toast { font-size: 11.5px; padding: 6px 11px 6px 8px; }
+body.mobile-ui .world-label .wl-name { font-size: 10.5px; }
+body.mobile-ui .world-label .wl-sub { display: none; }
+body.mobile-ui .world-label .wl-bar { width: 58px; }
+body.mobile-ui .announce-banner strong { font-size: 19px; }
+
+/* chowanie elementów na bardzo małych wysokościach */
+@media (max-height: 520px) {
+  body.mobile-ui .announce-banner { top: 20vh; }
+  body.mobile-ui .fishing-ui { bottom: calc(96px + var(--safe-b)); padding: 8px 10px 9px; gap: 4px; }
+  body.mobile-ui .fishing-ui .fishing-state { min-height: 0; font-size: 11.5px; }
+  body.mobile-ui .quest-tracker { display: none; }
+  body.mobile-ui .chat-panel { height: min(230px, 62vh); }
+}
+@media (max-height: 460px) {
+  body.mobile-ui #joystick { width: 98px; height: 98px; }
+  body.mobile-ui #joy-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
+  body.mobile-ui #btn-chat-mobile { bottom: calc(118px + var(--safe-b)); }
+  body.mobile-ui #btn-target-mobile { bottom: calc(114px + var(--safe-b)); }
+  body.mobile-ui #mobile-action-bar { grid-template-columns: repeat(4, 40px); grid-auto-rows: 43px; gap: 4px; padding: 4px; }
+  body.mobile-ui #mobile-action-bar .slot { width: 40px; height: 43px; }
+  body.mobile-ui .interact-prompt { bottom: calc(108px + var(--safe-b)); }
+  body.mobile-ui .player-frame { width: 176px; }
+}
+
+/* ==========================================================================
+   Responsywność ekranu startowego i ogólnych elementów (wąskie okna)
+   ========================================================================== */
+@media (max-width: 1080px) {
+  .start-grid { grid-template-columns: 1fr; }
+  .start-summary { order: 2; }
+  .class-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .start-content { padding: 14px 12px 22px; gap: 12px; }
+  .start-header { gap: 10px; }
+  .start-sigil { width: 42px; height: 42px; border-radius: 12px; margin: 0 4px; }
+  .start-sigil svg { width: 22px; height: 22px; }
+  .start-kicker { font-size: 9px; letter-spacing: 0.24em; }
+  .start-titles h1 { font-size: clamp(23px, 7vw, 36px); letter-spacing: 0.06em; white-space: normal; }
+  .start-tagline { font-size: 12px; margin-top: 4px; }
+  .start-creation, .start-summary { padding: 13px 13px 14px; }
+  .class-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .class-detail { padding: 10px 11px; }
+  .cd-columns { grid-template-columns: 1fr; gap: 10px; }
+  .cd-tagline { font-size: 14px; }
+  .start-footer { gap: 5px 12px; font-size: 10px; }
+  .btn.big { font-size: 15.5px; padding: 12px 16px; }
+}
+@media (max-width: 480px) {
+  .start-header { flex-direction: column; text-align: center; gap: 6px; }
+  .start-sigil { transform: rotate(45deg) scale(0.86); margin-bottom: 4px; }
+  .start-titles h1 { font-size: clamp(22px, 7.2vw, 30px); }
+  .start-tagline { max-width: 340px; margin-left: auto; margin-right: auto; }
+  .class-card { padding: 8px 9px; gap: 5px; }
+  .cc-icon { width: 30px; height: 30px; font-size: 16px; }
+  .cc-name { font-size: 13px; }
+  .cc-role { font-size: 9.5px; }
+  .start-chips { display: none; }
+  .field-row input { font-size: 16px; padding: 10px 12px; }
+  .start-footer { display: none; }
+  .cd-skill-body span { font-size: 10px; }
+}
+
+/* na desktopie ukryj elementy czysto mobilne */
+body:not(.mobile-ui) #joystick,
+body:not(.mobile-ui) #mobile-action-bar,
+body:not(.mobile-ui) #btn-chat-mobile,
+body:not(.mobile-ui) #btn-target-mobile { display: none; }
