@@ -26,8 +26,9 @@
           </div>
         </div>
         <div class="landing-top-actions">
-          <button class="btn ghost sm" id="btnLandingSound" aria-label="Dźwięk"></button>
+          <button class="btn gold sm" id="btnAccount" title="Konto, ranking i czat"><span data-i="users"></span><span id="accountLabel">Zaloguj się</span></button>
           <button class="btn ghost sm" id="btnHowTo">Jak grać</button>
+          <button class="btn ghost sm" id="btnLandingSound" aria-label="Dźwięk"></button>
         </div>
       </header>
 
@@ -54,6 +55,9 @@
             <span id="metaBest">Nowa przygoda czeka</span>
             <button class="btn gold" id="btnContinue" hidden>Kontynuuj zapis</button>
           </div>
+          <div class="meta-cloud" id="metaCloud">
+            <span class="mc-dot"></span><span id="metaCloudText">Tryb gościa — zapis lokalny. Zaloguj się, by trafić do rankingu i czatu.</span>
+          </div>
         </div>
 
         <div class="landing-right">
@@ -78,7 +82,7 @@
 
       <footer class="landing-foot">
         <div class="regions-strip" id="regionsStrip"></div>
-        <span class="landing-note">Postęp zapisuje się automatycznie w tej przeglądarce.</span>
+        <span class="landing-note">Postęp zapisuje się automatycznie. Po zalogowaniu trafia do chmury, rankingu i czatu na żywo.</span>
       </footer>
     </section>
 
@@ -104,6 +108,9 @@
             </div>
           </div>
           <div class="zone-chip" id="zoneChip"><span data-i="pin"></span><span id="zoneName">Złotobrzeg</span><span class="zone-lvl" id="zoneLvl">1–5</span></div>
+          <button class="social-pill glass" id="btnSocial" title="Czat, gracze online i ranking">
+            <span data-i="users"></span><span class="sp-label">Społeczność</span><b id="onlineCount">0</b><i class="sp-dot" id="chatDot" hidden></i>
+          </button>
         </div>
 
         <!-- target frame -->

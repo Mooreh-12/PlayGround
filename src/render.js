@@ -19,7 +19,7 @@ function drawHpBar(ctx, x, y, w, h, pct, color, bg = 'rgba(6,10,16,.78)') {
   }
 }
 
-function drawWorld(ctx, g, W, H) {
+function drawWorld(ctx, g, W, H, remotes = []) {
   const p = g.player, map = g.map, world = g.world;
   if (!p || !world) return;
   // Portrait screens are tall and narrow: raise the zoom so the world still
@@ -77,7 +77,9 @@ function drawWorld(ctx, g, W, H) {
 
   // ── sorted entities ──────────────────────────────────────────
   const items = [];
-  const padX = 220, padY = 320;
+  // Tightened culling margins: props extend ~120px sideways and ~230px up,
+  // so the old 220/320 margin made phones draw dozens of off-screen sprites.
+  const padX = 145, padY = 245;
   for (const pr of world.props) {
     if (pr.x < vx0 - padX || pr.x > vx1 + padX || pr.y < vy0 - padY || pr.y > vy1 + padY) continue;
     items.push({ y: pr.sortY ?? pr.y, kind: 'prop', o: pr });
@@ -90,6 +92,12 @@ function drawWorld(ctx, g, W, H) {
     if (m.dead) continue;
     if (m.x < vx0 - 180 || m.x > vx1 + 180 || m.y < vy0 - 300 || m.y > vy1 + 180) continue;
     items.push({ y: m.y, kind: 'mob', o: m });
+  }
+  // other real players synced through the server presence channel
+  for (const rp of remotes) {
+    if (!rp || !CLASSES[rp.cls]) continue;
+    if (rp.x < vx0 - 180 || rp.x > vx1 + 180 || rp.y < vy0 - 260 || rp.y > vy1 + 180) continue;
+    items.push({ y: rp.y, kind: 'remote', o: rp });
   }
   items.push({ y: p.y, kind: 'hero', o: p });
   items.sort((a, b) => a.y - b.y);
@@ -118,6 +126,15 @@ function drawWorld(ctx, g, W, H) {
   ctx.strokeStyle = rgba(CLASSES[p.cls].glow, 0.34); ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 24, 10, 0, 0, TAU); ctx.stroke();
   ctx.restore();
+  // soft rings under other adventurers
+  for (const rp of remotes) {
+    if (!rp || !CLASSES[rp.cls]) continue;
+    if (rp.x < vx0 - 80 || rp.x > vx1 + 80 || rp.y < vy0 - 140 || rp.y > vy1 + 80) continue;
+    ctx.save();
+    ctx.strokeStyle = rgba(CLASSES[rp.cls].glow, 0.3); ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(rp.x, rp.y + 2, 22, 9, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
 
   for (const it of items) {
     if (it.kind === 'prop') {
@@ -186,6 +203,20 @@ function drawWorld(ctx, g, W, H) {
         }
         ctx.restore();
       }
+    } else if (it.kind === 'remote') {
+      const rp = it.o;
+      drawHeroSprite(ctx, rp.x, rp.y, rp.cls, { dir: rp.dir || 1, time, moving: !!rp.moving, phase: rp.phase || 0, atk: 0 });
+      const label = `${rp.name}  ${rp.level || 1}`;
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `600 12px ${FONT}`;
+      const tw = ctx.measureText(label).width + 20;
+      roundRect(ctx, rp.x - tw / 2, rp.y - 112, tw, 21, 10.5);
+      ctx.fillStyle = 'rgba(7,16,22,.82)'; ctx.fill();
+      ctx.strokeStyle = rgba(CLASSES[rp.cls].glow, 0.55); ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#dcf5ff';
+      ctx.fillText(label, rp.x, rp.y - 101);
+      ctx.restore();
     } else {
       // hero
       if (p.dead) {
@@ -215,7 +246,7 @@ function drawWorld(ctx, g, W, H) {
     const bob = Math.sin(time * 5 + k.x * 0.03) * 2;
     ctx.save();
     if (k.kind === 'gold') {
-      ctx.shadowColor = 'rgba(255,200,80,.8)'; ctx.shadowBlur = 12;
+      if (!LOW_POWER) { ctx.shadowColor = 'rgba(255,200,80,.8)'; ctx.shadowBlur = 12; }
       ctx.fillStyle = '#ffd35e'; ctx.beginPath(); ctx.arc(bx, by - 8 + bob, 6.5, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#9a6a1c'; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(bx - 2, by - 10 + bob, 1.8, 0, TAU); ctx.fill();
@@ -224,7 +255,7 @@ function drawWorld(ctx, g, W, H) {
       const col = k.kind === 'gear'
         ? (RARITY[k.gear?.rarity]?.color || '#ffb84d')
         : isPotion ? (POTIONS[k.itemId].kind === 'hp' ? '#ff7b8a' : '#7fc8ff') : '#ffe08a';
-      ctx.shadowColor = col; ctx.shadowBlur = 16;
+      if (!LOW_POWER) { ctx.shadowColor = col; ctx.shadowBlur = 16; }
       ctx.fillStyle = col;
       ctx.beginPath();
       const cy = by - 12 + bob;
@@ -247,13 +278,13 @@ function drawWorld(ctx, g, W, H) {
       ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(7, -4); ctx.lineTo(7, 4); ctx.closePath(); ctx.fill();
     } else if (pr.kind === 'icelance') {
       ctx.rotate(ang);
-      ctx.shadowColor = '#9fe8ff'; ctx.shadowBlur = 16;
+      if (!LOW_POWER) { ctx.shadowColor = '#9fe8ff'; ctx.shadowBlur = 16; }
       ctx.fillStyle = '#c7f0ff';
       ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-12, -5); ctx.lineTo(-6, 0); ctx.lineTo(-12, 5); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
     } else {
       // fire / fireball
-      ctx.shadowColor = '#ff8a3a'; ctx.shadowBlur = 22;
+      if (!LOW_POWER) { ctx.shadowColor = '#ff8a3a'; ctx.shadowBlur = 22; }
       const r = pr.kind === 'fireball' ? 11 : 8;
       const gr = ctx.createRadialGradient(0, 0, 1, 0, 0, r + 4);
       gr.addColorStop(0, '#fff6cf'); gr.addColorStop(0.45, '#ffb347'); gr.addColorStop(1, 'rgba(255,90,30,0)');
@@ -378,8 +409,8 @@ function drawWorld(ctx, g, W, H) {
   }
 }
 
-export function renderGame(ctx, g, W, H) {
-  drawWorld(ctx, g, W, H);
+export function renderGame(ctx, g, W, H, remotes = []) {
+  drawWorld(ctx, g, W, H, remotes);
 }
 
 export { drawHpBar };
