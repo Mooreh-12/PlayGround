@@ -5,7 +5,9 @@ import {
   drawAngler, ANGLER_LOOKS,
 } from './scene-utils.js';
 
-const THEMES = ['drawBay', 'drawReeds', 'drawReef', 'drawDeep', 'drawIce', 'drawVolcano'];
+// 10 łowisk korzysta z 6 bazowych scenerii; dalsze łowiska mają własny wygląd rybaka
+const THEMES = ['drawBay', 'drawReeds', 'drawReef', 'drawDeep', 'drawIce', 'drawVolcano', 'drawIce', 'drawReeds', 'drawBay', 'drawDeep'];
+const ZONE_LOOKS = ['bay', 'reeds', 'reef', 'deep', 'ice', 'volcano', 'crystal', 'swamp', 'mirror', 'starlight'];
 
 function bez(p0, p1, p2, t) {
   const a = lerp(p0.x, p1.x, t), b = lerp(p0.y, p1.y, t);
@@ -92,7 +94,7 @@ export class SceneRenderer {
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    this[THEMES[this.zone]](ctx, w, h, hy, u, t);
+    this[THEMES[this.zone] || 'drawBay'](ctx, w, h, hy, u, t);
     this.drawFx(ctx, dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -115,7 +117,7 @@ export class SceneRenderer {
 
   // ------------------------------------------------------------------ rig
   drawRig(ctx, w, h, hy, u, t, lookName, cx, feetY, targetY, targetXFrac) {
-    const look = ANGLER_LOOKS[lookName];
+    const look = ANGLER_LOOKS[ZONE_LOOKS[this.zone] || lookName] || ANGLER_LOOKS[lookName];
     const tip = drawAngler(ctx, cx, feetY, u, look, t, this.bend);
     const target = { x: w * (targetXFrac ?? this.cast.targetX), y: targetY ?? (hy + (h - hy) * 0.44) };
     this.drawLineAndBobber(ctx, tip, target, u, t);

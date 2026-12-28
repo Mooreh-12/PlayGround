@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Rybna Przystań — dane gry, łowiska, ryby, ulepszenia i zadania
+// Rybna Przystań — dane gry, łowiska, ryby, ulepszenia, sklep, skille i zadania
 // ---------------------------------------------------------------------------
 
 export const SAVE_KEY = 'rybna-przystan-v1';
@@ -19,34 +19,58 @@ export const ZONES = [
     accent: '#ffc46b',
   },
   {
-    id: 'reeds', name: 'Trzcinowy Brzeg', short: 'Trzciny', climate: 'Poranna mgła', mult: 5, cost: 1500,
+    id: 'reeds', name: 'Trzcinowy Brzeg', short: 'Trzciny', climate: 'Poranna mgła', mult: 4.5, cost: 2400,
     tagline: 'Mgliste rozlewiska pełne lina i królewskich karpi.',
     art: 'linear-gradient(135deg,#164a4c 0%,#589c82 50%,#f3dfa4 100%)',
     accent: '#a9e5a0',
   },
   {
-    id: 'reef', name: 'Koralowa Rafa', short: 'Rafa', climate: 'Słoneczny zenit', mult: 28, cost: 25000,
+    id: 'reef', name: 'Koralowa Rafa', short: 'Rafa', climate: 'Słoneczny zenit', mult: 24, cost: 65000,
     tagline: 'Turkusowa woda, palmy i ryby jak z pocztówki.',
     art: 'linear-gradient(135deg,#0b6fb8 0%,#35c3da 55%,#ffe6b0 100%)',
     accent: '#67e8df',
   },
   {
-    id: 'deep', name: 'Głębina Latarnika', short: 'Głębina', climate: 'Księżycowa noc', mult: 170, cost: 450000,
+    id: 'deep', name: 'Głębina Latarnika', short: 'Głębina', climate: 'Księżycowa noc', mult: 150, cost: 2200000,
     tagline: 'Nocne wody pod latarnią. Tu żyją prawdziwe legendy.',
     art: 'linear-gradient(135deg,#080d2c 0%,#252765 52%,#765086 100%)',
     accent: '#9db8ff',
   },
   {
-    id: 'ice', name: 'Lodowa Toń', short: 'Lód', climate: 'Zorza polarna', mult: 1100, cost: 9000000,
+    id: 'ice', name: 'Lodowa Toń', short: 'Lód', climate: 'Zorza polarna', mult: 1000, cost: 80000000,
     tagline: 'Krystaliczny lód, zorza i ryby szybsze niż światło.',
     art: 'linear-gradient(135deg,#061632 0%,#0f5269 48%,#62f0c2 100%)',
     accent: '#7ff5d4',
   },
   {
-    id: 'volcano', name: 'Wulkaniczna Laguna', short: 'Wulkan', climate: 'Ognisty zmierzch', mult: 8000, cost: 200000000,
+    id: 'volcano', name: 'Wulkaniczna Laguna', short: 'Wulkan', climate: 'Ognisty zmierzch', mult: 6500, cost: 2500000000,
     tagline: 'Morze lawy i popiołu. Dla tych, którzy widzieli już wszystko.',
     art: 'linear-gradient(135deg,#190a2d 0%,#8a2148 52%,#ff7c3d 100%)',
     accent: '#ff9450',
+  },
+  {
+    id: 'crystal', name: 'Kryształowa Grota', short: 'Grota', climate: 'Lodowa poświata', mult: 42000, cost: 75000000000,
+    tagline: 'Podziemne jezioro wśród świecących kryształów. Miejsce dla cierpliwych.',
+    art: 'linear-gradient(135deg,#0c1a3d 0%,#2a2f87 50%,#63e6f2 100%)',
+    accent: '#8ef7ff',
+  },
+  {
+    id: 'swamp', name: 'Bagno Świetlików', short: 'Bagno', climate: 'Mglisty zmierzch', mult: 280000, cost: 3200000000000,
+    tagline: 'Księżyc, mgła i tysiące świetlików nad czarną wodą.',
+    art: 'linear-gradient(135deg,#0c1f1d 0%,#35513f 50%,#d9c56a 100%)',
+    accent: '#d8ff8a',
+  },
+  {
+    id: 'mirror', name: 'Lustrzane Morze', short: 'Lustra', climate: 'Srebrny świt', mult: 1900000, cost: 150000000000000,
+    tagline: 'Tafla wody gładka jak szkło odbija każde światło.',
+    art: 'linear-gradient(135deg,#22314f 0%,#b88aa8 52%,#ffe2b8 100%)',
+    accent: '#ffe6c7',
+  },
+  {
+    id: 'starlight', name: 'Gwiezdne Wrota', short: 'Gwiazdy', climate: 'Kosmiczna zorza', mult: 14000000, cost: 8500000000000000,
+    tagline: 'Kraniec świata, gdzie woda płynie wprost w gwiazdy.',
+    art: 'linear-gradient(135deg,#120a3d 0%,#5a2390 50%,#4be0e8 100%)',
+    accent: '#ffd5ff',
   },
 ];
 
@@ -125,6 +149,54 @@ export const SPECIES = [
     colors: { top: '#24132d', mid: '#7d274f', belly: '#ff8939', fin: '#ffb347', accent: '#ffd15c' }, desc: 'Śliski jak stopiony obsydian. Jego ciało znaczą świecące szczeliny.' },
   { id: 'lewiatan', zone: 5, name: 'Lewiatan Ognisty', rarity: 4, base: 150, w: [30, 280], shape: 'shark', pattern: 'lava',
     colors: { top: '#430f1a', mid: '#d34723', belly: '#ffd17a', fin: '#ff9a2c', accent: '#fff0a0' }, desc: 'Legenda mówi, że gdy uderzy ogonem, woda w lagunie wre przez trzy dni.' },
+
+  // 6 — Kryształowa Grota
+  { id: 'krysztalek', zone: 6, name: 'Kryształek Jaskiniowy', rarity: 1, base: 20, w: [0.08, 0.6], shape: 'sleek', pattern: 'crystal',
+    colors: { top: '#2a5e9e', mid: '#7bd7ef', belly: '#f2ffff', fin: '#9a7cff', accent: '#ffffff' }, desc: 'Maleńki mieszkaniec podziemnego jeziora. Jego łuski załamują światło jak pryzmat.' },
+  { id: 'jaskiniowiec', zone: 6, name: 'Jaskiniowiec Ślepy', rarity: 1, base: 28, w: [0.3, 3.2], shape: 'catfish', pattern: 'none',
+    colors: { top: '#4d4f7a', mid: '#9b9cc4', belly: '#f1e6ef', fin: '#7a6ca8', accent: '#ffd9a8' }, desc: 'Nie potrzebuje oczu — czuje każdy ruch wody czułkami.' },
+  { id: 'opalek', zone: 6, name: 'Opalowa Płotwa', rarity: 2, base: 56, w: [0.2, 2.4], shape: 'round', pattern: 'shine',
+    colors: { top: '#c06ab5', mid: '#f2b5df', belly: '#fff4fb', fin: '#7fd8ff', accent: '#ffffff' }, desc: 'Mieni się różem, błękitem i zielenią, zależnie od kąta padania światła.' },
+  { id: 'geoda', zone: 6, name: 'Geodowy Żarłacz', rarity: 3, base: 96, w: [4, 38], shape: 'shark', pattern: 'crystal',
+    colors: { top: '#273c7a', mid: '#5f82d9', belly: '#dff8ff', fin: '#9d6bff', accent: '#b9f6ff' }, desc: 'Na jego grzbiecie rosną ostre kryształy. Lepiej nie głaskać.' },
+  { id: 'diament', zone: 6, name: 'Diamentowy Lewiatan', rarity: 4, base: 190, w: [40, 420], shape: 'whale', pattern: 'crystal',
+    colors: { top: '#355a9e', mid: '#a7d9ff', belly: '#ffffff', fin: '#b69cff', accent: '#ffffff' }, desc: 'Najtwardszy mieszkaniec groty. Ponoć jego łuski są warte fortunę.' },
+
+  // 7 — Bagno Świetlików
+  { id: 'bagiennik', zone: 7, name: 'Bagiennik', rarity: 1, base: 22, w: [0.3, 2.6], shape: 'bass', pattern: 'spotsfew',
+    colors: { top: '#2e4a2d', mid: '#748b42', belly: '#e9e0a6', fin: '#8c5c34', accent: '#3a321c' }, desc: 'Mrukliwy strażnik trzcin. Wodzi się po bagnie od setek lat.' },
+  { id: 'swietlik', zone: 7, name: 'Świetlik Bagienny', rarity: 1, base: 30, w: [0.1, 0.8], shape: 'sleek', pattern: 'glowdots',
+    colors: { top: '#143a34', mid: '#3f7f5c', belly: '#e5ffcf', fin: '#5b6b3a', accent: '#e8ff7a' }, desc: 'W ciemności wygląda jak unosząca się iskra. Łapie się je garściami.' },
+  { id: 'zolwik', zone: 7, name: 'Żółw Bagienny', rarity: 2, base: 62, w: [1, 12], shape: 'round', pattern: 'scales',
+    colors: { top: '#4a4c2a', mid: '#8f8d4d', belly: '#d9d2a0', fin: '#6d5a35', accent: '#d7c36a' }, desc: 'Powolny, ale pancerny. Na bagnie nikt nie ma odwagi go zaczepić.' },
+  { id: 'sum_bagienny', zone: 7, name: 'Sum Bagienny', rarity: 3, base: 110, w: [8, 65], shape: 'catfish', pattern: 'spots',
+    colors: { top: '#232a1c', mid: '#5c6b3c', belly: '#d8d2a0', fin: '#4a3e24', accent: '#b7d36a' }, desc: 'Wąsy ma dłuższe niż niejeden wędkarz. Mieszka w najgłębszej toni.' },
+  { id: 'wieszczka', zone: 7, name: 'Wieszczka Bagienna', rarity: 4, base: 220, w: [3, 28], shape: 'angler', pattern: 'glowdots',
+    colors: { top: '#2a1b3d', mid: '#5e4a6b', belly: '#d3e0a5', fin: '#3f3a2a', accent: '#c8ff6a' }, desc: 'Jej latarnia przyzywa zabłąkanych wędkarzy. Ci, którzy wracają, mówią o niej szeptem.' },
+
+  // 8 — Lustrzane Morze
+  { id: 'srebrnik', zone: 8, name: 'Srebrnik Zwierciadlany', rarity: 1, base: 24, w: [0.15, 1.2], shape: 'sleek', pattern: 'shine',
+    colors: { top: '#6f8298', mid: '#d6e2ec', belly: '#ffffff', fin: '#b8c6d8', accent: '#ffffff' }, desc: 'Jego ciało odbija niebo tak dokładnie, że trudno go dostrzec.' },
+  { id: 'szklanka', zone: 8, name: 'Szklana Płotka', rarity: 1, base: 32, w: [0.2, 1.8], shape: 'round', pattern: 'crystal',
+    colors: { top: '#7fb6cf', mid: '#d8f2fb', belly: '#ffffff', fin: '#ffd3b0', accent: '#ffffff' }, desc: 'Przezroczysta jak szkło. Widać przez nią dno morza.' },
+  { id: 'zorzanka', zone: 8, name: 'Zorzanka Poranna', rarity: 2, base: 68, w: [0.4, 4], shape: 'angel', pattern: 'aurora',
+    colors: { top: '#d18ab8', mid: '#ffe2d3', belly: '#ffffff', fin: '#ffd078', accent: '#8fe8ff' }, desc: 'Pojawia się tylko o świcie, gdy niebo i woda stają się jednym.' },
+  { id: 'lustrzan', zone: 8, name: 'Lustrzany Żagiel', rarity: 3, base: 120, w: [3, 22], shape: 'angel', pattern: 'angel',
+    colors: { top: '#4c6d9e', mid: '#c6d9ee', belly: '#ffffff', fin: '#ffcf7a', accent: '#3f5f92' }, desc: 'Wysoki jak żagiel i równie dumny. Jego cień na wodzie wygląda jak drugi żaglowiec.' },
+  { id: 'przewodnik', zone: 8, name: 'Przewodnik Światła', rarity: 4, base: 240, w: [60, 380], shape: 'whale', pattern: 'aurora',
+    colors: { top: '#7a97b8', mid: '#ffe7c9', belly: '#ffffff', fin: '#ffd27a', accent: '#8fe8ff' }, desc: 'Świeci własnym blaskiem i prowadzi zagubione łodzie do brzegu.' },
+
+  // 9 — Gwiezdne Wrota
+  { id: 'gwiezdzik', zone: 9, name: 'Gwiezdzik', rarity: 1, base: 26, w: [0.05, 0.4], shape: 'sleek', pattern: 'glowdots',
+    colors: { top: '#1b1f5e', mid: '#4c58b8', belly: '#dfe6ff', fin: '#ffcf6a', accent: '#ffe48a' }, desc: 'Drobinka światła u progu wrót. Podobno spadła prosto z gwiazdozbioru.' },
+  { id: 'meteor', zone: 9, name: 'Meteorowa Makrela', rarity: 1, base: 34, w: [0.8, 5.5], shape: 'tuna', pattern: 'tiger',
+    colors: { top: '#2a1745', mid: '#8b2f65', belly: '#ffd9b8', fin: '#ff9e4d', accent: '#ffe17d' }, desc: 'Zostawia za sobą ognisty ślad, który gaśnie dopiero nad ranem.' },
+  { id: 'nebula', zone: 9, name: 'Nebulowa Manta', rarity: 2, base: 74, w: [6, 42], shape: 'ray', pattern: 'none',
+    colors: { top: '#3b2a8c', mid: '#b04ad1', belly: '#ffd4f4', fin: '#ff8fd0', accent: '#8ff7ff' }, desc: 'Na jej płetwach malują się całe galaktyki. Płynie bezszelestnie przez kosmiczną wodę.' },
+  { id: 'kometa', zone: 9, name: 'Kometa Głębin', rarity: 3, base: 130, w: [10, 95], shape: 'shark', pattern: 'aurora',
+    colors: { top: '#171b4a', mid: '#3a6fb5', belly: '#e7f7ff', fin: '#ffd06a', accent: '#7ff0ff' }, desc: 'Pędzi przez wodę jak kometa, zostawiając za sobą świetlisty ogon.' },
+  { id: 'astral', zone: 9, name: 'Astralny Lewiatan', rarity: 4, base: 260, w: [120, 700], shape: 'whale', pattern: 'aurora',
+    colors: { top: '#2a1b6e', mid: '#7a4fd0', belly: '#f4e9ff', fin: '#6ff0d6', accent: '#ffe38a' }, desc: 'Najstarsza istota w tych wodach. Mówi się, że jest zbudowana z czystego światła gwiazd.' },
 ];
 
 export const SPECIES_BY_ID = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
@@ -132,13 +204,21 @@ export const SPECIES_BY_ZONE = ZONES.map((_, i) => SPECIES.filter((s) => s.zone 
 
 export const UPGRADES = [
   { id: 'rod', name: 'Wędka', tag: 'Wartość ryb', color: 'amber',
-    desc: 'Każdy poziom zwiększa wartość złowionych ryb o 42%.', baseCost: 25, costRate: 1.62 },
+    desc: 'Każdy poziom zwiększa wartość złowionych ryb o 42%.', baseCost: 35, costRate: 1.72 },
   { id: 'bait', name: 'Przynęta', tag: 'Szybkość połowu', color: 'rose',
-    desc: 'Skraca czas oczekiwania na branie (min. 0,65 s).', baseCost: 35, costRate: 1.7 },
+    desc: 'Skraca czas oczekiwania na branie (min. 0,45 s).', baseCost: 55, costRate: 1.82 },
   { id: 'net', name: 'Sieć', tag: 'Dodatkowa ryba', color: 'teal',
-    desc: 'Zwiększa szansę na drugą rybę w każdym połowie (maks. 75%).', baseCost: 70, costRate: 1.8 },
+    desc: 'Zwiększa szansę na drugą rybę w każdym połowie (maks. 75%).', baseCost: 130, costRate: 1.9 },
   { id: 'luck', name: 'Szczęście', tag: 'Rzadkie okazy', color: 'violet',
-    desc: 'Zwiększa szansę na rzadkie ryby oraz na złote rybki (+0,25% za poziom).', baseCost: 180, costRate: 1.95 },
+    desc: 'Zwiększa szansę na rzadkie ryby oraz na złote rybki (+0,25% za poziom).', baseCost: 340, costRate: 2.06 },
+  { id: 'sonar', name: 'Sonar', tag: 'Doświadczenie', icon: 'i-waves', color: 'teal',
+    desc: 'Zwiększa zdobywane doświadczenie o 8% za każdy poziom.', baseCost: 260, costRate: 1.86 },
+  { id: 'trophy', name: 'Gablota trofeów', tag: 'Rzadkie okazy', icon: 'i-star', color: 'amber',
+    desc: 'Zwiększa wartość rzadkich ryb (3★ i 4★) o 25% za każdy poziom.', baseCost: 480, costRate: 1.95 },
+  { id: 'collector', name: 'Kolekcjoner', tag: 'Atlas', icon: 'i-book', color: 'violet',
+    desc: 'Każdy odkryty gatunek daje +1% wartości ryb za poziom.', baseCost: 900, costRate: 2.05 },
+  { id: 'rhythm', name: 'Rytm zarzutów', tag: 'Przerwa', icon: 'i-clock', color: 'rose',
+    desc: 'Skraca przerwę między połowami o 0,02 s za poziom (min. 0,20 s).', baseCost: 340, costRate: 1.92 },
 ];
 
 export const UPGRADE_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
@@ -148,6 +228,149 @@ export const AMULETS = [
   { id: 'doubleCatch', name: 'Podwójny połów', desc: 'Każdy połów daje o jedną rybę więcej', duration: 60, cost: 3 },
 ];
 
+// ------------------------------------------------------------------ SKLEP
+// Stały sprzęt — każdy tier kupuje się raz i działa na zawsze (również po prestiżu).
+export const SHOP_GEAR = [
+  {
+    id: 'shopRod', name: 'Wędka z pracowni', icon: 'i-rod', color: 'amber',
+    desc: 'Stały mnożnik wartości wszystkich ryb.',
+    tiers: [
+      { name: 'Bambusowa', cost: 0, valueMult: 1 },
+      { name: 'Szklane włókno', cost: 900, valueMult: 1.4 },
+      { name: 'Karbonowa', cost: 14000, valueMult: 1.95 },
+      { name: 'Tytanowa', cost: 420000, valueMult: 2.75 },
+      { name: 'Kryształowa', cost: 32000000, valueMult: 3.9 },
+      { name: 'Gwiezdna', cost: 2400000000, valueMult: 5.5 },
+      { name: 'Prastara', cost: 180000000000, valueMult: 8.2 },
+      { name: 'Boska', cost: 2500000000000000, valueMult: 13 },
+    ],
+  },
+  {
+    id: 'reel', name: 'Kołowrotek', icon: 'i-gear', color: 'teal',
+    desc: 'Skraca czas każdego zarzutu.',
+    tiers: [
+      { name: 'Mosiężny', cost: 0, castMult: 1 },
+      { name: 'Stalowy', cost: 1600, castMult: 0.93 },
+      { name: 'Precyzyjny', cost: 28000, castMult: 0.86 },
+      { name: 'Karbonowy', cost: 700000, castMult: 0.8 },
+      { name: 'Tytanowy', cost: 45000000, castMult: 0.74 },
+      { name: 'Kwantowy', cost: 3200000000, castMult: 0.68 },
+      { name: 'Gwiezdny', cost: 260000000000, castMult: 0.62 },
+    ],
+  },
+  {
+    id: 'line', name: 'Żyłka', icon: 'i-net', color: 'rose',
+    desc: 'Dodatkowa szansa na drugą rybę w zarzucie.',
+    tiers: [
+      { name: 'Konopna', cost: 0, extraFish: 0 },
+      { name: 'Nylonowa', cost: 1100, extraFish: 0.02 },
+      { name: 'Fluorocarbon', cost: 22000, extraFish: 0.04 },
+      { name: 'Plecionka', cost: 520000, extraFish: 0.07 },
+      { name: 'Kevlarowa', cost: 30000000, extraFish: 0.10 },
+      { name: 'Kosmiczna', cost: 2200000000, extraFish: 0.14 },
+    ],
+  },
+  {
+    id: 'cooler', name: 'Chłodnia', icon: 'i-clock', color: 'violet',
+    desc: 'Wydłuża dochód offline i poprawia jego wydajność.',
+    tiers: [
+      { name: 'Torba z lodem', cost: 0, offlineHours: 8, offlineEff: 0.55 },
+      { name: 'Skrzynia chłodnicza', cost: 3500, offlineHours: 12, offlineEff: 0.62 },
+      { name: 'Chłodnia', cost: 90000, offlineHours: 18, offlineEff: 0.72 },
+      { name: 'Lodowa piwnica', cost: 6000000, offlineHours: 24, offlineEff: 0.84 },
+      { name: 'Kriokomora', cost: 800000000, offlineHours: 36, offlineEff: 1.0 },
+    ],
+  },
+  {
+    id: 'baitbox', name: 'Pudełko przynęt', icon: 'i-bait', color: 'rose',
+    desc: 'Dokłada darmowe zarzuty do każdego pakietu przynęt.',
+    tiers: [
+      { name: 'Blaszane', cost: 0, baitCasts: 0 },
+      { name: 'Drewniane', cost: 2500, baitCasts: 2 },
+      { name: 'Korkowe', cost: 18000, baitCasts: 4 },
+      { name: 'Kadłubowe', cost: 2600000, baitCasts: 6 },
+      { name: 'Mosiężne', cost: 150000000, baitCasts: 8 },
+      { name: 'Kryształowe', cost: 9000000000, baitCasts: 10 },
+      { name: 'Gwiezdne', cost: 600000000000, baitCasts: 14 },
+    ],
+  },
+  {
+    id: 'lantern', name: 'Latarnia', icon: 'i-fire', color: 'amber',
+    desc: 'Zwiększa szansę na rzadkie ryby w każdym łowisku.',
+    tiers: [
+      { name: 'Świeczka', cost: 0, rareWeight: 1 },
+      { name: 'Naftowa', cost: 2200, rareWeight: 1.08 },
+      { name: 'Sztormowa', cost: 24000, rareWeight: 1.16 },
+      { name: 'Karbidowa', cost: 4500000, rareWeight: 1.26 },
+      { name: 'Kwarcowa', cost: 250000000, rareWeight: 1.38 },
+      { name: 'Pryzmatyczna', cost: 12000000000, rareWeight: 1.52 },
+      { name: 'Gwiezdna', cost: 800000000000, rareWeight: 1.7 },
+    ],
+  },
+  {
+    id: 'journal', name: 'Dziennik okrętowy', icon: 'i-book', color: 'teal',
+    desc: 'Zwiększa zdobywane doświadczenie i przyspiesza awanse.',
+    tiers: [
+      { name: 'Notatnik', cost: 0, xpMult: 1 },
+      { name: 'Zeszyt', cost: 1800, xpMult: 1.15 },
+      { name: 'Dziennik', cost: 16000, xpMult: 1.3 },
+      { name: 'Kronika', cost: 1800000, xpMult: 1.5 },
+      { name: 'Księga', cost: 65000000, xpMult: 1.75 },
+      { name: 'Atlas gwiezdny', cost: 4000000000, xpMult: 2.05 },
+    ],
+  },
+];
+
+export const SHOP_GEAR_BY_ID = Object.fromEntries(SHOP_GEAR.map((g) => [g.id, g]));
+
+// Przynęty — jednorazowe pakiety na określoną liczbę zarzutów.
+export const BAIT_PACKS = [
+  { id: 'worms', name: 'Czerwone robaki', icon: 'i-bait', color: 'rose', cost: 180, currency: 'coins', casts: 12, valueMult: 1.3, desc: '+30% wartości ryb' },
+  { id: 'shiny', name: 'Błyszcząca przynęta', icon: 'i-spark', color: 'amber', cost: 900, currency: 'coins', casts: 10, rareMult: 1.45, desc: '+45% szansy na rzadkie ryby' },
+  { id: 'feast', name: 'Uczta głębin', icon: 'i-fire', color: 'teal', cost: 16000, currency: 'coins', casts: 10, valueMult: 1.65, rareMult: 1.25, desc: '+65% wartości i +25% rzadkich ryb' },
+  { id: 'abyss', name: 'Wabik z otchłani', icon: 'i-moon', color: 'violet', cost: 2500000000, currency: 'coins', casts: 15, valueMult: 2.2, rareMult: 1.4, desc: '+120% wartości i +40% rzadkich ryb' },
+  { id: 'gold', name: 'Złocista mucha', icon: 'i-star', color: 'amber', cost: 3, currency: 'pearls', casts: 15, goldenAdd: 0.003, desc: '+0,3% szansy na złotą rybkę' },
+  { id: 'cosmic', name: 'Przynęta z gwiazd', icon: 'i-spark', color: 'violet', cost: 35, currency: 'pearls', casts: 15, valueMult: 2.5, rareMult: 1.5, desc: '+150% wartości i +50% rzadkich ryb' },
+  { id: 'honey', name: 'Miodowa przynęta', icon: 'i-star', color: 'amber', cost: 5200, currency: 'coins', casts: 12, valueMult: 1.45, rareMult: 1.12, desc: '+45% wartości i +12% rzadkich ryb' },
+  { id: 'storm', name: 'Przynęta burzowa', icon: 'i-waves', color: 'teal', cost: 160000, currency: 'coins', casts: 12, valueMult: 1.55, goldenAdd: 0.0012, desc: '+55% wartości i +0,12% szansy na złotą rybkę' },
+  { id: 'dragon', name: 'Smocza przynęta', icon: 'i-fire', color: 'rose', cost: 60000000, currency: 'coins', casts: 15, valueMult: 1.9, rareMult: 1.35, desc: '+90% wartości i +35% rzadkich ryb' },
+  { id: 'sun', name: 'Przynęta słońca', icon: 'i-spark', color: 'amber', cost: 8, currency: 'pearls', casts: 18, valueMult: 2.0, rareMult: 1.4, goldenAdd: 0.0015, desc: '+100% wartości, +40% rzadkich ryb i +0,15% złotych' },
+  { id: 'void', name: 'Przynęta próżni', icon: 'i-moon', color: 'violet', cost: 80, currency: 'pearls', casts: 25, valueMult: 3.2, rareMult: 1.8, goldenAdd: 0.003, desc: '+220% wartości, +80% rzadkich ryb i +0,3% złotych' },
+];
+
+export const BAIT_BY_ID = Object.fromEntries(BAIT_PACKS.map((b) => [b.id, b]));
+
+// ------------------------------------------------------------------ SKILLE
+export const SKILLS = [
+  { id: 'eye', name: 'Wprawne oko', icon: 'i-star', color: 'amber', max: 10, desc: '+5% wartości ryb za każdą rangę.' },
+  { id: 'patience', name: 'Cierpliwość', icon: 'i-clock', color: 'teal', max: 8, desc: '-3% czasu brania za każdą rangę.' },
+  { id: 'hook', name: 'Podwójny haczyk', icon: 'i-hook', color: 'rose', max: 10, desc: '+1,5% szansy na dodatkową rybę za każdą rangę.' },
+  { id: 'hunter', name: 'Łowca okazów', icon: 'i-fire', color: 'violet', max: 8, desc: '+8% szansy na rzadkie ryby za każdą rangę.' },
+  { id: 'gold', name: 'Złoty dotyk', icon: 'i-spark', color: 'amber', max: 10, desc: '+0,04% szansy na złotą rybkę za każdą rangę.' },
+  { id: 'baitmaster', name: 'Mistrz przynęty', icon: 'i-bait', color: 'rose', max: 5, desc: '+10% siły przynęt za każdą rangę.' },
+  { id: 'merchant', name: 'Zmysł handlowy', icon: 'i-compass', color: 'teal', max: 6, desc: '+8% monet z zadań i +8% dochodu offline za każdą rangę.' },
+  { id: 'scholar', name: 'Uczony', icon: 'i-book', color: 'teal', max: 6, desc: '+8% doświadczenia za każdą rangę.' },
+  { id: 'treasure', name: 'Łowca skarbów', icon: 'i-fire', color: 'amber', max: 8, desc: '+8% wartości rzadkich ryb za każdą rangę.' },
+  { id: 'collector', name: 'Kolekcjoner', icon: 'i-compass', color: 'violet', max: 5, desc: '+0,5% wartości ryb za każdy odkryty gatunek i rangę.' },
+  { id: 'swift', name: 'Szybka ręka', icon: 'i-clock', color: 'rose', max: 5, desc: '-0,02 s przerwy między zarzutami za każdą rangę.' },
+  { id: 'pearlhunter', name: 'Łowca pereł', icon: 'i-spark', color: 'teal', max: 5, desc: '+4% szansy na dodatkową perłę z rzadkiej ryby za każdą rangę.' },
+];
+
+export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
+
+export function skillCost(rank) {
+  return 1 + Math.floor(rank / 4);
+}
+
+export function skillTotalSpent(rank) {
+  let total = 0;
+  for (let r = 0; r < rank; r++) total += skillCost(r);
+  return total;
+}
+
+export const RESPEC_COST = 3;
+
+// ------------------------------------------------------------------ ZADANIA
 export const QUESTS = [
   { type: 'fish', target: 5, title: 'Pierwsze branie', text: 'Złów 5 ryb', reward: { coins: 60 } },
   { type: 'upgrades', target: 2, title: 'Nowy sprzęt', text: 'Kup 2 poziomy ulepszeń', reward: { coins: 140 } },
@@ -163,21 +386,39 @@ export const QUESTS = [
   { type: 'golden', target: 2, title: 'Złoty blask', text: 'Złów 2 złote rybki', reward: { pearls: 5 } },
   { type: 'earned', target: 1000000, title: 'Legenda głębin', text: 'Zarób 1 000 000 monet', reward: { pearls: 8 } },
   { type: 'fish', target: 1500, title: 'Nieśmiertelna przystań', text: 'Złów 1500 ryb', reward: { coins: 8000000 } },
+  { type: 'species', target: 25, title: 'Kolekcjoner głębin', text: 'Zbierz 25 gatunków w atlasie', reward: { pearls: 5 } },
+  { type: 'zone', target: 8, title: 'Za siódmą górą', text: 'Odblokuj łącznie 8 łowisk', reward: { coins: 5000000000 } },
+  { type: 'fish', target: 4000, title: 'Przemysł przystani', text: 'Złów 4000 ryb', reward: { pearls: 10 } },
+  { type: 'earned', target: 1000000000, title: 'Miliarderzy wód', text: 'Zarób 1 000 000 000 monet', reward: { pearls: 15 } },
+  { type: 'species', target: 40, title: 'Strażnik atlasu', text: 'Zbierz 40 gatunków w atlasie', reward: { coins: 5000000000000 } },
+  { type: 'zone', target: 10, title: 'Władca dziesięciu łowisk', text: 'Odblokuj wszystkie 10 łowisk', reward: { pearls: 30 } },
+  { type: 'species', target: 50, title: 'Legenda wszystkich wód', text: 'Zbierz wszystkie 50 gatunków', reward: { pearls: 50 } },
+  { type: 'upgrades', target: 30, title: 'Warsztat mistrza', text: 'Kup 30 poziomów ulepszeń', reward: { coins: 20000000000 } },
+  { type: 'rare', target: 15, title: 'Poławiacz okazów', text: 'Złów 15 rzadkich ryb', reward: { pearls: 8 } },
+  { type: 'golden', target: 6, title: 'Złota kolekcja', text: 'Złów 6 złotych rybek', reward: { pearls: 10 } },
+  { type: 'fish', target: 10000, title: 'Przemysł oceaniczny', text: 'Złów 10 000 ryb', reward: { coins: 5000000000000 } },
+  { type: 'earned', target: 1000000000000, title: 'Władca mórz', text: 'Zarób 1 bln monet', reward: { pearls: 30 } },
+  { type: 'golden', target: 15, title: 'Aura złota', text: 'Złów 15 złotych rybek', reward: { coins: 900000000000000 } },
+  { type: 'fish', target: 40000, title: 'Wieczna przystań', text: 'Złów 40 000 ryb', reward: { pearls: 60 } },
+  { type: 'earned', target: 1000000000000000, title: 'Mit przystani', text: 'Zarób 1 bld monet', reward: { pearls: 100 } },
 ];
 
 export const PRESTIGE = {
-  threshold: 250000,
-  starBonus: 0.12,
+  threshold: 500000,
+  starBonus: 0.1,
   starsFor(earned) {
     if (earned < this.threshold) return 0;
     return Math.floor(3 * Math.sqrt(earned / this.threshold));
   },
 };
 
-export const XP_BASE = 85;
-export const XP_RATE = 1.27;
+export const XP_BASE = 100;
+export const XP_RATE = 1.34;
 export const LEVEL_BONUS = 0.04;
 export const MAX_NET_LEVEL = 16;
+export const MIN_CAST_TIME = 0.45;
+export const MIN_REST_TIME = 0.20;
+export const MAX_RHYTHM_LEVEL = 13;
 
 // ------------------------------- helpers ---------------------------------
 

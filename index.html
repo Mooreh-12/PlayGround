@@ -126,11 +126,15 @@
       <aside class="panel" aria-label="Rozwój i kolekcja">
         <div class="tabs" role="tablist" aria-label="Sekcje gry">
           <button class="tab active" type="button" role="tab" aria-selected="true" data-action="tab" data-tab="upgrades"><svg><use href="#i-tab-up"></use></svg><span>Rozwój</span></button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="atlas"><svg><use href="#i-book"></use></svg><span>Atlas</span><span class="tab-badge" id="atlasBadge">0/30</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="shop"><svg><use href="#i-gear"></use></svg><span>Sklep</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="skills"><svg><use href="#i-spark"></use></svg><span>Skille</span><span class="tab-badge gold" id="skillBadge">1</span></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="atlas"><svg><use href="#i-book"></use></svg><span>Atlas</span><span class="tab-badge" id="atlasBadge">0/50</span></button>
           <button class="tab" type="button" role="tab" aria-selected="false" data-action="tab" data-tab="voyage"><svg><use href="#i-compass"></use></svg><span>Rejs</span></button>
         </div>
         <div class="tab-body" id="tabBody">
           <section class="pane active" id="pane-upgrades" data-pane="upgrades" role="tabpanel"></section>
+          <section class="pane" id="pane-shop" data-pane="shop" role="tabpanel"></section>
+          <section class="pane" id="pane-skills" data-pane="skills" role="tabpanel"></section>
           <section class="pane" id="pane-atlas" data-pane="atlas" role="tabpanel"></section>
           <section class="pane" id="pane-voyage" data-pane="voyage" role="tabpanel"></section>
         </div>
