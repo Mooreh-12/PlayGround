@@ -1,5 +1,5 @@
 // World scenery — trees, ruins, crystals, buildings and the travel obelisk.
-import { TAU, rgba, roundRect, ellipse, poly, line, glow, groundShadow, vGrad, leafCluster, clamp } from './art-common.js';
+import { TAU, rgba, roundRect, ellipse, poly, line, glow, groundShadow, vGrad, leafCluster, clamp } from './art-common.js?v=20261228-1';
 
 const CANOPY = {
   green: ['#14351d', '#27602d', '#5c923c'],

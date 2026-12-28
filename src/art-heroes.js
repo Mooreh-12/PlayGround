@@ -1,5 +1,5 @@
 // Player heroes, quest NPCs and their portraits.
-import { TAU, rgba, roundRect, ellipse, poly, line, glow, groundShadow, clamp, lerp } from './art-common.js';
+import { TAU, rgba, roundRect, ellipse, poly, line, glow, groundShadow, clamp, lerp } from './art-common.js?v=20261228-1';
 
 const HERO_COLORS = {
   warrior: { cape: '#8f2f2b', capeD: '#571b1c', tunic: '#64748a', tunicD: '#3a465a', trim: '#e8c471', sleeve: '#4c596e', pants: '#2e2c36', boot: '#3f2b20', accent: '#e25c45' },

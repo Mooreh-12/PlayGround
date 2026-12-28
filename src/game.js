@@ -3,11 +3,11 @@ import {
   CLASSES, GEAR, GEAR_SLOTS, POTIONS, QUEST_ITEMS, SHOP_STOCK, MAX_LEVEL,
   RARITY, RARITY_ORDER, xpNeeded, computeStats, newPlayer, resolveShopItem,
   createGearInstance, normalizeGearInstance, randomGearBaseId, gearPower,
-} from './data-core.js';
-import { MOBS, NPCS, MAPS, MAP_ORDER } from './data-world.js';
-import { QUESTS } from './data-quests.js';
-import { getWorld, blockedAt, terrainBlocked, randomWalkableNear, distToSegment } from './world.js';
-import { clamp } from './art-common.js';
+} from './data-core.js?v=20261228-1';
+import { MOBS, NPCS, MAPS, MAP_ORDER } from './data-world.js?v=20261228-1';
+import { QUESTS } from './data-quests.js?v=20261228-1';
+import { getWorld, blockedAt, terrainBlocked, randomWalkableNear, distToSegment } from './world.js?v=20261228-1';
+import { clamp } from './art-common.js?v=20261228-1';
 
 const UNLOCK_LEVEL = { meadow: 0, forest: 4, ash: 8, frost: 13 };
 const ELITE_HP = 1.6;

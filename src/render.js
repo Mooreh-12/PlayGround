@@ -1,9 +1,9 @@
 // ELDORIA ONLINE — canvas world renderer.
-import { rgba, roundRect, ellipse, clamp, TAU } from './art-common.js';
-import { drawHeroSprite, drawNpcSprite } from './art-heroes.js';
-import { drawMobSprite } from './art-mobs.js';
-import { drawProp } from './art-props.js';
-import { CLASSES, POTIONS, RARITY } from './data-core.js';
+import { rgba, roundRect, ellipse, clamp, TAU } from './art-common.js?v=20261228-1';
+import { drawHeroSprite, drawNpcSprite } from './art-heroes.js?v=20261228-1';
+import { drawMobSprite } from './art-mobs.js?v=20261228-1';
+import { drawProp } from './art-props.js?v=20261228-1';
+import { CLASSES, POTIONS, RARITY } from './data-core.js?v=20261228-1';
 
 const FONT = '"Manrope", system-ui, sans-serif';
 const DISPLAY = '"Cinzel", Georgia, serif';
@@ -43,7 +43,12 @@ function drawWorld(ctx, g, W, H, remotes = []) {
   const vx0 = camX - halfW, vy0 = camY - halfH, vx1 = camX + halfW, vy1 = camY + halfH;
 
   // ground
-  ctx.fillStyle = '#070c10';
+  // If the terrain texture cannot be drawn on a constrained GPU, keep the
+  // backdrop in the biome's base colour instead of a black canvas.
+  const fallbackBg = map.biome === 'forest' ? '#0b2c27'
+    : map.biome === 'ash' ? '#26181b'
+    : map.biome === 'frost' ? '#c3d9ea' : '#73994a';
+  ctx.fillStyle = fallbackBg;
   ctx.fillRect(0, 0, W, H);
   ctx.save();
   ctx.translate(W / 2, H / 2);

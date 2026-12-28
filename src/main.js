@@ -1,16 +1,16 @@
 // ELDORIA ONLINE — application shell, HUD, touch controls and panels.
 import {
   CLASSES, GEAR, GEAR_SLOTS, POTIONS, QUEST_ITEMS, RARITY, SAVE_KEY, MAX_LEVEL, xpNeeded,
-} from './data-core.js';
-import { MAPS, NPCS, MAP_ORDER, MOBS, WORLD_CHAT } from './data-world.js';
-import { QUESTS } from './data-quests.js';
-import { GameAudio } from './audio.js';
-import { Game } from './game.js';
-import { getWorld } from './world.js';
-import { renderGame } from './render.js';
-import { renderPortrait } from './art-heroes.js';
-import { icon } from './icons.js';
-import { net, CHAT_CHANNELS } from './net.js';
+} from './data-core.js?v=20261228-1';
+import { MAPS, NPCS, MAP_ORDER, MOBS, WORLD_CHAT } from './data-world.js?v=20261228-1';
+import { QUESTS } from './data-quests.js?v=20261228-1';
+import { GameAudio } from './audio.js?v=20261228-1';
+import { Game } from './game.js?v=20261228-1';
+import { getWorld } from './world.js?v=20261228-1';
+import { renderGame } from './render.js?v=20261228-1';
+import { renderPortrait } from './art-heroes.js?v=20261228-1';
+import { icon } from './icons.js?v=20261228-1';
+import { net, CHAT_CHANNELS } from './net.js?v=20261228-1';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];

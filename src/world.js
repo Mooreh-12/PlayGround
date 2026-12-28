@@ -1,7 +1,7 @@
 // Builds visual worlds: scenery placement, collision, terrain rules and minimaps.
-import { MAPS, NPCS, MAP_ORDER } from './data-world.js';
-import { getGround, mulberry32, hashStr } from './ground.js';
-import { clamp } from './art-common.js';
+import { MAPS, NPCS, MAP_ORDER } from './data-world.js?v=20261228-1';
+import { getGround, mulberry32, hashStr } from './ground.js?v=20261228-1';
+import { clamp } from './art-common.js?v=20261228-1';
 
 const WORLD_CACHE = new Map();
 
