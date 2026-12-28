@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0a1014" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Eldoria Online — MMORPG w przeglądarce</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23101a1f'/%3E%3Cpath d='M14.2 3.2 20.6 2l1.2 6.4-9.5 9.5-4.2-4.2 9.5-9.5z' fill='%23f0c977'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ══════════════ LANDING ══════════════ -->
+    <section id="landing" class="screen active">
+      <div class="landing-bg"></div>
+      <div class="landing-glow"></div>
+      <header class="landing-top">
+        <div class="brand">
+          <span class="brand-mark" id="brandMark"></span>
+          <div>
+            <div class="brand-name">ELDORIA <em>ONLINE</em></div>
+            <div class="brand-sub">Otwarty świat · cztery krainy · jedna legenda</div>
+          </div>
+        </div>
+        <div class="landing-top-actions">
+          <button class="btn ghost sm" id="btnLandingSound" aria-label="Dźwięk"></button>
+          <button class="btn ghost sm" id="btnHowTo">Jak grać</button>
+        </div>
+      </header>
+
+      <div class="landing-body">
+        <div class="landing-left">
+          <div class="eyebrow"><span class="dot"></span> MMORPG · graj na telefonie i komputerze</div>
+          <h1 class="hero-title">Stań się legendą<br /><span>Złotobrzegu i czterech krain.</span></h1>
+          <p class="hero-lead">Wciel się w wojownika, łucznika lub maga. Poluj na potwory, wykonuj zadania dla mieszkańców, handluj z kupcami i podróżuj Kamieniami Podróży przez krainy, które skalują się razem z tobą.</p>
+
+          <div class="hero-features">
+            <div class="feat"><span class="feat-ico" data-i="swordLine"></span><div><b>Walka w czasie rzeczywistym</b><small>Podstawowe ataki, krytyki, 3 umiejętności klasy</small></div></div>
+            <div class="feat"><span class="feat-ico" data-i="scroll"></span><div><b>17 questów i 4 regiony</b><small>Złotobrzeg, Szeptlas, Popielne Wzgórza, Lodowa Grań</small></div></div>
+            <div class="feat"><span class="feat-ico" data-i="shop"></span><div><b>Handel i ekwipunek</b><small>6 slotów, 4 rzadkości, losowe statystyki i łup z potworów</small></div></div>
+          </div>
+
+          <div class="start-row">
+            <button class="btn primary lg" id="btnStart"> Rozpocznij przygodę <span data-i="arrowRight"></span></button>
+            <div class="player-name-field">
+              <label for="heroName">Imię bohatera</label>
+              <input id="heroName" maxlength="14" placeholder="Aldon" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+          <div class="meta-row">
+            <span id="metaBest">Nowa przygoda czeka</span>
+            <button class="btn gold" id="btnContinue" hidden>Kontynuuj zapis</button>
+          </div>
+        </div>
+
+        <div class="landing-right">
+          <div class="class-stage">
+            <div class="class-portrait-wrap">
+              <canvas id="classPortrait" width="320" height="400"></canvas>
+              <div class="portrait-frame"></div>
+              <div class="portrait-glow"></div>
+            </div>
+            <div class="class-info">
+              <div class="class-role" id="classRole"></div>
+              <h2 class="class-name" id="className"></h2>
+              <p class="class-tag" id="classTag"></p>
+              <p class="class-desc" id="classDesc"></p>
+              <div class="class-stats" id="classStats"></div>
+              <div class="class-abilities" id="classAbilities"></div>
+            </div>
+          </div>
+          <div class="class-picker" id="classPicker"></div>
+        </div>
+      </div>
+
+      <footer class="landing-foot">
+        <div class="regions-strip" id="regionsStrip"></div>
+        <span class="landing-note">Postęp zapisuje się automatycznie w tej przeglądarce.</span>
+      </footer>
+    </section>
+
+    <!-- ══════════════ GAME ══════════════ -->
+    <section id="game" class="screen">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- HUD -->
+      <div id="hud" class="hud">
+        <!-- player frame -->
+        <div class="hud-tl">
+          <div class="player-frame glass">
+            <div class="pf-portrait"><canvas id="pfPortrait" width="96" height="96"></canvas><span class="pf-lvl" id="pfLvl">1</span></div>
+            <div class="pf-main">
+              <div class="pf-row">
+                <span class="pf-name" id="pfName">Aldon</span>
+                <span class="pf-title" id="pfTitle"></span>
+                <span class="pf-gold"><span data-i="coin"></span><b id="pfGold">0</b></span>
+              </div>
+              <div class="bar hp"><i id="pfHp"></i><span id="pfHpText">100 / 100</span></div>
+              <div class="bar mana"><i id="pfMana"></i><span id="pfManaText">30 / 30</span></div>
+              <div class="bar xp"><i id="pfXp"></i></div>
+            </div>
+          </div>
+          <div class="zone-chip" id="zoneChip"><span data-i="pin"></span><span id="zoneName">Złotobrzeg</span><span class="zone-lvl" id="zoneLvl">1–5</span></div>
+        </div>
+
+        <!-- target frame -->
+        <div class="hud-tc">
+          <div class="target-frame glass" id="targetFrame" hidden>
+            <div class="tf-top"><span id="tfName">Szczur</span><span class="tf-lvl" id="tfLvl">1</span></div>
+            <div class="bar enemy"><i id="tfHp"></i></div>
+            <div class="tf-sub" id="tfSub">Elita</div>
+          </div>
+          <div class="quest-tracker" id="questTracker"></div>
+        </div>
+
+        <!-- minimap -->
+        <div class="hud-tr">
+          <div class="mini-wrap glass">
+            <canvas id="minimap" width="300" height="204"></canvas>
+            <div class="mini-label"><span id="miniRegion">Złotobrzeg</span><span id="miniCoords"></span></div>
+          </div>
+          <div class="hud-btns">
+            <button class="hud-btn" id="btnQuests" title="Zadania (L)"><span data-i="scroll"></span><b>Zadania</b><i class="badge" id="questBadge" hidden>0</i></button>
+            <button class="hud-btn" id="btnBag" title="Plecak (B)"><span data-i="bag"></span><b>Plecak</b></button>
+            <button class="hud-btn" id="btnMap" title="Kraina (T)"><span data-i="map"></span><b>Mapa</b></button>
+            <button class="hud-btn" id="btnMenu" title="Menu (Esc)"><span data-i="gear"></span><b>Menu</b></button>
+            <button class="hud-btn admin" id="btnAdmin" title="Panel administracyjny (F2)" hidden><span data-i="admin"></span><b>Admin</b></button>
+          </div>
+        </div>
+
+        <!-- interaction prompt -->
+        <button class="interact-prompt glass" id="interactPrompt" hidden>
+          <span class="key">E</span><span id="interactText">Porozmawiaj</span>
+        </button>
+
+        <!-- touch joystick -->
+        <div class="joystick-wrap" id="joystick">
+          <div class="joystick-base"><div class="joystick-knob" id="joystickKnob"></div><span class="joy-dir n">▲</span><span class="joy-dir s">▼</span><span class="joy-dir w">◀</span><span class="joy-dir e">▶</span></div>
+        </div>
+
+        <!-- combat controls -->
+        <div class="combat-controls">
+          <button class="cbtn potion hp" id="btnPotionHp" title="Mikstura zdrowia (H)"><span data-i="potionHp"></span><b id="cntHpPot">3</b><i>H</i></button>
+          <button class="cbtn potion mp" id="btnPotionMp" title="Mikstura many (M)"><span data-i="potionMp"></span><b id="cntMpPot">2</b><i>M</i></button>
+          <div class="ability-cluster" id="abilityCluster"></div>
+          <button class="cbtn attack" id="btnAttack" title="Atak (Spacja)"><span data-i="swordLine"></span><i>Spacja</i></button>
+        </div>
+
+        <!-- feedback layers -->
+        <div class="toasts" id="toasts"></div>
+        <div class="banner" id="banner"><div class="banner-kicker">Wkraczasz do</div><div class="banner-title" id="bannerTitle"></div><div class="banner-sub" id="bannerSub"></div></div>
+        <div class="levelup-fx" id="levelupFx"><div class="lu-kicker">Nowy poziom</div><div class="lu-num" id="luNum">2</div><div class="lu-sub" id="luSub"></div></div>
+        <div class="combat-log" id="combatLog"></div>
+      </div>
+
+    </section>
+
+    <!-- ══════════════ MODALS (shared by landing and game) ══════════════ -->
+    <div class="modal-layer" id="modalLayer" hidden>
+      <div class="modal-backdrop" data-close="1"></div>
+      <div class="modal-panel glass-strong" id="modalPanel" role="dialog" aria-modal="true">
+        <button class="modal-close" id="modalClose" aria-label="Zamknij"><span data-i="close"></span></button>
+        <div class="modal-head" id="modalHead"></div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-foot" id="modalFoot"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
