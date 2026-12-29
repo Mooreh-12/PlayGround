@@ -740,10 +740,12 @@ api['POST /api/titans/attack'] = async (req, res, body) => {
     const id = eq[slot];
     if (id && (Number(inv[id]) || 0) > 0) {
       const atkTable = {
-        world_sword: 1400, world_sigil: 720, world_armor: 0, celestial_sword: 1040, celestial_amulet: 520, celestial_armor: 0,
-        void_blade: 740, void_ring: 340, void_armor: 0, starmetal_sword: 500, starmetal_amulet: 210, starmetal_armor: 0,
-        ember_sword: 330, ember_heart: 120, ember_armor: 0,
-        frost_sword: 165, frost_pendant: 60, frost_armor: 0
+        rusty_sword: 2, wood_club: 4, copper_sword: 8, iron_sword: 14, silver_sword: 21, silver_ring: 3,
+        runic_amulet: 6, mithril_sword: 32, obsidian_sword: 70, obsidian_ring: 14, adamant_sword: 125,
+        frost_sword: 205, frost_pendant: 65, ember_sword: 330, ember_heart: 120,
+        starmetal_sword: 500, starmetal_amulet: 210, void_blade: 740, void_ring: 340,
+        celestial_sword: 1040, celestial_amulet: 520, world_sword: 1400, world_sigil: 720,
+        titan_slayer: 1900, titan_amulet: 950, eternal_edge: 2500, eternal_ring: 1150
       };
       gearAtk += atkTable[id] || 0;
     }
