@@ -27,6 +27,7 @@ const ui = {
   tradeMode: 'buy',
   bizTab: 'firmy',
   depositTerm: 12,
+  loanTerm: 12,
   modal: null,
   modalDismissible: true,
   modalOnClose: null,
@@ -114,6 +115,18 @@ function handleTick(res) {
     sfx('cash');
     if (ui.tab === 'inwestycje' && ui.investTab === 'savings') renderTab();
   }
+  if (res.loanEvents?.length) {
+    for (const ev of res.loanEvents) {
+      if (ev.type === 'missed') {
+        showToast(`Nie starczyło gotówki na ratę. Dług wzrósł o ${F.money(ev.amount)}.`, 'error', { title: 'Zaległa rata', icon: 'info', duration: 4200 });
+        sfx('error');
+      } else if (ev.type === 'closed') {
+        showToast('Ostatnia rata została pobrana. Zobowiązanie zamknięte.', 'success', { title: 'Kredyt spłacony', icon: 'check' });
+        sfx('cash');
+      }
+    }
+    if (ui.tab === 'inwestycje' && ui.investTab === 'loans') renderTab();
+  }
   if (res.death) {
     saveGame();
     openEndingModal();
@@ -130,6 +143,7 @@ function startFromLoaded(loaded) {
   ui.tradeMode = 'buy';
   ui.bizTab = 'firmy';
   ui.depositTerm = 12;
+  ui.loanTerm = 12;
   ui.modal = null;
   ui.showAllLog = false;
   $('#app').innerHTML = R.renderShell();
@@ -225,6 +239,7 @@ function submitCreate(e) {
   ui.selectedAsset = 'WTE';
   ui.investTab = 'stock';
   ui.tradeMode = 'buy';
+  ui.loanTerm = 12;
   ui.modal = null;
   ui.showAllLog = false;
   $('#app').innerHTML = R.renderShell();
@@ -278,6 +293,7 @@ function renderTab() {
   refreshLive();
   refreshMarketVisuals();
   if (ui.tab === 'inwestycje' && ui.investTab === 'savings') updateDepositPreview();
+  if (ui.tab === 'inwestycje' && ui.investTab === 'loans') updateLoanPreview();
 }
 
 // ── Bindings: teksty, szerokości, kolory ────────────────────
@@ -318,7 +334,11 @@ LIVE.heroSavings = (s, d) => F.money(d.savingsValue + d.depositsValue);
 LIVE.netMonthly = (s, d) => `${F.moneySigned(d.netMonthly)} / mies.`;
 LIVE.incomeMonthly = (s, d) => F.money(d.incomeMonthly);
 LIVE.expenseMonthly = (s, d) => F.money(d.expenseMonthly);
-LIVE.expLifestyle = (s, d) => `−${F.money(d.expenseMonthly)}`;
+LIVE.expLifestyle = (s, d) => `−${F.money(d.fx.cost)}`;
+LIVE.expLiving = (s, d) => `−${F.money(d.livingMonthly)}`;
+LIVE.expLoan = (s, d) => `−${F.money(d.loanMonthly)}`;
+LIVE.livingMonthly = (s, d) => `${F.money(d.livingMonthly)} / mies.`;
+LIVE.debtBalance = (s, d) => F.money(d.debtBalance);
 LIVE.netPerSecShort = (s, d) => `${F.moneySigned(d.netMonthly / D.MONTH_SECONDS)}/s`;
 LIVE.incSalary = (s, d) => F.money(d.salaryPaid);
 LIVE.incBusiness = (s, d) => F.money(d.businessMonthly);
@@ -354,7 +374,17 @@ LIVE.latestNewsMeta = (s) => {
 // Kariera
 LIVE.salaryPaidMonthly = (s, d) => `${F.money(d.salaryPaid)} / mies.`;
 LIVE.salaryMonthly = (s, d) => (d.monthlySalary > 0 ? `${F.money(d.monthlySalary)} / mies.` : '—');
-LIVE.salaryDetail = (s, d) => (s.retired ? `Emerytura: ${F.money(d.pensionMonthly)} / mies.` : `Produktywność ${Math.round(d.productivity * 100)}% • szacowana emerytura ${F.money(d.monthlySalary * 0.45)} / mies.`);
+LIVE.salaryDetail = (s, d) => (s.retired ? `Emerytura: ${F.money(d.pensionMonthly)} / mies.` : `Produktywność ${Math.round(d.productivity * 100)}%${d.raiseMult > 1 ? ` • negocjacje +${Math.round((d.raiseMult - 1) * 100)}%` : ''} • emerytura ${F.money(d.monthlySalary * 0.45)} / mies.`);
+LIVE.raiseBoostLabel = (s, d) => (d.raiseMult > 1 ? `+${Math.round((d.raiseMult - 1) * 100)}%` : '—');
+LIVE.raiseHint = (s) => {
+  if (s.retired) return 'Emerytura zamknęła temat podwyżek.';
+  const ready = s.raiseReadyAt || 0;
+  if (s.gameTime < ready) {
+    const months = Math.max(1, Math.ceil((ready - s.gameTime) / D.MONTH_SECONDS));
+    return `Kolejna rozmowa możliwa za ${months} mies.`;
+  }
+  return `Szansa na sukces: ${Math.round(E.getRaiseChance(s) * 100)}% • kolejna rozmowa za rok`;
+};
 LIVE.pensionMonthly = (s, d) => `${F.money(d.pensionMonthly)} / mies.`;
 LIVE.productivityLabel = (s, d) => `${Math.round(d.productivity * 100)}%`;
 LIVE.jobName = (s, d) => d.job.name;
@@ -370,6 +400,8 @@ LIVE.marketPLText = (s, d) => {
   return `${F.moneySigned(pl)} (${F.pct((pl / d.marketCost) * 100)})`;
 };
 LIVE.savingsTotal = (s, d) => F.money(d.savingsValue + d.depositsValue);
+LIVE.creditLimit = (s, d) => F.money(E.getCreditLimit(s, d));
+LIVE.loanMonthly = (s, d) => `${F.money(d.loanMonthly)} / mies.`;
 LIVE.feeRates = (s, d) => `${F.num(d.feeStock * 100, 2)}% / ${F.num(d.feeCrypto * 100, 2)}%`;
 LIVE.savingsBalance = (s, d) => F.money(d.savingsValue, 2);
 LIVE.savingsInterestMonth = (s, d) => `+${F.money(d.interestMonthly, 2)} / mies.`;
@@ -459,6 +491,9 @@ WIDTH.incBusinessPct = (s, d) => share(d.businessMonthly, d.incomeMonthly);
 WIDTH.incRentPct = (s, d) => share(d.rentMonthly, d.incomeMonthly);
 WIDTH.incInterestPct = (s, d) => share(d.interestMonthly, d.incomeMonthly);
 WIDTH.expensePct = (s, d) => share(d.expenseMonthly, d.incomeMonthly || Math.max(1, d.expenseMonthly));
+WIDTH.expLifestylePct = (s, d) => share(d.fx.cost, d.incomeMonthly || Math.max(1, d.expenseMonthly));
+WIDTH.expLivingPct = (s, d) => share(d.livingMonthly, d.incomeMonthly || Math.max(1, d.expenseMonthly));
+WIDTH.expLoanPct = (s, d) => share(d.loanMonthly, d.incomeMonthly || Math.max(1, d.expenseMonthly));
 
 // Style
 STYLE.donut = (s, d) => R.donutGradient(s, d);
@@ -504,6 +539,7 @@ function refreshLive() {
     el.classList.toggle('neg', v < -1e-9);
   }
   updateDepositsLive(s);
+  updateLoansLive(s);
 }
 
 function updateDepositsLive(s) {
@@ -515,6 +551,26 @@ function updateDepositsLive(s) {
     const left = el.querySelector('[data-deposit-left]');
     if (bar) bar.style.width = `${(p * 100).toFixed(1)}%`;
     if (left) left.textContent = `do wypłaty: ${F.timeLeft(dep.endT - s.gameTime)}`;
+  }
+}
+
+function updateLoansLive(s) {
+  for (const el of $$('[data-loan]')) {
+    const loan = (s.loans || []).find((x) => x.id === el.dataset.loan);
+    if (!loan) continue;
+    const bal = el.querySelector('[data-loan-balance]');
+    if (bal) bal.textContent = F.money(loan.balance);
+    const bar = el.querySelector('[data-loan-bar]');
+    if (bar) {
+      const paid = Math.max(0, Math.min(1, 1 - loan.balance / Math.max(1, loan.principal)));
+      bar.style.width = `${(paid * 100).toFixed(1)}%`;
+    }
+    const next = el.querySelector('[data-loan-next]');
+    if (next) next.textContent = `następna rata: ${F.dateLabelFull(loan.nextPaymentAt)}`;
+    const full = el.querySelector('[data-loan-full]');
+    if (full) full.textContent = `Spłać ${F.money(loan.balance)}`;
+    const over = el.querySelector('[data-loan-over]');
+    if (over) over.textContent = `Nadpłać ${F.money(Math.min(loan.monthlyPayment, loan.balance))}`;
   }
 }
 
@@ -663,6 +719,33 @@ function updateDepositPreview() {
   }
   const profit = amount * term.rate;
   el.innerHTML = `Po ${term.label}: odbierzesz <b>${F.money(amount + profit)}</b> <span class="pos">(zysk +${F.money(profit)})</span>`;
+}
+
+function updateLoanPreview() {
+  if (!state) return;
+  const el = $('#loan-preview');
+  if (!el) return;
+  const limit = E.getCreditLimit(state);
+  const term = D.LOAN_TERMS.find((t) => t.months === ui.loanTerm) || D.LOAN_TERMS[0];
+  const input = $('#loan-amount');
+  const raw = input ? String(input.value).trim().replace(/\s/g, '').replace(',', '.') : '';
+  const amount = raw === '' ? NaN : Number(raw);
+  const btn = $('#loan-submit');
+  if (!Number.isFinite(amount) || amount <= 0) {
+    el.innerHTML = `Wpisz kwotę, aby zobaczyć ratę. Twój limit: <b>${F.money(limit)}</b>. Minimalny kredyt to <b>1 000 zł</b>.`;
+    if (btn) btn.disabled = true;
+    return;
+  }
+  let error = '';
+  if (amount < 1000) error = 'Minimalna kwota kredytu to 1 000 zł.';
+  else if (amount > limit + 1e-6) error = limit > 0 ? `Przekraczasz limit kredytowy (${F.money(limit)}).` : 'Nie masz jeszcze zdolności kredytowej.';
+  if (error) {
+    el.innerHTML = `<span class="neg">${error}</span> • Limit: <b>${F.money(limit)}</b>`;
+  } else {
+    const q = E.getLoanQuote(amount, ui.loanTerm);
+    el.innerHTML = `Rata: <b>${F.money(q.monthlyPayment)} / mies.</b> przez ${term.label} • odsetki łącznie <b>${F.money(q.totalInterest)}</b> • oddasz <b>${F.money(q.totalRepay)}</b>`;
+  }
+  if (btn) btn.disabled = Boolean(error);
 }
 
 function applySavingsQuick(pct) {
@@ -1073,6 +1156,7 @@ function resetGame() {
   ui.legacyOffer = null;
   ui.offlineInfo = null;
   ui.tab = 'pulpit';
+  ui.loanTerm = 12;
   ui.create = { name: '', avatarId: 'tech', originId: 'student' };
   ui.namePristine = false;
   const root = $('#modal-root');
@@ -1279,6 +1363,54 @@ function handleAction(action, el, e) {
       if (handleResult(res, { emoji: '🔓' })) refreshAfterAction();
       break;
     }
+    case 'loan-term': {
+      ui.loanTerm = Number(el.dataset.term) || 12;
+      renderTab();
+      updateLoanPreview();
+      sfx('click');
+      break;
+    }
+    case 'loan-quick': {
+      if (!state) break;
+      const input = $('#loan-amount');
+      if (!input) break;
+      const value = el.dataset.amount === 'max' ? Math.floor(E.getCreditLimit(state)) : Number(el.dataset.amount);
+      input.value = value > 0 ? String(value) : '';
+      input.focus();
+      updateLoanPreview();
+      sfx('click');
+      break;
+    }
+    case 'loan-borrow': {
+      if (!state) break;
+      const res = E.borrowLoan(state, parseAmount('#loan-amount'), ui.loanTerm);
+      if (handleResult(res, { emoji: '🏦' })) {
+        const inp = $('#loan-amount');
+        if (inp) inp.value = '';
+        refreshAfterAction();
+      }
+      break;
+    }
+    case 'loan-repay-full': {
+      if (!state) break;
+      const res = E.repayLoan(state, el.dataset.id, Number.MAX_SAFE_INTEGER);
+      if (handleResult(res, { emoji: '🧾' })) refreshAfterAction();
+      break;
+    }
+    case 'loan-overpay': {
+      if (!state) break;
+      const loan = (state.loans || []).find((l) => l.id === el.dataset.id);
+      if (!loan) break;
+      const res = E.repayLoan(state, el.dataset.id, Math.min(loan.monthlyPayment, loan.balance));
+      if (handleResult(res, { emoji: '💸' })) refreshAfterAction();
+      break;
+    }
+    case 'negotiate-raise': {
+      if (!state) break;
+      const res = E.negotiateRaise(state);
+      if (handleResult(res, { emoji: res.success ? '📈' : '😬', type: res.success ? 'success' : 'info', sound: res.success ? 'success' : 'error' })) refreshAfterAction();
+      break;
+    }
     case 'buy-business': {
       if (!state) break;
       const res = E.upgradeBusiness(state, el.dataset.id);
@@ -1382,6 +1514,8 @@ function bindEvents() {
       updateTradeEstimate();
     } else if (target.id === 'deposit-amount') {
       updateDepositPreview();
+    } else if (target.id === 'loan-amount') {
+      updateLoanPreview();
     }
   });
 

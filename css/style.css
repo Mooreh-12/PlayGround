@@ -855,6 +855,27 @@ ul { margin: 0; padding: 0; list-style: none; }
 .deposit-main small { display: block; font-size: 0.67rem; color: var(--muted); margin-top: 1px; line-height: 1.4; }
 .deposit-progress { width: 190px; flex: none; display: flex; flex-direction: column; gap: 5px; }
 .deposit-progress small { font-size: 0.63rem; font-weight: 650; color: var(--muted); }
+.warn-banner { background: var(--amber-soft); color: #7A4A08; margin-bottom: 14px; }
+.loan-grid { margin-top: 0; }
+.loan-ic { background: var(--coral-soft); color: var(--coral); }
+.loan-balance { background: radial-gradient(90% 120% at 100% 0%, #5A2E27, transparent 60%), #2E1714; }
+.loan-balance > b { color: #FFD8CE; }
+.loan-balance > small span { color: #FFD8CE; }
+.loan-term b { color: var(--coral); }
+.loan-term.is-selected { border-color: var(--forest); background: #FDF0EC; }
+.loan-actions { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.loan-list-card { padding: 22px; }
+.loan-row { flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; }
+.loan-row .deposit-main { flex: 1 1 100%; }
+.loan-row .deposit-progress { width: 100%; flex: 1 1 100%; }
+.loan-row .loan-actions { width: 100%; justify-content: flex-start; }
+.flow-subexpense { margin-top: -4px; }
+.flow-subexpense .flow-name { padding-left: 8px; color: var(--muted); font-weight: 650; }
+.raise-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding: 11px 13px; border-radius: 15px; background: var(--surface-2); border: 1px solid var(--line-soft); }
+.raise-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.raise-ic { width: 36px; height: 36px; border-radius: 11px; background: var(--amber-soft); display: grid; place-items: center; font-size: 1.05rem; flex: none; }
+.raise-info b { display: block; font-size: 0.8rem; font-weight: 800; }
+.raise-info small { display: block; font-size: 0.66rem; color: var(--muted); line-height: 1.4; }
 
 /* ── Biznes i nieruchomości ───────────────────────────────── */
 .biz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -910,7 +931,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .life-lock .ic { width: 12px; height: 12px; }
 
 /* ── Kronika ───────────────────────────────────────────────── */
-.chronicle-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px; }
+.chronicle-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
 .chron-stat { display: flex; align-items: center; gap: 9px; padding: 11px 12px; border-radius: 16px; background: var(--surface); border: 1px solid rgba(20, 35, 28, 0.065); box-shadow: var(--shadow-sm); min-width: 0; }
 .chron-stat .sum-ic { width: 34px; height: 34px; border-radius: 10px; }
 .chron-stat .sum-ic .ic { width: 16px; height: 16px; }
@@ -1128,6 +1149,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   .deposit-row { flex-wrap: wrap; }
   .deposit-progress { width: 100%; flex: 1 1 100%; }
   .deposit-row .btn { margin-left: auto; }
+  .loan-actions { width: 100%; justify-content: flex-end; }
   .head-stat { text-align: left; }
 }
 @media (max-width: 760px) {
@@ -1210,6 +1232,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 @media (max-width: 520px) {
   .work-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 10px; }
+  .segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; border-radius: 18px; }
+  .seg-btn { justify-content: center; padding: 8px 10px; border-radius: 14px; }
 }
 @media (max-width: 420px) {
   .invest-summary { grid-template-columns: minmax(0, 1fr); }
@@ -1220,8 +1244,6 @@ ul { margin: 0; padding: 0; list-style: none; }
   .term-card { padding: 8px; }
   .term-card b { font-size: 0.8rem; }
   .quick-row small { margin-left: 0; flex-basis: 100%; }
-  .segmented { width: 100%; }
-  .seg-btn { flex: 1; justify-content: center; padding: 8px 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }

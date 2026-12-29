@@ -7,7 +7,7 @@ import {
   SAVINGS_APY, ASSETS, ASSET_BY_ID, COURSES, COURSE_BY_ID, JOBS, JOB_BY_ID,
   BUSINESSES, BUSINESS_BY_ID, PROPERTIES, PROPERTY_BY_ID, HOUSINGS, HOUSING_BY_ID,
   TRANSPORTS, TRANSPORT_BY_ID, WELLNESS, WELLNESS_BY_ID, ORIGINS, EVENTS,
-  ACHIEVEMENTS, DEPOSIT_TERMS,
+  ACHIEVEMENTS, DEPOSIT_TERMS, BASE_LIVING_COST, INFLATION_RATE, LOAN_TERMS, LOAN_LIMIT_MAX,
 } from './data.js';
 
 const ORIGIN_BY_ID = Object.fromEntries(ORIGINS.map((o) => [o.id, o]));
@@ -168,6 +168,39 @@ export function getPropertyUnitPrice(state, property) {
   return Math.round((property.cost * state.propIndex) / 100) * 100;
 }
 
+export function getLivingMonthly(state) {
+  return BASE_LIVING_COST * Math.pow(1 + INFLATION_RATE, state.gameTime / YEAR_SECONDS);
+}
+
+export function getLoanQuote(amount, months) {
+  const term = LOAN_TERMS.find((t) => t.months === Number(months)) || LOAN_TERMS[0];
+  const amt = Math.max(0, Number(amount) || 0);
+  const r = term.rate / 12;
+  const monthlyPayment = amt > 0 ? (amt * r) / (1 - Math.pow(1 + r, -term.months)) : 0;
+  const totalRepay = monthlyPayment * term.months;
+  return {
+    term,
+    monthlyPayment: Math.round(monthlyPayment * 100) / 100,
+    totalRepay: Math.round(totalRepay * 100) / 100,
+    totalInterest: Math.round((totalRepay - amt) * 100) / 100,
+  };
+}
+
+export function getCreditLimit(state, d = null) {
+  const derived = d || getDerived(state);
+  const monthlyIncome = derived.salaryPaid + derived.businessMonthly + derived.rentMonthly;
+  const assets = state.cash + state.savings + derived.depositsValue + derived.marketValue + derived.businessValue + derived.propertyValue;
+  const debt = derived.debtBalance || 0;
+  const raw = monthlyIncome * 6 + Math.max(0, assets - debt) * 0.2 - debt;
+  return Math.max(0, Math.min(LOAN_LIMIT_MAX, Math.floor(raw / 100) * 100));
+}
+
+export function getRaiseChance(state) {
+  const d = getDerived(state);
+  const jobIdx = JOBS.findIndex((j) => j.id === state.jobId);
+  return clamp(0.32 + state.courses.length * 0.05 + (d.productivity - 1) * 0.5 + Math.max(0, jobIdx) * 0.025, 0.2, 0.85);
+}
+
 export function getAge(state) {
   return START_AGE + Math.floor(state.gameTime / YEAR_SECONDS);
 }
@@ -203,7 +236,8 @@ export function getDerived(state) {
   const productivity = clamp(1 + (state.happiness - 50) * 0.004 + (state.health - 50) * 0.003, 0.7, 1.55);
   const courseBoost = getCourseBoost(state);
   const legacyMult = 1 + (state.legacy?.boost || 0);
-  const rawSalary = job.salary * (1 + courseBoost) * legacyMult;
+  const raiseMult = 1 + (state.raiseBoost || 0);
+  const rawSalary = job.salary * (1 + courseBoost) * legacyMult * raiseMult;
   const monthlySalary = state.retired ? 0 : rawSalary * productivity;
   const pensionMonthly = state.retired ? state.pension : 0;
   const salaryPaid = state.retired ? pensionMonthly : monthlySalary;
@@ -236,10 +270,19 @@ export function getDerived(state) {
   const savingsInterestPerSec = state.savings * savingsRatePerSec;
   const interestMonthly = savingsInterestPerSec * MONTH_SECONDS;
 
+  const livingMonthly = getLivingMonthly(state);
+  let debtBalance = 0;
+  let loanMonthly = 0;
+  for (const loan of state.loans || []) {
+    if (loan.balance <= 0) continue;
+    debtBalance += loan.balance;
+    loanMonthly += Math.min(loan.monthlyPayment, loan.balance);
+  }
+
   const incomeMonthly = salaryPaid + businessMonthly + rentMonthly + interestMonthly;
-  const expenseMonthly = fx.cost;
+  const expenseMonthly = fx.cost + livingMonthly + loanMonthly;
   const netMonthly = incomeMonthly - expenseMonthly;
-  const cashFlowPerSec = (salaryPaid + businessMonthly + rentMonthly - expenseMonthly) / MONTH_SECONDS;
+  const cashFlowPerSec = (salaryPaid + businessMonthly + rentMonthly - fx.cost - livingMonthly) / MONTH_SECONDS;
 
   let stocksValue = 0;
   let cryptoValue = 0;
@@ -262,7 +305,7 @@ export function getDerived(state) {
   const marketValue = stocksValue + cryptoValue;
   const depositsValue = state.deposits.reduce((sum, d) => sum + d.amount, 0);
   const savingsValue = state.savings;
-  const netWorth = state.cash + savingsValue + depositsValue + marketValue + businessValue + propertyValue;
+  const netWorth = state.cash + savingsValue + depositsValue + marketValue + businessValue + propertyValue - debtBalance;
 
   const baseDaily = state.retired ? (pensionMonthly * 0.8) / 20 : monthlySalary / 20;
   const clickReward = Math.max(1, baseDaily * origin.clickMult);
@@ -271,10 +314,11 @@ export function getDerived(state) {
   const feeCrypto = getFeeRate(state, 'crypto');
 
   return {
-    origin, job, fx, targets, energyRegen, productivity, courseBoost, legacyMult,
+    origin, job, fx, targets, energyRegen, productivity, courseBoost, legacyMult, raiseMult,
     monthlySalary, pensionMonthly, salaryPaid, businessMonthly, businessValue, businessCount,
     rentMonthly, propertyValue, propertyCount, savingsRatePerSec, savingsInterestPerSec,
-    interestMonthly, incomeMonthly, expenseMonthly, netMonthly, cashFlowPerSec,
+    interestMonthly, livingMonthly, debtBalance, loanMonthly,
+    incomeMonthly, expenseMonthly, netMonthly, cashFlowPerSec,
     stocksValue, cryptoValue, hasStock, hasCrypto, marketValue, marketCost, depositsValue,
     savingsValue, netWorth, clickReward, feeStock, feeCrypto,
   };
@@ -308,8 +352,11 @@ export function createInitialState({ name, avatarId, originId, legacy = null }) 
     holdings: {},
     businesses: Object.fromEntries(BUSINESSES.map((b) => [b.id, 0])),
     properties: Object.fromEntries(PROPERTIES.map((p) => [p.id, 0])),
+    loans: [],
     propIndex: 1,
     jobId: 'stazysta',
+    raiseBoost: 0,
+    raiseReadyAt: 0,
     retired: false,
     retirementOffered: false,
     pension: 0,
@@ -327,6 +374,11 @@ export function createInitialState({ name, avatarId, originId, legacy = null }) 
       bestTrade: 0,
       peakNetWorth: startingCash,
       initialNetWorth: startingCash,
+      loansTaken: 0,
+      loansRepaid: 0,
+      loansMissed: 0,
+      raisesTried: 0,
+      raisesWon: 0,
     },
     achievements: [],
     log: [],
@@ -381,7 +433,7 @@ function checkAchievements(state) {
 
 // ── Pętla gry ───────────────────────────────────────────────
 export function tick(state, dt) {
-  const result = { unlocked: [], eventId: null, marketTicked: false, death: false, matured: [], retired: false };
+  const result = { unlocked: [], eventId: null, marketTicked: false, death: false, matured: [], retired: false, loanEvents: [] };
   if (!state.alive) return result;
 
   state.gameTime += dt;
@@ -433,6 +485,40 @@ export function tick(state, dt) {
       }
     }
     state.deposits = stillOpen;
+  }
+
+  // Raty kredytów (rozliczane co miesiąc)
+  if (state.loans && state.loans.length) {
+    const openLoans = [];
+    for (const loan of state.loans) {
+      while (loan.balance > 0.5 && loan.nextPaymentAt <= state.gameTime) {
+        const due = Math.min(loan.monthlyPayment, loan.balance);
+        if (state.cash >= due - 1e-9) {
+          state.cash -= due;
+          loan.balance -= due;
+          if (loan.balance <= 0.5) {
+            loan.balance = 0;
+            state.stats.loansRepaid += 1;
+            addLog(state, 'money', `Kredyt spłacony w całości. Wolny od zobowiązań!`);
+            result.loanEvents.push({ type: 'closed' });
+            break;
+          }
+        } else {
+          const paid = Math.max(0, state.cash);
+          state.cash = 0;
+          const shortfall = due - paid;
+          loan.balance = loan.balance - paid + shortfall;
+          loan.missed = (loan.missed || 0) + 1;
+          state.stats.loansMissed += 1;
+          state.happyMod = clamp(state.happyMod - 1, -30, 30);
+          addLog(state, 'money', `Zaległa rata kredytu (${fmtZl(shortfall)}). Dług wzrósł do ${fmtZl(loan.balance)}.`);
+          result.loanEvents.push({ type: 'missed', amount: shortfall, balance: loan.balance });
+        }
+        loan.nextPaymentAt += MONTH_SECONDS;
+      }
+      if (loan.balance > 0.5) openLoans.push(loan);
+    }
+    state.loans = openLoans;
   }
 
   // Emerytura
@@ -587,6 +673,23 @@ const eventHelpers = {
   salary(state) {
     return getDerived(state).monthlySalary;
   },
+  marketShock(state, pct) {
+    for (const asset of ASSETS) {
+      const m = state.markets[asset.id];
+      if (!m) continue;
+      m.prev = m.price;
+      m.price = Math.max(0.0001, m.price * (1 + pct));
+      m.history[m.history.length - 1] = m.price;
+    }
+    state.news.unshift({
+      t: state.gameTime,
+      assetId: 'WTE',
+      text: 'Światowe rynki w dół. Inwestorzy szukają bezpiecznej przystani.',
+      up: false,
+      change: pct,
+    });
+    if (state.news.length > 8) state.news.length = 8;
+  },
 };
 
 export function getEvent(eventId) {
@@ -723,6 +826,107 @@ export function breakDeposit(state, depositId) {
   return { ok: true, message: `Zerwano lokatę. Na konto wróciło ${fmtZl(dep.amount)} (bez odsetek).`, unlocked: checkAchievements(state) };
 }
 
+// ── Kredyty ─────────────────────────────────────────────────
+export function borrowLoan(state, rawAmount, months) {
+  const amount = Number(rawAmount);
+  const term = LOAN_TERMS.find((t) => t.months === Number(months));
+  if (!term) return { ok: false, error: 'Wybierz okres kredytu.' };
+  if (!Number.isFinite(amount) || amount < 1000) return { ok: false, error: 'Minimalna kwota kredytu to 1 000 zł.' };
+  const d = getDerived(state);
+  const limit = getCreditLimit(state, d);
+  if (amount > limit + 1e-6) {
+    return { ok: false, error: limit > 0 ? `Twój limit kredytowy to ${fmtZl(limit)}.` : 'Nie masz jeszcze zdolności kredytowej.' };
+  }
+  const quote = getLoanQuote(amount, term.months);
+  const loan = {
+    id: uid(),
+    principal: amount,
+    balance: amount,
+    rate: term.rate,
+    months: term.months,
+    termMonths: term.months,
+    monthlyPayment: quote.monthlyPayment,
+    startT: state.gameTime,
+    nextPaymentAt: state.gameTime + MONTH_SECONDS,
+    missed: 0,
+  };
+  state.loans.push(loan);
+  state.cash += amount;
+  state.stats.loansTaken += 1;
+  addLog(state, 'money', `Wzięto kredyt: ${fmtZl(amount)} na ${term.label} (${term.badge}, rata ${fmtZl(quote.monthlyPayment)}/mies.).`);
+  const unlocked = checkAchievements(state);
+  return {
+    ok: true,
+    message: `Kredyt ${fmtZl(amount)} na koncie. Rata: ${fmtZl(quote.monthlyPayment)}/mies.`,
+    unlocked,
+  };
+}
+
+export function repayLoan(state, loanId, rawAmount) {
+  const loan = state.loans.find((l) => l.id === loanId);
+  if (!loan) return { ok: false, error: 'Nie znaleziono kredytu.' };
+  let amount = Number(rawAmount);
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Podaj poprawną kwotę spłaty.' };
+  amount = Math.min(amount, loan.balance);
+  amount = Math.round(amount * 100) / 100;
+  if (amount <= 0) return { ok: false, error: 'Ten kredyt jest już spłacony.' };
+  if (state.cash + 1e-6 < amount) {
+    return { ok: false, error: `Brakuje ${fmtZl(amount - state.cash)} gotówki na tę spłatę.` };
+  }
+  state.cash -= amount;
+  loan.balance = Math.round((loan.balance - amount) * 100) / 100;
+  const closed = loan.balance <= 0.5;
+  if (closed) {
+    loan.balance = 0;
+    state.loans = state.loans.filter((l) => l.id !== loanId);
+    state.stats.loansRepaid += 1;
+    addLog(state, 'money', `Spłacono kredyt przed terminem: ${fmtZl(amount)}. Zobowiązanie zamknięte.`);
+  } else {
+    addLog(state, 'money', `Nadpłacono kredyt: ${fmtZl(amount)}. Pozostało ${fmtZl(loan.balance)}.`);
+  }
+  const unlocked = checkAchievements(state);
+  return {
+    ok: true,
+    message: closed ? `Kredyt spłacony! Zobowiązanie zamknięte.` : `Nadpłata ${fmtZl(amount)}. Pozostały dług: ${fmtZl(loan.balance)}.`,
+    unlocked,
+  };
+}
+
+// ── Negocjacje podwyżki ─────────────────────────────────────
+export function negotiateRaise(state) {
+  if (state.retired) return { ok: false, error: 'Na emeryturze nie negocjujesz już pensji.' };
+  if (state.gameTime < (state.raiseReadyAt || 0)) {
+    const monthsLeft = Math.max(1, Math.ceil(((state.raiseReadyAt || 0) - state.gameTime) / MONTH_SECONDS));
+    return { ok: false, error: `Kolejna rozmowa o podwyżkę możliwa za ${monthsLeft} mies.` };
+  }
+  const chance = getRaiseChance(state);
+  state.stats.raisesTried += 1;
+  if (Math.random() < chance) {
+    const inc = 0.04 + rand(0, 0.05);
+    state.raiseBoost = Math.min(0.8, (state.raiseBoost || 0) + inc);
+    state.stats.raisesWon += 1;
+    state.raiseReadyAt = state.gameTime + YEAR_SECONDS;
+    state.happyMod = clamp(state.happyMod + 2, -30, 30);
+    const pct = Math.round(inc * 100);
+    addLog(state, 'career', `Udana negocjacja podwyżki: +${pct}% do pensji (łącznie +${Math.round(state.raiseBoost * 100)}%).`);
+    return {
+      ok: true,
+      success: true,
+      message: `Szef się zgodził! Twoja pensja rośnie o ${pct}%.`,
+      unlocked: checkAchievements(state),
+    };
+  }
+  state.raiseReadyAt = state.gameTime + YEAR_SECONDS * 0.5;
+  state.happyMod = clamp(state.happyMod - 2, -30, 30);
+  addLog(state, 'career', 'Nieudana rozmowa o podwyżkę. Szef prosi o powrót za pół roku.');
+  return {
+    ok: true,
+    success: false,
+    message: 'Szef nie był dziś gotowy na podwyżkę. Spróbujesz ponownie za pół roku.',
+    unlocked: checkAchievements(state),
+  };
+}
+
 // ── Biznesy i nieruchomości ─────────────────────────────────
 export function upgradeBusiness(state, businessId) {
   const b = BUSINESS_BY_ID[businessId];
@@ -817,7 +1021,7 @@ export function applyOffline(state, elapsedSec) {
   if (!state.alive || elapsedSec < 45) return null;
   const capped = Math.min(elapsedSec, 2 * 3600);
   const d = getDerived(state);
-  const cashRate = (d.salaryPaid + d.businessMonthly + d.rentMonthly - d.expenseMonthly) / MONTH_SECONDS;
+  const cashRate = d.cashFlowPerSec;
   const reward = Math.max(0, cashRate * capped * 0.5);
   if (reward > 0) {
     state.cash += reward;
@@ -849,6 +1053,14 @@ export function validateLoadedState(raw) {
     if (!raw.markets[a.id]) raw.markets[a.id] = initMarket(a);
     raw.markets[a.id].prev ??= raw.markets[a.id].price;
   }
+  raw.loans ||= [];
+  raw.raiseBoost ??= 0;
+  raw.raiseReadyAt ??= 0;
+  raw.stats.loansTaken ??= 0;
+  raw.stats.loansRepaid ??= 0;
+  raw.stats.loansMissed ??= 0;
+  raw.stats.raisesTried ??= 0;
+  raw.stats.raisesWon ??= 0;
   raw.pendingEvent ??= null;
   raw.propIndex ??= 1;
   raw.marketAcc ??= 0;

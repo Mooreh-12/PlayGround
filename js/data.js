@@ -16,6 +16,15 @@ export const DEATH_AGE = 90;
 export const STOCK_FEE = 0.004;
 export const CRYPTO_FEE = 0.008;
 export const SAVINGS_APY = 0.045;
+export const BASE_LIVING_COST = 1800;
+export const INFLATION_RATE = 0.035;
+export const LOAN_LIMIT_MAX = 250000;
+
+export const LOAN_TERMS = [
+  { months: 12, rate: 0.149, label: '12 miesięcy', badge: '14,9% / rok' },
+  { months: 24, rate: 0.169, label: '24 miesiące', badge: '16,9% / rok' },
+  { months: 36, rate: 0.189, label: '36 miesięcy', badge: '18,9% / rok' },
+];
 
 export const DEPOSIT_TERMS = [
   { months: 6, rate: 0.035, label: '6 miesięcy', badge: '+3,5%' },
@@ -134,26 +143,26 @@ export const PROPERTY_BY_ID = Object.fromEntries(PROPERTIES.map((p) => [p.id, p]
 
 export const HOUSINGS = [
   { id: 'rodzice', name: 'Kąt u rodziców', icon: '🛋️', cost: 0, happy: -4, health: 0, energy: 0, req: 0, desc: 'Zero czynszu, mniej prywatności. Dobry start.' },
-  { id: 'kawalerka', name: 'Kawalerka w mieście', icon: '🏙️', cost: 2400, happy: 4, health: 0, energy: 0.1, req: 0, desc: 'Pierwsze własne cztery kąty i wolność.' },
-  { id: 'mieszkanie', name: 'Przytulne 2 pokoje', icon: '🏡', cost: 3900, happy: 9, health: 1, energy: 0.2, req: 150000, desc: 'Więcej miejsca na życie i pracę zdalną.' },
-  { id: 'dom', name: 'Dom z ogrodem', icon: '🌳', cost: 7800, happy: 16, health: 3, energy: 0.3, req: 600000, desc: 'Świeże powietrze i poranna kawa na tarasie.' },
-  { id: 'penthouse', name: 'Penthouse z widokiem', icon: '🌆', cost: 16500, happy: 24, health: 4, energy: 0.5, req: 2000000, desc: 'Miasto u Twoich stóp. Dosłownie.' },
+  { id: 'kawalerka', name: 'Kawalerka w mieście', icon: '🏙️', cost: 2700, happy: 4, health: 0, energy: 0.1, req: 0, desc: 'Pierwsze własne cztery kąty i wolność.' },
+  { id: 'mieszkanie', name: 'Przytulne 2 pokoje', icon: '🏡', cost: 4400, happy: 9, health: 1, energy: 0.2, req: 150000, desc: 'Więcej miejsca na życie i pracę zdalną.' },
+  { id: 'dom', name: 'Dom z ogrodem', icon: '🌳', cost: 8600, happy: 16, health: 3, energy: 0.3, req: 600000, desc: 'Świeże powietrze i poranna kawa na tarasie.' },
+  { id: 'penthouse', name: 'Penthouse z widokiem', icon: '🌆', cost: 18000, happy: 24, health: 4, energy: 0.5, req: 2000000, desc: 'Miasto u Twoich stóp. Dosłownie.' },
 ];
 
 export const TRANSPORTS = [
   { id: 'komunikacja', name: 'Komunikacja miejska', icon: '🚌', cost: 180, happy: 0, health: 0, energy: 0, req: 0, desc: 'Tanio i bez stresu o parking.' },
-  { id: 'rower', name: 'Rower i hulajnoga', icon: '🚲', cost: 90, happy: 2, health: 2, energy: 0.05, req: 0, desc: 'Zdrowiej, szybciej, taniej.' },
-  { id: 'auto', name: 'Używane auto', icon: '🚗', cost: 1000, happy: 4, health: 0, energy: 0.1, req: 25000, desc: 'Wolność, jeśli nie liczyć wizyt u mechanika.' },
-  { id: 'elektryk', name: 'Nowy elektryk', icon: '🚙', cost: 2800, happy: 8, health: 1, energy: 0.15, req: 300000, desc: 'Cicho, szybko i bez spalin.' },
-  { id: 'sportowe', name: 'Sportowe coupe', icon: '🏎️', cost: 8500, happy: 15, health: 0, energy: 0.1, req: 1500000, desc: 'Nie musisz nikomu nic udowadniać. Ale możesz.' },
+  { id: 'rower', name: 'Rower i hulajnoga', icon: '🚲', cost: 110, happy: 2, health: 2, energy: 0.05, req: 0, desc: 'Zdrowiej, szybciej, taniej.' },
+  { id: 'auto', name: 'Używane auto', icon: '🚗', cost: 1150, happy: 4, health: 0, energy: 0.1, req: 25000, desc: 'Wolność, jeśli nie liczyć wizyt u mechanika.' },
+  { id: 'elektryk', name: 'Nowy elektryk', icon: '🚙', cost: 3100, happy: 8, health: 1, energy: 0.15, req: 300000, desc: 'Cicho, szybko i bez spalin.' },
+  { id: 'sportowe', name: 'Sportowe coupe', icon: '🏎️', cost: 9500, happy: 15, health: 0, energy: 0.1, req: 1500000, desc: 'Nie musisz nikomu nic udowadniać. Ale możesz.' },
 ];
 
 export const WELLNESS = [
-  { id: 'silownia', name: 'Siłownia', icon: '🏋️', cost: 220, health: 6, happy: 2, energy: 0.25, desc: 'Regularny trening dodaje energii i lat w dobrej formie.' },
-  { id: 'dieta', name: 'Zdrowa dieta pudełkowa', icon: '🥗', cost: 750, health: 8, happy: 1, energy: 0.15, desc: 'Zbilansowane posiłki bez wieczornego gotowania.' },
-  { id: 'medytacja', name: 'Medytacja i psycholog', icon: '🧘', cost: 420, health: 1, happy: 8, energy: 0, desc: 'Spokojna głowa to połowa sukcesu.' },
-  { id: 'medycyna', name: 'Prywatna opieka medyczna', icon: '🩺', cost: 950, health: 10, happy: 0, energy: 0, desc: 'Szybka diagnoza i krótkie kolejki.' },
-  { id: 'kawa', name: 'Ekspres do kawy', icon: '☕', cost: 150, health: 1, happy: 2, energy: 0.6, desc: 'Podwójne espresso przed ważnym dniem.' },
+  { id: 'silownia', name: 'Siłownia', icon: '🏋️', cost: 250, health: 6, happy: 2, energy: 0.25, desc: 'Regularny trening dodaje energii i lat w dobrej formie.' },
+  { id: 'dieta', name: 'Zdrowa dieta pudełkowa', icon: '🥗', cost: 820, health: 8, happy: 1, energy: 0.15, desc: 'Zbilansowane posiłki bez wieczornego gotowania.' },
+  { id: 'medytacja', name: 'Medytacja i psycholog', icon: '🧘', cost: 460, health: 1, happy: 8, energy: 0, desc: 'Spokojna głowa to połowa sukcesu.' },
+  { id: 'medycyna', name: 'Prywatna opieka medyczna', icon: '🩺', cost: 1050, health: 10, happy: 0, energy: 0, desc: 'Szybka diagnoza i krótkie kolejki.' },
+  { id: 'kawa', name: 'Ekspres do kawy', icon: '☕', cost: 170, health: 1, happy: 2, energy: 0.6, desc: 'Podwójne espresso przed ważnym dniem.' },
 ];
 
 export const HOUSING_BY_ID = Object.fromEntries(HOUSINGS.map((h) => [h.id, h]));
@@ -297,6 +306,55 @@ export const EVENTS = [
     ],
   },
   {
+    id: 'car_repair', icon: '🔧', tag: 'ŻYCIE', title: 'Auto w serwisie',
+    text: 'Z pod maską coś niepokojąco stuka. Mechanik kręci głową: „To nie będzie tanie”.',
+    weight: 1.8,
+    condition: (s) => ['auto', 'elektryk', 'sportowe'].includes(s.lifestyle.transport) && s.cash >= 400,
+    choices: [
+      { label: 'Zostaw auto w warsztacie', hint: '−1 600 zł, spokój na jakiś czas', requires: (s) => s.cash >= 1600, resolve: (s, h) => { h.spend(s, 1600); return { text: 'Nowe zawieszenie i hamulce. Auto znów prowadzi się jak nowe.', type: 'money' }; } },
+      { label: 'Kombinuję sam z pomocą YouTube', hint: '50% szans: −350 zł lub −2 400 zł', resolve: (s, h) => { if (h.chance(0.5)) { h.spend(s, 350); return { text: 'Trzy godziny pod blokiem i udało się za grosze. Jest duma!', type: 'money' }; } h.spend(s, 2400); h.happy(s, -3); return { text: 'Provizoryczna naprawa podwoiła koszty. Auto i tak trafiło do warsztatu.', type: 'money' }; } },
+    ],
+  },
+  {
+    id: 'tax', icon: '🧾', tag: 'PIENIĄDZE', title: 'Kontrola skarbówki',
+    text: 'Urząd skarbowy znalazł rozbieżność w Twoich rozliczeniach. Czeka Cię rozmowa wyjaśniająca.',
+    weight: 1.6,
+    condition: (s) => s.stats.totalEarned >= 30000,
+    choices: [
+      { label: 'Zapłać korektę od razu', hint: '−1 400 zł, bez konsekwencji', requires: (s) => s.cash >= 1400, resolve: (s, h) => { h.spend(s, 1400); return { text: 'Korekta opłacona, sprawa zamknięta. Urząd nie ma dalszych pytań.', type: 'money' }; } },
+      { label: 'Złóż wyjaśnienie i odwołaj się', hint: '50% szans: 0 zł lub −3 200 zł', resolve: (s, h) => { if (h.chance(0.45)) return { text: 'Twoje wyjaśnienia zostały przyjęte! Korekta anulowana.', type: 'money' }; h.spend(s, 3200); return { text: 'Odwołanie odrzucone, a do zaległości doszły odsetki i kara. −3 200 zł.', type: 'money' }; } },
+    ],
+  },
+  {
+    id: 'scam', icon: '📵', tag: 'PIENIĄDZE', title: 'Telefon z „banku”',
+    text: 'Dzwoni ktoś podający się za pracownika banku. Twierdzi, że Twoje konto jest zagrożone i prosi o kod BLIK.',
+    weight: 1.7,
+    condition: (s) => s.cash >= 600,
+    choices: [
+      { label: 'Rozłącz się i zadzwoń na infolinię', hint: 'Bezpiecznie, +2 szczęścia', resolve: (s, h) => { h.happy(s, 2); return { text: 'Prawdziwy bank potwierdza: to była próba oszustwa. Dobra czujność!', type: 'life' }; } },
+      { label: 'Podaj kod, przecież pomagają', hint: 'Stracisz 8% gotówki (maks. 6 000 zł)', resolve: (s, h) => { const loss = Math.min(6000, Math.round(s.cash * 0.08)); h.spend(s, loss); h.happy(s, -4); return { text: 'Konto zostaje opróżnione z części środków, zanim zorientujesz się, że to oszustwo. −' + h.money(loss) + '.', type: 'money' }; } },
+    ],
+  },
+  {
+    id: 'burnout', icon: '🪫', tag: 'ZDROWIE', title: 'Wypalenie zawodowe',
+    text: 'Budzisz się zmęczony, a sama myśl o pracy odbiera siły. Ciało i głowa proszą o przerwę.',
+    weight: 2.1,
+    condition: (s) => s.health < 58 || s.happiness < 45,
+    choices: [
+      { label: 'Weź tydzień bezpłatnego urlopu', hint: '−1 500 zł, +30 energii, +8 szczęścia, +4 zdrowia', requires: (s) => s.cash >= 1500, resolve: (s, h) => { h.spend(s, 1500); h.energy(s, 30); h.happy(s, 8); h.health(s, 4); return { text: 'Tydzień bez budzika, długich spacerów i dobrego snu. Wracasz z nową energią.', type: 'life' }; } },
+      { label: 'Zaciśnij zęby i pracuj dalej', hint: '−5 zdrowia, −5 szczęścia, −10 energii', resolve: (s, h) => { h.health(s, -5); h.happy(s, -5); h.energy(s, -10); return { text: 'Kolejny tydzień na oparach. Zmęczenie zbiera swoje żniwo.', type: 'life' }; } },
+    ],
+  },
+  {
+    id: 'market_panic', icon: '📉', tag: 'RYNKI', title: 'Kryzys na giełdzie',
+    text: 'Światowe rynki mocno czerwienieją. Nagłówki straszą recesją, a portfel topnieje w oczach.',
+    weight: 1.6,
+    condition: (s) => ASSETS.some((a) => (s.holdings[a.id]?.qty || 0) > 0),
+    choices: [
+      { label: 'Trzymaj pozycje i czekaj na odbicie', hint: 'Akcje i krypto tanieją o 3–6%', resolve: (s, h) => { const pct = -(0.03 + Math.random() * 0.03); h.marketShock(s, pct); return { text: `Panika chwilowo zbija wyceny wszystkich aktywów o ${Math.round(Math.abs(pct) * 100)}%. Historia uczy, że panika rzadko jest dobrym doradcą.`, type: 'market' }; } },
+    ],
+  },
+  {
     id: 'retirement', icon: '🌴', tag: 'PRZEŁOM', title: 'Czas na emeryturę?',
     text: 'Kończysz 65 lat. Przed Tobą wybór: zasłużony odpoczynek albo jeszcze kilka lat przy sterze.',
     weight: 0, special: true,
@@ -328,13 +386,17 @@ export const ACHIEVEMENTS = [
   { id: 'million', icon: '💎', title: 'Milioner', desc: 'Osiągnij 1 000 000 zł majątku netto.', check: (s, d) => d.netWorth >= 1000000 },
   { id: 'retired', icon: '🌴', title: 'Zasłużony odpoczynek', desc: 'Przejdź na emeryturę.', check: (s) => s.retired },
   { id: 'senior', icon: '🦉', title: 'Długowieczny', desc: 'Dożyj 80. urodzin.', check: (s, d) => d.age >= 80 },
+  { id: 'debtor', icon: '🏦', title: 'Kredytobiorca', desc: 'Zaciągnij pierwszy kredyt.', check: (s) => (s.stats.loansTaken || 0) >= 1 },
+  { id: 'debt_free', icon: '🧾', title: 'Wolny od długu', desc: 'Spłać kredyt w całości.', check: (s) => (s.stats.loansRepaid || 0) >= 1 && (s.loans?.length || 0) === 0 },
+  { id: 'negotiator', icon: '🤝', title: 'Twardy negocjator', desc: 'Wynegocjuj podwyżkę.', check: (s) => (s.stats.raisesWon || 0) >= 1 },
 ];
 
 export const HELP_STEPS = [
   { icon: '👆', title: 'Pracuj i zarabiaj', text: 'Klikaj „Pracuj”, by zgarniać dniówkę. Każde kliknięcie zużywa 10 energii, która regeneruje się z czasem. Twoja pensja wpływa też automatycznie.' },
-  { icon: '🎓', title: 'Rozwijaj karierę', text: 'Kończ kursy i studia, awansuj na lepsze stanowiska i podnoś swoją pensję. Kursy dają też stały bonus do wynagrodzenia.' },
+  { icon: '🎓', title: 'Rozwijaj karierę', text: 'Kończ kursy i studia, awansuj na lepsze stanowiska i podnoś pensję. Raz w roku możesz też negocjować podwyżkę — szanse rosną z kwalifikacjami i produktywnością.' },
   { icon: '📈', title: 'Inwestuj', text: 'Kupuj akcje na giełdzie, handluj kryptowalutami, wpłacaj na konto oszczędnościowe i zakładaj lokaty. Kursy i prowizje zależą od Twoich wyborów.' },
+  { icon: '🏦', title: 'Kredyty to nie darmowe pieniądze', text: 'W zakładce Inwestycje możesz wziąć kredyt do wysokości swojego limitu. Rata obciąża miesięczny budżet, a niespłacona rata powiększa dług. Kredyt spłacisz wcześniej w dowolnym momencie.' },
   { icon: '🏪', title: 'Buduj majątek', text: 'Kupuj biznesy i nieruchomości, które generują miesięczny dochód nawet wtedy, gdy nie klikasz. Nieruchomości z czasem drożeją.' },
-  { icon: '🌿', title: 'Zadbaj o siebie', text: 'Mieszkanie, transport i dobrostan wpływają na zdrowie, szczęście i energię, a te — na Twoją produktywność i życie. Losowe wydarzenia mogą zmienić wszystko.' },
-  { icon: '⏳', title: 'Czas płynie', text: 'Rok życia mija w 36 sekund, a miesiąc w 3 sekundy. Emerytura czeka w wieku 65 lat. Gdy postać odejdzie, możesz rozpocząć kolejne pokolenie z dziedzictwem.' },
+  { icon: '🌿', title: 'Zadbaj o siebie', text: 'Mieszkanie, transport i dobrostan wpływają na zdrowie, szczęście i energię, a te — na produktywność i życie. Pamiętaj o rosnących kosztach utrzymania i inflacji.' },
+  { icon: '⏳', title: 'Czas płynie', text: 'Rok życia mija w 36 sekund, a miesiąc w 3 sekundy. Koszty utrzymania rosną z każdym rokiem. Emerytura czeka w wieku 65 lat, a po śmierci postaci możesz rozpocząć kolejne pokolenie z dziedzictwem.' },
 ];
