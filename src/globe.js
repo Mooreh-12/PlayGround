@@ -2,11 +2,15 @@ import {
   geoOrthographic, geoPath, geoGraticule10, geoDistance, geoInterpolate,
 } from 'd3-geo';
 import { feature } from 'topojson-client';
-import world from 'world-atlas/countries-50m.json';
+import world110 from 'world-atlas/countries-110m.json';
+import world50 from 'world-atlas/countries-50m.json';
 import {
   icon, flagHtml, escapeHtml, conflictStartPhrase, conflictCountLabel,
   conflictBadgeLabel, plural, prefersReducedMotion,
 } from './utils.js';
+import {
+  RISK_LEVELS, RISK_CONTEXT, RISK_NEUTRAL, buildRiskIndex, riskFill,
+} from './risk.js';
 
 const DEG = Math.PI / 180;
 const MIN_ZOOM = 0.82;
@@ -54,20 +58,24 @@ function easeOutCubic(t) {
 }
 
 export class MeridianGlobe {
-  constructor({ stageEl, wrapEl, svgEl, tooltipEl, countries, conflicts, onCountrySelect, onConflictSelect, onAutoRotateChange, onViewChange, onZoomChange }) {
+  constructor({ stageEl, wrapEl, svgEl, tooltipEl, countries, conflicts, riskZones = [], onCountrySelect, onConflictSelect, onRiskSelect, onAutoRotateChange, onViewChange, onZoomChange }) {
     this.stageEl = stageEl;
     this.wrapEl = wrapEl;
     this.svgEl = svgEl;
     this.tooltipEl = tooltipEl;
     this.countries = countries;
     this.conflicts = conflicts;
+    this.riskZones = riskZones;
     this.byCode = new Map(countries.map((c) => [c.cca3, c]));
     this.conflictById = new Map(conflicts.map((c) => [c.id, c]));
-    this.cb = { onCountrySelect, onConflictSelect, onAutoRotateChange, onViewChange, onZoomChange };
+    this.riskIndex = buildRiskIndex(riskZones);
+    this.riskById = new Map(riskZones.map((z) => [z.id, z]));
+    this.cb = { onCountrySelect, onConflictSelect, onRiskSelect, onAutoRotateChange, onViewChange, onZoomChange };
 
     this.mode = 'religion';
     this.selectedCode = 'POL';
     this.activeConflictId = null;
+    this.activeRiskId = null;
     this.rotation = [...HOME_ROTATION];
     this.zoom = 1;
     this.zoomTarget = 1;
@@ -86,6 +94,7 @@ export class MeridianGlobe {
     this.autoRotate = false;
     this.autoRaf = null;
     this.autoLast = 0;
+    this.renderRaf = 0;
     this.destroyed = false;
 
     // Mapa identyfikatorów atlasu (ccn3) na kody ISO alpha-3.
@@ -105,24 +114,43 @@ export class MeridianGlobe {
   }
 
   _buildFeatures() {
-    const fc = feature(world, world.objects.countries);
-    this.features = fc.features.map((f) => {
+    const codeFor = (f) => {
       let code = null;
       if (f.id != null) code = this.ccn3ToCode.get(String(Number(f.id))) || null;
       if (!code && f.properties?.name === 'Kosovo') code = 'XK';
       if (code && !this.byCode.has(code)) code = null;
-      return {
-        type: 'Feature',
-        properties: { code, atlasName: f.properties?.name || '' },
-        geometry: f.geometry,
-      };
-    });
+      return code;
+    };
+
+    // Szybka baza: uproszczona geometria 1:110 m (kilkanaście razy mniej punktów niż 1:50 m).
+    const base = feature(world110, world110.objects.countries);
+    this.features = base.features.map((f) => ({
+      type: 'Feature',
+      properties: { code: codeFor(f), atlasName: f.properties?.name || '' },
+      geometry: f.geometry,
+    }));
     this.selectableFeatures = this.features.filter((f) => f.properties.code);
     this.selectableByCode = new Map();
     for (const f of this.selectableFeatures) {
       const list = this.selectableByCode.get(f.properties.code) || [];
       list.push(f);
       this.selectableByCode.set(f.properties.code, list);
+    }
+
+    // Państwa, których nie ma w bazie 1:110 m – na globusie dostają klikalny punkt.
+    this.missingCodes = new Set(
+      this.countries.map((c) => c.cca3).filter((code) => !this.selectableByCode.has(code)),
+    );
+
+    // Szczegółowa geometria 1:50 m tylko dla aktualnie wybranego kraju.
+    this.detailByCode = new Map();
+    const detailed = feature(world50, world50.objects.countries);
+    for (const f of detailed.features) {
+      const code = codeFor(f);
+      if (!code) continue;
+      const list = this.detailByCode.get(code) || [];
+      list.push(f.geometry);
+      this.detailByCode.set(code, list);
     }
   }
 
@@ -172,12 +200,14 @@ export class MeridianGlobe {
           <circle class="ocean-dots" fill="url(#oceanDots)"/>
           <path class="graticule-path" fill="none"/>
           <g class="countries"></g>
+          <g class="country-details" pointer-events="none"></g>
           <circle class="ocean-shade" fill="url(#shadeGrad)" pointer-events="none"/>
           <circle class="ocean-rim" fill="url(#rimGrad)" pointer-events="none"/>
         </g>
         <circle class="limb" fill="none" stroke="rgba(188,248,236,0.5)" stroke-width="1.1" pointer-events="none"/>
         <g class="microstates"></g>
         <g class="markers"></g>
+        <g class="risk-markers"></g>
         <g class="callout-layer" pointer-events="none"></g>
       </g>
     `;
@@ -187,16 +217,20 @@ export class MeridianGlobe {
     this.oceanDotsEl = this.svg.querySelector('.ocean-dots');
     this.graticuleEl = this.svg.querySelector('.graticule-path');
     this.countriesGroup = this.svg.querySelector('.countries');
+    this.detailGroup = this.svg.querySelector('.country-details');
     this.shadeEl = this.svg.querySelector('.ocean-shade');
     this.rimEl = this.svg.querySelector('.ocean-rim');
     this.limbEl = this.svg.querySelector('.limb');
     this.microGroup = this.svg.querySelector('.microstates');
     this.markersGroup = this.svg.querySelector('.markers');
+    this.riskMarkersGroup = this.svg.querySelector('.risk-markers');
     this.calloutLayer = this.svg.querySelector('.callout-layer');
 
     // Globus + siatka kartograficzna
-    this.projection = geoOrthographic().clipAngle(90).precision(0.45);
+    this.projection = geoOrthographic().clipAngle(90).precision(0.6);
     this.path = geoPath(this.projection);
+    this.detailPath = geoPath(this.projection);
+    this.detailPath.digits(1);
     this.graticule = geoGraticule10();
   }
 
@@ -221,8 +255,23 @@ export class MeridianGlobe {
     }
     this.countriesGroup.appendChild(frag);
 
+    // Warstwa detaliczna wybranego kraju (geometria 1:50 m), ukryta do czasu wyboru.
+    this.detailElsByCode = new Map();
+    this.shownDetailCode = null;
+    for (const [code, geometries] of this.detailByCode) {
+      const list = geometries.map((geometry) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        el.setAttribute('class', 'country-detail');
+        el.setAttribute('fill', SELECTED_FILL);
+        el.style.display = 'none';
+        this.detailGroup.appendChild(el);
+        return { el, geometry };
+      });
+      this.detailElsByCode.set(code, list);
+    }
+
     // Mikropaństwa – osobne punkty, bo ich terytorium jest zbyt małe na globusie.
-    this.microCountries = this.countries.filter((c) => c.area < 3500);
+    this.microCountries = this.countries.filter((c) => c.area < 3500 || this.missingCodes.has(c.cca3));
     this.microGroup.innerHTML = this.microCountries
       .map((c) => `
         <g class="micro" data-micro="${c.cca3}">
@@ -253,6 +302,29 @@ export class MeridianGlobe {
     for (const g of this.markersGroup.querySelectorAll('.marker')) {
       this.markerEls.set(g.dataset.marker, { group: g, conflict: this.conflictById.get(g.dataset.marker) });
     }
+
+    // Znaczniki stref ryzyka – widoczne w trybie „Zagrożenia”.
+    const sortedRisk = [...this.riskZones].sort((a, b) => (
+      (RISK_LEVELS[b.level]?.rank ?? 9) - (RISK_LEVELS[a.level]?.rank ?? 9)
+      || (a.score || 0) - (b.score || 0)
+    ));
+    this.riskMarkersGroup.innerHTML = sortedRisk
+      .map((z) => {
+        const level = RISK_LEVELS[z.level] || RISK_LEVELS.watch;
+        const r = z.level === 'high' ? 5.4 : z.level === 'elevated' ? 4.5 : 3.7;
+        return `
+          <g class="risk-marker risk-marker--${z.level}" data-risk-marker="${z.id}" style="--rc:${level.color}">
+            <circle class="risk-pulse" r="${r + 1}" pointer-events="none"/>
+            <path class="risk-dot" d="M0,${-r} L${r},0 L0,${r} L${-r},0 Z" pointer-events="none"/>
+            <circle class="risk-hit" r="15" fill="transparent" data-risk="${z.id}"/>
+          </g>`;
+      })
+      .join('');
+    this.riskMarkerEls = new Map();
+    for (const g of this.riskMarkersGroup.querySelectorAll('.risk-marker')) {
+      this.riskMarkerEls.set(g.dataset.riskMarker, { group: g, zone: this.riskById.get(g.dataset.riskMarker) });
+    }
+    this.riskMarkersGroup.style.display = 'none';
 
     // Etykieta wybranego kraju
     this.calloutLayer.innerHTML = `
@@ -307,19 +379,41 @@ export class MeridianGlobe {
 
   setMode(mode) {
     this.mode = mode;
+    const riskMode = mode === 'risk';
+    this.markersGroup.style.display = riskMode ? 'none' : '';
+    this.riskMarkersGroup.style.display = riskMode ? '' : 'none';
     this.updateFills();
+    this.render();
   }
 
   setSelected(code, { moveToTop = true } = {}) {
     this.selectedCode = code;
     if (moveToTop) this._raiseSelected();
+    this._syncDetail();
     this.updateFills();
     this.render();
+  }
+
+  _syncDetail() {
+    const code = this.selectedCode;
+    if (this.shownDetailCode === code) return;
+    const prev = this.detailElsByCode.get(this.shownDetailCode);
+    if (prev) for (const { el } of prev) el.style.display = 'none';
+    const next = this.detailElsByCode.get(code);
+    if (next) for (const { el } of next) el.style.display = '';
+    this.shownDetailCode = code;
   }
 
   setActiveConflict(id) {
     this.activeConflictId = id;
     for (const [markerId, m] of this.markerEls) {
+      m.group.classList.toggle('is-active', markerId === id);
+    }
+  }
+
+  setActiveRisk(id) {
+    this.activeRiskId = id;
+    for (const [markerId, m] of this.riskMarkerEls) {
       m.group.classList.toggle('is-active', markerId === id);
     }
   }
@@ -339,6 +433,10 @@ export class MeridianGlobe {
       return RELIGION_COLORS[c.religion.dominant] || RELIGION_COLORS.other;
     }
     if (this.mode === 'political') return POLITICAL_FILL;
+    if (this.mode === 'risk') {
+      const risk = this.riskIndex.byCountry.get(code);
+      return risk ? riskFill(risk.level) : RISK_NEUTRAL;
+    }
     if (c.conflicts.length) {
       let best = 'low';
       for (const id of c.conflicts) {
@@ -356,8 +454,6 @@ export class MeridianGlobe {
       const selected = !!code && code === this.selectedCode;
       el.setAttribute('fill', this.colorFor(code));
       el.classList.toggle('is-selected', selected);
-      if (selected) el.setAttribute('filter', 'url(#selectedGlow)');
-      else el.removeAttribute('filter');
     }
     for (const [code, micro] of this.microEls) {
       const selected = code === this.selectedCode;
@@ -367,11 +463,26 @@ export class MeridianGlobe {
     for (const [id, m] of this.markerEls) {
       m.group.classList.toggle('is-active', id === this.activeConflictId);
     }
+    for (const [id, m] of this.riskMarkerEls) {
+      m.group.classList.toggle('is-active', id === this.activeRiskId);
+    }
   }
 
   isVisible(lngLat, margin = 0.035) {
     const center = [-this.rotation[0], -this.rotation[1]];
     return geoDistance(lngLat, center) <= Math.PI / 2 - margin;
+  }
+
+  scheduleRender() {
+    if (this.destroyed || this.renderRaf) return;
+    this.renderRaf = requestAnimationFrame(() => {
+      this.renderRaf = 0;
+      this.render();
+    });
+  }
+
+  _canShowDetail() {
+    return !this.dragging && !this.autoRotate && !this.anim && !this.zoomAnim && this.pointers.size < 2;
   }
 
   render(force = false) {
@@ -381,6 +492,8 @@ export class MeridianGlobe {
       .scale(Rz)
       .translate([this.cx, this.cy])
       .rotate(this.rotation);
+    // Przy oddaleniu wystarczy zaokrąglenie do pełnych pikseli (mniej pracy i mniejszy DOM).
+    this.path.digits(this.zoom >= 1.8 ? 1 : 0);
 
     // Sfera
     for (const el of [this.oceanEl, this.oceanDotsEl, this.shadeEl, this.rimEl]) {
@@ -399,9 +512,25 @@ export class MeridianGlobe {
     // Siatka
     this.graticuleEl.setAttribute('d', this.path(this.graticule) || '');
 
-    // Kraje
+    // Kraje (szybka baza 1:110 m)
     for (const { el, feature } of this.countryEls) {
       el.setAttribute('d', this.path(feature) || '');
+    }
+
+    // Wybrany kraj w wysokiej rozdzielczości (1:50 m) – tylko gdy widok jest nieruchomy,
+    // żeby duże kraje (Rosja, Kanada, USA) nie spowalniały przeciągania i obrotu.
+    const showDetail = this._canShowDetail();
+    const detailDisplay = showDetail ? '' : 'none';
+    if (this.detailGroup.style.display !== detailDisplay) {
+      this.detailGroup.style.display = detailDisplay;
+    }
+    if (showDetail) {
+      const detail = this.detailElsByCode.get(this.selectedCode);
+      if (detail) {
+        for (const { el, geometry } of detail) {
+          el.setAttribute('d', this.detailPath(geometry) || '');
+        }
+      }
     }
 
     // Mikropaństwa
@@ -417,6 +546,14 @@ export class MeridianGlobe {
     for (const [id, m] of this.markerEls) {
       const p = this.projection(m.conflict.marker);
       const visible = !!p && this.isVisible(m.conflict.marker, 0.04);
+      m.group.style.display = visible ? '' : 'none';
+      if (visible) m.group.setAttribute('transform', `translate(${p[0].toFixed(2)},${p[1].toFixed(2)})`);
+    }
+
+    // Znaczniki stref ryzyka
+    for (const [id, m] of this.riskMarkerEls) {
+      const p = this.projection(m.zone.marker);
+      const visible = !!p && this.isVisible(m.zone.marker, 0.04);
       m.group.style.display = visible ? '' : 'none';
       if (visible) m.group.setAttribute('transform', `translate(${p[0].toFixed(2)},${p[1].toFixed(2)})`);
     }
@@ -489,6 +626,8 @@ export class MeridianGlobe {
 
   infoFromTarget(target) {
     if (!target || typeof target.closest !== 'function') return null;
+    const riskEl = target.closest('[data-risk]');
+    if (riskEl) return { kind: 'risk', id: riskEl.dataset.risk };
     const conflictEl = target.closest('[data-conflict]');
     if (conflictEl) return { kind: 'conflict', id: conflictEl.dataset.conflict };
     const countryEl = target.closest('[data-code]');
@@ -540,7 +679,7 @@ export class MeridianGlobe {
       this.zoom = clamp(this.pinch.startZoom * (dist / this.pinch.startDist), MIN_ZOOM, MAX_ZOOM);
       this.zoomTarget = this.zoom;
       this.clearHover();
-      this.render();
+      this.scheduleRender();
       this.cb.onZoomChange?.(this.zoom);
       return;
     }
@@ -564,7 +703,7 @@ export class MeridianGlobe {
         this.rotation[0] + dx * k,
         clamp(this.rotation[1] + dy * k, -88, 88),
       ];
-      this.render();
+      this.scheduleRender();
     }
   }
 
@@ -579,6 +718,7 @@ export class MeridianGlobe {
         this.drag = null;
         this.setDragging(false);
         this.cb.onZoomChange?.(this.zoom);
+        this.scheduleRender();
       }
       return;
     }
@@ -594,15 +734,19 @@ export class MeridianGlobe {
     if (isTap) {
       const info = drag.targetInfo || this.infoFromTarget(e.target);
       if (info) {
-        if (info.kind === 'conflict') this.cb.onConflictSelect?.(info.id);
+        if (info.kind === 'risk') this.cb.onRiskSelect?.(info.id);
+        else if (info.kind === 'conflict') this.cb.onConflictSelect?.(info.id);
         else if (info.kind === 'country') this.cb.onCountrySelect?.(info.code);
       }
     }
   }
 
   setDragging(v) {
+    if (this.dragging === v) return;
     this.dragging = v;
     this.wrapEl.classList.toggle('is-grabbing', v);
+    // Po puszczeniu wskaźnika dorysuj szczegółową geometrię wybranego kraju.
+    if (!v) this.scheduleRender();
   }
 
   handleHover(e) {
@@ -612,7 +756,7 @@ export class MeridianGlobe {
       this.clearHover();
       return;
     }
-    const key = info.kind === 'country' ? `c:${info.code}` : `k:${info.id}`;
+    const key = info.kind === 'country' ? `c:${info.code}` : `${info.kind === 'risk' ? 'r' : 'k'}:${info.id}`;
     if (this.hoverInfo?.key === key) {
       this.positionTooltip(e);
       return;
@@ -652,6 +796,21 @@ export class MeridianGlobe {
   }
 
   tooltipHtml(info) {
+    if (info.kind === 'risk') {
+      const z = this.riskById.get(info.id);
+      if (!z) return '';
+      const level = RISK_LEVELS[z.level] || RISK_LEVELS.watch;
+      const primary = this.byCode.get(z.primary);
+      return `
+        <div class="tt-head">
+          <span class="tt-flag">${flagHtml(primary?.cca2 || 'un')}</span>
+          <span class="tt-kicker">${escapeHtml(RISK_CONTEXT[z.context] || 'Strefa ryzyka')}</span>
+          <span class="tt-intensity risk-badge risk-badge--${z.level}"><i></i>${escapeHtml(level.short)}</span>
+        </div>
+        <div class="tt-title">${escapeHtml(z.name)}</div>
+        <div class="tt-meta">${escapeHtml(primary?.name || '')} · ocena ${z.score}/100</div>
+        <div class="tt-hint">Kliknij, aby otworzyć strefę ryzyka ${icon('arrowUpRight', 12)}</div>`;
+    }
     if (info.kind === 'conflict') {
       const c = this.conflictById.get(info.id);
       if (!c) return '';
@@ -675,6 +834,11 @@ export class MeridianGlobe {
       meta = `Dominująca religia: ${top.label} (${String(top.value).replace('.', ',')}%)`;
     } else if (this.mode === 'political') {
       meta = `Stolica: ${c.capital}`;
+    } else if (this.mode === 'risk') {
+      const r = this.riskIndex.byCountry.get(c.cca3);
+      meta = r
+        ? `${RISK_LEVELS[r.level].full} (${r.score}/100) · ${plural(r.zones.length, 'strefa', 'strefy', 'stref')} ryzyka`
+        : 'Poza oceną ryzyka w tym zestawieniu';
     } else {
       meta = c.conflicts.length ? conflictBadgeLabel(c.conflicts.length) : 'Brak aktywnych konfliktów';
     }
@@ -836,24 +1000,35 @@ export class MeridianGlobe {
     this.flyTo(conflict.marker, { zoom: Math.max(this.zoom, 1.32), duration: 900 });
   }
 
+  focusRisk(zone) {
+    if (!zone) return;
+    this.flyTo(zone.marker, { zoom: Math.max(this.zoom, 1.32), duration: 900 });
+  }
+
   setAutoRotate(enabled) {
     if (enabled === this.autoRotate) return;
     this.autoRotate = enabled;
     if (enabled) {
       this.stopAllAnimations();
       this.autoLast = performance.now();
+      let lastPaint = this.autoLast;
       const tick = (now) => {
         if (!this.autoRotate) return;
-        const dt = Math.min(64, now - this.autoLast);
-        this.autoLast = now;
-        this.rotation[0] += 0.0024 * dt;
-        this.render();
+        // Obrót odświeżamy ~30 razy na sekundę – płynnie, a o połowę mniej pracy niż przy 60 fps.
+        if (now - lastPaint >= 30) {
+          const dt = Math.min(120, now - this.autoLast);
+          this.autoLast = now;
+          lastPaint = now;
+          this.rotation[0] += 0.0024 * dt;
+          this.render();
+        }
         this.autoRaf = requestAnimationFrame(tick);
       };
       this.autoRaf = requestAnimationFrame(tick);
     } else {
       if (this.autoRaf) cancelAnimationFrame(this.autoRaf);
       this.autoRaf = null;
+      this.scheduleRender();
     }
     this.cb.onAutoRotateChange?.(enabled);
   }
@@ -866,6 +1041,8 @@ export class MeridianGlobe {
     this.destroyed = true;
     this.setAutoRotate(false);
     this.stopAllAnimations();
+    if (this.renderRaf) cancelAnimationFrame(this.renderRaf);
+    this.renderRaf = 0;
     if (this.autoRaf) cancelAnimationFrame(this.autoRaf);
     this.resizeObserver?.disconnect();
     this.svg.removeEventListener('pointerdown', this._onPointerDown);

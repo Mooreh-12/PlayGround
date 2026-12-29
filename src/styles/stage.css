@@ -45,6 +45,9 @@
   border-radius: 50%;
   background: #dcfff8;
   box-shadow: 0 0 6px rgba(183, 247, 237, 0.55);
+}
+
+.starfield i.twinkle {
   animation: starPulse 5s ease-in-out infinite;
 }
 
@@ -116,9 +119,8 @@
   padding: 3px;
   border: 1px solid rgba(176, 226, 217, 0.16);
   border-radius: 999px;
-  background: rgba(6, 21, 25, 0.78);
+  background: rgba(6, 21, 25, 0.92);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(14px);
 }
 
 .mode-btn {
@@ -227,6 +229,16 @@
   stroke-width: 0.85;
 }
 
+/* Szczegółowa geometria wybranego kraju (warstwa 1:50 m) */
+.country-detail {
+  pointer-events: none;
+  stroke: #ffe6bd;
+  stroke-width: 1.15;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  paint-order: stroke fill;
+}
+
 /* Mikropaństwa */
 
 .micro-dot {
@@ -257,7 +269,6 @@
   fill: var(--mc);
   stroke: rgba(16, 8, 6, 0.92);
   stroke-width: 1.1;
-  filter: drop-shadow(0 0 4px rgba(255, 120, 86, 0.55));
   transition: stroke 0.16s ease;
 }
 
@@ -265,20 +276,19 @@
   fill: none;
   stroke: var(--mc);
   stroke-width: 1.25;
-  opacity: 0.72;
+  opacity: 0.24;
   transform-box: fill-box;
   transform-origin: center;
-  animation: pulseRing 2.7s ease-out infinite;
 }
 
-.marker--minor .marker-pulse {
-  animation-duration: 3.5s;
-  animation-delay: 0.7s;
+.marker--major .marker-pulse {
+  opacity: 0.72;
+  animation: pulseRing 2.9s ease-out infinite;
 }
 
-.marker--low .marker-pulse {
-  animation-duration: 4.6s;
-  animation-delay: 1.2s;
+.marker:hover .marker-pulse {
+  opacity: 0.6;
+  animation: pulseRing 2.4s ease-out infinite;
 }
 
 @keyframes pulseRing {
@@ -302,7 +312,7 @@
 
 .marker.is-active .marker-pulse {
   stroke-width: 1.8;
-  animation-duration: 1.7s;
+  animation: pulseRing 1.7s ease-out infinite;
   opacity: 0.9;
 }
 
@@ -354,9 +364,8 @@
   padding: 11px 13px 10px;
   border: 1px solid rgba(166, 228, 216, 0.23);
   border-radius: 12px;
-  background: rgba(6, 22, 26, 0.97);
+  background: rgba(6, 22, 26, 0.98);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(12px);
   pointer-events: none;
   opacity: 0;
   transform: translateY(4px);
@@ -473,8 +482,7 @@
   padding: 8px 10px 8px;
   border: 1px solid rgba(166, 228, 216, 0.12);
   border-radius: 12px;
-  background: rgba(6, 22, 26, 0.8);
-  backdrop-filter: blur(12px);
+  background: rgba(6, 22, 26, 0.92);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
 }
 
@@ -529,8 +537,7 @@
   padding: 4px;
   border: 1px solid rgba(166, 228, 216, 0.14);
   border-radius: 12px;
-  background: rgba(6, 22, 26, 0.84);
-  backdrop-filter: blur(12px);
+  background: rgba(6, 22, 26, 0.93);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
 }
 
@@ -585,4 +592,62 @@
   height: 18px;
   margin: 0 3px;
   background: var(--line);
+}
+
+/* Znaczniki stref ryzyka */
+
+.legend-item i.legend-dot--risk {
+  border-radius: 1px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 2px rgba(255, 138, 114, 0.18);
+}
+
+.risk-marker .risk-dot {
+  fill: var(--rc);
+  stroke: rgba(12, 7, 6, 0.92);
+  stroke-width: 1.05;
+  transition: filter 0.15s ease, stroke 0.15s ease;
+}
+
+.risk-marker .risk-pulse {
+  fill: none;
+  stroke: var(--rc);
+  stroke-width: 1.15;
+  opacity: 0.22;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.risk-marker--high .risk-pulse {
+  opacity: 0.68;
+  animation: riskPulse 3s ease-out infinite;
+}
+
+.risk-marker:hover .risk-dot {
+  filter: brightness(1.2) drop-shadow(0 0 6px rgba(255, 169, 124, 0.85));
+}
+
+.risk-marker:hover .risk-pulse {
+  opacity: 0.6;
+  animation: riskPulse 2.4s ease-out infinite;
+}
+
+.risk-marker.is-active .risk-dot {
+  stroke: #fff5e3;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 7px rgba(255, 196, 140, 0.95));
+}
+
+.risk-marker.is-active .risk-pulse {
+  opacity: 0.8;
+  animation: riskPulse 2.2s ease-out infinite;
+}
+
+.risk-hit {
+  cursor: pointer;
+}
+
+@keyframes riskPulse {
+  0% { transform: scale(0.75); opacity: 0.72; }
+  70%, 100% { transform: scale(2.5); opacity: 0; }
 }

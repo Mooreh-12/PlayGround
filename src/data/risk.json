@@ -1,0 +1,512 @@
+[
+  {
+    "id": "taiwan-strait",
+    "name": "Cieśnina Tajwańska",
+    "level": "high",
+    "score": 82,
+    "context": "outbreak",
+    "primary": "TWN",
+    "countries": ["TWN", "CHN"],
+    "marker": [119.6, 24.2],
+    "drivers": [
+      "Presja militarna Chin wokół Tajwanu",
+      "Ćwiczenia z użyciem sił morskich, lotniczych i rakietowych",
+      "Brak kanałów komunikacji i rosnąca nieufność"
+    ],
+    "summary": "Napięcia wokół Tajwanu należą do najpoważniejszych źródeł ryzyka konfliktu między mocarstwami. Incydenty na morzu i w powietrzu oraz ćwiczenia wojskowe zwiększają ryzyko błędnej oceny sytuacji i niekontrolowanej eskalacji.",
+    "sources": ["ACLED", "International Crisis Group", "doniesienia prasowe"]
+  },
+  {
+    "id": "korean-peninsula",
+    "name": "Półwysep Koreański",
+    "level": "high",
+    "score": 72,
+    "context": "outbreak",
+    "primary": "PRK",
+    "countries": ["PRK", "KOR"],
+    "marker": [127.3, 38.2],
+    "drivers": [
+      "Rozwój programów rakietowych i jądrowych",
+      "Zerwane kanały komunikacji międzykoreańskiej",
+      "Incydenty na granicy i wokół strefy zdemilitaryzowanej"
+    ],
+    "summary": "Półwysep Koreański pozostaje jednym z najbardziej zmilitaryzowanych miejsc świata. Brak regularnego dialogu i próby rakietowe sprawiają, że każde incydenty graniczne mogą szybko przerodzić się w poważny kryzys.",
+    "sources": ["ONZ", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "hormuz",
+    "name": "Cieśnina Ormuz",
+    "level": "high",
+    "score": 78,
+    "context": "escalation",
+    "primary": "IRN",
+    "countries": ["IRN", "OMN", "ARE", "SAU"],
+    "marker": [56.5, 26.6],
+    "drivers": [
+      "Ataki na żeglugę i infrastrukturę energetyczną",
+      "Napięcia Iran–Zachód i polityka sankcji",
+      "Koncentracja sił morskich w Zatoce Perskiej"
+    ],
+    "summary": "Cieśnina Ormuz to wąskie gardło światowego handlu ropą i gazem. Incydenty z udziałem statków, dronów i sił morskich mogą gwałtownie podnieść koszty transportu i wywołać odwetowe uderzenia w całym regionie.",
+    "sources": ["ONZ", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "red-sea",
+    "name": "Morze Czerwone i Bab al-Mandab",
+    "level": "high",
+    "score": 74,
+    "context": "escalation",
+    "primary": "YEM",
+    "countries": ["YEM", "ERI", "DJI"],
+    "marker": [43.3, 12.6],
+    "drivers": [
+      "Ataki na statki i infrastrukturę portową",
+      "Wojna domowa w Jemenie i obecność grup zbrojnych",
+      "Ograniczona przestrzeń do reagowania na incydenty"
+    ],
+    "summary": "Szlak żeglugowy przez Morze Czerwone jest narażony na ataki wymierzone w statki handlowe i okręty. Kryzys jemeński i rywalizacja mocarstw regionalnych utrudniają trwałe zapewnienie bezpieczeństwa żeglugi.",
+    "sources": ["ONZ", "ACLED", "International Crisis Group"]
+  },
+  {
+    "id": "india-pakistan",
+    "name": "Linia kontroli w Kaszmirze",
+    "level": "high",
+    "score": 71,
+    "context": "escalation",
+    "primary": "PAK",
+    "countries": ["PAK", "IND"],
+    "marker": [74.8, 34.2],
+    "drivers": [
+      "Spór o Kaszmir i brak mechanizmu odbudowy zaufania",
+      "Incydenty ogniowe i operacje odwetowe",
+      "Broń jądrowa po obu stronach"
+    ],
+    "summary": "Kaszmir pozostaje punktem zapalnym między dwoma państwami posiadającymi broń jądrową. Nawet ograniczone starcia przygraniczne mogą uruchomić polityczną presję na eskalację i odwet.",
+    "sources": ["ACLED", "International Crisis Group", "doniesienia prasowe"]
+  },
+  {
+    "id": "armenia-azerbaijan",
+    "name": "Granica Armenia–Azerbejdżan",
+    "level": "high",
+    "score": 70,
+    "context": "escalation",
+    "primary": "ARM",
+    "countries": ["ARM", "AZE"],
+    "marker": [46.2, 39.8],
+    "drivers": [
+      "Brak trwałego traktatu pokojowego",
+      "Spór o korytarz Zangezur i enklawy",
+      "Incydenty graniczne mimo rozmów"
+    ],
+    "summary": "Mimo postępów dyplomatycznych granica pozostaje napięta, a spory o korytarze transportowe i enklawy nie zostały rozstrzygnięte. Incydenty zbrojne mogą szybko wstrzymać proces pokojowy.",
+    "sources": ["International Crisis Group", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "ukraine-front",
+    "name": "Front rosyjsko-ukraiński",
+    "level": "high",
+    "score": 86,
+    "context": "escalation",
+    "primary": "UKR",
+    "countries": ["UKR", "RUS"],
+    "marker": [36.5, 48.0],
+    "drivers": [
+      "Aktywne walki na linii frontu",
+      "Ataki rakietowe i dronowe na infrastrukturę",
+      "Ryzyko eskalacji regionalnej i zaangażowania sąsiadów"
+    ],
+    "summary": "Wojna rosyjsko-ukraińska pozostaje największym konfliktem zbrojnym w Europie i źródłem ryzyka eskalacji wykraczającej poza Ukrainę. Intensywne walki, ataki na infrastrukturę i niepewność co do wsparcia sojuszników utrzymują wysokie zagrożenie.",
+    "sources": ["ONZ", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "lebanon-border",
+    "name": "Liban i granica z Izraelem",
+    "level": "high",
+    "score": 80,
+    "context": "escalation",
+    "primary": "LBN",
+    "countries": ["LBN", "ISR"],
+    "marker": [35.5, 33.9],
+    "drivers": [
+      "Aktywna wojna z Hezbollahem i kruche zawieszenie broni",
+      "Incydenty przygraniczne i ryzyko otwarcia kolejnego frontu",
+      "Obecność wielu aktorów zewnętrznych"
+    ],
+    "summary": "Po wybuchu wojny w 2026 r. południe Libanu pozostaje strefą wysokiego ryzyka. Naruszenia zawieszenia broni i obecność uzbrojonych grup powodują, że powrót do pełnoskalowych walk jest realnym scenariuszem.",
+    "sources": ["ONZ", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "sudan-conflict",
+    "name": "Sudan i region Darfuru",
+    "level": "high",
+    "score": 78,
+    "context": "escalation",
+    "primary": "SDN",
+    "countries": ["SDN", "SSD", "TCD"],
+    "marker": [29.5, 14.5],
+    "drivers": [
+      "Wojna domowa między siłami zbrojnymi a RSF",
+      "Klęska głodu i przymusowe przesiedlenia",
+      "Rozprzestrzenianie się walk na sąsiednie regiony"
+    ],
+    "summary": "Wojna w Sudanie wywołała jeden z najpoważniejszych kryzysów humanitarnych na świecie. Walki w Darfurze i Kordofanie oraz rywalizacja o wpływy regionalne zwiększają ryzyko destabilizacji sąsiednich państw.",
+    "sources": ["ONZ", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "drc-rwanda",
+    "name": "Wschodnia DR Konga i Rwanda",
+    "level": "high",
+    "score": 76,
+    "context": "escalation",
+    "primary": "COD",
+    "countries": ["COD", "RWA", "BDI"],
+    "marker": [29.1, -2.4],
+    "drivers": [
+      "Ofensywy grup zbrojnych na wschodzie DR Konga",
+      "Napięcia DR Konga–Rwanda i zarzuty o wspieranie bojówek",
+      "Kryzys humanitarny i napływ uchodźców"
+    ],
+    "summary": "Wschodnie prowincje DR Konga są miejscem walk z udziałem licznych ugrupowań zbrojnych. Wzajemne oskarżenia między Kinszasą a Kigali niosą ryzyko bezpośredniego starcia państwowego i dalszej destabilizacji regionu Wielkich Jezior.",
+    "sources": ["ONZ", "ACLED", "International Crisis Group"]
+  },
+  {
+    "id": "serbia-kosovo",
+    "name": "Serbia–Kosovo",
+    "level": "elevated",
+    "score": 64,
+    "context": "outbreak",
+    "primary": "XK",
+    "countries": ["XK", "SRB"],
+    "marker": [20.9, 42.8],
+    "drivers": [
+      "Incydenty na północy Kosowa",
+      "Brak normalizacji stosunków i spór o status",
+      "Napięcia w społeczności serbskiej"
+    ],
+    "summary": "Zamrożony konflikt o status Kosowa pozostaje najpoważniejszym źródłem niestabilności w regionie. Blokady, incydenty zbrojne i spory o instytucje lokalne mogą eskalować w krótkim czasie.",
+    "sources": ["International Crisis Group", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "bosnia",
+    "name": "Bośnia i Hercegowina",
+    "level": "elevated",
+    "score": 53,
+    "context": "outbreak",
+    "primary": "BIH",
+    "countries": ["BIH"],
+    "marker": [17.8, 44.2],
+    "drivers": [
+      "Separatyzm Republiki Serbskiej",
+      "Podziały etniczne i słabe instytucje centralne",
+      "Ryzyko powtórki scenariusza konfliktu z lat 90."
+    ],
+    "summary": "Bośnia pozostaje państwem głęboko podzielonym politycznie. Retoryka secesyjna i paraliż instytucji osłabiają porozumienie z Dayton, choć ryzyko powrotu do otwartej wojny pozostaje umiarkowane.",
+    "sources": ["International Crisis Group", "doniesienia prasowe"]
+  },
+  {
+    "id": "moldova-transnistria",
+    "name": "Naddniestrze i Mołdawia",
+    "level": "elevated",
+    "score": 48,
+    "context": "outbreak",
+    "primary": "MDA",
+    "countries": ["MDA"],
+    "marker": [29.5, 47.0],
+    "drivers": [
+      "Zamrożony konflikt o Naddniestrze",
+      "Obecność rosyjskiego zgrupowania wojskowego",
+      "Presja energetyczna i dezinformacja"
+    ],
+    "summary": "Naddniestrze pozostaje poza kontrolą władz w Kiszyniowie, a rosyjska obecność wojskowa i presja energetyczna utrzymują napięcie. Ryzyko otwartego konfliktu jest ograniczone, ale incydenty i prowokacje mogą destabilizować sytuację.",
+    "sources": ["International Crisis Group", "doniesienia prasowe"]
+  },
+  {
+    "id": "georgia-abkhazia",
+    "name": "Gruzja – Abchazja i Osetia Południowa",
+    "level": "elevated",
+    "score": 56,
+    "context": "outbreak",
+    "primary": "GEO",
+    "countries": ["GEO"],
+    "marker": [43.5, 42.3],
+    "drivers": [
+      "Zamrożone konflikty separacyjne",
+      "Rosyjskie bazy i posterunki graniczne",
+      "Brak porozumienia o statusie terytoriów"
+    ],
+    "summary": "Abchazja i Osetia Południowa pozostają poza kontrolą Tbilisi, a procesy separatystyczne i rosyjska obecność wojskowa utrzymują ryzyko incydentów. Gruzińskie aspiracje europejskie i polityka wobec Rosji dodatkowo wpływają na napięcia.",
+    "sources": ["International Crisis Group", "doniesienia prasowe"]
+  },
+  {
+    "id": "essequibo",
+    "name": "Gujana – Gujana Esequibo",
+    "level": "elevated",
+    "score": 67,
+    "context": "outbreak",
+    "primary": "GUY",
+    "countries": ["GUY", "VEN"],
+    "marker": [-58.8, 6.4],
+    "drivers": [
+      "Roszczenia Wenezueli do regionu Esequibo",
+      "Nowe odkrycia ropy i spór o granice morskie",
+      "Militarne gesty i napięcia dyplomatyczne"
+    ],
+    "summary": "Spór o Gujanę Esequibo zaostrzył się po odkryciu złóż ropy naftowej. Wenezuelskie roszczenia terytorialne i militarystyczna retoryka budzą obawy o incydent zbrojny lub próbę zmiany stanu posiadania.",
+    "sources": ["International Crisis Group", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "benin-sahel",
+    "name": "Północny Benin",
+    "level": "elevated",
+    "score": 58,
+    "context": "outbreak",
+    "primary": "BEN",
+    "countries": ["BEN"],
+    "marker": [2.3, 10.4],
+    "drivers": [
+      "Rozprzestrzenianie się dżihadyzmu z Sahelu",
+      "Ataki na posterunki i społeczności przygraniczne",
+      "Ograniczone zasoby sił bezpieczeństwa"
+    ],
+    "summary": "Północne prowincje Beninu są coraz częściej celem ataków ugrupowań powiązanych z dżihadystami z Burkina Faso i Nigru. Słabość ochrony granic i napięcia społeczne zwiększają ryzyko dalszej eskalacji przemocy.",
+    "sources": ["ACLED", "ONZ", "doniesienia prasowe"]
+  },
+  {
+    "id": "togo-sahel",
+    "name": "Północne Togo",
+    "level": "elevated",
+    "score": 52,
+    "context": "outbreak",
+    "primary": "TGO",
+    "countries": ["TGO"],
+    "marker": [0.8, 9.6],
+    "drivers": [
+      "Incydenty zbrojne przy granicy z Burkina Faso",
+      "Ryzyko przenikania bojówek z Sahelu",
+      "Napięcia społeczne i gospodarcze"
+    ],
+    "summary": "Togo zmaga się z rosnącą liczbą incydentów na północy, związanych z konfliktami w Sahelu. Ograniczona obecność państwa na obszarach przygranicznych sprzyja aktywności grup zbrojnych.",
+    "sources": ["ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "cote-divoire-sahel",
+    "name": "Północne Wybrzeże Kości Słoniowej",
+    "level": "elevated",
+    "score": 49,
+    "context": "outbreak",
+    "primary": "CIV",
+    "countries": ["CIV"],
+    "marker": [-4.6, 9.5],
+    "drivers": [
+      "Zagrożenie atakami z pogranicza Mali i Burkina Faso",
+      "Spory o ziemię i migracje",
+      "Napięcia wokół procesu politycznego"
+    ],
+    "summary": "Północne rejony Wybrzeża Kości Słoniowej są narażone na przenikanie grup zbrojnych z Sahelu. Dotychczasowe ataki były sporadyczne, ale słabość kontroli granic i spory o ziemię mogą sprzyjać eskalacji.",
+    "sources": ["ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "ghana-sahel",
+    "name": "Północna Ghana",
+    "level": "elevated",
+    "score": 46,
+    "context": "outbreak",
+    "primary": "GHA",
+    "countries": ["GHA"],
+    "marker": [-1.2, 10.3],
+    "drivers": [
+      "Incydenty i próby rekrutacji na północy",
+      "Bliskość stref aktywnych w Sahelu",
+      "Naprężenia na tle ziemi i wyznaniowym"
+    ],
+    "summary": "Ghana była dotąd stosunkowo stabilna, ale północne regiony odczuwają skutki konfliktów w Burkina Faso. Pojedyncze incydenty i aktywność rekrutacyjna ugrupowań zbrojnych stanowią wczesne ostrzeżenie.",
+    "sources": ["ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "guinea-sahel",
+    "name": "Gwinea",
+    "level": "elevated",
+    "score": 47,
+    "context": "outbreak",
+    "primary": "GIN",
+    "countries": ["GIN"],
+    "marker": [-11.5, 10.5],
+    "drivers": [
+      "Ryzyko rozprzestrzenienia przemocy z Mali",
+      "Napięcia polityczne po przejęciu władzy przez wojsko",
+      "Słabość instytucji i spory o zasoby"
+    ],
+    "summary": "Gwinea sąsiaduje z ogarniętym przemocą Mali i boryka się z niestabilnością polityczną. Połączenie słabych instytucji, napięć etnicznych i bliskości stref konfliktu tworzy podatny grunt dla zbrojnych incydentów.",
+    "sources": ["ACLED", "International Crisis Group", "doniesienia prasowe"]
+  },
+  {
+    "id": "ethiopia-eritrea",
+    "name": "Etiopia–Erytrea",
+    "level": "elevated",
+    "score": 55,
+    "context": "escalation",
+    "primary": "ERI",
+    "countries": ["ERI", "ETH"],
+    "marker": [39.5, 14.5],
+    "drivers": [
+      "Napięcia graniczne po zakończeniu wojny w Tigraju",
+      "Spór o dostęp do portu i tranzyt",
+      "Nierozwiązane spory terytorialne"
+    ],
+    "summary": "Po zakończeniu walk w Tigraju stosunki Erytrei z Etiopią pozostają chłodne. Spory o dostęp do morza, granicę i wpływy regionalne mogą doprowadzić do nowego kryzysu zbrojnego na Rogu Afryki.",
+    "sources": ["ONZ", "ACLED", "International Crisis Group"]
+  },
+  {
+    "id": "thailand-cambodia",
+    "name": "Granica tajlandzko-kambodżańska",
+    "level": "elevated",
+    "score": 55,
+    "context": "outbreak",
+    "primary": "KHM",
+    "countries": ["KHM", "THA"],
+    "marker": [103.5, 14.2],
+    "drivers": [
+      "Spory o przebieg granicy i świątynie",
+      "Incydenty zbrojne z 2025 r. i brak trwałego zawieszenia",
+      "Nacjonalistyczna retoryka po obu stronach"
+    ],
+    "summary": "Nawracające starcia na granicy tajlandzko-kambodżańskiej pokazały, jak szybko spór terytorialny może przerodzić się w walki. Choć strony zawiesiły broń, brak uregulowania granicy pozostawia ryzyko kolejnych incydentów.",
+    "sources": ["ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "burundi",
+    "name": "Burundi",
+    "level": "elevated",
+    "score": 51,
+    "context": "outbreak",
+    "primary": "BDI",
+    "countries": ["BDI"],
+    "marker": [29.9, -3.4],
+    "drivers": [
+      "Napięcia z Rwandą i kryzys w DR Konga",
+      "Napływ uchodźców i presja na zasoby",
+      "Ograniczona przestrzeń polityczna"
+    ],
+    "summary": "Burundi jest wrażliwe na skutki konfliktu we wschodniej DR Konga i napięcia z Rwandą. Napływ uchodźców, aktywność grup zbrojnych i ograniczenia polityczne zwiększają ryzyko niestabilności.",
+    "sources": ["ONZ", "ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "kyrgyzstan-tajikistan",
+    "name": "Granica kirgisko-tadżycka",
+    "level": "watch",
+    "score": 42,
+    "context": "outbreak",
+    "primary": "KGZ",
+    "countries": ["KGZ", "TJK"],
+    "marker": [73.5, 39.6],
+    "drivers": [
+      "Incydenty graniczne i spory o wodę",
+      "Pamięć starć z 2022 r.",
+      "Słaba integracja regionu"
+    ],
+    "summary": "Po krwawych starciach z 2022 r. granica została częściowo uregulowana, ale napięcia o wodę, enklawy i pastwiska nie zniknęły. Ryzyko nowego wybuchu jest ograniczone, lecz incydenty nadal się zdarzają.",
+    "sources": ["International Crisis Group", "doniesienia prasowe"]
+  },
+  {
+    "id": "china-india",
+    "name": "Granica chińsko-indyjska (Ladakh)",
+    "level": "watch",
+    "score": 44,
+    "context": "outbreak",
+    "primary": "IND",
+    "countries": ["IND", "CHN"],
+    "marker": [78.5, 34.5],
+    "drivers": [
+      "Patrole i incydenty na linii faktycznej kontroli",
+      "Militaryzacja infrastruktury przygranicznej",
+      "Brak stałego mechanizmu rozstrzygania sporów"
+    ],
+    "summary": "Po starciach z 2020 r. sytuacja na granicy w Ladakhu uległa częściowej stabilizacji, ale wojska pozostają rozmieszczone blisko siebie. Incydenty patrolowe mogą ponownie zaostrzyć spór o linię faktycznej kontroli.",
+    "sources": ["International Crisis Group", "doniesienia prasowe"]
+  },
+  {
+    "id": "afghanistan-tajikistan",
+    "name": "Granica afgańsko-tadżycka",
+    "level": "watch",
+    "score": 41,
+    "context": "escalation",
+    "primary": "TJK",
+    "countries": ["TJK", "AFG"],
+    "marker": [69.5, 37.5],
+    "drivers": [
+      "Incydenty graniczne i aktywność grup zbrojnych",
+      "Ryzyko przenikania bojówek do Azji Centralnej",
+      "Napięcia wokół mniejszości tadżyckiej"
+    ],
+    "summary": "Granica Tadżykistanu z Afganistanem jest słabo kontrolowana i narażona na przenikanie bojówek. Tadżykistan wzmacnia obecność wojskową, co zwiększa ryzyko incydentów granicznych.",
+    "sources": ["ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "jordan",
+    "name": "Jordania",
+    "level": "watch",
+    "score": 42,
+    "context": "escalation",
+    "primary": "JOR",
+    "countries": ["JOR"],
+    "marker": [36.5, 31.5],
+    "drivers": [
+      "Bliskość stref wojennych w Syrii i Iraku",
+      "Ryzyko ataków rakietowych i dronowych",
+      "Presja uchodźcza i gospodarcza"
+    ],
+    "summary": "Jordania pozostaje stosunkowo stabilna, ale sąsiaduje z wieloma strefami konfliktu. Incydenty z użyciem dronów i rakiet oraz presja migracyjna mogą wymuszać reakcję wojskową i zwiększać ryzyko eskalacji.",
+    "sources": ["ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "panama-darien",
+    "name": "Darién – granica Panamy i Kolumbii",
+    "level": "watch",
+    "score": 39,
+    "context": "escalation",
+    "primary": "PAN",
+    "countries": ["PAN", "COL"],
+    "marker": [-77.8, 8.2],
+    "drivers": [
+      "Obecność kolumbijskich grup zbrojnych w Darién",
+      "Przemyt ludzi i narkotyków",
+      "Presja migracyjna na granicy"
+    ],
+    "summary": "Region Darién jest wykorzystywany przez kolumbijskie grupy zbrojne i sieci przemytnicze. Choć walki rzadko przenoszą się na terytorium Panamy, obecność uzbrojonych aktorów stwarza ryzyko incydentów.",
+    "sources": ["ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "kenya-somalia-border",
+    "name": "Północno-wschodnia Kenia",
+    "level": "watch",
+    "score": 41,
+    "context": "escalation",
+    "primary": "KEN",
+    "countries": ["KEN"],
+    "marker": [41.0, -1.0],
+    "drivers": [
+      "Ataki Al-Szabab przy granicy z Somalią",
+      "Napięcia między społecznościami o wodę i pastwiska",
+      "Ryzyko odwetu i radykalizacji"
+    ],
+    "summary": "Kenia zmaga się z napływem przemocy z Somalii, szczególnie w regionach przygranicznych. Ataki na siły bezpieczeństwa i ludność cywilną mogą wywoływać działania odwetowe i zaostrzać lokalne napięcia.",
+    "sources": ["ACLED", "doniesienia prasowe"]
+  },
+  {
+    "id": "uganda",
+    "name": "Uganda",
+    "level": "watch",
+    "score": 43,
+    "context": "escalation",
+    "primary": "UGA",
+    "countries": ["UGA"],
+    "marker": [32.8, 1.8],
+    "drivers": [
+      "Ataki grup zbrojnych powiązanych z IS/ADF",
+      "Napięcia regionalne wokół DR Konga",
+      "Presja uchodźcza"
+    ],
+    "summary": "Uganda jest celem sporadycznych ataków ugrupowań działających we wschodniej DR Konga. Zaangażowanie wojskowe w sąsiednim kraju i presja uchodźcza zwiększają ryzyko odwetu i dalszych incydentów.",
+    "sources": ["ACLED", "ONZ", "doniesienia prasowe"]
+  }
+]

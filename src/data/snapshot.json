@@ -1,0 +1,29 @@
+{
+  "dataDate": "2026-12-29",
+  "refreshedAt": "2026-12-29T14:53:09.185Z",
+  "refreshHour": "06:00",
+  "schedule": {
+    "frequency": "daily",
+    "hour": "06:00",
+    "timezone": "local"
+  },
+  "generator": "scripts/refresh.mjs",
+  "counts": {
+    "countries": 200,
+    "conflicts": 53,
+    "riskZones": 30,
+    "affectedCountries": 64,
+    "riskCountries": 48,
+    "riskHigh": 10,
+    "riskElevated": 13,
+    "riskWatch": 7
+  },
+  "totals": {
+    "totalMin": 2070865,
+    "totalMax": 4042750,
+    "yearMin": 106614,
+    "yearMax": 278850,
+    "totalMid": 3056807.5,
+    "yearMid": 192732
+  }
+}

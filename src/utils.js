@@ -1,5 +1,10 @@
-export const SNAPSHOT_ISO = '2026-12-29';
+import snapshotMeta from './data/snapshot.json';
+
+export const SNAPSHOT_ISO = snapshotMeta.dataDate || '2026-12-29';
 const SNAPSHOT = new Date(`${SNAPSHOT_ISO}T12:00:00Z`);
+export const SNAPSHOT_LABEL = new Intl.DateTimeFormat('pl-PL', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+}).format(SNAPSHOT);
 
 const intFmt = new Intl.NumberFormat('pl-PL');
 const dec1Fmt = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -33,6 +38,14 @@ export function fmtAreaShort(n) {
 export function fmtAreaFull(n) {
   if (n < 10 && !Number.isInteger(n)) return dec2Fmt.format(n);
   return intFmt.format(n);
+}
+
+/** Przybliżony zakres ofiar śmiertelnych, np. „4–5,5 tys.” lub „2,07–4,04 mln”. */
+export function fmtCasualtyRange(min, max, { compact = true } = {}) {
+  if (!compact) return `${fmtInt(min)}–${fmtInt(max)}`;
+  if (max >= 1e6) return `${fmtDec2(min / 1e6)}–${fmtDec2(max / 1e6)}\u00a0mln`;
+  if (max >= 1e4) return `${fmtInt(Math.round(min / 1e3))}–${fmtInt(Math.round(max / 1e3))}\u00a0tys.`;
+  return `${fmtInt(min)}–${fmtInt(max)}`;
 }
 
 export function fmtDensity(n) {
@@ -165,6 +178,8 @@ const ICON_PATHS = {
   list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/>',
   arrowDown: '<path d="M12 4v16M6 14l6 6 6-6"/>',
   mouse: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.7-4.3L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.7 4.3L20 16"/><path d="M20 20v-4h-4"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
 };
 
 export function icon(name, size = 18, className = '') {

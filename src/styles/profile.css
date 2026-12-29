@@ -763,6 +763,48 @@
   white-space: nowrap;
 }
 
+.conflict-casualties {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 0 10px;
+  padding: 8px 9px;
+  border: 1px solid rgba(255, 178, 92, 0.14);
+  border-radius: 9px;
+  background: rgba(255, 178, 92, 0.045);
+}
+
+.cc-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cc-stat strong {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ffd2a0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cc-est {
+  margin-left: auto;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(255, 178, 92, 0.1);
+  font-family: var(--mono);
+  font-size: 6.6px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c4a274;
+  white-space: nowrap;
+}
+
 .conflict-summary {
   margin: 0 0 11px;
   font-size: 12px;
@@ -1022,4 +1064,206 @@
   font-weight: 500;
   line-height: 1.6;
   color: #b29f88;
+}
+
+/* Ryzyko konfliktu w profilu */
+
+.hero-tag--risk {
+  color: #ffc4b5;
+  border-color: rgba(255, 138, 114, 0.32);
+  background: rgba(255, 107, 87, 0.1);
+}
+
+.hero-tag--risk i {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #ff8a72;
+  transform: rotate(45deg);
+  flex: none;
+}
+
+.hero-tag--risk-elevated {
+  color: #ffd2a4;
+  border-color: rgba(255, 176, 92, 0.3);
+  background: rgba(255, 154, 98, 0.09);
+}
+
+.hero-tag--risk-elevated i { background: #ffb05c; }
+
+.hero-tag--risk-watch {
+  color: #f1e4aa;
+  border-color: rgba(234, 210, 124, 0.28);
+  background: rgba(215, 183, 106, 0.08);
+}
+
+.hero-tag--risk-watch i { background: #ead27c; }
+
+.risk-pill {
+  color: #ffd0c2;
+  border-color: rgba(255, 138, 114, 0.34);
+  background: rgba(255, 107, 87, 0.1);
+}
+
+.risk-pill i {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+
+.risk-pill--elevated {
+  color: #ffd2a4;
+  border-color: rgba(255, 176, 92, 0.3);
+  background: rgba(255, 154, 98, 0.09);
+}
+
+.risk-pill--watch {
+  color: #f1e4aa;
+  border-color: rgba(234, 210, 124, 0.28);
+  background: rgba(215, 183, 106, 0.08);
+}
+
+.risk-profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.risk-profile-card {
+  --ic: #d7b76a;
+  position: relative;
+  padding: 13px 14px 12px;
+  border: 1px solid rgba(176, 226, 217, 0.1);
+  border-left: 3px solid var(--ic);
+  border-radius: 13px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.048), rgba(255, 255, 255, 0.016));
+  scroll-margin-top: 14px;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.risk-profile-card--high { --ic: #ff8a72; }
+.risk-profile-card--elevated { --ic: #ffb05c; }
+.risk-profile-card--watch { --ic: #ead27c; }
+
+.risk-profile-card.is-active {
+  border-color: rgba(255, 138, 114, 0.55);
+  border-left-color: #ff8a72;
+  background: linear-gradient(165deg, rgba(255, 138, 114, 0.13), rgba(255, 138, 114, 0.03));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.25);
+}
+
+.risk-profile-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.risk-profile-score {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  color: #9db1ac;
+}
+
+.risk-profile-score strong {
+  font-size: 11px;
+  color: #ffd2a0;
+  font-weight: 600;
+}
+
+.risk-profile-top .conflict-focus-btn {
+  margin-left: auto;
+}
+
+.risk-profile-title {
+  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.36rem;
+  line-height: 1.12;
+  color: #fcf5e8;
+  text-wrap: balance;
+}
+
+.risk-profile-meta {
+  margin: 0 0 9px;
+  font-family: var(--mono);
+  font-size: 7.4px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8ba29d;
+}
+
+.risk-profile-summary {
+  margin: 0 0 10px;
+  font-size: 11.6px;
+  font-weight: 500;
+  line-height: 1.64;
+  color: #cad7d2;
+  text-wrap: pretty;
+}
+
+.risk-drivers-wrap {
+  padding: 9px 10px;
+  border: 1px solid rgba(176, 226, 217, 0.09);
+  border-radius: 9px;
+  background: rgba(4, 17, 20, 0.32);
+}
+
+.risk-drivers {
+  margin: 0;
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.risk-drivers li {
+  font-size: 10.2px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #a9bdb8;
+}
+
+.risk-drivers li::marker {
+  color: var(--ic);
+}
+
+.risk-profile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(176, 226, 217, 0.1);
+}
+
+.risk-sources {
+  flex: 1;
+  min-width: 130px;
+}
+
+.risk-source-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.risk-source {
+  padding: 2px 5px;
+  border: 1px solid rgba(176, 226, 217, 0.12);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.025);
+  font-family: var(--mono);
+  font-size: 6.6px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: #93aaa5;
 }

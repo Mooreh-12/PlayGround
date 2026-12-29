@@ -8,12 +8,16 @@ import './styles.css';
 
 import countries from './data/countries.json';
 import conflicts from './data/conflicts.json';
+import riskZones from './data/risk.json';
+import snapshotMeta from './data/snapshot.json';
 import { MeridianGlobe, RELIGION_COLORS, CONFLICT_FILL } from './globe.js';
+import { RISK_LEVELS, RISK_LEVEL_ORDER, RISK_CONTEXT, riskFill, buildRiskIndex } from './risk.js';
+import { createDailyReport } from './report.js';
 import {
-  SNAPSHOT_ISO, fmtInt, fmtDec1, fmtPct, fmtPopFull, fmtPopShort, fmtAreaFull,
-  fmtAreaShort, fmtDensity, fmtLife, plural, conflictCountLabel, conflictBadgeLabel,
-  conflictStartLong, conflictStartShort, conflictStartPhrase, conflictDuration,
-  normalizeText, escapeHtml, icon, flagHtml, prefersReducedMotion,
+  SNAPSHOT_ISO, SNAPSHOT_LABEL, fmtInt, fmtDec1, fmtPct, fmtPopFull, fmtPopShort, fmtAreaFull,
+  fmtAreaShort, fmtDensity, fmtLife, fmtCasualtyRange, plural, conflictCountLabel,
+  conflictBadgeLabel, conflictStartLong, conflictStartShort, conflictStartPhrase,
+  conflictDuration, normalizeText, escapeHtml, icon, flagHtml, prefersReducedMotion,
 } from './utils.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -21,6 +25,8 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 const countryByCode = new Map(countries.map((c) => [c.cca3, c]));
 const conflictById = new Map(conflicts.map((c) => [c.id, c]));
+const riskById = new Map(riskZones.map((z) => [z.id, z]));
+const riskIndex = buildRiskIndex(riskZones);
 
 const populationRank = new Map(
   [...countries]
@@ -47,12 +53,14 @@ const state = {
   tab: 'conflicts',
   selected: 'POL',
   activeConflict: null,
+  activeRisk: null,
   query: '',
   searchMatches: [],
   searchActive: 0,
 };
 
 let globe = null;
+let report = null;
 let lastFocusBeforeModal = null;
 let lastView = { lng: 19, lat: 52, zoom: 1 };
 
@@ -69,7 +77,7 @@ const QUICK_ITEMS = [
   { kind: 'conflict', id: 'ukraine', label: 'Ukraina' },
   { kind: 'conflict', id: 'iran-2026', label: 'Iran' },
   { kind: 'conflict', id: 'sudan', label: 'Sudan' },
-  { kind: 'country', id: 'TWN', label: 'Tajwan' },
+  { kind: 'risk', id: 'taiwan-strait', label: 'Tajwan' },
   { kind: 'country', id: 'POL', label: 'Polska' },
 ];
 
@@ -90,6 +98,17 @@ const conflictSearchIndex = conflicts.map((k) => {
     ...k.countries.map((code) => countryByCode.get(code)?.name || ''),
   ].join(' '));
   return { item: k, primary, secondary, hay: `${primary} ${secondary}` };
+});
+
+const riskSearchIndex = riskZones.map((z) => {
+  const level = RISK_LEVELS[z.level] || RISK_LEVELS.watch;
+  const primary = normalizeText(z.name);
+  const secondary = normalizeText([
+    z.summary, level.full, RISK_CONTEXT[z.context] || '',
+    ...(z.drivers || []),
+    ...(z.countries || []).map((code) => countryByCode.get(code)?.name || ''),
+  ].join(' '));
+  return { item: z, primary, secondary, hay: `${primary} ${secondary}` };
 });
 
 function queryTokens(q) {
@@ -116,6 +135,18 @@ function filterConflicts(q) {
       const d = INTENSITY_RANK[a.intensity] - INTENSITY_RANK[b.intensity];
       return d || b.start.localeCompare(a.start);
     });
+}
+
+function filterRisks(q) {
+  const tokens = queryTokens(q);
+  if (!tokens.length) return riskIndex.zones;
+  return riskSearchIndex
+    .filter((x) => matchesTokens(x.hay, tokens))
+    .map((x) => x.item)
+    .sort((a, b) => (
+      (RISK_LEVELS[a.level]?.rank ?? 9) - (RISK_LEVELS[b.level]?.rank ?? 9)
+      || (b.score || 0) - (a.score || 0)
+    ));
 }
 
 function scoreSearch(primary, secondary, tokens, qNorm) {
@@ -152,9 +183,17 @@ function getSearchMatches(q) {
       || b.item.start.localeCompare(a.item.start))
     .slice(0, 5)
     .map((x, order) => ({ kind: 'conflict', item: x.item, score: x.score, order }));
-  // Najlepsze dopasowanie trafia na górę listy – także wtedy, gdy jest to konflikt.
+  const rs = riskSearchIndex
+    .map((x) => ({ ...x, score: scoreSearch(x.primary, x.secondary, tokens, qNorm) }))
+    .filter((x) => x.score >= 0)
+    .sort((a, b) => a.score - b.score
+      || (RISK_LEVELS[a.item.level]?.rank ?? 9) - (RISK_LEVELS[b.item.level]?.rank ?? 9)
+      || b.item.score - a.item.score)
+    .slice(0, 5)
+    .map((x, order) => ({ kind: 'risk', item: x.item, score: x.score, order }));
+  // Najlepsze dopasowanie trafia na górę listy – także wtedy, gdy jest to konflikt lub strefa ryzyka.
   // Przy równej trafności pierwszeństwo mają kraje (stabilne sortowanie).
-  return [...cs, ...ks].sort((a, b) => a.score - b.score || (a.kind === b.kind ? a.order - b.order : 0));
+  return [...cs, ...ks, ...rs].sort((a, b) => a.score - b.score || (a.kind === b.kind ? a.order - b.order : 0));
 }
 
 function currentConflict() {
@@ -212,8 +251,10 @@ function initGlobe() {
     tooltipEl: els.globeTooltip,
     countries,
     conflicts,
+    riskZones,
     onCountrySelect: (code) => selectCountry(code, { focus: false, source: 'globe' }),
     onConflictSelect: (id) => selectConflict(id, { focus: false, source: 'globe' }),
+    onRiskSelect: (id) => selectRisk(id, { focus: false, source: 'globe' }),
     onAutoRotateChange: syncRotateButton,
     onViewChange: updateView,
     onZoomChange: updateZoom,
@@ -256,6 +297,14 @@ function renderLegend() {
         <span class="legend-item"><i style="background:#142f34"></i>Obszary bez profilu</span>
         <span class="legend-item"><i style="background:#ffb25c"></i>Wybrany kraj</span>
       </div>`;
+  } else if (state.mode === 'risk') {
+    html = `
+      <span class="legend-title">Ryzyko konfliktu zbrojnego</span>
+      <div class="legend-items">
+        ${RISK_LEVEL_ORDER.map((level) => `<span class="legend-item"><i style="background:${riskFill(level)}"></i>${RISK_LEVELS[level].full}</span>`).join('')}
+        <span class="legend-item"><i style="background:#1b3d42"></i>Poza oceną</span>
+        <span class="legend-item"><i class="legend-dot legend-dot--risk" style="background:#ff8a72"></i>Strefa ryzyka</span>
+      </div>`;
   } else {
     html = `
       <span class="legend-title">Konflikty zbrojne</span>
@@ -281,16 +330,21 @@ function renderQuickRow() {
     let fullLabel = q.label;
     if (q.kind === 'conflict') {
       const c = conflictById.get(q.id);
-      const primary = countryByCode.get(c.primary);
       active = state.activeConflict === q.id;
       marker = `<i class="quick-dot quick-dot--${c.intensity}"></i>`;
       fullLabel = c.title;
+    } else if (q.kind === 'risk') {
+      const z = riskById.get(q.id);
+      const level = RISK_LEVELS[z.level] || RISK_LEVELS.watch;
+      active = state.activeRisk === q.id;
+      marker = `<i class="quick-dot quick-dot--risk-${z.level}"></i>`;
+      fullLabel = `${z.name} · ${level.full} · ${z.score}/100`;
     } else {
       const c = countryByCode.get(q.id);
-      active = !state.activeConflict && state.selected === q.id;
+      active = !state.activeConflict && !state.activeRisk && state.selected === q.id;
       marker = flagHtml(c.cca2, 'quick-flag');
     }
-    return `<button type="button" class="quick-chip${active ? ' is-active' : ''}" data-quick-kind="${q.kind}" data-quick-id="${q.id}" aria-pressed="${active}" title="${escapeHtml(fullLabel)}">${marker}<span>${q.label}</span></button>`;
+    return `<button type="button" class="quick-chip${active ? ' is-active' : ''}" data-quick-kind="${q.kind}" data-quick-id="${q.id}" aria-pressed="${active}" title="${escapeHtml(fullLabel)}">${marker}<span>${escapeHtml(q.label)}</span></button>`;
   }).join('');
 }
 
@@ -341,7 +395,7 @@ function renderLeft() {
           </span>
         </button>`;
     }).join('');
-  } else {
+  } else if (state.tab === 'countries') {
     const list = filterCountries(q);
     const withConflicts = list.filter((c) => c.conflicts.length).length;
     els.listMeta.innerHTML = q
@@ -381,6 +435,36 @@ function renderLeft() {
             </button>`;
         }).join('')}
       </div>`).join('');
+  } else {
+    const list = filterRisks(q);
+    const high = list.filter((z) => z.level === 'high').length;
+    els.listMeta.innerHTML = q
+      ? metaParts([`<strong>${list.length}</strong> ${plural(list.length, 'wynik', 'wyniki', 'wyników')} wśród stref ryzyka`])
+      : metaParts([`${list.length} ${plural(list.length, 'strefa ryzyka', 'strefy ryzyka', 'stref ryzyka')}`, `${high} o wysokim zagrożeniu`]);
+    if (!list.length) {
+      els.leftList.innerHTML = emptyListHtml('Nie znaleziono strefy ryzyka', 'Spróbuj nazwy regionu, kraju lub czynnika ryzyka (np. „Sahel”, „cieśnina”).');
+      return;
+    }
+    els.leftList.innerHTML = list.map((z) => {
+      const level = RISK_LEVELS[z.level] || RISK_LEVELS.watch;
+      const primary = countryByCode.get(z.primary);
+      const active = state.activeRisk === z.id;
+      return `
+        <button type="button" class="risk-item risk-item--${z.level}${active ? ' is-active' : ''}" data-risk-id="${z.id}" aria-current="${active ? 'true' : 'false'}">
+          <span class="risk-rail" aria-hidden="true"></span>
+          <span class="risk-main">
+            <span class="risk-top">
+              <span class="risk-level"><i></i>${escapeHtml(level.full)}</span>
+              <span class="risk-score">${z.score}/100</span>
+            </span>
+            <span class="risk-title">${escapeHtml(z.name)}</span>
+            <span class="risk-bottom">
+              <span class="risk-loc">${flagHtml(primary.cca2)}<span>${escapeHtml(primary.name)}</span></span>
+              <span class="risk-context">${escapeHtml(RISK_CONTEXT[z.context] || 'Strefa ryzyka')}</span>
+            </span>
+          </span>
+        </button>`;
+    }).join('');
   }
 }
 
@@ -398,7 +482,9 @@ function syncQuickRowActive() {
     const id = chip.dataset.quickId;
     const active = kind === 'conflict'
       ? state.activeConflict === id
-      : !state.activeConflict && state.selected === id;
+      : kind === 'risk'
+        ? state.activeRisk === id
+        : !state.activeConflict && !state.activeRisk && state.selected === id;
     chip.classList.toggle('is-active', active);
     chip.setAttribute('aria-pressed', String(active));
   }
@@ -423,7 +509,7 @@ function renderSearchResults() {
       <div class="sr-empty">
         <span>${icon('search', 20)}</span>
         <strong>Brak wyników dla „${escapeHtml(q)}”</strong>
-        <p>Spróbuj nazwy kraju, stolicy, ISO (np. PL) lub hasła konfliktu.</p>
+        <p>Spróbuj nazwy kraju, stolicy, ISO (np. PL), hasła konfliktu lub strefy ryzyka.</p>
       </div>`;
   } else {
     if (state.searchActive >= matches.length) state.searchActive = 0;
@@ -440,6 +526,18 @@ function renderSearchResults() {
           </button>`;
       }
       const primary = countryByCode.get(item.primary);
+      if (kind === 'risk') {
+        const level = RISK_LEVELS[item.level] || RISK_LEVELS.watch;
+        return `
+          <button type="button" class="sr-item${i === state.searchActive ? ' is-active' : ''}" data-search-index="${i}" role="option" aria-selected="${i === state.searchActive}">
+            <span class="sr-flag sr-flag--risk sr-flag--${item.level}" style="--rc:${level.color}">${flagHtml(primary.cca2)}</span>
+            <span class="sr-body">
+              <strong>${escapeHtml(item.name)}</strong>
+              <small>${escapeHtml(primary.name)} · ${escapeHtml(level.full)} · ocena ${item.score}/100</small>
+            </span>
+            <span class="sr-meta sr-meta--risk">${escapeHtml(RISK_CONTEXT[item.context] || 'Ryzyko')}</span>
+          </button>`;
+      }
       return `
         <button type="button" class="sr-item${i === state.searchActive ? ' is-active' : ''}" data-search-index="${i}" role="option" aria-selected="${i === state.searchActive}">
           <span class="sr-flag sr-flag--conflict sr-flag--${item.intensity}">${flagHtml(primary.cca2)}</span>
@@ -450,20 +548,15 @@ function renderSearchResults() {
           <span class="sr-arrow">${icon('arrowUpRight', 14)}</span>
         </button>`;
     };
-    const groups = [
-      {
-        kind: 'country',
-        label: 'Kraje',
-        matches: matches.map((m, i) => ({ ...m, i })).filter((m) => m.kind === 'country'),
-      },
-      {
-        kind: 'conflict',
-        label: 'Konflikty',
-        matches: matches.map((m, i) => ({ ...m, i })).filter((m) => m.kind === 'conflict'),
-      },
-    ].filter((g) => g.matches.length);
+    const indexed = matches.map((m, i) => ({ ...m, i }));
+    const kindMeta = { country: 'Kraje', conflict: 'Konflikty', risk: 'Strefy ryzyka' };
+    const kinds = [...new Set(indexed.map((m) => m.kind))];
+    const groups = kinds.map((kind) => ({
+      kind,
+      label: kindMeta[kind],
+      matches: indexed.filter((m) => m.kind === kind),
+    }));
     // Kolejność grup podąża za najlepszym dopasowaniem, żeby klawiatura i wzrok szły tym samym porządkiem.
-    if (groups.length === 2 && matches[0].kind === 'conflict') groups.reverse();
     els.searchResults.innerHTML = groups.map((g) => `
       <div class="sr-group">
         <div class="sr-heading">${g.label} <span>${g.matches.length}</span></div>
@@ -512,6 +605,7 @@ function chooseSearchIndex(index) {
   els.searchInput.blur();
   resetSearch();
   if (match.kind === 'country') selectCountry(match.item.cca3, { focus: true, source: 'search' });
+  else if (match.kind === 'risk') selectRisk(match.item.id, { focus: true, source: 'search' });
   else selectConflict(match.item.id, { focus: true, source: 'search' });
 }
 
@@ -566,6 +660,20 @@ function profileConflictCard(c, isActive) {
     return `<button type="button" class="country-chip${isPrimary ? ' is-primary' : ''}" data-select-country="${code}" title="Pokaż profil: ${escapeHtml(p.name)}">${flagHtml(p.cca2)}<span>${escapeHtml(p.name)}</span></button>`;
   }).join('');
 
+  const cas = c.casualties;
+  const casualtiesHtml = cas ? `
+      <div class="conflict-casualties" title="${escapeHtml(cas.note || 'Szacunek redakcyjny liczby ofiar śmiertelnych.')}">
+        <div class="cc-stat">
+          <span class="cd-label">Ofiary od początku</span>
+          <strong>≈ ${escapeHtml(fmtCasualtyRange(cas.totalMin, cas.totalMax))}</strong>
+        </div>
+        <div class="cc-stat">
+          <span class="cd-label">Ofiary w ${cas.year || 2026} r.</span>
+          <strong>≈ ${escapeHtml(fmtCasualtyRange(cas.yearMin, cas.yearMax))}</strong>
+        </div>
+        <span class="cc-est">szacunek</span>
+      </div>` : '';
+
   return `
     <article class="conflict-card conflict-card--${c.intensity}${isActive ? ' is-active' : ''}" data-profile-conflict="${c.id}">
       <div class="conflict-top">
@@ -582,7 +690,7 @@ function profileConflictCard(c, isActive) {
           <strong class="cd-value">${escapeHtml(startLong)}</strong>
         </div>
         <span class="conflict-duration" title="Czas trwania na 29 grudnia 2026 r.">trwa ${escapeHtml(duration)}</span>
-      </div>
+      </div>${casualtiesHtml}
       <p class="conflict-summary">${escapeHtml(c.summary)}</p>
       <div class="conflict-sides">${sides}</div>
       <div class="conflict-foot">
@@ -597,10 +705,48 @@ function profileConflictCard(c, isActive) {
     </article>`;
 }
 
+function profileRiskCard(z, isActive) {
+  const level = RISK_LEVELS[z.level] || RISK_LEVELS.watch;
+  const primary = countryByCode.get(z.primary);
+  const countries = (z.countries || []).map((code) => countryByCode.get(code)).filter(Boolean);
+  const chips = countries.map((p) => `<button type="button" class="country-chip${p.cca3 === z.primary ? ' is-primary' : ''}" data-select-country="${p.cca3}" title="Pokaż profil: ${escapeHtml(p.name)}">${flagHtml(p.cca2)}<span>${escapeHtml(p.name)}</span></button>`).join('');
+  const drivers = (z.drivers || []).map((d) => `<li>${escapeHtml(d)}</li>`).join('');
+  const sources = (z.sources || []).map((src) => `<span class="risk-source">${escapeHtml(src)}</span>`).join('');
+  return `
+    <article class="risk-profile-card risk-profile-card--${z.level}${isActive ? ' is-active' : ''}" data-profile-risk="${z.id}">
+      <div class="risk-profile-top">
+        <span class="risk-level risk-level--${z.level}"><i></i>${escapeHtml(level.full)}</span>
+        <span class="risk-profile-score">ocena <strong>${z.score}</strong>/100</span>
+        <button type="button" class="conflict-focus-btn" data-focus-risk="${z.id}" title="Przenieś globus do strefy ryzyka" aria-label="Pokaż strefę ryzyka na globusie: ${escapeHtml(z.name)}">
+          ${icon('crosshair', 13)}<span>Pokaż na globusie</span>
+        </button>
+      </div>
+      <h3 class="risk-profile-title">${escapeHtml(z.name)}</h3>
+      <p class="risk-profile-meta">${escapeHtml(RISK_CONTEXT[z.context] || 'Strefa ryzyka')} · ${escapeHtml(primary?.name || '')}</p>
+      <p class="risk-profile-summary">${escapeHtml(z.summary || '')}</p>
+      <div class="risk-drivers-wrap">
+        <span class="foot-label">Czynniki ryzyka</span>
+        <ul class="risk-drivers">${drivers}</ul>
+      </div>
+      <div class="risk-profile-foot">
+        <div class="participants">
+          <span class="foot-label">Kraje w strefie</span>
+          <div class="participant-chips">${chips}</div>
+        </div>
+        <div class="risk-sources">
+          <span class="foot-label">Źródła oceny</span>
+          <div class="risk-source-list">${sources}</div>
+        </div>
+      </div>
+    </article>`;
+}
+
 function renderProfile() {
   const c = countryByCode.get(state.selected);
   if (!c) return;
 
+  const countryRisk = riskIndex.byCountry.get(c.cca3);
+  const countryZones = countryRisk?.zones || [];
   const pop = c.population;
   const life = c.lifeExpectancy;
   const conflictList = [...c.conflicts]
@@ -669,6 +815,7 @@ function renderProfile() {
           <span class="hero-tag">${c.unMember ? 'Członek ONZ' : 'Profil obserwowany'}</span>
           <span class="hero-tag hero-tag--mono">${c.cca3}</span>
           ${c.conflicts.length ? `<span class="hero-tag hero-tag--alert"><i></i>${conflictCountLabel(c.conflicts.length)}</span>` : `<span class="hero-tag"><i class="tag-ok"></i>brak konfliktów</span>`}
+          ${countryRisk ? `<span class="hero-tag hero-tag--risk hero-tag--risk-${countryRisk.level}"><i></i>${escapeHtml(RISK_LEVELS[countryRisk.level].full)}</span>` : ''}
         </div>
       </header>
 
@@ -778,6 +925,28 @@ function renderProfile() {
           </div>
         </section>
 
+        <section class="profile-section" aria-labelledby="riskHeading" id="riskSection">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Zagrożenie</span>
+              <h2 id="riskHeading">Ryzyko konfliktu zbrojnego</h2>
+            </div>
+            ${countryRisk
+              ? `<span class="section-pill risk-pill risk-pill--${countryRisk.level}"><i></i>${escapeHtml(RISK_LEVELS[countryRisk.level].short)} · ${countryRisk.score}/100</span>`
+              : '<span class="section-pill">poza oceną</span>'}
+          </div>
+          ${countryZones.length
+            ? `<p class="section-intro">Kraj występuje w ${countryZones.length} ${plural(countryZones.length, 'strefie ryzyka', 'strefach ryzyka', 'strefach ryzyka')} konfliktu zbrojnego. Ocena 0–100 jest redakcyjnym podsumowaniem czynników strukturalnych, a nie prognozą.</p>
+               <div class="risk-profile-list">${countryZones.map((z) => profileRiskCard(z, z.id === state.activeRisk)).join('')}</div>`
+            : `<div class="conflict-empty">
+                <span class="conflict-empty-icon">${icon('shieldCheck', 25)}</span>
+                <div>
+                  <strong>Kraj poza oceną ryzyka</strong>
+                  <p>W tym zestawieniu nie wskazano strefy podwyższonego ryzyka konfliktu zbrojnego obejmującej ten kraj. Brak oceny nie oznacza braku zagrożeń ani napięć wewnętrznych.</p>
+                </div>
+              </div>`}
+        </section>
+
         <section class="profile-section sources-section" aria-labelledby="sourcesHeading">
           <div class="section-head">
             <div>
@@ -789,12 +958,13 @@ function renderProfile() {
             <li><strong>Ludność i długość życia</strong> – Bank Światowy (World Development Indicators), najnowsze dostępne roczniki; dla małych terytoriów spisy powszechne lub szacunki urzędowe wskazane przy liczbie.</li>
             <li><strong>Religie</strong> – CIA World Factbook oraz spisy krajowe; udziały mogą być zaokrąglone, a kategorie „inne” i „brak danych” obejmują różne grupy.</li>
             <li><strong>Nazwy, stolice, powierzchnia, języki</strong> – world-countries, Wikidata, Natural Earth; nazwy polskie zweryfikowano ręcznie.</li>
-            <li><strong>Konflikty</strong> – opracowanie redakcyjne na podstawie doniesień prasowych i haseł Wikipedii; daty rozpoczęcia i strony konfliktu według stanu na 29 grudnia 2026 r.</li>
+            <li><strong>Konflikty i ofiary</strong> – opracowanie redakcyjne na podstawie doniesień prasowych, raportów ONZ, ACLED i haseł Wikipedii; daty rozpoczęcia, strony konfliktu i przybliżone zakresy ofiar śmiertelnych według stanu na ${SNAPSHOT_LABEL} r. Liczby ofiar są szacunkami i mogą być niepełne.</li>
+            <li><strong>Strefy ryzyka konfliktu</strong> – redakcyjna ocena 0–100 na podstawie napięć politycznych, obecności grup zbrojnych, sporów terytorialnych i historii przemocy (m.in. ONZ, ACLED, International Crisis Group, doniesienia prasowe). Nie jest to oficjalny wskaźnik ani prognoza.</li>
           </ul>
           <div class="snapshot-box">
             <span class="snapshot-mark">${icon('calendar', 15)}</span>
             <div>
-              <strong>Migawka danych: 29 grudnia 2026 r.</strong>
+              <strong>Migawka danych: ${SNAPSHOT_LABEL} r.</strong>
               <p>Liczby ludności i wskaźniki społeczne pochodzą z różnych lat (najczęściej 2021–2025). Ocena intensywności konfliktów jest redakcyjna, a zestawienie nie jest wyczerpującą listą wszystkich aktów przemocy na świecie.</p>
             </div>
           </div>
@@ -836,7 +1006,9 @@ function selectCountry(code, { focus = true, source = 'ui' } = {}) {
   if (!c) return;
   state.selected = code;
   state.activeConflict = null;
+  state.activeRisk = null;
   globe?.setActiveConflict(null);
+  globe?.setActiveRisk(null);
   globe?.setSelected(code, { moveToTop: true });
   if (focus) {
     globe?.focusOn(code, { zoom: Math.max(globe.zoom, 1.28) });
@@ -853,9 +1025,12 @@ function selectConflict(id, { focus = true, source = 'ui' } = {}) {
   const conf = conflictById.get(id);
   if (!conf) return;
   state.activeConflict = id;
+  state.activeRisk = null;
   state.selected = conf.primary;
+  globe?.setActiveRisk(null);
   globe?.setSelected(conf.primary, { moveToTop: true });
   globe?.setActiveConflict(id);
+  if (state.mode === 'risk') setMode('conflict');
   if (focus) globe?.focusConflict(conf);
   renderProfile();
   renderLeft();
@@ -866,8 +1041,28 @@ function selectConflict(id, { focus = true, source = 'ui' } = {}) {
   els.profilePanel.setAttribute('aria-label', `Profil kraju: ${countryByCode.get(conf.primary).name}, aktywny konflikt: ${conf.title}`);
 }
 
+function selectRisk(id, { focus = true, source = 'ui' } = {}) {
+  const zone = riskById.get(id);
+  if (!zone) return;
+  state.activeRisk = id;
+  state.activeConflict = null;
+  state.selected = zone.primary;
+  globe?.setActiveConflict(null);
+  globe?.setSelected(zone.primary, { moveToTop: true });
+  globe?.setActiveRisk(id);
+  if (state.mode !== 'risk') setMode('risk');
+  if (focus) globe?.focusRisk(zone);
+  renderProfile();
+  renderLeft();
+  syncQuickRowActive();
+  closeDrawer();
+  const selector = `[data-profile-risk="${id}"]`;
+  revealInProfile(selector);
+  els.profilePanel.setAttribute('aria-label', `Profil kraju: ${countryByCode.get(zone.primary)?.name || ''}, strefa ryzyka: ${zone.name}`);
+}
+
 function setMode(mode) {
-  if (!['religion', 'political', 'conflict'].includes(mode)) return;
+  if (!['religion', 'political', 'conflict', 'risk'].includes(mode)) return;
   state.mode = mode;
   globe?.setMode(mode);
   for (const btn of $$('.mode-btn')) {
@@ -879,13 +1074,14 @@ function setMode(mode) {
 }
 
 function setTab(tab) {
-  if (!['conflicts', 'countries'].includes(tab)) return;
+  if (!['conflicts', 'countries', 'risk'].includes(tab)) return;
   state.tab = tab;
   for (const btn of $$('.tab')) {
     const active = btn.dataset.tab === tab;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', String(active));
   }
+  if (tab === 'risk' && state.mode !== 'risk') setMode('risk');
   renderLeft();
   els.leftList.scrollTop = 0;
 }
@@ -920,33 +1116,37 @@ const ABOUT_HTML = `
     <div class="modal-scroll">
       <span class="eyebrow">O atlasie</span>
       <h2 id="aboutTitle">Jak powstaje <em>Meridian</em></h2>
-      <p class="modal-lead">Meridian to interaktywny atlas 200 krajów i terytoriów. Łączy dane demograficzne, strukturę wyznaniową, krótkie portrety kulturowe oraz przegląd trwających konfliktów zbrojnych – w jednym, czytelnym widoku globusa.</p>
+      <p class="modal-lead">Meridian to interaktywny atlas 200 krajów i terytoriów. Łączy dane demograficzne, strukturę wyznaniową, krótkie portrety kulturowe, przegląd trwających konfliktów zbrojnych oraz mapę stref zagrożonych wybuchem lub eskalacją konfliktu – w jednym, czytelnym widoku globusa.</p>
 
       <div class="modal-stats">
         <div><strong>${countries.length}</strong><span>profili krajów</span></div>
         <div><strong>${conflicts.length}</strong><span>${plural(conflicts.length, 'aktywny konflikt', 'aktywne konflikty', 'aktywnych konfliktów')}</span></div>
-        <div><strong>${countries.filter((c) => c.conflicts.length).length}</strong><span>${plural(countries.filter((c) => c.conflicts.length).length, 'kraj uwikłany w konflikty', 'kraje uwikłane w konflikty', 'krajów uwikłanych w konflikty')}</span></div>
+        <div><strong>${riskZones.length}</strong><span>${plural(riskZones.length, 'strefa ryzyka', 'strefy ryzyka', 'stref ryzyka')} konfliktu</span></div>
         <div><strong>29.12.2026</strong><span>data migawki</span></div>
       </div>
 
       <h3>Zakres danych</h3>
-      <p>Zestawienie obejmuje 193 państwa członkowskie ONZ oraz siedem profili obserwowanych: Watykan, Palestynę, Tajwan, Kosowo, Wyspy Cooka, Niue i Saharę Zachodnią. Dla każdego kraju podajemy najnowsze dostępne dane; ich roczniki różnią się w zależności od źródła.</p>
+      <p>Zestawienie obejmuje 193 państwa członkowskie ONZ oraz siedem profili obserwowanych: Watykan, Palestynę, Tajwan, Kosowo, Wyspy Cooka, Niue i Saharę Zachodnią. Dla każdego kraju podajemy najnowsze dostępne dane; ich roczniki różnią się w zależności od źródła. Oprócz ${conflicts.length} aktywnych konfliktów atlas wskazuje ${riskZones.length} stref ryzyka konfliktu zbrojnego – miejsc, w których napięcia, obecność grup zbrojnych lub spory terytorialne mogą doprowadzić do wybuchu albo eskalacji walk.</p>
 
       <h3>Metodyka i źródła</h3>
       <ul class="modal-list">
         <li><strong>Ludność i długość życia</strong> – World Bank Open Data (WDI). Dla Wysp Cooka, Niue, Tajwanu, Watykanu i Sahary Zachodniej użyto spisów powszechnych lub szacunków urzędowych; są one oznaczone w profilu.</li>
         <li><strong>Struktura wyznaniowa</strong> – CIA World Factbook, uzupełniony najnowszymi spisami krajowymi. Udziały procentowe są normalizowane do 100%, a przypadki niepełnych lub nieprocentowych danych opisano w notce pod wykresem.</li>
         <li><strong>Nazwy, stolice, powierzchnia, języki, waluty</strong> – pakiet world-countries, Wikidata oraz geometria Natural Earth (world-atlas). Polskie nazwy i stolice zostały zweryfikowane ręcznie pod kątem błędnych tłumaczeń.</li>
-        <li><strong>Konflikty</strong> – opracowanie redakcyjne na podstawie bieżących doniesień prasowych, raportów organizacji międzynarodowych i haseł Wikipedii. Podajemy datę rozpoczęcia, strony, obszar i zwięzły opis; świadomie rezygnujemy z precyzyjnych bilansów ofiar, które są trudne do weryfikacji i szybko się zmieniają.</li>
+        <li><strong>Konflikty i ofiary</strong> – opracowanie redakcyjne na podstawie bieżących doniesień prasowych, raportów organizacji międzynarodowych (ONZ, ACLED) i haseł Wikipedii. Podajemy datę rozpoczęcia, strony, obszar, zwięzły opis oraz przybliżone zakresy ofiar śmiertelnych – od początku konfliktu i w 2026 r. Są to szacunki obarczone dużą niepewnością, często niepełne, a sumy różnych konfliktów mogą się nakładać (np. gdy kraj jest stroną kilku starć).</li>
+        <li><strong>Strefy ryzyka konfliktu</strong> – ocena redakcyjna w skali 0–100 i trzy poziomy (wysokie, podwyższone, obserwowane). Czynniki obejmują napięcia polityczne, obecność grup zbrojnych, spory terytorialne, historię przemocy i ryzyko eskalacji regionalnej. Opracowanie na podstawie ONZ, ACLED, International Crisis Group i doniesień prasowych; nie jest to oficjalny wskaźnik ani prognoza.</li>
         <li><strong>Kultura</strong> – syntetyczne notki redakcyjne opisujące dziedzictwo, języki, religię i praktyki społeczne. Mają charakter wprowadzający, a nie wyczerpującego opracowania.</li>
       </ul>
+
+      <h3>Raport dnia</h3>
+      <p>Przycisk <strong>Raport dnia</strong> otwiera dzienny zestaw statystyk: liczbę i intensywność konfliktów, ludność krajów nimi objętych, szacunki ofiar i wskaźniki dzienne, statystyki krajów, rozkład regionalny, dekadowy i wyznaniowy, ocenę stref ryzyka oraz konflikt dnia. Raport przelicza się automatycznie codziennie o ${snapshotMeta.refreshHour || '06:00'} czasu lokalnego i przy każdym ponownym otwarciu. Dane bazowe pozostają migawką z ${SNAPSHOT_LABEL} r. – raport nie pobiera danych na żywo.</p>
 
       <h3>Jak czytać globus</h3>
       <div class="modal-how">
         <div><span class="how-icon">${icon('mouse', 18)}</span><p><strong>Obrót i zoom</strong> – przeciągnij globus, użyj kółka myszy, gestu szczypania lub strzałek i klawiszy <kbd>+</kbd> / <kbd>−</kbd>. Klawisz <kbd>0</kbd> wraca do wybranego kraju.</p></div>
-        <div><span class="how-icon">${icon('compass', 18)}</span><p><strong>Trzy tryby</strong> – „Religie” koloruje kraje według religii dominującej, „Państwa” to klasyczny widok polityczny, a „Konflikty” pokazuje intensywność starć i punkty zapalne.</p></div>
+        <div><span class="how-icon">${icon('compass', 18)}</span><p><strong>Cztery tryby</strong> – „Religie” koloruje kraje według religii dominującej, „Państwa” to klasyczny widok polityczny, „Konflikty” pokazuje intensywność starć i punkty zapalne, a „Zagrożenia” – strefy ryzyka konfliktu zbrojnego.</p></div>
         <div><span class="how-icon">${icon('search', 18)}</span><p><strong>Wyszukiwanie</strong> – wpisz nazwę kraju, stolicę, kod ISO lub hasło konfliktu. Klawisz <kbd>/</kbd> ustawia kursor w polu wyszukiwania.</p></div>
-        <div><span class="how-icon">${icon('flame', 18)}</span><p><strong>Punkty zapalne</strong> – pulsujące znaczniki prowadzą do kart konfliktów. Kliknięcie znacznika lub wpisu na liście otwiera właściwy kraj i podświetla konflikt.</p></div>
+        <div><span class="how-icon">${icon('flame', 18)}</span><p><strong>Punkty zapalne i strefy ryzyka</strong> – pulsujące znaczniki konfliktów oraz diamenty stref ryzyka prowadzą do kart w profilu kraju. Kliknięcie znacznika lub wpisu na liście otwiera właściwy kraj i podświetla konflikt albo strefę.</p></div>
       </div>
 
       <h3>Ograniczenia</h3>
@@ -956,11 +1156,14 @@ const ABOUT_HTML = `
         <a href="https://data.worldbank.org/" target="_blank" rel="noopener noreferrer">World Bank Open Data ${icon('arrowUpRight', 12)}</a>
         <a href="https://www.cia.gov/the-world-factbook/" target="_blank" rel="noopener noreferrer">CIA World Factbook ${icon('arrowUpRight', 12)}</a>
         <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer">Wikidata ${icon('arrowUpRight', 12)}</a>
+        <a href="https://acleddata.com/" target="_blank" rel="noopener noreferrer">ACLED ${icon('arrowUpRight', 12)}</a>
+        <a href="https://www.crisisgroup.org/" target="_blank" rel="noopener noreferrer">Crisis Group ${icon('arrowUpRight', 12)}</a>
+        <a href="https://www.un.org/" target="_blank" rel="noopener noreferrer">ONZ ${icon('arrowUpRight', 12)}</a>
         <a href="https://github.com/mledoze/countries" target="_blank" rel="noopener noreferrer">world-countries ${icon('arrowUpRight', 12)}</a>
         <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth ${icon('arrowUpRight', 12)}</a>
         <a href="https://en.wikipedia.org/" target="_blank" rel="noopener noreferrer">Wikipedia (en) ${icon('arrowUpRight', 12)}</a>
       </div>
-      <p class="modal-signoff">Meridian · Atlas świata · migawka danych z 29 grudnia 2026 r.</p>
+      <p class="modal-signoff">Meridian · Atlas świata · migawka danych z ${SNAPSHOT_LABEL} r.</p>
     </div>
   </div>`;
 
@@ -1005,6 +1208,11 @@ function bindEvents() {
       selectConflict(cf.dataset.conflictId, { focus: true, source: 'list' });
       return;
     }
+    const rz = e.target.closest('[data-risk-id]');
+    if (rz) {
+      selectRisk(rz.dataset.riskId, { focus: true, source: 'list' });
+      return;
+    }
     const ct = e.target.closest('[data-country-code]');
     if (ct) selectCountry(ct.dataset.countryCode, { focus: true, source: 'list' });
   });
@@ -1015,6 +1223,7 @@ function bindEvents() {
     if (!chip) return;
     resetSearch({ keepList: true });
     if (chip.dataset.quickKind === 'conflict') selectConflict(chip.dataset.quickId, { focus: true, source: 'quick' });
+    else if (chip.dataset.quickKind === 'risk') selectRisk(chip.dataset.quickId, { focus: true, source: 'quick' });
     else selectCountry(chip.dataset.quickId, { focus: true, source: 'quick' });
   });
 
@@ -1066,6 +1275,11 @@ function bindEvents() {
       selectConflict(focusBtn.dataset.focusConflict, { focus: true, source: 'profile' });
       return;
     }
+    const riskFocusBtn = e.target.closest('[data-focus-risk]');
+    if (riskFocusBtn) {
+      selectRisk(riskFocusBtn.dataset.focusRisk, { focus: true, source: 'profile' });
+      return;
+    }
     const centerBtn = e.target.closest('[data-center-selected]');
     if (centerBtn) {
       const c = countryByCode.get(state.selected);
@@ -1108,6 +1322,7 @@ function bindEvents() {
       // nie przerywamy przeglądania konfliktów; profil po prawej wskazuje wylosowany kraj
     }
   });
+  els.reportBtn.addEventListener('click', () => report?.open());
   els.aboutBtn.addEventListener('click', openModal);
   els.aboutModal.addEventListener('click', (e) => {
     if (e.target.closest('[data-close-modal]')) closeModal();
@@ -1123,6 +1338,10 @@ function bindEvents() {
   // Klawiatura globalna
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (els.reportModal && !els.reportModal.hidden) {
+        report?.close();
+        return;
+      }
       if (!els.aboutModal.hidden) {
         closeModal();
         return;
@@ -1142,7 +1361,7 @@ function bindEvents() {
       const t = e.target;
       const tag = t?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || t?.isContentEditable) return;
-      if (!els.aboutModal.hidden) return;
+      if (!els.aboutModal.hidden || (els.reportModal && !els.reportModal.hidden)) return;
       e.preventDefault();
       if (drawerQuery.matches && !els.leftPanel.classList.contains('is-open') && mobileQuery.matches) {
         // Na telefonie szukajka jest w szufladzie – otwórz ją i ustaw fokus.
@@ -1183,8 +1402,11 @@ function cacheElements() {
     drawerBtn: $('#drawerBtn'),
     randomBtn: $('#randomBtn'),
     aboutBtn: $('#aboutBtn'),
+    reportBtn: $('#reportBtn'),
+    reportModal: $('#reportModal'),
     brandHome: $('#brandHome'),
     topbarCounts: $('#topbarCounts'),
+    statusDate: $('#statusDate'),
     leftPanel: $('#leftPanel'),
     drawerBackdrop: $('#drawerBackdrop'),
     profilePanel: $('#profilePanel'),
@@ -1231,7 +1453,8 @@ function renderStarfield() {
     const opacity = (0.16 + rand() * 0.5).toFixed(2);
     const delay = (rand() * 6).toFixed(2);
     const dur = (3.5 + rand() * 5).toFixed(2);
-    html += `<i style="left:${x}%;top:${y}%;width:${size}px;height:${size}px;opacity:${opacity};animation-delay:-${delay}s;animation-duration:${dur}s"></i>`;
+    const twinkle = i % 4 === 0 ? ' class="twinkle"' : '';
+    html += `<i${twinkle} style="left:${x}%;top:${y}%;width:${size}px;height:${size}px;opacity:${opacity};animation-delay:-${delay}s;animation-duration:${dur}s"></i>`;
   }
   els.starfield.innerHTML = html;
 }
@@ -1239,9 +1462,11 @@ function renderStarfield() {
 function init() {
   cacheElements();
   els.aboutModal.hidden = true;
-  els.topbarCounts.textContent = `${countries.length} krajów · ${conflicts.length} ${plural(conflicts.length, 'konflikt', 'konflikty', 'konfliktów')}`;
+  if (els.statusDate) els.statusDate.textContent = SNAPSHOT_LABEL;
+  els.topbarCounts.textContent = `${countries.length} krajów · ${conflicts.length} ${plural(conflicts.length, 'konflikt', 'konflikty', 'konfliktów')} · ${riskZones.length} stref ryzyka`;
   $('#tabConflictsCount').textContent = String(conflicts.length);
   $('#tabCountriesCount').textContent = String(countries.length);
+  $('#tabRiskCount').textContent = String(riskZones.length);
   els.searchInput.setAttribute('role', 'combobox');
   els.searchInput.setAttribute('aria-autocomplete', 'list');
   els.searchInput.setAttribute('aria-expanded', 'false');
@@ -1255,6 +1480,26 @@ function init() {
   renderLeft();
   renderProfile();
   bindEvents();
+
+  report = createDailyReport({
+    modalEl: els.reportModal,
+    countries,
+    conflicts,
+    riskZones,
+    countryByCode,
+    onShowConflict: (id) => {
+      resetSearch({ keepList: true });
+      selectConflict(id, { focus: true, source: 'report' });
+    },
+    onShowRisk: (id) => {
+      resetSearch({ keepList: true });
+      selectRisk(id, { focus: true, source: 'report' });
+    },
+    onShowCountry: (code) => {
+      resetSearch({ keepList: true });
+      selectCountry(code, { focus: true, source: 'report' });
+    },
+  });
 
   // Pierwsza synchronizacja przycisków trybu i stanu zooma.
   setMode(state.mode);

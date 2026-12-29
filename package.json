@@ -7,7 +7,10 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build --base ./",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "refresh": "node scripts/refresh.mjs",
+    "refresh:once": "node scripts/refresh.mjs --once",
+    "refresh:cron": "node scripts/refresh.mjs --cron"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

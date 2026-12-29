@@ -23,7 +23,16 @@
    35.5,
    33.89
   ],
-  "wiki": "2026_Lebanon_war"
+  "wiki": "2026_Lebanon_war",
+  "casualties": {
+   "totalMin": 4000,
+   "totalMax": 5500,
+   "year": 2026,
+   "yearMin": 4000,
+   "yearMax": 5500,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ponad 4 tys. zabitych według doniesień; bilans może rosnąć."
+  }
  },
  {
   "id": "iran-2026",
@@ -52,7 +61,16 @@
    51.39,
    35.69
   ],
-  "wiki": "2026_Iran_war"
+  "wiki": "2026_Iran_war",
+  "casualties": {
+   "totalMin": 4000,
+   "totalMax": 12000,
+   "year": 2026,
+   "yearMin": 4000,
+   "yearMax": 12000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Przybliżony bilans wojny powietrznej i rakietowej po obu stronach."
+  }
  },
  {
   "id": "afghanistan-pakistan",
@@ -78,7 +96,16 @@
    69.8,
    33.8
   ],
-  "wiki": "2026_Afghanistan–Pakistan_war"
+  "wiki": "2026_Afghanistan–Pakistan_war",
+  "casualties": {
+   "totalMin": 700,
+   "totalMax": 3000,
+   "year": 2026,
+   "yearMin": 700,
+   "yearMax": 3000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary nalotów, walk granicznych i ataków odwetowych."
+  }
  },
  {
   "id": "gaza",
@@ -104,7 +131,16 @@
    34.47,
    31.5
   ],
-  "wiki": "Gaza_war"
+  "wiki": "Gaza_war",
+  "casualties": {
+   "totalMin": 70000,
+   "totalMax": 90000,
+   "year": 2026,
+   "yearMin": 6000,
+   "yearMax": 14000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Bilans lokalnych służb i ONZ; liczba ofiar może być zaniżona."
+  }
  },
  {
   "id": "sudan",
@@ -128,7 +164,16 @@
    25.35,
    13.63
   ],
-  "wiki": "Sudanese_civil_war_(2023–present)"
+  "wiki": "Sudanese_civil_war_(2023–present)",
+  "casualties": {
+   "totalMin": 150000,
+   "totalMax": 400000,
+   "year": 2026,
+   "yearMin": 15000,
+   "yearMax": 50000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Bezpośrednie ofiary walk; faktyczna liczba zgonów, w tym z głodu i chorób, jest wyższa."
+  }
  },
  {
   "id": "drc",
@@ -156,7 +201,16 @@
    29.22,
    -1.68
   ],
-  "wiki": "M23_campaign_(2022–present)"
+  "wiki": "M23_campaign_(2022–present)",
+  "casualties": {
+   "totalMin": 12000,
+   "totalMax": 40000,
+   "year": 2026,
+   "yearMin": 3000,
+   "yearMax": 10000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Bezpośrednie ofiary śmiertelne walk i ataków na ludność cywilną."
+  }
  },
  {
   "id": "ukraine",
@@ -185,7 +239,16 @@
    37.8,
    48
   ],
-  "wiki": "Russo-Ukrainian_war"
+  "wiki": "Russo-Ukrainian_war",
+  "casualties": {
+   "totalMin": 200000,
+   "totalMax": 500000,
+   "year": 2026,
+   "yearMin": 30000,
+   "yearMax": 80000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary wojskowe po obu stronach oraz cywile; dane są przybliżone."
+  }
  },
  {
   "id": "myanmar",
@@ -211,7 +274,16 @@
    96.1,
    21.9
   ],
-  "wiki": "Myanmar_civil_war_(2021–present)"
+  "wiki": "Myanmar_civil_war_(2021–present)",
+  "casualties": {
+   "totalMin": 60000,
+   "totalMax": 100000,
+   "year": 2026,
+   "yearMin": 8000,
+   "yearMax": 16000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary walk, nalotów i represji po zamachu stanu."
+  }
  },
  {
   "id": "burkina",
@@ -238,7 +310,16 @@
    -1,
    13.5
   ],
-  "wiki": "Jihadist_insurgency_in_Burkina_Faso"
+  "wiki": "Jihadist_insurgency_in_Burkina_Faso",
+  "casualties": {
+   "totalMin": 16000,
+   "totalMax": 30000,
+   "year": 2026,
+   "yearMin": 3000,
+   "yearMax": 6000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary rebelii dżihadystów i walk z siłami rządowymi."
+  }
  },
  {
   "id": "niger",
@@ -263,7 +344,16 @@
    2.1,
    13.8
   ],
-  "wiki": "Islamist_insurgency_in_Niger"
+  "wiki": "Islamist_insurgency_in_Niger",
+  "casualties": {
+   "totalMin": 7000,
+   "totalMax": 14000,
+   "year": 2026,
+   "yearMin": 1200,
+   "yearMax": 3000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary ataków na siły bezpieczeństwa i ludność cywilną."
+  }
  },
  {
   "id": "yemen",
@@ -290,7 +380,16 @@
    44.21,
    15.37
   ],
-  "wiki": "Yemeni_civil_war_(2014–present)"
+  "wiki": "Yemeni_civil_war_(2014–present)",
+  "casualties": {
+   "totalMin": 150000,
+   "totalMax": 380000,
+   "year": 2026,
+   "yearMin": 3000,
+   "yearMax": 9000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Szacunek obejmuje ofiary bezpośrednie i pośrednie wojny."
+  }
  },
  {
   "id": "mali",
@@ -317,7 +416,16 @@
    -3,
    16.8
   ],
-  "wiki": "Mali_War"
+  "wiki": "Mali_War",
+  "casualties": {
+   "totalMin": 15000,
+   "totalMax": 30000,
+   "year": 2026,
+   "yearMin": 3000,
+   "yearMax": 8000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary walk armii, dżihadystów i frontu Azawadu."
+  }
  },
  {
   "id": "nigeria",
@@ -347,7 +455,16 @@
    13.15,
    11.83
   ],
-  "wiki": "Boko_Haram_insurgency"
+  "wiki": "Boko_Haram_insurgency",
+  "casualties": {
+   "totalMin": 45000,
+   "totalMax": 100000,
+   "year": 2026,
+   "yearMin": 3600,
+   "yearMax": 5500,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje Boko Haram, ISWAP, przemoc pastersko-rolniczą i separatyzm."
+  }
  },
  {
   "id": "somalia",
@@ -373,7 +490,16 @@
    45.34,
    2.05
   ],
-  "wiki": "Somali_Civil_War_(2009–present)"
+  "wiki": "Somali_Civil_War_(2009–present)",
+  "casualties": {
+   "totalMin": 25000,
+   "totalMax": 50000,
+   "year": 2026,
+   "yearMin": 1200,
+   "yearMax": 3000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary walk z Al-Szabab, ataków i starć klanowych."
+  }
  },
  {
   "id": "mexico",
@@ -398,7 +524,16 @@
    -106.5,
    24.5
   ],
-  "wiki": "Mexican_drug_war"
+  "wiki": "Mexican_drug_war",
+  "casualties": {
+   "totalMin": 350000,
+   "totalMax": 500000,
+   "year": 2026,
+   "yearMin": 6500,
+   "yearMax": 8500,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Głównie ofiary przemocy karteli i starć z siłami bezpieczeństwa."
+  }
  },
  {
   "id": "cuba-2026",
@@ -424,7 +559,16 @@
    -82.37,
    23.13
   ],
-  "wiki": "2026_United_States_attack_on_Cuba"
+  "wiki": "2026_United_States_attack_on_Cuba",
+  "casualties": {
+   "totalMin": 5,
+   "totalMax": 250,
+   "year": 2026,
+   "yearMin": 5,
+   "yearMax": 250,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Bardzo wstępne szacunki po ataku z 28 grudnia 2026 r.; bilans nie jest potwierdzony."
+  }
  },
  {
   "id": "south-sudan",
@@ -449,7 +593,16 @@
    31.6,
    7.2
   ],
-  "wiki": "Jonglei_clashes_(2025–present)"
+  "wiki": "Jonglei_clashes_(2025–present)",
+  "casualties": {
+   "totalMin": 150,
+   "totalMax": 1500,
+   "year": 2026,
+   "yearMin": 150,
+   "yearMax": 1500,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary walk w stanie Jonglei od grudnia 2025 r."
+  }
  },
  {
   "id": "venezuela",
@@ -477,7 +630,16 @@
    -66.9,
    10.5
   ],
-  "wiki": "Operation_Southern_Spear"
+  "wiki": "Operation_Southern_Spear",
+  "casualties": {
+   "totalMin": 250,
+   "totalMax": 1500,
+   "year": 2026,
+   "yearMin": 150,
+   "yearMax": 1200,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje ofiary ataków na łodzie i operacji lądowej w 2026 r."
+  }
  },
  {
   "id": "syria-south",
@@ -501,7 +663,16 @@
    36.57,
    32.71
   ],
-  "wiki": "Southern_Syria_conflict_(2025–present)"
+  "wiki": "Southern_Syria_conflict_(2025–present)",
+  "casualties": {
+   "totalMin": 1300,
+   "totalMax": 2500,
+   "year": 2026,
+   "yearMin": 300,
+   "yearMax": 1000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary walk w As-Suwajdzie i uderzeń lotniczych."
+  }
  },
  {
   "id": "israel-syria",
@@ -526,7 +697,16 @@
    35.9,
    33.1
   ],
-  "wiki": "Israeli_invasion_of_Syria_(2024–present)"
+  "wiki": "Israeli_invasion_of_Syria_(2024–present)",
+  "casualties": {
+   "totalMin": 100,
+   "totalMax": 500,
+   "year": 2026,
+   "yearMin": 10,
+   "yearMax": 100,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary nalotów i incydentów zbrojnych od grudnia 2024 r."
+  }
  },
  {
   "id": "ecuador",
@@ -552,7 +732,16 @@
    -79.9,
    -2.2
   ],
-  "wiki": "Ecuadorian_conflict_(2024–present)"
+  "wiki": "Ecuadorian_conflict_(2024–present)",
+  "casualties": {
+   "totalMin": 2000,
+   "totalMax": 6000,
+   "year": 2026,
+   "yearMin": 500,
+   "yearMax": 1800,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary wojny z gangami i starć w więzieniach."
+  }
  },
  {
   "id": "haiti",
@@ -578,7 +767,16 @@
    -72.34,
    18.54
   ],
-  "wiki": "Haitian_conflict"
+  "wiki": "Haitian_conflict",
+  "casualties": {
+   "totalMin": 12000,
+   "totalMax": 30000,
+   "year": 2026,
+   "yearMin": 2500,
+   "yearMax": 5000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary walk gangów, masakr i starć z policją."
+  }
  },
  {
   "id": "ethiopia",
@@ -604,7 +802,16 @@
    39.5,
    13.5
   ],
-  "wiki": "Ethiopian_civil_conflict_(2018–present)"
+  "wiki": "Ethiopian_civil_conflict_(2018–present)",
+  "casualties": {
+   "totalMin": 150000,
+   "totalMax": 350000,
+   "year": 2026,
+   "yearMin": 3000,
+   "yearMax": 15000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje ofiary wojny w Tigraju i walk w 2026 r."
+  }
  },
  {
   "id": "mozambique",
@@ -630,7 +837,16 @@
    40.5,
    -12.3
   ],
-  "wiki": "Insurgency_in_Cabo_Delgado"
+  "wiki": "Insurgency_in_Cabo_Delgado",
+  "casualties": {
+   "totalMin": 5000,
+   "totalMax": 10000,
+   "year": 2026,
+   "yearMin": 500,
+   "yearMax": 1500,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary rebelii w Cabo Delgado i walk z wojskiem."
+  }
  },
  {
   "id": "cameroon",
@@ -654,7 +870,16 @@
    10.5,
    6.2
   ],
-  "wiki": "Anglophone_crisis"
+  "wiki": "Anglophone_crisis",
+  "casualties": {
+   "totalMin": 6000,
+   "totalMax": 12000,
+   "year": 2026,
+   "yearMin": 500,
+   "yearMax": 1500,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary kryzysu anglojęzycznego po obu stronach."
+  }
  },
  {
   "id": "car",
@@ -680,7 +905,16 @@
    20.5,
    5.5
   ],
-  "wiki": "Central_African_Republic_Civil_War"
+  "wiki": "Central_African_Republic_Civil_War",
+  "casualties": {
+   "totalMin": 10000,
+   "totalMax": 25000,
+   "year": 2026,
+   "yearMin": 500,
+   "yearMax": 2000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary walk ugrupowań zbrojnych i ataków na cywilów."
+  }
  },
  {
   "id": "philippines",
@@ -705,7 +939,16 @@
    122,
    12
   ],
-  "wiki": "Civil_conflict_in_the_Philippines"
+  "wiki": "Civil_conflict_in_the_Philippines",
+  "casualties": {
+   "totalMin": 60000,
+   "totalMax": 100000,
+   "year": 2026,
+   "yearMin": 400,
+   "yearMax": 1200,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje walki z NPA, grupami islamistycznymi i wojnę z narkotykami."
+  }
  },
  {
   "id": "colombia",
@@ -731,7 +974,16 @@
    -72.9,
    8.5
   ],
-  "wiki": "Colombian_conflict"
+  "wiki": "Colombian_conflict",
+  "casualties": {
+   "totalMin": 250000,
+   "totalMax": 450000,
+   "year": 2026,
+   "yearMin": 300,
+   "yearMax": 1200,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary konfliktu od 1964 r., w tym walk z ELN i dysydentami FARC."
+  }
  },
  {
   "id": "sri-lanka",
@@ -755,7 +1007,16 @@
    79.86,
    6.93
   ],
-  "wiki": "Operation_Yukthiya"
+  "wiki": "Operation_Yukthiya",
+  "casualties": {
+   "totalMin": 80,
+   "totalMax": 200,
+   "year": 2026,
+   "yearMin": 20,
+   "yearMax": 40,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary operacji Yukthiya; organizacje praw człowieka mówią o egzekucjach pozasądowych."
+  }
  },
  {
   "id": "honduras",
@@ -781,7 +1042,16 @@
    -87.2,
    14.1
   ],
-  "wiki": "Honduran_gang_crackdown"
+  "wiki": "Honduran_gang_crackdown",
+  "casualties": {
+   "totalMin": 100,
+   "totalMax": 500,
+   "year": 2026,
+   "yearMin": 20,
+   "yearMax": 100,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary operacji policyjno-wojskowych przeciw gangom."
+  }
  },
  {
   "id": "el-salvador",
@@ -806,7 +1076,16 @@
    -89.22,
    13.69
   ],
-  "wiki": "Salvadoran_gang_crackdown"
+  "wiki": "Salvadoran_gang_crackdown",
+  "casualties": {
+   "totalMin": 100,
+   "totalMax": 400,
+   "year": 2026,
+   "yearMin": 5,
+   "yearMax": 40,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje zgony w starciach i w więzieniach w czasie stanu wyjątkowego."
+  }
  },
  {
   "id": "armenia-azerbaijan",
@@ -831,7 +1110,16 @@
    45.5,
    39.8
   ],
-  "wiki": "Armenia–Azerbaijan_border_crisis"
+  "wiki": "Armenia–Azerbaijan_border_crisis",
+  "casualties": {
+   "totalMin": 200,
+   "totalMax": 1000,
+   "year": 2026,
+   "yearMin": 5,
+   "yearMax": 60,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary incydentów granicznych od 2021 r."
+  }
  },
  {
   "id": "papua-new-guinea",
@@ -856,7 +1144,16 @@
    144.2,
    -6
   ],
-  "wiki": "Ethnic_violence_in_Papua_New_Guinea"
+  "wiki": "Ethnic_violence_in_Papua_New_Guinea",
+  "casualties": {
+   "totalMin": 400,
+   "totalMax": 1200,
+   "year": 2026,
+   "yearMin": 100,
+   "yearMax": 300,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary przemocy międzyklanowej na wyżynach."
+  }
  },
  {
   "id": "chad",
@@ -884,7 +1181,16 @@
    18,
    16.8
   ],
-  "wiki": "Insurgency_in_Chad_(2016–present)"
+  "wiki": "Insurgency_in_Chad_(2016–present)",
+  "casualties": {
+   "totalMin": 2000,
+   "totalMax": 6000,
+   "year": 2026,
+   "yearMin": 100,
+   "yearMax": 400,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary ataków rebeliantów i walk z armią."
+  }
  },
  {
   "id": "egypt",
@@ -909,7 +1215,16 @@
    33.8,
    30.5
   ],
-  "wiki": "Sinai_insurgency"
+  "wiki": "Sinai_insurgency",
+  "casualties": {
+   "totalMin": 2000,
+   "totalMax": 5000,
+   "year": 2026,
+   "yearMin": 20,
+   "yearMax": 150,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary rebeliów i ataków na Synaju oraz w delcie Nilu."
+  }
  },
  {
   "id": "libya",
@@ -933,7 +1248,16 @@
    13.19,
    32.89
   ],
-  "wiki": "Libyan_crisis"
+  "wiki": "Libyan_crisis",
+  "casualties": {
+   "totalMin": 15000,
+   "totalMax": 30000,
+   "year": 2026,
+   "yearMin": 50,
+   "yearMax": 300,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Bezpośrednie ofiary walk od 2011 r.; bilans może być wyższy."
+  }
  },
  {
   "id": "paraguay",
@@ -957,7 +1281,16 @@
    -58.5,
    -23
   ],
-  "wiki": "Insurgency_in_Paraguay"
+  "wiki": "Insurgency_in_Paraguay",
+  "casualties": {
+   "totalMin": 80,
+   "totalMax": 200,
+   "year": 2026,
+   "yearMin": 1,
+   "yearMax": 15,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary ataków EPP i starć z siłami bezpieczeństwa."
+  }
  },
  {
   "id": "thailand-south",
@@ -981,7 +1314,16 @@
    101.3,
    6.5
   ],
-  "wiki": "Southern_Thailand_insurgency"
+  "wiki": "Southern_Thailand_insurgency",
+  "casualties": {
+   "totalMin": 7000,
+   "totalMax": 8500,
+   "year": 2026,
+   "yearMin": 50,
+   "yearMax": 200,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary rebelii separatystów od 2004 r."
+  }
  },
  {
   "id": "iraq",
@@ -1007,7 +1349,16 @@
    44.36,
    33.31
   ],
-  "wiki": "Iraqi_conflict"
+  "wiki": "Iraqi_conflict",
+  "casualties": {
+   "totalMin": 200000,
+   "totalMax": 300000,
+   "year": 2026,
+   "yearMin": 100,
+   "yearMax": 600,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje ofiary przemocy po 2003 r.; po 2017 r. bilans roczny jest znacznie niższy."
+  }
  },
  {
   "id": "brazil-drug-war",
@@ -1031,7 +1382,16 @@
    -46.63,
    -23.55
   ],
-  "wiki": "Brazilian_drug_war"
+  "wiki": "Brazilian_drug_war",
+  "casualties": {
+   "totalMin": 50000,
+   "totalMax": 100000,
+   "year": 2026,
+   "yearMin": 4000,
+   "yearMax": 7000,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje zabitych przez policję i ofiary walk gangów."
+  }
  },
  {
   "id": "turkey-pkk",
@@ -1055,7 +1415,16 @@
    42.5,
    38.2
   ],
-  "wiki": "Kurdish–Turkish_conflict"
+  "wiki": "Kurdish–Turkish_conflict",
+  "casualties": {
+   "totalMin": 40000,
+   "totalMax": 55000,
+   "year": 2026,
+   "yearMin": 50,
+   "yearMax": 300,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary konfliktu kurdyjsko-tureckiego od 1984 r."
+  }
  },
  {
   "id": "casamance",
@@ -1080,7 +1449,16 @@
    -16.27,
    12.93
   ],
-  "wiki": "Casamance_conflict"
+  "wiki": "Casamance_conflict",
+  "casualties": {
+   "totalMin": 3000,
+   "totalMax": 5000,
+   "year": 2026,
+   "yearMin": 1,
+   "yearMax": 20,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary konfliktu w Casamance od 1982 r."
+  }
  },
  {
   "id": "peru",
@@ -1105,7 +1483,16 @@
    -74.2,
    -12.1
   ],
-  "wiki": "Internal_conflict_in_Peru"
+  "wiki": "Internal_conflict_in_Peru",
+  "casualties": {
+   "totalMin": 70000,
+   "totalMax": 85000,
+   "year": 2026,
+   "yearMin": 40,
+   "yearMax": 80,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje ofiary Świetlistego Szlaku od 1980 r."
+  }
  },
  {
   "id": "laos",
@@ -1130,7 +1517,16 @@
    103.8,
    19.3
   ],
-  "wiki": "Insurgency_in_Laos"
+  "wiki": "Insurgency_in_Laos",
+  "casualties": {
+   "totalMin": 1000,
+   "totalMax": 4000,
+   "year": 2026,
+   "yearMin": 1,
+   "yearMax": 20,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Sporadyczne ofiary szczątkowej rebelii; dane niepełne."
+  }
  },
  {
   "id": "cabinda",
@@ -1154,7 +1550,16 @@
    12.2,
    -5
   ],
-  "wiki": "Cabinda_War"
+  "wiki": "Cabinda_War",
+  "casualties": {
+   "totalMin": 1000,
+   "totalMax": 4000,
+   "year": 2026,
+   "yearMin": 20,
+   "yearMax": 100,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary wojny podjazdowej FLEC."
+  }
  },
  {
   "id": "west-sahara",
@@ -1180,7 +1585,16 @@
    -13,
    24.5
   ],
-  "wiki": "Western_Sahara_conflict"
+  "wiki": "Western_Sahara_conflict",
+  "casualties": {
+   "totalMin": 3000,
+   "totalMax": 16000,
+   "year": 2026,
+   "yearMin": 5,
+   "yearMax": 50,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Szacunki są rozbieżne; obejmują okres od 1975 r."
+  }
  },
  {
   "id": "bangladesh",
@@ -1206,7 +1620,16 @@
    92.2,
    22.8
   ],
-  "wiki": "Chittagong_Hill_Tracts_conflict"
+  "wiki": "Chittagong_Hill_Tracts_conflict",
+  "casualties": {
+   "totalMin": 5000,
+   "totalMax": 10000,
+   "year": 2026,
+   "yearMin": 250,
+   "yearMax": 700,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Obejmuje Chittagong Hill Tracts oraz przemoc polityczną po 2024 r."
+  }
  },
  {
   "id": "india-maoist",
@@ -1230,7 +1653,16 @@
    82,
    19
   ],
-  "wiki": "Naxalite–Maoist_insurgency"
+  "wiki": "Naxalite–Maoist_insurgency",
+  "casualties": {
+   "totalMin": 10000,
+   "totalMax": 20000,
+   "year": 2026,
+   "yearMin": 100,
+   "yearMax": 400,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary rebelii naksalickiej i operacji sił bezpieczeństwa."
+  }
  },
  {
   "id": "sabah",
@@ -1254,7 +1686,16 @@
    118.6,
    5.9
   ],
-  "wiki": "Cross_border_attacks_in_Sabah"
+  "wiki": "Cross_border_attacks_in_Sabah",
+  "casualties": {
+   "totalMin": 100,
+   "totalMax": 500,
+   "year": 2026,
+   "yearMin": 1,
+   "yearMax": 15,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary sporadycznych ataków i incydentów zbrojnych."
+  }
  },
  {
   "id": "papua",
@@ -1279,7 +1720,16 @@
    137,
    -4
   ],
-  "wiki": "Papua_conflict"
+  "wiki": "Papua_conflict",
+  "casualties": {
+   "totalMin": 10000,
+   "totalMax": 30000,
+   "year": 2026,
+   "yearMin": 350,
+   "yearMax": 450,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary konfliktu w Papui Zachodniej; dane są ograniczone."
+  }
  },
  {
   "id": "kashmir",
@@ -1305,7 +1755,16 @@
    75,
    34
   ],
-  "wiki": "Kashmir_conflict"
+  "wiki": "Kashmir_conflict",
+  "casualties": {
+   "totalMin": 40000,
+   "totalMax": 100000,
+   "year": 2026,
+   "yearMin": 100,
+   "yearMax": 400,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary konfliktu w Kaszmirze od 1947 r."
+  }
  },
  {
   "id": "jamaica",
@@ -1330,7 +1789,16 @@
    -76.79,
    18.01
   ],
-  "wiki": "Jamaican_political_conflict"
+  "wiki": "Jamaican_political_conflict",
+  "casualties": {
+   "totalMin": 5000,
+   "totalMax": 15000,
+   "year": 2026,
+   "yearMin": 200,
+   "yearMax": 320,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary przemocy gangowej i politycznej od 1943 r."
+  }
  },
  {
   "id": "bawku",
@@ -1355,6 +1823,15 @@
    -0.24,
    11.06
   ],
-  "wiki": "Bawku_conflict"
+  "wiki": "Bawku_conflict",
+  "casualties": {
+   "totalMin": 300,
+   "totalMax": 1500,
+   "year": 2026,
+   "yearMin": 10,
+   "yearMax": 40,
+   "source": "Szacunek redakcyjny (ONZ, ACLED, Wikipedia)",
+   "note": "Ofiary nawracających walk o przywództwo tradycyjne i ziemię."
+  }
  }
 ]
