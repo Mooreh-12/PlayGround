@@ -158,6 +158,7 @@
     <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M8.5 14.5a6.5 6.5 0 1 1 7 0c-.8.7-1.5 1.5-1.5 2.5h-4c0-1-.7-1.8-1.5-2.5z"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></symbol>
   </svg>`;
   function injectSprite() {
     const root = $('#sprite-root');
@@ -786,6 +787,7 @@
     }
     const cat = CATEGORIES[el.cat];
     const streak = state.masteryEl[el.z] || 0;
+    const shells = electronShells(el.z);
     const prop = (label, value) => `<div class="prop"><span>${esc(label)}</span><b>${value}</b></div>`;
     const yearText = el.year === null ? 'Znany od starożytności' : `Odkryty w ${el.year} r.`;
     const html = `<div class="modal-backdrop" data-modal-backdrop>
@@ -806,6 +808,14 @@
             </div>
             <h2 id="el-modal-title">${esc(el.name)} <span>(${esc(el.symbol)})</span></h2>
             <p class="el-sub">Pierwiastek nr ${el.z} · okres ${el.period} · grupa ${esc(el.groupDisplay)} · blok ${esc(el.block)}</p>
+            <div class="el-model-card" style="--tc:${cat.color}">
+              <div class="el-model-viz">${atomVisualHtml(el.z, 'none', { size: 118 })}</div>
+              <div class="el-model-copy">
+                <span class="eyebrow plain">${ic('atom')} Model 3D atomu</span>
+                <strong>${shells.length} ${plural(shells.length, 'powłoka', 'powłoki', 'powłok')} elektronowe</strong>
+                <small>Elektrony na powłokach: ${shells.join(' · ')}</small>
+              </div>
+            </div>
             <div class="props-grid">
               ${prop('Liczba atomowa', el.z)}
               ${prop('Masa atomowa', esc(formatMass(el.mass)) + ' u')}
@@ -1451,6 +1461,7 @@
       const cat = CATEGORIES[el.cat];
       eod.innerHTML = `<div class="eod-card glass">
         <button class="eod-tile" type="button" data-el="${el.z}" style="--tc:${cat.color}" aria-label="Otwórz kartę pierwiastka ${esc(el.name)}">
+          <span class="eod-tile-model" aria-hidden="true">${atomVisualHtml(el.z, 'none', { size: 96, compact: true })}</span>
           <span class="num">${el.z}</span><span class="sym">${esc(el.symbol)}</span><span class="nm">${esc(el.name)}</span>
         </button>
         <div class="eod-info">
@@ -1576,6 +1587,12 @@
     while (shells.length > 1 && shells[shells.length - 1] === 0) shells.pop();
     return shells;
   }
+  const ATOM3D_TILTS = [
+    [68, 0, -18], [64, 30, 34], [74, -28, -46], [60, 22, 62],
+    [72, -16, -6], [66, 38, 26], [78, 12, -32]
+  ];
+  /* Zoptymalizowany model 3D atomu: lekkie CSS 3D zamiast ciężkiego WebGL,
+     dzięki czemu działa płynnie także w WebView i w wielu kartach naraz. */
   function atomVisualHtml(z, rarityId, opts = {}) {
     const el = BY_Z[z];
     if (!el) return '';
@@ -1583,26 +1600,34 @@
     const shells = electronShells(z);
     const size = opts.size || 170;
     const compact = !!opts.compact;
-    const baseR = 22, maxR = 66;
-    const step = shells.length > 1 ? (maxR - baseR) / (shells.length - 1) : 0;
-    let svg = `<svg class="atom-svg" viewBox="0 0 160 160" role="img" aria-label="${esc('Model atomu ' + el.name + ': jądro i ' + shells.length + ' ' + plural(shells.length, 'powłoka', 'powłoki', 'powłok') + ' elektronowe')}">`;
-    shells.forEach((count, i) => {
-      const r = baseR + step * i;
-      svg += `<g class="atom-ring" style="animation-duration:${(compact ? 20 : 13) + i * 2.8}s;animation-direction:${i % 2 ? 'reverse' : 'normal'}">`;
-      svg += `<circle class="atom-orbit" cx="80" cy="80" r="${r.toFixed(1)}"/>`;
-      const er = count > 18 ? 1.35 : count > 10 ? 1.7 : 2.15;
-      for (let e = 0; e < count; e++) {
-        const ang = (Math.PI * 2 * e) / count - Math.PI / 2;
-        const x = 80 + Math.cos(ang) * r;
-        const y = 80 + Math.sin(ang) * r;
-        svg += `<circle class="atom-electron" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${er}"/>`;
+    const shellCount = Math.max(1, shells.length);
+    const baseR = 27, maxR = 47;
+    const step = shellCount > 1 ? (maxR - baseR) / (shellCount - 1) : 0;
+    let rings = '';
+    shells.forEach((electrons, i) => {
+      const d = (baseR + step * i) * 2;
+      const tilt = ATOM3D_TILTS[i % ATOM3D_TILTS.length];
+      const shown = compact ? Math.min(electrons, electrons > 10 ? 10 : electrons) : electrons;
+      const dur = (compact ? 20 : 14) + i * 2.7;
+      const es = compact ? (electrons > 8 ? 1.9 : 2.5) : (electrons > 18 ? 2.4 : electrons > 10 ? 3.1 : 4);
+      const angleStart = ((z * 29 + i * 47) % 360) * Math.PI / 180;
+      let dots = '';
+      for (let e = 0; e < shown; e++) {
+        const ang = (Math.PI * 2 * e) / shown + angleStart;
+        const ex = 50 + Math.cos(ang) * 50;
+        const ey = 50 + Math.sin(ang) * 50;
+        dots += `<i class="atom3d-e" style="--ex:${ex.toFixed(2)}%;--ey:${ey.toFixed(2)}%"></i>`;
       }
-      svg += '</g>';
+      rings += `<span class="atom3d-ring" style="--d:${d.toFixed(1)}%;--tx:${tilt[0]}deg;--ty:${tilt[1]}deg;--tz:${tilt[2]}deg;--dur:${dur}s;--delay:${(-i * 1.9).toFixed(1)}s;--es:${es.toFixed(1)}px">${dots}</span>`;
     });
-    svg += `<circle class="atom-nucleus-glow" cx="80" cy="80" r="15"/>` +
-      `<circle class="atom-nucleus" cx="80" cy="80" r="11.5"/>` +
-      `<text class="atom-nucleus-text" x="80" y="80" text-anchor="middle" dominant-baseline="central">${esc(el.symbol)}</text></svg>`;
-    return `<div class="atom-viz${compact ? ' compact' : ''} rarity-${rarityId || 'none'}" style="--av-size:${size}px;--tc:${cat.color}">${svg}</div>`;
+    const aria = `Model 3D atomu ${el.name}: jądro i ${shells.length} ${plural(shells.length, 'powłoka', 'powłoki', 'powłok')} elektronowe`;
+    return `<div class="atom-viz atom3d rarity-${rarityId || 'none'}${compact ? ' compact' : ''}" style="--av-size:${size}px;--tc:${cat.color}" role="img" aria-label="${esc(aria)}">
+      <div class="atom3d-stage" aria-hidden="true">
+        <span class="atom3d-aura"></span>
+        ${rings}
+        <span class="atom3d-nucleus"><b>${esc(el.symbol)}</b></span>
+      </div>
+    </div>`;
   }
   function tokenTotal(z) {
     const inv = state.inventory && state.inventory[z];
@@ -1946,7 +1971,7 @@
     const mixNote = a.mixNote ? `<span class="recipe-note">${ic('lightbulb')} ${esc(a.mixNote)}</span>` : '';
     return `<article class="atom-card glass${built ? ' built' : ''}${cs.ready ? ' ready' : ''}${rarityId ? ' rarity-' + rarityId : ' none'}" data-atom-card="${a.z}" style="--tc:${cat.color};--rc:${rarity ? rarity.color : '#64748b'}">
       <div class="atom-card-head">
-        <div class="atom-card-viz">${built ? atomVisualHtml(a.z, built.rarity, { compact: true }) : `<span class="atom-locked">${ic('atom')}</span>`}</div>
+        <div class="atom-card-viz${built ? '' : ' locked'}">${atomVisualHtml(a.z, built ? built.rarity : 'none', { compact: true })}${built ? '' : `<span class="atom-lock-badge">${ic('lock')}</span>`}</div>
         <div class="atom-card-title">
           <span class="atom-card-num">Z = ${a.z} · ${esc(cat.name)}</span>
           <h4>${esc(el.name)} <span>${esc(el.symbol)}</span></h4>
@@ -2121,7 +2146,7 @@
           ${ingHtml}
           <span class="merge-arrow">${ic('arrow-right')}</span>
           <div class="merge-output rarity-${outputRarity || 'none'}" style="--tc:${outCat.color}">
-            <span class="merge-out-viz">${built ? atomVisualHtml(z, built.rarity, { compact: true }) : `<span class="atom-locked">${ic('atom')}</span>`}</span>
+            <span class="merge-out-viz${built ? '' : ' preview'}">${atomVisualHtml(z, built ? built.rarity : 'none', { compact: true })}</span>
             <div class="merge-out-copy"><strong>${esc(targetEl.name)} <span>${esc(targetEl.symbol)}</span></strong><small>${esc(outputLabel)}</small></div>
           </div>
         </div>

@@ -214,9 +214,11 @@ sub { font-size: .64em; line-height: 0; }
   background: linear-gradient(155deg, var(--tc), color-mix(in srgb, var(--tc) 68%, #000 32%)); color: #07101f; box-shadow: 0 16px 34px color-mix(in srgb, var(--tc) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4);
   transition: transform .2s ease, box-shadow .2s ease; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .eod-tile:hover { transform: translateY(-4px) rotate(-2deg) scale(1.03); }
-.eod-tile .num { position: absolute; top: 9px; left: 11px; font-size: 13px; font-weight: 800; opacity: .8; }
-.eod-tile .sym { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -.03em; }
-.eod-tile .nm { position: absolute; bottom: 9px; font-size: 11px; font-weight: 700; opacity: .85; }
+.eod-tile-model { position: absolute; inset: 0; display: grid; place-items: center; opacity: .5; pointer-events: none; }
+.eod-tile-model .atom-viz { --tc: #07101f !important; --av-size: 96px; }
+.eod-tile .num { position: absolute; top: 9px; left: 11px; font-size: 13px; font-weight: 800; opacity: .8; z-index: 1; }
+.eod-tile .sym { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -.03em; position: relative; z-index: 1; }
+.eod-tile .nm { position: absolute; bottom: 9px; font-size: 11px; font-weight: 700; opacity: .85; z-index: 1; }
 .eod-info h3 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 9px 0 7px; line-height: 1.1; }
 .eod-info h3 span { color: var(--muted); font-weight: 600; font-size: .72em; }
 .eod-info p { color: var(--muted); font-size: 15px; line-height: 1.58; max-width: 660px; }
@@ -351,6 +353,13 @@ body.modal-open { overflow: hidden; }
 .el-info h2 { font-size: clamp(26px, 3vw, 36px); font-weight: 800; letter-spacing: -.025em; line-height: 1.08; }
 .el-info h2 span { color: var(--muted); font-weight: 600; font-size: .7em; }
 .el-sub { color: var(--faint); font-size: 13.5px; margin-top: 6px; }
+.el-model-card { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px 14px; border-radius: 16px; min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--tc, #38bdf8) 26%, var(--line));
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tc, #38bdf8) 8%, transparent), rgba(255, 255, 255, .02)); }
+.el-model-viz { width: 118px; height: 118px; flex: none; display: grid; place-items: center; }
+.el-model-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.el-model-copy strong { font-size: 14.5px; font-weight: 800; color: #e2e8f8; }
+.el-model-copy small { font-size: 12px; color: var(--faint); line-height: 1.4; }
 .props-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 16px 0 12px; }
 .prop { padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .035); border: 1px solid var(--line); min-width: 0; }
 .prop span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--faint); font-weight: 700; }
@@ -1355,18 +1364,39 @@ body.in-game .toast-root { top: 18px; }
 .atom-card-foot { display: flex; gap: 7px; flex-wrap: wrap; }
 .atom-card-foot .btn { flex: 1 1 auto; justify-content: center; }
 
-.atom-viz { width: var(--av-size, 170px); height: var(--av-size, 170px); max-width: 100%; display: grid; place-items: center; }
-.atom-viz.compact { width: 100%; height: 100%; }
-.atom-svg { width: 100%; height: 100%; overflow: visible; }
-.atom-viz .atom-orbit { fill: none; stroke: color-mix(in srgb, var(--tc, #2dd4bf) 46%, rgba(255, 255, 255, .22)); stroke-width: 1.1; }
-.atom-viz .atom-electron { fill: #f0f9ff; filter: drop-shadow(0 0 2px rgba(125, 211, 252, .85)); }
-.atom-viz .atom-nucleus-glow { fill: var(--rarity, #38bdf8); opacity: .25; }
-.atom-viz .atom-nucleus { fill: var(--tc, #2dd4bf); }
-.atom-viz .atom-nucleus-text { fill: #07101f; font-family: var(--font); font-size: 11.5px; font-weight: 800; }
-.atom-viz.compact .atom-nucleus-text { font-size: 14px; }
-.atom-viz.compact .atom-orbit { stroke-width: 1.8; }
-.atom-ring { transform-origin: 80px 80px; transform-box: view-box; animation: atomSpin linear infinite; }
-@keyframes atomSpin { to { transform: rotate(360deg); } }
+/* Zoptymalizowany model 3D atomu (CSS 3D, bez WebGL) */
+.atom-viz { width: var(--av-size, 170px); height: var(--av-size, 170px); max-width: 100%; display: grid; place-items: center; perspective: 620px; }
+.atom-viz.compact { width: 100%; height: 100%; perspective: 340px; }
+.atom3d-stage { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(-10deg) rotateY(-12deg); animation: atom3dSway 17s ease-in-out infinite alternate; }
+.atom-viz.compact .atom3d-stage { animation: none; transform: rotateX(-12deg) rotateY(-16deg); }
+.atom3d-aura { position: absolute; left: 50%; top: 50%; width: 84%; height: 84%; transform: translate(-50%, -50%) translateZ(-12px); border-radius: 50%; pointer-events: none; opacity: .85;
+  background: radial-gradient(circle, color-mix(in srgb, var(--rarity, #38bdf8) 34%, transparent) 0%, color-mix(in srgb, var(--tc, #2dd4bf) 16%, transparent) 42%, transparent 68%); }
+.atom3d-ring { position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); border-radius: 50%; border: 1.1px solid color-mix(in srgb, var(--tc, #2dd4bf) 48%, rgba(255, 255, 255, .26)); transform-style: preserve-3d;
+  transform: translate(-50%, -50%) rotateX(var(--tx)) rotateY(var(--ty)) rotateZ(var(--tz)); animation: atom3dOrbit var(--dur, 18s) linear var(--delay, 0s) infinite; will-change: transform;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--tc, #2dd4bf) 14%, transparent), inset 0 0 12px color-mix(in srgb, var(--tc, #2dd4bf) 10%, transparent); }
+.atom-viz.compact .atom3d-ring { border-width: .8px; will-change: auto; }
+.atom3d-e { position: absolute; left: var(--ex); top: var(--ey); width: var(--es, 4px); height: var(--es, 4px); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fff 0 22%, #bae6fd 55%, color-mix(in srgb, var(--tc, #38bdf8) 62%, #fff) 100%); box-shadow: 0 0 calc(var(--es, 4px) * 1.35) rgba(125, 211, 252, .9); }
+.atom-viz.compact .atom3d-e { box-shadow: 0 0 3px rgba(125, 211, 252, .75); }
+.atom3d-nucleus { position: absolute; left: 50%; top: 50%; width: 27%; height: 27%; transform: translate(-50%, -50%) translateZ(4px); border-radius: 50%; display: grid; place-items: center; color: #07101f; font-family: var(--font); font-weight: 800; line-height: 1;
+  background: radial-gradient(circle at 32% 27%, rgba(255, 255, 255, .92) 0 7%, transparent 26%), radial-gradient(circle at 38% 34%, color-mix(in srgb, var(--tc, #2dd4bf) 82%, #fff) 0%, var(--tc, #2dd4bf) 48%, color-mix(in srgb, var(--tc, #2dd4bf) 52%, #000) 100%);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--rarity, #38bdf8) 55%, transparent), 0 0 32px color-mix(in srgb, var(--tc, #2dd4bf) 30%, transparent), inset -3px -5px 10px rgba(0, 0, 0, .34), inset 2px 3px 6px rgba(255, 255, 255, .3); }
+.atom3d-nucleus b { font-size: calc(var(--av-size, 170px) * .095); letter-spacing: -.03em; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+.atom-viz.compact .atom3d-nucleus { width: 32%; height: 32%; }
+.atom-viz.compact .atom3d-nucleus b { font-size: 9.5px; }
+.merge-out-viz .atom3d-nucleus b { font-size: 7.5px; }
+@keyframes atom3dSway { from { transform: rotateX(-12deg) rotateY(-16deg); } to { transform: rotateX(-5deg) rotateY(16deg); } }
+@keyframes atom3dOrbit {
+  from { transform: translate(-50%, -50%) rotateX(var(--tx)) rotateY(var(--ty)) rotateZ(var(--tz)); }
+  to { transform: translate(-50%, -50%) rotateX(var(--tx)) rotateY(var(--ty)) rotateZ(calc(var(--tz) + 360deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atom3d-stage, .atom3d-ring { animation: none !important; }
+}
+.atom-card-viz { position: relative; }
+.atom-card-viz.locked .atom-viz { filter: saturate(.55); opacity: .62; }
+.atom-lock-badge { position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: #cbd5ee; background: rgba(7, 11, 23, .78); border: 1px solid var(--line-strong); }
+.atom-lock-badge .icon { width: 10px; height: 10px; }
 
 .reward-panel { border-color: color-mix(in srgb, var(--rarity, #64748b) 32%, var(--line)); }
 .reward-panel.none { border-color: var(--line); }
@@ -1490,8 +1520,9 @@ body.in-game .toast-root { top: 18px; }
 .merge-plus, .merge-arrow { display: grid; place-items: center; color: var(--faint); font-weight: 800; font-size: 15px; flex: none; }
 .merge-arrow .icon { width: 18px; height: 18px; }
 .merge-output { display: flex; align-items: center; gap: 9px; flex: 1 1 170px; min-width: 0; padding: 8px 10px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--rarity, #64748b) 36%, var(--line)); background: color-mix(in srgb, var(--rarity, #64748b) 8%, rgba(255, 255, 255, .02)); }
-.merge-out-viz { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 11px; background: rgba(5, 9, 20, .35); border: 1px solid var(--line); overflow: hidden; }
+.merge-out-viz { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 12px; background: rgba(5, 9, 20, .35); border: 1px solid var(--line); overflow: hidden; position: relative; }
 .merge-out-viz .atom-viz { width: 100%; height: 100%; }
+.merge-out-viz.preview .atom-viz { opacity: .72; filter: saturate(.7); }
 .merge-out-viz .atom-locked { width: 28px; height: 28px; }
 .merge-out-viz .atom-locked .icon { width: 16px; height: 16px; }
 .merge-out-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
