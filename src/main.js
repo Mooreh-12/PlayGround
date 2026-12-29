@@ -9,16 +9,31 @@ import './styles.css';
 import countries from './data/countries.json';
 import conflicts from './data/conflicts.json';
 import riskZones from './data/risk.json';
+import migrationData from './data/migration.json';
 import snapshotMeta from './data/snapshot.json';
-import { MeridianGlobe, RELIGION_COLORS, CONFLICT_FILL } from './globe.js';
+import { AtlasWarGlobe, RELIGION_COLORS, CONFLICT_FILL } from './globe.js';
 import { RISK_LEVELS, RISK_LEVEL_ORDER, RISK_CONTEXT, riskFill, buildRiskIndex } from './risk.js';
 import { createDailyReport } from './report.js';
+import { buildTriviaContext, countryFacts } from './trivia.js';
+import { buildAlerts, alertCounts, filterAlerts, alertItemHtml, alertNotificationText } from './alerts.js';
 import {
-  SNAPSHOT_ISO, SNAPSHOT_LABEL, fmtInt, fmtDec1, fmtPct, fmtPopFull, fmtPopShort, fmtAreaFull,
-  fmtAreaShort, fmtDensity, fmtLife, fmtCasualtyRange, plural, conflictCountLabel,
+  getRating, setRating, ratingWidgetHtml, syncRatingWidgets,
+  getWatchedCountries, isWatched, toggleWatched, getReadAlerts, markAlertRead, markAlertsRead,
+  areAlertsEnabled, setAlertsEnabled, getLastNotifiedAt, setLastNotifiedAt,
+  getKnownAlertIds, setKnownAlertIds, sendSystemNotification, requestNotificationPermission,
+} from './community.js';
+import {
+  SNAPSHOT_ISO, SNAPSHOT_LABEL, fmtInt, fmtDec1, fmtDec2, fmtPct, fmtPopFull, fmtPopShort, fmtAreaFull,
+  fmtAreaShort, fmtDensity, fmtLife, fmtCasualtyRange, fmtSignedInt, fmtUsdShort, plural, conflictCountLabel,
   conflictBadgeLabel, conflictStartLong, conflictStartShort, conflictStartPhrase,
   conflictDuration, normalizeText, escapeHtml, icon, flagHtml, prefersReducedMotion,
 } from './utils.js';
+
+const APK_VERSION = '1.0.0';
+const APK_FILE = `Atlas-War-${APK_VERSION}.apk`;
+const APK_URL = `./download/${APK_FILE}`;
+const LOCATION_KEY = 'atlaswar.location.v1';
+const isNativeApp = typeof window !== 'undefined' && !!window.AtlasWarNative;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -27,6 +42,10 @@ const countryByCode = new Map(countries.map((c) => [c.cca3, c]));
 const conflictById = new Map(conflicts.map((c) => [c.id, c]));
 const riskById = new Map(riskZones.map((z) => [z.id, z]));
 const riskIndex = buildRiskIndex(riskZones);
+const migrationCountries = migrationData.countries || {};
+const triviaContext = buildTriviaContext({
+  countries, conflicts, migrationCountries, riskIndex, countryByCode, conflictById,
+});
 
 const populationRank = new Map(
   [...countries]
@@ -57,12 +76,20 @@ const state = {
   query: '',
   searchMatches: [],
   searchActive: 0,
+  alertsFilter: 'all',
+  userLat: null,
+  userLng: null,
 };
 
 let globe = null;
 let report = null;
 let lastFocusBeforeModal = null;
 let lastView = { lng: 19, lat: 52, zoom: 1 };
+let alertsCache = [];
+let alertsOpen = false;
+let lastFocusBeforeAlerts = null;
+let toastTimer = null;
+let locating = false;
 
 const els = {};
 const mobileQuery = window.matchMedia('(max-width: 780px)');
@@ -243,8 +270,121 @@ function syncRotateButton(enabled) {
   els.rotateBtn.title = text;
 }
 
+/* ------------------------------------------------------------------ */
+/*  Lokalizacja użytkownika                                            */
+/* ------------------------------------------------------------------ */
+
+function readSavedLocation() {
+  try {
+    const data = JSON.parse(localStorage.getItem(LOCATION_KEY) || 'null');
+    if (data && Number.isFinite(data.lat) && Number.isFinite(data.lng)
+      && Math.abs(data.lat) <= 90 && Math.abs(data.lng) <= 180) return data;
+  } catch { /* ignore */ }
+  return null;
+}
+
+function saveLocation(lat, lng) {
+  try {
+    localStorage.setItem(LOCATION_KEY, JSON.stringify({ lat, lng, savedAt: new Date().toISOString() }));
+  } catch { /* ignore */ }
+}
+
+function applyUserLocation(lat, lng, { center = true, zoom = 1.55, animate = true } = {}) {
+  globe?.setUserLocation(lng, lat);
+  if (center) globe?.flyTo([lng, lat], { zoom: Math.max(globe.zoom, zoom), duration: animate ? 1000 : 0 });
+}
+
+function locateUser({ manual = true } = {}) {
+  if (locating) return;
+  if (!Number.isFinite(state.userLat) && manual) { /* first attempt */ }
+  const finish = (ok, lat, lng, reason = '') => {
+    if (!locating) return;
+    locating = false;
+    els.locateBtn?.classList.remove('is-active');
+    els.locateBtn?.removeAttribute('aria-busy');
+    if (!ok) {
+      if (manual) {
+        const messages = {
+          denied: 'Brak zgody na lokalizację. Zezwól na dostęp w ustawieniach przeglądarki lub aplikacji.',
+          unsupported: 'To urządzenie nie udostępnia lokalizacji.',
+          unavailable: 'Nie udało się ustalić lokalizacji. Spróbuj ponownie za chwilę.',
+        };
+        showToast(messages[reason] || messages.unavailable);
+      }
+      return;
+    }
+    state.userLat = lat;
+    state.userLng = lng;
+    saveLocation(lat, lng);
+    applyUserLocation(lat, lng, { zoom: manual ? 1.9 : 1.5, animate: manual });
+    if (manual) showToast('Mapa wyśrodkowana na Twojej lokalizacji.');
+  };
+
+  locating = true;
+  els.locateBtn?.classList.add('is-active');
+  els.locateBtn?.setAttribute('aria-busy', 'true');
+
+  const native = window.AtlasWarNative;
+  if (native && typeof native.requestLocation === 'function') {
+    const timeout = setTimeout(() => finish(false, 0, 0, 'unavailable'), 14000);
+    window.__atlasLocation = (ok, lat, lng) => {
+      clearTimeout(timeout);
+      delete window.__atlasLocation;
+      finish(!!ok, Number(lat), Number(lng), 'unavailable');
+    };
+    try {
+      native.requestLocation();
+    } catch {
+      clearTimeout(timeout);
+      delete window.__atlasLocation;
+      finish(false, 0, 0, 'unavailable');
+    }
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    finish(false, 0, 0, 'unsupported');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => finish(true, pos.coords.latitude, pos.coords.longitude),
+    (err) => {
+      const reason = err?.code === 1 ? 'denied' : err?.code === 2 ? 'unavailable' : 'unavailable';
+      finish(false, 0, 0, reason);
+    },
+    { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
+  );
+}
+
+function initLocation() {
+  const saved = readSavedLocation();
+  if (saved) {
+    state.userLat = saved.lat;
+    state.userLng = saved.lng;
+    applyUserLocation(saved.lat, saved.lng, { center: true, zoom: 1.5, animate: false });
+    return;
+  }
+  if (navigator.permissions?.query) {
+    navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+      if (status.state === 'granted') locateUser({ manual: false });
+    }).catch(() => { /* API niedostępne */ });
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Toast                                                              */
+/* ------------------------------------------------------------------ */
+
+function showToast(message, duration = 3200) {
+  if (!els.toast) return;
+  clearTimeout(toastTimer);
+  els.toast.textContent = message;
+  els.toast.classList.add('is-visible');
+  toastTimer = setTimeout(() => els.toast.classList.remove('is-visible'), duration);
+}
+
 function initGlobe() {
-  globe = new MeridianGlobe({
+  globe = new AtlasWarGlobe({
     stageEl: els.stage,
     wrapEl: els.globeWrap,
     svgEl: els.globeSvg,
@@ -620,6 +760,202 @@ function moveSearchActive(delta) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Alerty o konfliktach, atakach i strefach ryzyka                    */
+/* ------------------------------------------------------------------ */
+
+function refreshAlertsCache() {
+  const watched = getWatchedCountries();
+  const read = getReadAlerts();
+  alertsCache = buildAlerts({
+    conflicts, riskZones, countryByCode, watched,
+  }).map((a) => ({ ...a, read: read.has(a.id) }));
+  return alertsCache;
+}
+
+function notificationSupported() {
+  return isNativeApp || (typeof Notification !== 'undefined');
+}
+
+function notificationsActive() {
+  if (!areAlertsEnabled()) return false;
+  if (isNativeApp) return true;
+  return typeof Notification !== 'undefined' && Notification.permission === 'granted';
+}
+
+function updateAlertsBadge() {
+  if (!els.alertsBadge) return;
+  const unread = alertsCache.filter((a) => !a.read).length;
+  els.alertsBadge.hidden = unread === 0;
+  els.alertsBadge.textContent = unread > 99 ? '99+' : String(unread);
+  els.alertsBtn?.classList.toggle('has-unread', unread > 0);
+}
+
+function renderAlerts() {
+  if (!els.alertsList) return;
+  refreshAlertsCache();
+  const watched = getWatchedCountries();
+  const readSet = getReadAlerts();
+  const counts = alertCounts(alertsCache, readSet, watched);
+  const filters = [
+    ['all', 'Wszystkie', counts.total],
+    ['conflict', 'Konflikty', counts.conflicts],
+    ['risk', 'Ryzyko', counts.risks],
+    ['watched', 'Obserwowane', alertsCache.filter((a) => a.watched).length],
+    ['unread', 'Nieprzeczytane', counts.unread],
+  ];
+  if (!filters.some(([key]) => key === state.alertsFilter)) state.alertsFilter = 'all';
+  els.alertsFilters.innerHTML = filters.map(([key, label, count]) => `
+    <button type="button" class="alerts-filter${state.alertsFilter === key ? ' is-active' : ''}"
+      role="tab" aria-selected="${state.alertsFilter === key}" data-alerts-filter="${key}">
+      ${escapeHtml(label)}<span>${count}</span>
+    </button>`).join('');
+
+  const unread = alertsCache.filter((a) => !a.read).length;
+  const watchedUnread = alertsCache.filter((a) => a.watched && !a.read).length;
+  els.alertsSummary.innerHTML = `
+    <span><strong>${counts.unread}</strong> ${plural(counts.unread, 'nieprzeczytany alert', 'nieprzeczytane alerty', 'nieprzeczytanych alertów')}</span>
+    <span>${counts.conflicts} ${plural(counts.conflicts, 'konflikt', 'konflikty', 'konfliktów')} · ${counts.risks} ${plural(counts.risks, 'strefa ryzyka', 'strefy ryzyka', 'stref ryzyka')}</span>
+    ${watched.size ? `<span>Obserwujesz ${watched.size} ${plural(watched.size, 'kraj', 'kraje', 'krajów')}${watchedUnread ? ` · ${watchedUnread} nowych` : ''}</span>` : ''}`;
+
+  let list = filterAlerts(alertsCache, state.alertsFilter);
+  if (state.alertsFilter === 'unread') list = list.filter((a) => !a.read);
+  if (!list.length) {
+    els.alertsList.innerHTML = `
+      <div class="alerts-empty">
+        <span class="alerts-empty-icon">${icon(state.alertsFilter === 'unread' ? 'shieldCheck' : 'bell', 24)}</span>
+        <strong>${state.alertsFilter === 'watched' ? 'Brak obserwowanych krajów' : state.alertsFilter === 'unread' ? 'Wszystko przeczytane' : 'Brak alertów w tym filtrze'}</strong>
+        <p>${state.alertsFilter === 'watched'
+          ? 'Otwórz profil kraju i kliknij „Obserwuj”, aby zobaczyć tu jego konflikty i strefy ryzyka.'
+          : 'Alerty pojawiają się automatycznie, gdy w migawce danych jest nowy konflikt, atak lub podwyższone ryzyko eskalacji.'}</p>
+      </div>`;
+  } else {
+    els.alertsList.innerHTML = list.map((a) => {
+      const flagged = a.cca2 ? flagHtml(a.cca2) : '';
+      return `
+        <button type="button" class="alert-item alert-item--${a.level}${a.read ? ' is-read' : ''}" data-alert-id="${escapeHtml(a.id)}" data-alert-kind="${a.kind}">
+          <span class="alert-rail" aria-hidden="true"></span>
+          <span class="alert-main">
+            <span class="alert-top">
+              <span class="alert-type">${icon(a.kind === 'risk' ? 'crosshair' : a.type === 'attack' ? 'flame' : 'bell', 12)}${escapeHtml(a.badge)}</span>
+              <span class="alert-date">${escapeHtml(a.dateLabel)}</span>
+            </span>
+            <span class="alert-title">${flagged ? `<span class="alert-flag">${flagged}</span>` : ''}${escapeHtml(a.title)}</span>
+            <span class="alert-body">${escapeHtml(a.body)}</span>
+            <span class="alert-foot">
+              <span class="alert-meta">${escapeHtml(a.meta)}</span>
+              ${a.watched ? '<span class="alert-watch">★ obserwowany</span>' : ''}
+              <span class="alert-open">Pokaż ${icon('arrowUpRight', 11)}</span>
+            </span>
+          </span>
+          ${a.read ? '' : '<i class="alert-unread" aria-label="Nieprzeczytane"></i>'}
+        </button>`;
+    }).join('');
+  }
+
+  const active = notificationsActive();
+  els.alertsNotifyToggle?.setAttribute('aria-pressed', String(active));
+  els.alertsNotifyToggle?.classList.toggle('is-on', active);
+  const toggleLabel = els.alertsNotifyToggle?.querySelector('span:last-child');
+  if (toggleLabel) toggleLabel.textContent = active ? 'Powiadomienia włączone' : 'Włącz powiadomienia';
+  if (els.alertsNotifyToggle) {
+    els.alertsNotifyToggle.disabled = !notificationSupported();
+    els.alertsNotifyToggle.title = !notificationSupported()
+      ? 'To urządzenie nie obsługuje powiadomień'
+      : 'Powiadomienia systemowe o nowych konfliktach, atakach i eskalacjach';
+  }
+  if (els.alertsReadAll) els.alertsReadAll.disabled = unread === 0;
+  if (els.alertsFoot) {
+    const notified = getLastNotifiedAt();
+    els.alertsFoot.innerHTML = `
+      <span>${icon('info', 12)} Alerty wynikają z migawki z ${escapeHtml(SNAPSHOT_LABEL)} r. Powiadomienia systemowe działają, gdy aplikacja jest otwarta lub w tle na Androidzie.</span>
+      ${notified ? `<span class="alerts-last">Ostatnie powiadomienie: ${escapeHtml(new Date(notified).toLocaleString('pl-PL'))}</span>` : ''}`;
+  }
+  updateAlertsBadge();
+}
+
+function openAlerts() {
+  if (!els.alertsRoot || alertsOpen) return;
+  lastFocusBeforeAlerts = document.activeElement;
+  alertsOpen = true;
+  refreshAlertsCache();
+  renderAlerts();
+  els.alertsRoot.hidden = false;
+  document.body.classList.add('modal-open');
+  requestAnimationFrame(() => els.alertsPanel?.querySelector('.alerts-close')?.focus());
+}
+
+function closeAlerts() {
+  if (!alertsOpen) return;
+  alertsOpen = false;
+  els.alertsRoot.hidden = true;
+  document.body.classList.remove('modal-open');
+  lastFocusBeforeAlerts?.focus?.();
+  lastFocusBeforeAlerts = null;
+}
+
+async function toggleAlertNotifications() {
+  if (notificationsActive()) {
+    setAlertsEnabled(false);
+    renderAlerts();
+    showToast('Powiadomienia systemowe wyłączone.');
+    return;
+  }
+  const permission = await requestNotificationPermission();
+  if (permission !== 'granted') {
+    setAlertsEnabled(false);
+    renderAlerts();
+    showToast('Brak zgody na powiadomienia. Włącz je w ustawieniach przeglądarki lub systemu.');
+    return;
+  }
+  setAlertsEnabled(true);
+  setKnownAlertIds({
+    conflicts: alertsCache.filter((a) => a.kind === 'conflict').map((a) => a.id),
+    risks: alertsCache.filter((a) => a.kind === 'risk').map((a) => a.id),
+  });
+  setLastNotifiedAt(new Date().toISOString());
+  renderAlerts();
+  sendSystemNotification(
+    'Atlas War — alerty włączone',
+    'Będziemy Cię informować o nowych konfliktach, atakach i eskalacjach ryzyka.',
+    { tag: 'atlas-war-welcome', force: true },
+  );
+  showToast('Powiadomienia o konfliktach i atakach są włączone.');
+}
+
+function checkForNewAlerts() {
+  refreshAlertsCache();
+  const ids = {
+    conflicts: alertsCache.filter((a) => a.kind === 'conflict').map((a) => a.id),
+    risks: alertsCache.filter((a) => a.kind === 'risk').map((a) => a.id),
+  };
+  const known = getKnownAlertIds();
+  const firstRun = known.conflicts === null && known.risks === null;
+  if (firstRun) {
+    setKnownAlertIds(ids);
+    updateAlertsBadge();
+    return;
+  }
+  const knownSet = new Set([...(known.conflicts || []), ...(known.risks || [])]);
+  const newAlerts = alertsCache.filter((a) => !knownSet.has(a.id));
+  if (newAlerts.length) {
+    if (notificationsActive()) {
+      const text = alertNotificationText(newAlerts);
+      if (text) sendSystemNotification(text.title, text.body, { tag: 'atlas-war-new-alerts' });
+      setLastNotifiedAt(new Date().toISOString());
+    }
+    showToast(`Nowe alerty: ${newAlerts.length}. Otwórz centrum alertów.`);
+    setKnownAlertIds({
+      conflicts: [...new Set([...(known.conflicts || []), ...ids.conflicts])],
+      risks: [...new Set([...(known.risks || []), ...ids.risks])],
+    });
+  } else {
+    setKnownAlertIds(ids);
+  }
+  updateAlertsBadge();
+  if (alertsOpen) renderAlerts();
+}
+
+/* ------------------------------------------------------------------ */
 /*  Profil kraju                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -785,13 +1121,38 @@ function renderProfile() {
     .filter(Boolean)
     .sort((a, b) => a.name.localeCompare(b.name, 'pl'));
 
+  const watched = isWatched(c.cca3);
+  const facts = countryFacts(c, triviaContext);
+  const mig = migrationCountries[c.cca3];
+
+  const migCards = mig ? [
+    mig.netMigration?.value != null ? {
+      label: 'Saldo migracji',
+      value: fmtSignedInt(mig.netMigration.value),
+      unit: ' osób',
+      sub: `${mig.netMigration.value >= 0 ? 'przewaga napływu' : 'przewaga odpływu'} nad odpływem · ${mig.netMigration.year}`,
+    } : null,
+    mig.migrantStock?.value != null ? {
+      label: 'Imigranci (zasób)',
+      value: fmtPopShort(mig.migrantStock.value),
+      unit: '',
+      sub: `${mig.migrantStockPct?.value != null ? `${fmtDec1(mig.migrantStockPct.value)}% ludności · ` : ''}${mig.migrantStock.year}`,
+    } : null,
+    mig.remittancesReceived?.value != null ? {
+      label: 'Przekazy do kraju',
+      value: fmtUsdShort(mig.remittancesReceived.value),
+      unit: '',
+      sub: `${mig.remittancesPctGdp?.value != null ? `${fmtDec1(mig.remittancesPctGdp.value)}% PKB · ` : ''}${mig.remittancesReceived.year}`,
+    } : null,
+  ].filter(Boolean) : [];
+
   const conflictsHtml = conflictList.length
     ? conflictList.map((k) => profileConflictCard(k, k.id === state.activeConflict)).join('')
     : `<div class="conflict-empty">
         <span class="conflict-empty-icon">${icon('shieldCheck', 25)}</span>
         <div>
           <strong>Brak aktywnych konfliktów w zestawieniu</strong>
-          <p>Na dzień 29 grudnia 2026 r. Meridian nie odnotowuje dla tego kraju trwającego konfliktu zbrojnego. Zestawienie obejmuje konflikty o udokumentowanym przebiegu i nie wyklucza przemocy sporadycznej ani przestępczości zorganizowanej.</p>
+          <p>Na dzień 29 grudnia 2026 r. Atlas War nie odnotowuje dla tego kraju trwającego konfliktu zbrojnego. Zestawienie obejmuje konflikty o udokumentowanym przebiegu i nie wyklucza przemocy sporadycznej ani przestępczości zorganizowanej.</p>
         </div>
       </div>`;
 
@@ -804,9 +1165,14 @@ function renderProfile() {
       <header class="profile-hero">
         <div class="hero-top">
           <div class="hero-flag">${flagHtml(c.cca2)}</div>
-          <button type="button" class="hero-center-btn" data-center-selected title="Wyśrodkuj kraj na globusie" aria-label="Wyśrodkuj ${escapeHtml(c.name)} na globusie">
-            ${icon('locate', 17)}
-          </button>
+          <div class="hero-actions">
+            <button type="button" class="hero-watch-btn${watched ? ' is-active' : ''}" data-watch-toggle="${c.cca3}" aria-pressed="${watched}" title="${watched ? 'Przestań obserwować ten kraj' : 'Obserwuj ten kraj i jego alerty'}">
+              ${icon('star', 15)}<span>${watched ? 'Obserwujesz' : 'Obserwuj'}</span>
+            </button>
+            <button type="button" class="hero-center-btn" data-center-selected title="Wyśrodkuj kraj na globusie" aria-label="Wyśrodkuj ${escapeHtml(c.name)} na globusie">
+              ${icon('locate', 17)}
+            </button>
+          </div>
         </div>
         <div class="hero-region"><span>${escapeHtml(c.regionPl)}</span><i></i><span>${escapeHtml(c.subregionPl)}</span></div>
         <h1 class="hero-name">${escapeHtml(c.name)}</h1>
@@ -865,6 +1231,33 @@ function renderProfile() {
           </dl>
         </section>
 
+        <section class="profile-section" aria-labelledby="migrationHeading" id="migrationSection">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Ruch ludności</span>
+              <h2 id="migrationHeading">Migracje i przekazy</h2>
+            </div>
+            <span class="section-pill">${migCards.length ? 'World Bank' : 'brak danych'}</span>
+          </div>
+          ${migCards.length
+            ? `<div class="migration-grid">
+                 ${migCards.map((m) => `
+                   <div class="migration-card">
+                     <span class="migration-label">${escapeHtml(m.label)}</span>
+                     <strong class="migration-value">${escapeHtml(m.value)}${m.unit ? `<small>${escapeHtml(m.unit)}</small>` : ''}</strong>
+                     <span class="migration-sub">${escapeHtml(m.sub)}</span>
+                   </div>`).join('')}
+               </div>
+               <p class="data-source-note">${icon('info', 12)}<span>Dane: ${escapeHtml(migrationData.source || 'World Bank Open Data')}. Migawka lokalna z ${escapeHtml(String(migrationData.generatedAt || '').slice(0, 10))}; wskaźniki pochodzą z różnych roczników. Saldo migracji obejmuje migrantów netto (imigracja minus emigracja), a zasób imigrantów to liczba osób urodzonych za granicą.</span></p>`
+            : `<div class="conflict-empty">
+                 <span class="conflict-empty-icon">${icon('plane', 25)}</span>
+                 <div>
+                   <strong>Brak danych migracyjnych</strong>
+                   <p>Dla tego kraju lub terytorium World Bank nie publikuje wskaźników migracyjnych w bieżącej migawce.</p>
+                 </div>
+               </div>`}
+        </section>
+
         <section class="profile-section" aria-labelledby="religionHeading">
           <div class="section-head">
             <div>
@@ -907,6 +1300,26 @@ function renderProfile() {
                 ${neighbors.map((n) => `<button type="button" class="neighbor-chip" data-select-country="${n.cca3}">${flagHtml(n.cca2)}<span>${escapeHtml(n.name)}</span></button>`).join('')}
               </div>
             </div>` : ''}
+        </section>
+
+        <section class="profile-section" aria-labelledby="factsHeading" id="factsSection">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Ciekawostki</span>
+              <h2 id="factsHeading">Co warto wiedzieć</h2>
+            </div>
+            <span class="section-pill">${facts.length} ${plural(facts.length, 'fakt', 'fakty', 'faktów')}</span>
+          </div>
+          <ul class="facts-list">
+            ${facts.map((f) => `
+              <li class="fact-item">
+                <span class="fact-icon">${icon(f.icon, 15)}</span>
+                <div>
+                  <span class="fact-label">${escapeHtml(f.label)}</span>
+                  <p class="fact-text">${escapeHtml(f.text)}</p>
+                </div>
+              </li>`).join('')}
+          </ul>
         </section>
 
         <section class="profile-section" aria-labelledby="conflictHeading" id="conflictSection">
@@ -960,13 +1373,17 @@ function renderProfile() {
             <li><strong>Nazwy, stolice, powierzchnia, języki</strong> – world-countries, Wikidata, Natural Earth; nazwy polskie zweryfikowano ręcznie.</li>
             <li><strong>Konflikty i ofiary</strong> – opracowanie redakcyjne na podstawie doniesień prasowych, raportów ONZ, ACLED i haseł Wikipedii; daty rozpoczęcia, strony konfliktu i przybliżone zakresy ofiar śmiertelnych według stanu na ${SNAPSHOT_LABEL} r. Liczby ofiar są szacunkami i mogą być niepełne.</li>
             <li><strong>Strefy ryzyka konfliktu</strong> – redakcyjna ocena 0–100 na podstawie napięć politycznych, obecności grup zbrojnych, sporów terytorialnych i historii przemocy (m.in. ONZ, ACLED, International Crisis Group, doniesienia prasowe). Nie jest to oficjalny wskaźnik ani prognoza.</li>
+            <li><strong>Migracje i przekazy pieniężne</strong> – World Bank Open Data: WDI, UN DESA oraz IMF Balance of Payments (wskaźniki SM.POP.NETM, SM.POP.TOTL, SM.POP.TOTL.ZS, BX.TRF.PWKR.CD.DT, BX.TRF.PWKR.DT.GD.ZS), lokalna migawka z ${escapeHtml(String(migrationData.generatedAt || '').slice(0, 10))} r.</li>
           </ul>
           <div class="snapshot-box">
             <span class="snapshot-mark">${icon('calendar', 15)}</span>
             <div>
               <strong>Migawka danych: ${SNAPSHOT_LABEL} r.</strong>
-              <p>Liczby ludności i wskaźniki społeczne pochodzą z różnych lat (najczęściej 2021–2025). Ocena intensywności konfliktów jest redakcyjna, a zestawienie nie jest wyczerpującą listą wszystkich aktów przemocy na świecie.</p>
+              <p>Liczby ludności i wskaźniki społeczne pochodzą z różnych lat (najczęściej 2021–2025). Ocena intensywności konfliktów i stref ryzyka jest redakcyjna, a zestawienie nie jest wyczerpującą listą wszystkich aktów przemocy na świecie.</p>
             </div>
+          </div>
+          <div class="profile-rating">
+            ${ratingWidgetHtml(`country:${c.cca3}`, { label: 'Oceń ten profil kraju', hint: 'Twoja ocena zostaje na tym urządzeniu' })}
           </div>
         </section>
       </div>
@@ -1115,8 +1532,8 @@ const ABOUT_HTML = `
     <button type="button" class="modal-close" data-close-modal aria-label="Zamknij okno metodologii">${icon('x', 19)}</button>
     <div class="modal-scroll">
       <span class="eyebrow">O atlasie</span>
-      <h2 id="aboutTitle">Jak powstaje <em>Meridian</em></h2>
-      <p class="modal-lead">Meridian to interaktywny atlas 200 krajów i terytoriów. Łączy dane demograficzne, strukturę wyznaniową, krótkie portrety kulturowe, przegląd trwających konfliktów zbrojnych oraz mapę stref zagrożonych wybuchem lub eskalacją konfliktu – w jednym, czytelnym widoku globusa.</p>
+      <h2 id="aboutTitle">Jak powstaje <em>Atlas War</em></h2>
+      <p class="modal-lead">Atlas War to interaktywny atlas 200 krajów i terytoriów. Łączy dane demograficzne, strukturę wyznaniową, migracje i przekazy pieniężne, ciekawostki, krótkie portrety kulturowe, przegląd trwających konfliktów zbrojnych oraz mapę stref zagrożonych wybuchem lub eskalacją konfliktu – w jednym, czytelnym widoku globusa.</p>
 
       <div class="modal-stats">
         <div><strong>${countries.length}</strong><span>profili krajów</span></div>
@@ -1135,8 +1552,12 @@ const ABOUT_HTML = `
         <li><strong>Nazwy, stolice, powierzchnia, języki, waluty</strong> – pakiet world-countries, Wikidata oraz geometria Natural Earth (world-atlas). Polskie nazwy i stolice zostały zweryfikowane ręcznie pod kątem błędnych tłumaczeń.</li>
         <li><strong>Konflikty i ofiary</strong> – opracowanie redakcyjne na podstawie bieżących doniesień prasowych, raportów organizacji międzynarodowych (ONZ, ACLED) i haseł Wikipedii. Podajemy datę rozpoczęcia, strony, obszar, zwięzły opis oraz przybliżone zakresy ofiar śmiertelnych – od początku konfliktu i w 2026 r. Są to szacunki obarczone dużą niepewnością, często niepełne, a sumy różnych konfliktów mogą się nakładać (np. gdy kraj jest stroną kilku starć).</li>
         <li><strong>Strefy ryzyka konfliktu</strong> – ocena redakcyjna w skali 0–100 i trzy poziomy (wysokie, podwyższone, obserwowane). Czynniki obejmują napięcia polityczne, obecność grup zbrojnych, spory terytorialne, historię przemocy i ryzyko eskalacji regionalnej. Opracowanie na podstawie ONZ, ACLED, International Crisis Group i doniesień prasowych; nie jest to oficjalny wskaźnik ani prognoza.</li>
-        <li><strong>Kultura</strong> – syntetyczne notki redakcyjne opisujące dziedzictwo, języki, religię i praktyki społeczne. Mają charakter wprowadzający, a nie wyczerpującego opracowania.</li>
+        <li><strong>Migracje i przekazy pieniężne</strong> – World Bank Open Data (WDI, UN DESA, IMF Balance of Payments): saldo migracji, zasób imigrantów, udział imigrantów w ludności oraz przekazy pieniężne w USD i jako procent PKB. Dane pochodzą z lokalnej migawki i różnych roczników.</li>
+        <li><strong>Kultura i ciekawostki</strong> – syntetyczne notki redakcyjne opisujące dziedzictwo, języki, religię i praktyki społeczne oraz ciekawostki wyliczane z danych profilu (rangi, porównania regionalne, migracje). Mają charakter wprowadzający, a nie wyczerpującego opracowania.</li>
       </ul>
+
+      <h3>Alerty, oceny i obserwowane kraje</h3>
+      <p>Centrum alertów zbiera informacje o konfliktach zbrojnych, atakach i strefach podwyższonego ryzyka wynikające z migawki danych. Możesz obserwować wybrane kraje, aby ich alerty były wyróżniane, oznaczać alerty jako przeczytane oraz włączyć powiadomienia systemowe (Web Notifications lub natywne w aplikacji Android). Oceny profili i raportu oraz lista obserwowanych krajów są zapisywane wyłącznie lokalnie na Twoim urządzeniu.</p>
 
       <h3>Raport dnia</h3>
       <p>Przycisk <strong>Raport dnia</strong> otwiera dzienny zestaw statystyk: liczbę i intensywność konfliktów, ludność krajów nimi objętych, szacunki ofiar i wskaźniki dzienne, statystyki krajów, rozkład regionalny, dekadowy i wyznaniowy, ocenę stref ryzyka oraz konflikt dnia. Raport przelicza się automatycznie codziennie o ${snapshotMeta.refreshHour || '06:00'} czasu lokalnego i przy każdym ponownym otwarciu. Dane bazowe pozostają migawką z ${SNAPSHOT_LABEL} r. – raport nie pobiera danych na żywo.</p>
@@ -1163,7 +1584,7 @@ const ABOUT_HTML = `
         <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth ${icon('arrowUpRight', 12)}</a>
         <a href="https://en.wikipedia.org/" target="_blank" rel="noopener noreferrer">Wikipedia (en) ${icon('arrowUpRight', 12)}</a>
       </div>
-      <p class="modal-signoff">Meridian · Atlas świata · migawka danych z ${SNAPSHOT_LABEL} r.</p>
+      <p class="modal-signoff">Atlas War · Atlas świata i konfliktów · migawka danych z ${SNAPSHOT_LABEL} r.</p>
     </div>
   </div>`;
 
@@ -1270,6 +1691,28 @@ function bindEvents() {
 
   // Profil
   els.profileScroll.addEventListener('click', (e) => {
+    const watchBtn = e.target.closest('[data-watch-toggle]');
+    if (watchBtn) {
+      const code = watchBtn.dataset.watchToggle;
+      const country = countryByCode.get(code);
+      const on = toggleWatched(code);
+      showToast(on
+        ? `Obserwujesz ${country?.name || 'kraj'} – jego alerty są wyróżniane na liście.`
+        : `Przestano obserwować ${country?.name || 'kraj'}.`);
+      renderProfile();
+      refreshAlertsCache();
+      updateAlertsBadge();
+      if (alertsOpen) renderAlerts();
+      return;
+    }
+    const rateBtn = e.target.closest('[data-rate-value]');
+    if (rateBtn) {
+      const key = rateBtn.dataset.rateKey;
+      const value = setRating(key, rateBtn.dataset.rateValue);
+      syncRatingWidgets(key);
+      showToast(`Zapisano ocenę ${value}/5.`);
+      return;
+    }
     const focusBtn = e.target.closest('[data-focus-conflict]');
     if (focusBtn) {
       selectConflict(focusBtn.dataset.focusConflict, { focus: true, source: 'profile' });
@@ -1303,6 +1746,56 @@ function bindEvents() {
   els.zoomOutBtn.addEventListener('click', () => globe?.zoomBy(-0.42));
   els.resetViewBtn.addEventListener('click', () => globe?.resetView());
   els.rotateBtn.addEventListener('click', () => globe?.setAutoRotate(!globe.autoRotate));
+  els.locateBtn?.addEventListener('click', () => locateUser({ manual: true }));
+
+  // Alerty
+  els.alertsBtn?.addEventListener('click', openAlerts);
+  els.alertsRoot?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-alerts-close]')) {
+      closeAlerts();
+      return;
+    }
+    const filterBtn = e.target.closest('[data-alerts-filter]');
+    if (filterBtn) {
+      state.alertsFilter = filterBtn.dataset.alertsFilter;
+      renderAlerts();
+      return;
+    }
+    const item = e.target.closest('[data-alert-id]');
+    if (item) {
+      const alert = alertsCache.find((a) => a.id === item.dataset.alertId);
+      markAlertRead(item.dataset.alertId);
+      refreshAlertsCache();
+      updateAlertsBadge();
+      if (alert) {
+        closeAlerts();
+        resetSearch({ keepList: true });
+        if (alert.kind === 'risk' && alert.riskId) selectRisk(alert.riskId, { focus: true, source: 'alert' });
+        else if (alert.conflictId) selectConflict(alert.conflictId, { focus: true, source: 'alert' });
+        else if (alert.countryCode) selectCountry(alert.countryCode, { focus: true, source: 'alert' });
+      } else if (alertsOpen) {
+        renderAlerts();
+      }
+    }
+  });
+  els.alertsReadAll?.addEventListener('click', () => {
+    markAlertsRead(alertsCache.map((a) => a.id));
+    refreshAlertsCache();
+    updateAlertsBadge();
+    showToast('Wszystkie alerty oznaczono jako przeczytane.');
+    if (alertsOpen) renderAlerts();
+  });
+  els.alertsNotifyToggle?.addEventListener('click', () => {
+    toggleAlertNotifications().catch(() => {});
+  });
+  els.reportModal?.addEventListener('click', (e) => {
+    const rateBtn = e.target.closest('[data-rate-value]');
+    if (!rateBtn) return;
+    const key = rateBtn.dataset.rateKey;
+    const value = setRating(key, rateBtn.dataset.rateValue);
+    syncRatingWidgets(key);
+    showToast(`Zapisano ocenę raportu: ${value}/5.`);
+  });
 
   // Górny pasek
   els.brandHome.addEventListener('click', (e) => {
@@ -1338,6 +1831,10 @@ function bindEvents() {
   // Klawiatura globalna
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (alertsOpen) {
+        closeAlerts();
+        return;
+      }
       if (els.reportModal && !els.reportModal.hidden) {
         report?.close();
         return;
@@ -1361,7 +1858,7 @@ function bindEvents() {
       const t = e.target;
       const tag = t?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || t?.isContentEditable) return;
-      if (!els.aboutModal.hidden || (els.reportModal && !els.reportModal.hidden)) return;
+      if (!els.aboutModal.hidden || alertsOpen || (els.reportModal && !els.reportModal.hidden)) return;
       e.preventDefault();
       if (drawerQuery.matches && !els.leftPanel.classList.contains('is-open') && mobileQuery.matches) {
         // Na telefonie szukajka jest w szufladzie – otwórz ją i ustaw fokus.
@@ -1404,6 +1901,17 @@ function cacheElements() {
     aboutBtn: $('#aboutBtn'),
     reportBtn: $('#reportBtn'),
     reportModal: $('#reportModal'),
+    alertsBtn: $('#alertsBtn'),
+    alertsBadge: $('#alertsBadge'),
+    alertsRoot: $('#alertsRoot'),
+    alertsPanel: $('#alertsPanel'),
+    alertsFilters: $('#alertsFilters'),
+    alertsSummary: $('#alertsSummary'),
+    alertsList: $('#alertsList'),
+    alertsFoot: $('#alertsFoot'),
+    alertsReadAll: $('#alertsReadAll'),
+    alertsNotifyToggle: $('#alertsNotifyToggle'),
+    apkBtn: $('#apkBtn'),
     brandHome: $('#brandHome'),
     topbarCounts: $('#topbarCounts'),
     statusDate: $('#statusDate'),
@@ -1426,6 +1934,7 @@ function cacheElements() {
     mapLegend: $('#mapLegend'),
     zoomOutBtn: $('#zoomOutBtn'),
     zoomInBtn: $('#zoomInBtn'),
+    locateBtn: $('#locateBtn'),
     resetViewBtn: $('#resetViewBtn'),
     rotateBtn: $('#rotateBtn'),
     zoomReadout: $('#zoomReadout'),
@@ -1462,6 +1971,7 @@ function renderStarfield() {
 function init() {
   cacheElements();
   els.aboutModal.hidden = true;
+  if (isNativeApp && els.apkBtn) els.apkBtn.hidden = true;
   if (els.statusDate) els.statusDate.textContent = SNAPSHOT_LABEL;
   els.topbarCounts.textContent = `${countries.length} krajów · ${conflicts.length} ${plural(conflicts.length, 'konflikt', 'konflikty', 'konfliktów')} · ${riskZones.length} stref ryzyka`;
   $('#tabConflictsCount').textContent = String(conflicts.length);
@@ -1500,6 +2010,17 @@ function init() {
       selectCountry(code, { focus: true, source: 'report' });
     },
   });
+
+  // Alerty, oceny i lokalizacja
+  refreshAlertsCache();
+  checkForNewAlerts();
+  updateAlertsBadge();
+  initLocation();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkForNewAlerts();
+  });
+  window.addEventListener('focus', () => checkForNewAlerts());
+  setInterval(checkForNewAlerts, 120000);
 
   // Pierwsza synchronizacja przycisków trybu i stanu zooma.
   setMode(state.mode);

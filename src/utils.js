@@ -40,6 +40,27 @@ export function fmtAreaFull(n) {
   return intFmt.format(n);
 }
 
+/** Liczba ze znakiem, np. „+1,23 mln” lub „−330,8 tys.”. */
+export function fmtSignedInt(n) {
+  if (n == null || !Number.isFinite(n)) return 'b.d.';
+  const sign = n > 0 ? '+' : n < 0 ? '−' : '';
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return `${sign}${dec2Fmt.format(abs / 1e6)}\u00a0mln`;
+  if (abs >= 1e4) return `${sign}${dec1Fmt.format(abs / 1e3)}\u00a0tys.`;
+  return `${sign}${intFmt.format(Math.round(abs))}`;
+}
+
+/** Kwota w dolarach w skróconej formie, np. „9,46 mld USD”. */
+export function fmtUsdShort(n) {
+  if (n == null || !Number.isFinite(n)) return 'b.d.';
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '−' : '';
+  if (abs >= 1e9) return `${sign}${dec2Fmt.format(abs / 1e9)}\u00a0mld USD`;
+  if (abs >= 1e6) return `${sign}${dec1Fmt.format(abs / 1e6)}\u00a0mln USD`;
+  if (abs >= 1e4) return `${sign}${dec1Fmt.format(abs / 1e3)}\u00a0tys. USD`;
+  return `${sign}${intFmt.format(Math.round(abs))}\u00a0USD`;
+}
+
 /** Przybliżony zakres ofiar śmiertelnych, np. „4–5,5 tys.” lub „2,07–4,04 mln”. */
 export function fmtCasualtyRange(min, max, { compact = true } = {}) {
   if (!compact) return `${fmtInt(min)}–${fmtInt(max)}`;
@@ -180,6 +201,12 @@ const ICON_PATHS = {
   mouse: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.7-4.3L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.7 4.3L20 16"/><path d="M20 20v-4h-4"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  bell: '<path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/>',
+  download: '<path d="M12 3v12M7 11l5 5 5-5M4 20h16"/>',
+  star: '<path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.2Z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
+  plane: '<path d="M21 3 3 10.5l7 3 3 7L21 3Z"/><path d="m10 13.5 4-4"/>',
+  book: '<path d="M4 5.5c2.8-.8 5.4-.4 8 1 2.6-1.4 5.2-1.8 8-1v13c-2.8-.8-5.4-.4-8 1-2.6-1.4-5.2-1.8-8-1v-13Z"/><path d="M12 6.5v13"/>',
 };
 
 export function icon(name, size = 18, className = '') {

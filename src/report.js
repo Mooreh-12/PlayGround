@@ -1,11 +1,14 @@
 import {
   icon, flagHtml, escapeHtml, fmtInt, fmtDec1, fmtDec2, fmtPopShort, fmtCasualtyRange,
-  plural, conflictStartLong, conflictStartPhrase, conflictDuration,
+  fmtSignedInt, fmtUsdShort, plural, conflictStartLong, conflictStartPhrase, conflictDuration,
   parseISO, SNAPSHOT_ISO, SNAPSHOT_LABEL,
 } from './utils.js';
 import { RISK_LEVELS, RISK_LEVEL_ORDER, RISK_CONTEXT, buildRiskIndex } from './risk.js';
 import { mid as midpoint, populationOf, buildCountryConflictStats } from './stats.js';
+import { buildGlobalFacts } from './trivia.js';
+import { ratingWidgetHtml } from './community.js';
 import snapshotMeta from './data/snapshot.json';
+import migrationData from './data/migration.json';
 
 const SNAPSHOT = parseISO(SNAPSHOT_ISO);
 const INTENSITY_ORDER = ['major', 'minor', 'low'];
@@ -119,7 +122,7 @@ function weightedLifeExpectancy(list, popOf) {
   return weight ? sum / weight : null;
 }
 
-export function buildDailyReport({ countries, conflicts, riskZones = [], countryByCode, now = new Date(), refreshHour = snapshotMeta.refreshHour || '06:00' }) {
+export function buildDailyReport({ countries, conflicts, riskZones = [], countryByCode, migration = migrationData.countries, now = new Date(), refreshHour = snapshotMeta.refreshHour || '06:00' }) {
   const popOf = (c) => populationOf(c);
   const snapshotYear = SNAPSHOT.getUTCFullYear();
   const elapsedYearDays = Math.max(1, Math.floor((SNAPSHOT - new Date(Date.UTC(snapshotYear, 0, 1, 12))) / 86400000) + 1);
@@ -564,6 +567,77 @@ export function buildDailyReport({ countries, conflicts, riskZones = [], country
     byContext: Object.fromEntries(['outbreak', 'escalation'].map((k) => [k, riskZonesStats.filter((z) => z.context === k).length])),
   };
 
+  // Migracje i przekazy pieniężne (World Bank Open Data)
+  const migrationRows = countries.map((c) => {
+    const m = migration?.[c.cca3];
+    if (!m) return null;
+    const pop = popOf(c);
+    const stockValue = m.migrantStock?.value ?? (
+      m.migrantStockPct?.value != null && pop > 0 ? Math.round(pop * m.migrantStockPct.value / 100) : null
+    );
+    const pct = m.migrantStockPct?.value ?? (
+      stockValue != null && pop > 0 ? (stockValue / pop) * 100 : null
+    );
+    if (stockValue == null && m.netMigration?.value == null && m.remittancesReceived?.value == null) return null;
+    return {
+      code: c.cca3,
+      cca2: c.cca2,
+      name: c.name,
+      country: c,
+      population: pop,
+      stockValue,
+      pct,
+      stockYear: m.migrantStock?.year || m.migrantStockPct?.year || null,
+      netValue: m.netMigration?.value ?? null,
+      netYear: m.netMigration?.year ?? null,
+      remittancesValue: m.remittancesReceived?.value ?? null,
+      remittancesYear: m.remittancesReceived?.year ?? null,
+      remittancesPct: m.remittancesPctGdp?.value ?? null,
+      remittancesPctYear: m.remittancesPctGdp?.year ?? null,
+    };
+  }).filter(Boolean);
+
+  const stockRows = migrationRows.filter((r) => r.stockValue != null).sort((a, b) => b.stockValue - a.stockValue);
+  const stockPopulation = stockRows.reduce((s, r) => s + r.population, 0);
+  const migrantStockTotal = stockRows.reduce((s, r) => s + r.stockValue, 0);
+  const netRowsAll = migrationRows.filter((r) => r.netValue != null);
+  const netTotal = netRowsAll.reduce((s, r) => s + r.netValue, 0);
+  const netPositive = netRowsAll.filter((r) => r.netValue > 0).length;
+  const netNegative = netRowsAll.filter((r) => r.netValue < 0).length;
+  const netInflows = [...netRowsAll].filter((r) => r.netValue > 0).sort((a, b) => b.netValue - a.netValue).slice(0, 8)
+    .map((r) => ({ code: r.code, name: r.name, value: r.netValue, year: r.netYear }));
+  const netOutflows = [...netRowsAll].filter((r) => r.netValue < 0).sort((a, b) => a.netValue - b.netValue).slice(0, 8)
+    .map((r) => ({ code: r.code, name: r.name, value: r.netValue, year: r.netYear }));
+  const remittanceRows = migrationRows.filter((r) => r.remittancesPct != null).sort((a, b) => b.remittancesPct - a.remittancesPct);
+  const remittancesPaidRows = migrationRows.filter((r) => r.remittancesValue != null);
+  const remittancesTotal = remittancesPaidRows.reduce((s, r) => s + r.remittancesValue, 0);
+  const migrationSummary = {
+    countries: migrationRows.length,
+    stockCountries: stockRows.length,
+    migrantStockTotal,
+    migrantSharePct: stockPopulation > 0 ? (migrantStockTotal / stockPopulation) * 100 : 0,
+    netCountries: netRowsAll.length,
+    netTotal,
+    netPositive,
+    netNegative,
+    remittanceCountries: remittancesPaidRows.length,
+    remittancesTotal,
+    topDestinations: stockRows.slice(0, 10).map((r) => ({
+      code: r.code, cca2: r.cca2, name: r.name, stockValue: r.stockValue, pct: r.pct || 0, year: r.stockYear,
+    })),
+    topMigrantShares: [...stockRows].filter((r) => r.pct != null).sort((a, b) => b.pct - a.pct).slice(0, 8).map((r) => ({
+      code: r.code, cca2: r.cca2, name: r.name, stockValue: r.stockValue, pct: r.pct, year: r.stockYear,
+    })),
+    topNetInflows: netInflows,
+    topNetOutflows: netOutflows,
+    topRemittanceDeps: remittanceRows.slice(0, 10).map((r) => ({
+      code: r.code, cca2: r.cca2, name: r.name, pct: r.remittancesPct, value: r.remittancesValue, year: r.remittancesPctYear || r.remittancesYear,
+    })),
+    topRemittanceValues: [...remittancesPaidRows].sort((a, b) => b.remittancesValue - a.remittancesValue).slice(0, 8).map((r) => ({
+      code: r.code, cca2: r.cca2, name: r.name, value: r.remittancesValue, pct: r.remittancesPct, year: r.remittancesYear,
+    })),
+  };
+
   // Konflikt dnia – deterministyczny, zmienia się o wybranej godzinie odświeżania.
   const featuredOrder = [...stats].sort((a, b) => (
     INTENSITY_ORDER.indexOf(a.intensity) - INTENSITY_ORDER.indexOf(b.intensity)
@@ -573,7 +647,7 @@ export function buildDailyReport({ countries, conflicts, riskZones = [], country
   const featuredDay = new Date(`${dateKey}T12:00:00`);
   const featured = featuredOrder[((dayNumber(featuredDay) % featuredOrder.length) + featuredOrder.length) % featuredOrder.length];
 
-  return {
+  const result = {
     now,
     refreshHour,
     dateKey,
@@ -603,6 +677,7 @@ export function buildDailyReport({ countries, conflicts, riskZones = [], country
     religionAdherents,
     countryStats,
     risk,
+    migration: migrationSummary,
     countriesByConflicts,
     mostPopulousAffected,
     mostDeathsPer100k,
@@ -612,6 +687,8 @@ export function buildDailyReport({ countries, conflicts, riskZones = [], country
     riskZoneCount: riskZonesStats.length,
     sourceCount: countries.filter((c) => c.conflicts.length > 0).length,
   };
+  result.trivia = buildGlobalFacts({ report: result, countries, migrationCountries: migration });
+  return result;
 }
 
 /* ------------------------------------------------------------------ */
@@ -978,6 +1055,67 @@ function renderReportHtml(r, lastRefresh, refreshMeta = {}) {
 
   const topRiskZones = risk.zones.slice(0, 12);
 
+  // Migracje – wykresy słupkowe
+  const mig = r.migration;
+  const maxDest = Math.max(1, ...mig.topDestinations.map((x) => x.stockValue || 0));
+  const migrationDestBars = mig.topDestinations.map((d) => {
+    const pct = Math.max(5, Math.round(((d.stockValue || 0) / maxDest) * 100));
+    return `
+      <div class="report-bar-row">
+        <div class="report-bar-head">
+          <span class="report-bar-label"><span class="report-flag report-flag--inline">${flagHtml(d.cca2)}</span>${escapeHtml(d.name)}</span>
+          <strong>${fmtPopShort(d.stockValue)}</strong>
+        </div>
+        <div class="report-bar-track"><span class="report-bar-fill report-bar-fill--migration" style="width:${pct}%"></span></div>
+        <div class="report-bar-sub">${fmtDec1(d.pct)}% ludności kraju · ${d.year || 'b.d.'}</div>
+      </div>`;
+  }).join('');
+
+  const maxRemitDep = Math.max(1, ...mig.topRemittanceDeps.map((x) => x.pct || 0));
+  const migrationRemitBars = mig.topRemittanceDeps.map((d) => {
+    const pct = Math.max(5, Math.round(((d.pct || 0) / maxRemitDep) * 100));
+    return `
+      <div class="report-bar-row">
+        <div class="report-bar-head">
+          <span class="report-bar-label"><span class="report-flag report-flag--inline">${flagHtml(d.cca2)}</span>${escapeHtml(d.name)}</span>
+          <strong>${fmtDec1(d.pct)}% PKB</strong>
+        </div>
+        <div class="report-bar-track"><span class="report-bar-fill report-bar-fill--remit" style="width:${pct}%"></span></div>
+        <div class="report-bar-sub">${fmtUsdShort(d.value)} przekazów · ${d.year || 'b.d.'}</div>
+      </div>`;
+  }).join('');
+
+  const maxInflow = Math.max(1, ...mig.topNetInflows.map((x) => Math.abs(x.value || 0)));
+  const migrationInflowBars = mig.topNetInflows.map((d) => {
+    const pct = Math.max(5, Math.round((Math.abs(d.value || 0) / maxInflow) * 100));
+    return `
+      <div class="report-bar-row">
+        <div class="report-bar-head">
+          <span class="report-bar-label">${escapeHtml(d.name)}</span>
+          <strong class="report-pos">${fmtSignedInt(d.value)}</strong>
+        </div>
+        <div class="report-bar-track"><span class="report-bar-fill report-bar-fill--inflow" style="width:${pct}%"></span></div>
+        <div class="report-bar-sub">saldo migracji · ${d.year || 'b.d.'}</div>
+      </div>`;
+  }).join('');
+
+  const maxOutflow = Math.max(1, ...mig.topNetOutflows.map((x) => Math.abs(x.value || 0)));
+  const migrationOutflowBars = mig.topNetOutflows.map((d) => {
+    const pct = Math.max(5, Math.round((Math.abs(d.value || 0) / maxOutflow) * 100));
+    return `
+      <div class="report-bar-row">
+        <div class="report-bar-head">
+          <span class="report-bar-label">${escapeHtml(d.name)}</span>
+          <strong class="report-neg">${fmtSignedInt(d.value)}</strong>
+        </div>
+        <div class="report-bar-track"><span class="report-bar-fill report-bar-fill--outflow" style="width:${pct}%"></span></div>
+        <div class="report-bar-sub">saldo migracji · ${d.year || 'b.d.'}</div>
+      </div>`;
+  }).join('');
+
+  const topDest = mig.topDestinations[0];
+  const topRemitDep = mig.topRemittanceDeps[0];
+
   const records = [
     [`Najkrwawszy konflikt w ${year} r.`, `${escapeHtml(r.byYear[0].title)}`, fmtCasualtyRange(r.byYear[0].yearMin, r.byYear[0].yearMax)],
     ['Najwięcej ofiar od początku', `${escapeHtml(r.byTotal[0].title)}`, fmtCasualtyRange(r.byTotal[0].totalMin, r.byTotal[0].totalMax)],
@@ -1003,7 +1141,8 @@ function renderReportHtml(r, lastRefresh, refreshMeta = {}) {
           <div class="report-head-main">
             <span class="eyebrow">Raport dnia · ${escapeHtml(r.dateLabel)}</span>
             <h2 id="reportTitle">Świat w <em>liczbach</em></h2>
-            <p class="modal-lead">Wojny, ofiary i strefy ryzyka w jednym dziennym zestawieniu. Raport przelicza się automatycznie codziennie o ${escapeHtml(r.refreshHour)}, a dane bazowe pochodzą z migawki z ${escapeHtml(SNAPSHOT_LABEL)} r.</p>
+            <p class="modal-lead">Wojny, ofiary, migracje i strefy ryzyka w jednym dziennym zestawieniu. Raport przelicza się automatycznie codziennie o ${escapeHtml(r.refreshHour)}, a dane bazowe pochodzą z migawki z ${escapeHtml(SNAPSHOT_LABEL)} r.</p>
+            <div class="report-head-rating">${ratingWidgetHtml('content:report', { label: 'Oceń raport dnia', compact: true })}</div>
           </div>
           <div class="report-clock" aria-live="polite">
             <span class="report-clock-label">Następne odświeżenie</span>
@@ -1127,6 +1266,42 @@ function renderReportHtml(r, lastRefresh, refreshMeta = {}) {
           </div>
         </div>
 
+        <h3>Migracje i przekazy pieniężne</h3>
+        <div class="report-mini-grid report-mini-grid--5">
+          <div class="report-mini"><span>Imigranci w profilach</span><strong>${fmtPopShort(mig.migrantStockTotal)}</strong><small>${fmtDec1(mig.migrantSharePct)}% mieszkańców profili z danymi</small></div>
+          <div class="report-mini"><span>Saldo migracji</span><strong>${fmtSignedInt(mig.netTotal)}</strong><small>${mig.netPositive} krajów z plusem · ${mig.netNegative} z minusem</small></div>
+          <div class="report-mini"><span>Przekazy pieniężne</span><strong>${fmtUsdShort(mig.remittancesTotal)}</strong><small>łącznie w ${mig.remittanceCountries} krajach z danymi</small></div>
+          <div class="report-mini"><span>Największa destynacja</span><strong>${escapeHtml(topDest?.name || '—')}</strong><small>${topDest ? `${fmtPopShort(topDest.stockValue)} imigrantów · ${fmtDec1(topDest.pct)}% ludności` : 'brak danych'}</small></div>
+          <div class="report-mini"><span>Największa zależność od przekazów</span><strong>${topRemitDep ? `${fmtDec1(topRemitDep.pct)}% PKB` : '—'}</strong><small>${escapeHtml(topRemitDep?.name || 'brak danych')}</small></div>
+        </div>
+        <div class="report-two-col">
+          <div class="report-panel">
+            <div class="report-panel-head">
+              <div class="report-panel-title">Największe destynacje imigrantów</div>
+              <span class="report-panel-hint">zasób imigrantów · najnowsze roczniki</span>
+            </div>
+            <div class="report-bars report-bars--compact">${migrationDestBars || '<p class="report-empty">Brak danych migracyjnych.</p>'}</div>
+          </div>
+          <div class="report-panel">
+            <div class="report-panel-head">
+              <div class="report-panel-title">Zależność od przekazów z zagranicy</div>
+              <span class="report-panel-hint">% PKB · najnowsze roczniki</span>
+            </div>
+            <div class="report-bars report-bars--compact">${migrationRemitBars || '<p class="report-empty">Brak danych o przekazach.</p>'}</div>
+          </div>
+        </div>
+        <div class="report-two-col">
+          <div class="report-panel">
+            <div class="report-panel-title">Dodatnie saldo migracji</div>
+            <div class="report-bars report-bars--compact">${migrationInflowBars || '<p class="report-empty">Brak danych.</p>'}</div>
+          </div>
+          <div class="report-panel">
+            <div class="report-panel-title">Ujemne saldo migracji</div>
+            <div class="report-bars report-bars--compact">${migrationOutflowBars || '<p class="report-empty">Brak danych.</p>'}</div>
+          </div>
+        </div>
+        <p class="report-note">Migracje: World Bank Open Data (WDI; UN DESA, IMF Balance of Payments). „Imigranci” to zasób ludności urodzonej za granicą według najnowszego dostępnego roku (zwykle 2024), a „saldo migracji” to najnowszy rocznik (zwykle 2025). Lata i pokrycie krajów różnią się między wskaźnikami; brak danych nie oznacza braku migracji. Wskaźniki dotyczące przekazów obejmują przekazy osobiste otrzymane z zagranicy.</p>
+
         <h3>Kraje w konfliktach – statystyki</h3>
         <div class="report-panel">
           <div class="report-panel-head">
@@ -1177,11 +1352,16 @@ function renderReportHtml(r, lastRefresh, refreshMeta = {}) {
           </div>
         </div>
 
+        <h3>Ciekawostki ze świata</h3>
+        <div class="report-facts">
+          ${r.trivia.map((f) => `<article class="report-fact"><strong>${escapeHtml(f.title)}</strong><p>${escapeHtml(f.text)}</p></article>`).join('')}
+        </div>
+
         <h3>Rekordy w liczbach</h3>
         <ul class="report-records">${records}</ul>
 
-        <p class="report-source-note"><strong>Metodyka:</strong> ludność i długość życia pochodzą z World Bank Open Data (najczęściej 2021–2025); nazwy, stolice i powierzchnia – z pakietu world-countries i Wikidaty; liczby konfliktów i ofiary – z opracowania redakcyjnego na podstawie raportów ONZ, ACLED i haseł Wikipedii; strefy ryzyka – redakcyjna ocena czynników strukturalnych. Raport jest przeliczany codziennie o ${escapeHtml(r.refreshHour)} czasu lokalnego i przy ponownym otwarciu karty; dane bazowe pozostają migawką z ${escapeHtml(SNAPSHOT_LABEL)} r.</p>
-        <p class="modal-signoff">Meridian · Raport dnia · ${escapeHtml(timeFmt.format(lastRefresh))} · następne odświeżenie ${escapeHtml(nextScheduledRefresh(r.now, r.refreshHour).toLocaleDateString('pl-PL'))}, ${escapeHtml(r.refreshHour)}</p>
+        <p class="report-source-note"><strong>Metodyka:</strong> ludność, długość życia i migracje pochodzą z World Bank Open Data (najczęściej 2021–2025; migracje – najnowsze dostępne roczniki); nazwy, stolice i powierzchnia – z pakietu world-countries i Wikidaty; liczby konfliktów i ofiary – z opracowania redakcyjnego na podstawie raportów ONZ, ACLED i haseł Wikipedii; strefy ryzyka – redakcyjna ocena czynników strukturalnych. Raport jest przeliczany codziennie o ${escapeHtml(r.refreshHour)} czasu lokalnego i przy ponownym otwarciu karty; dane bazowe pozostają migawką z ${escapeHtml(SNAPSHOT_LABEL)} r.</p>
+        <p class="modal-signoff">Atlas War · Raport dnia · ${escapeHtml(timeFmt.format(lastRefresh))} · następne odświeżenie ${escapeHtml(nextScheduledRefresh(r.now, r.refreshHour).toLocaleDateString('pl-PL'))}, ${escapeHtml(r.refreshHour)}</p>
       </div>
     </div>`;
 }
@@ -1199,7 +1379,7 @@ function conflictStartShortSafe(stat) {
 /*  Kontroler modala                                                   */
 /* ------------------------------------------------------------------ */
 
-export function createDailyReport({ modalEl, countries, conflicts, riskZones = [], countryByCode, onShowConflict, onShowRisk, onShowCountry, onOpen, onClose }) {
+export function createDailyReport({ modalEl, countries, conflicts, riskZones = [], countryByCode, migration = migrationData.countries, onShowConflict, onShowRisk, onShowCountry, onOpen, onClose }) {
   let lastRefresh = null;
   let report = null;
   let isOpen = false;
@@ -1251,9 +1431,9 @@ export function createDailyReport({ modalEl, countries, conflicts, riskZones = [
   function refresh() {
     const now = new Date();
     lastRefresh = now;
-    report = buildDailyReport({ countries, conflicts, riskZones, countryByCode, now });
+    report = buildDailyReport({ countries, conflicts, riskZones, countryByCode, migration, now });
     try {
-      localStorage.setItem('meridian.report.lastRefresh', JSON.stringify({
+      localStorage.setItem('atlaswar.report.lastRefresh', JSON.stringify({
         date: report.dateKey, at: now.toISOString(), hour: report.refreshHour,
       }));
     } catch { /* ignore */ }
@@ -1351,7 +1531,7 @@ export function createDailyReport({ modalEl, countries, conflicts, riskZones = [
   // Uzupełnij raport, gdyby karta była otwarta w tle.
   const initial = new Date();
   lastRefresh = initial;
-  report = buildDailyReport({ countries, conflicts, riskZones, countryByCode, now: initial });
+  report = buildDailyReport({ countries, conflicts, riskZones, countryByCode, migration, now: initial });
 
   return {
     open,

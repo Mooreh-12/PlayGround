@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Meridian – codzienne odświeżanie zestawienia.
+ * Atlas War – codzienne odświeżanie zestawienia.
  *
  * Domyślnie działa jako lekki scheduler: budzi się codziennie o wybranej godzinie,
  * waliduje dane, przelicza podsumowanie i zapisuje manifest odświeżenia.
@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), '..');
 const DATA_DIR = path.join(ROOT, 'src', 'data');
-const DATA_FILES = ['countries.json', 'conflicts.json', 'risk.json'];
+const DATA_FILES = ['countries.json', 'conflicts.json', 'risk.json', 'migration.json'];
 const VALID_LEVELS = new Set(['high', 'elevated', 'watch']);
 
 function parseArgs(argv) {
@@ -247,7 +247,7 @@ function performRefresh(opts) {
     totals: summary.totals,
   };
 
-  console.log(`[${now.toISOString()}] Meridian – odświeżanie zestawienia`);
+  console.log(`[${now.toISOString()}] Atlas War – odświeżanie zestawienia`);
   console.log(`  Data migawki: ${dataDate} (dane bazowe pozostają migawką)`);
   console.log(`  Kraje: ${summary.counts.countries} · konflikty: ${summary.counts.conflicts} · strefy ryzyka: ${summary.counts.riskZones}`);
   console.log(`  Kraje w konfliktach: ${summary.counts.affectedCountries} · kraje w strefach ryzyka: ${summary.counts.riskCountries}`);
@@ -357,7 +357,7 @@ async function runDaemon(opts) {
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
 
-  console.log(`Meridian – harmonogram dzienny: ${opts.hour} (${opts.timezone || 'czas lokalny'})`);
+  console.log(`Atlas War – harmonogram dzienny: ${opts.hour} (${opts.timezone || 'czas lokalny'})`);
   console.log('Naciśnij Ctrl+C, aby zakończyć.');
   while (!stopping) {
     const now = new Date();
@@ -374,19 +374,19 @@ async function runDaemon(opts) {
       console.error('Błąd odświeżania:', error.message);
     }
   }
-  console.log('Zatrzymano harmonogram Meridian.');
+  console.log('Zatrzymano harmonogram Atlas War.');
 }
 
 function printCron(opts) {
   const [hh, mm] = opts.hour.split(':').map(Number);
   const tzPrefix = opts.timezone && opts.timezone !== 'local' ? `CRON_TZ=${opts.timezone} ` : '';
   console.log('Linia crontab (codziennie o wybranej godzinie):');
-  console.log(`${tzPrefix}${mm} ${hh} * * * cd "${ROOT}" && "${process.execPath}" scripts/refresh.mjs --once --hour ${opts.hour}${opts.timezone ? ` --tz ${opts.timezone}` : ''} --build >> meridian-refresh.log 2>&1`);
+  console.log(`${tzPrefix}${mm} ${hh} * * * cd "${ROOT}" && "${process.execPath}" scripts/refresh.mjs --once --hour ${opts.hour}${opts.timezone ? ` --tz ${opts.timezone}` : ''} --build >> atlas-war-refresh.log 2>&1`);
   console.log('\nDodaj ją przez `crontab -e`. Czas jest interpretowany w strefie CRON_TZ lub systemowej.');
 }
 
 function printHelp() {
-  console.log(`Meridian – skrypt dziennego odświeżania
+  console.log(`Atlas War – skrypt dziennego odświeżania
 
 Opcje:
   --hour HH:MM      godzina codziennego odświeżenia (domyślnie 06:00)

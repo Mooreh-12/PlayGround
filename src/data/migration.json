@@ -1,0 +1,4163 @@
+{
+  "source": "World Bank Open Data (WDI; UN DESA, IMF Balance of Payments)",
+  "sourceUrl": "https://data.worldbank.org/",
+  "generatedAt": "2026-12-29T20:19:43.640Z",
+  "range": {
+    "from": 2015,
+    "to": 2026
+  },
+  "indicators": {
+    "netMigration": {
+      "code": "SM.POP.NETM",
+      "label": "Saldo migracji"
+    },
+    "migrantStock": {
+      "code": "SM.POP.TOTL",
+      "label": "Liczba imigrantów (zasób)"
+    },
+    "migrantStockPct": {
+      "code": "SM.POP.TOTL.ZS",
+      "label": "Imigranci (% ludności)"
+    },
+    "remittancesReceived": {
+      "code": "BX.TRF.PWKR.CD.DT",
+      "label": "Przekazy pieniężne (USD)"
+    },
+    "remittancesPctGdp": {
+      "code": "BX.TRF.PWKR.DT.GD.ZS",
+      "label": "Przekazy pieniężne (% PKB)"
+    }
+  },
+  "countries": {
+    "AFG": {
+      "netMigration": {
+        "value": -74404,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 98110,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 788917115,
+        "year": 2020
+      },
+      "remittancesPctGdp": {
+        "value": 3.95,
+        "year": 2020
+      }
+    },
+    "ALB": {
+      "netMigration": {
+        "value": -24230,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 46377,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2562575022,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 8.4,
+        "year": 2025
+      }
+    },
+    "DZA": {
+      "netMigration": {
+        "value": -27531,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 259458,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1690881185,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.59,
+        "year": 2025
+      }
+    },
+    "AND": {
+      "netMigration": {
+        "value": 843,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 48408,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 59.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 40032812,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.88,
+        "year": 2025
+      }
+    },
+    "AGO": {
+      "netMigration": {
+        "value": -3524,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 676507,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 51721590,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.04,
+        "year": 2025
+      }
+    },
+    "ATG": {
+      "netMigration": {
+        "value": 12,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 30473,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 32.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 22036893,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.98,
+        "year": 2025
+      }
+    },
+    "SAU": {
+      "netMigration": {
+        "value": 119738,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 13683841,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 40.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 350569479,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.03,
+        "year": 2025
+      }
+    },
+    "ARG": {
+      "netMigration": {
+        "value": 2859,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1958039,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 922825508,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.13,
+        "year": 2025
+      }
+    },
+    "ARM": {
+      "netMigration": {
+        "value": -29013,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 274645,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 9.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1573652503,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 5.37,
+        "year": 2025
+      }
+    },
+    "AUS": {
+      "netMigration": {
+        "value": 137109,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 8111404,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 30.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2006025239,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.11,
+        "year": 2025
+      }
+    },
+    "AUT": {
+      "netMigration": {
+        "value": 11254,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2327064,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 25.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3852966732,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.66,
+        "year": 2025
+      }
+    },
+    "AZE": {
+      "netMigration": {
+        "value": 8731,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 218460,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1492181000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.97,
+        "year": 2025
+      }
+    },
+    "BHS": {
+      "netMigration": {
+        "value": 935,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 67285,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 16.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 65929000,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 0.41,
+        "year": 2024
+      }
+    },
+    "BHR": {
+      "netMigration": {
+        "value": 18128,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 840202,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 52.3,
+        "year": 2024
+      }
+    },
+    "BGD": {
+      "netMigration": {
+        "value": -402100,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2906338,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 33879048132,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 7.42,
+        "year": 2025
+      }
+    },
+    "BRB": {
+      "netMigration": {
+        "value": -87,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 35187,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 12.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 85175893,
+        "year": 2017
+      },
+      "remittancesPctGdp": {
+        "value": 1.46,
+        "year": 2017
+      }
+    },
+    "BEL": {
+      "netMigration": {
+        "value": 31989,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2349032,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 20,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 16587374272,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.29,
+        "year": 2025
+      }
+    },
+    "BLZ": {
+      "netMigration": {
+        "value": 360,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 68706,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 16.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 123831547,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.71,
+        "year": 2025
+      }
+    },
+    "BEN": {
+      "netMigration": {
+        "value": -7847,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 418202,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.9,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 338542905,
+        "year": 2023
+      },
+      "remittancesPctGdp": {
+        "value": 1.46,
+        "year": 2023
+      }
+    },
+    "BTN": {
+      "netMigration": {
+        "value": 455,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 55705,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 253228251,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 6.93,
+        "year": 2025
+      }
+    },
+    "BLR": {
+      "netMigration": {
+        "value": -3020,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1054604,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 11.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2368914427,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.54,
+        "year": 2025
+      }
+    },
+    "BOL": {
+      "netMigration": {
+        "value": -3179,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 183234,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1246451597,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.92,
+        "year": 2025
+      }
+    },
+    "BIH": {
+      "netMigration": {
+        "value": -6994,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 34120,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3494873604,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 10.43,
+        "year": 2025
+      }
+    },
+    "BWA": {
+      "netMigration": {
+        "value": -5665,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 116402,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 164890338,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.83,
+        "year": 2025
+      }
+    },
+    "BRA": {
+      "netMigration": {
+        "value": -217283,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1406299,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 4758109117,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.21,
+        "year": 2025
+      }
+    },
+    "BRN": {
+      "netMigration": {
+        "value": 0,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 119933,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 25.9,
+        "year": 2024
+      }
+    },
+    "BGR": {
+      "netMigration": {
+        "value": -2961,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 299100,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2589670000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.97,
+        "year": 2025
+      }
+    },
+    "BFA": {
+      "netMigration": {
+        "value": -27130,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 739820,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 595244650,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 2.57,
+        "year": 2024
+      }
+    },
+    "BDI": {
+      "netMigration": {
+        "value": -34727,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 387101,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 273863858,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 7.5,
+        "year": 2025
+      }
+    },
+    "CHL": {
+      "netMigration": {
+        "value": 51712,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1538324,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 7.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 100289868,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.03,
+        "year": 2025
+      }
+    },
+    "CHN": {
+      "netMigration": {
+        "value": -268126,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1638718,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 30002559371,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.15,
+        "year": 2025
+      }
+    },
+    "HRV": {
+      "netMigration": {
+        "value": -3481,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 527831,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 13.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 7246521837,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 6.82,
+        "year": 2025
+      }
+    },
+    "CYP": {
+      "netMigration": {
+        "value": 7749,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 202062,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 14.9,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 829735584,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.92,
+        "year": 2025
+      }
+    },
+    "TCD": {
+      "netMigration": {
+        "value": -123104,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1269673,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 6.3,
+        "year": 2024
+      }
+    },
+    "MNE": {
+      "netMigration": {
+        "value": -9279,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 92237,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 14.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 897010791,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 9.6,
+        "year": 2025
+      }
+    },
+    "CZE": {
+      "netMigration": {
+        "value": -112188,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1025199,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 9.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 4925413748,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.26,
+        "year": 2025
+      }
+    },
+    "DNK": {
+      "netMigration": {
+        "value": 22103,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 847475,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 14.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1688861196,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.36,
+        "year": 2025
+      }
+    },
+    "COD": {
+      "netMigration": {
+        "value": -27309,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1085090,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3318266360,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.57,
+        "year": 2025
+      }
+    },
+    "DMA": {
+      "netMigration": {
+        "value": -242,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 8440,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 12.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 39633246,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 5.37,
+        "year": 2025
+      }
+    },
+    "DOM": {
+      "netMigration": {
+        "value": -35306,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 738667,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 6.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 12411400000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 9.74,
+        "year": 2025
+      }
+    },
+    "DJI": {
+      "netMigration": {
+        "value": -581,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 125996,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 10.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 88168335,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.96,
+        "year": 2025
+      }
+    },
+    "EGY": {
+      "netMigration": {
+        "value": -57305,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1139820,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 41517400000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 11.37,
+        "year": 2025
+      }
+    },
+    "ECU": {
+      "netMigration": {
+        "value": -17219,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 747749,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 7732594959,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 5.93,
+        "year": 2025
+      }
+    },
+    "ERI": {
+      "netMigration": {
+        "value": -6698,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 12512,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.4,
+        "year": 2024
+      }
+    },
+    "EST": {
+      "netMigration": {
+        "value": -13350,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 203046,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 14.9,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 536315096,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.13,
+        "year": 2025
+      }
+    },
+    "SWZ": {
+      "netMigration": {
+        "value": -5775,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 33268,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 38689138,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.72,
+        "year": 2025
+      }
+    },
+    "ETH": {
+      "netMigration": {
+        "value": 24054,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1168455,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.9,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 7137687013,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 4.77,
+        "year": 2024
+      }
+    },
+    "FJI": {
+      "netMigration": {
+        "value": -3288,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 14362,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 397688136,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 6.44,
+        "year": 2025
+      }
+    },
+    "PHL": {
+      "netMigration": {
+        "value": -149315,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 87212,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 41559641222,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 8.53,
+        "year": 2025
+      }
+    },
+    "FIN": {
+      "netMigration": {
+        "value": 18246,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 514432,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 9.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 876423721,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.28,
+        "year": 2025
+      }
+    },
+    "FRA": {
+      "netMigration": {
+        "value": 91737,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 9186757,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 13.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 44535945219,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.32,
+        "year": 2025
+      }
+    },
+    "GAB": {
+      "netMigration": {
+        "value": 1116,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 449746,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 17.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 18458042,
+        "year": 2015
+      },
+      "remittancesPctGdp": {
+        "value": 0.13,
+        "year": 2015
+      }
+    },
+    "GMB": {
+      "netMigration": {
+        "value": -2984,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 236137,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 8.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 616984736,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 22.02,
+        "year": 2025
+      }
+    },
+    "GHA": {
+      "netMigration": {
+        "value": -17079,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 532286,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2422884616,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.12,
+        "year": 2025
+      }
+    },
+    "GRC": {
+      "netMigration": {
+        "value": 16636,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1423964,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 14.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 582938579,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.21,
+        "year": 2025
+      }
+    },
+    "GRD": {
+      "netMigration": {
+        "value": -185,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 7340,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 6.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 47508315,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.25,
+        "year": 2025
+      }
+    },
+    "GEO": {
+      "netMigration": {
+        "value": 1283,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 81582,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 4260513475,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 10.78,
+        "year": 2025
+      }
+    },
+    "GUY": {
+      "netMigration": {
+        "value": -5092,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 54175,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 6.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 545579978,
+        "year": 2023
+      },
+      "remittancesPctGdp": {
+        "value": 3.22,
+        "year": 2023
+      }
+    },
+    "GTM": {
+      "netMigration": {
+        "value": -7959,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 92732,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 25675464560,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 20.82,
+        "year": 2025
+      }
+    },
+    "GIN": {
+      "netMigration": {
+        "value": -16282,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 117416,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 750371644,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.77,
+        "year": 2025
+      }
+    },
+    "GNB": {
+      "netMigration": {
+        "value": -1373,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 15064,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 217179323,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 9.89,
+        "year": 2024
+      }
+    },
+    "GNQ": {
+      "netMigration": {
+        "value": 3812,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 248930,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 13.2,
+        "year": 2024
+      }
+    },
+    "HTI": {
+      "netMigration": {
+        "value": -32052,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 19581,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 4111002566,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 16.95,
+        "year": 2024
+      }
+    },
+    "ESP": {
+      "netMigration": {
+        "value": 96630,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 8870527,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 18.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 7296983565,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.38,
+        "year": 2025
+      }
+    },
+    "NLD": {
+      "netMigration": {
+        "value": 104681,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2956518,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 16.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 5222836563,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.39,
+        "year": 2025
+      }
+    },
+    "HND": {
+      "netMigration": {
+        "value": -4778,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 39901,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 11927362661,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 30.12,
+        "year": 2025
+      }
+    },
+    "IND": {
+      "netMigration": {
+        "value": -495753,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 4796255,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 150711596171,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.86,
+        "year": 2025
+      }
+    },
+    "IDN": {
+      "netMigration": {
+        "value": -39509,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 445726,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 17601348405,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.22,
+        "year": 2025
+      }
+    },
+    "IRQ": {
+      "netMigration": {
+        "value": -1064,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 370980,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 757000000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.33,
+        "year": 2025
+      }
+    },
+    "IRN": {
+      "netMigration": {
+        "value": 116786,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3840654,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.2,
+        "year": 2024
+      }
+    },
+    "IRL": {
+      "netMigration": {
+        "value": 35417,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1216237,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 23.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 726051325,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.11,
+        "year": 2025
+      }
+    },
+    "ISL": {
+      "netMigration": {
+        "value": 2709,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 98818,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 25.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 264633635,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.69,
+        "year": 2025
+      }
+    },
+    "ISR": {
+      "netMigration": {
+        "value": 11466,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2091569,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 22.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1141800000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.19,
+        "year": 2025
+      }
+    },
+    "JAM": {
+      "netMigration": {
+        "value": -11053,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 24007,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3698943399,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 16.29,
+        "year": 2025
+      }
+    },
+    "JPN": {
+      "netMigration": {
+        "value": 140579,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3409529,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 4726839295,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.11,
+        "year": 2025
+      }
+    },
+    "YEM": {
+      "netMigration": {
+        "value": -16291,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 392997,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3770584000,
+        "year": 2016
+      },
+      "remittancesPctGdp": {
+        "value": 12.04,
+        "year": 2016
+      }
+    },
+    "JOR": {
+      "netMigration": {
+        "value": -303267,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 5280168,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 45.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 5553707795,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 9.01,
+        "year": 2025
+      }
+    },
+    "KHM": {
+      "netMigration": {
+        "value": -31469,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 83925,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2198195092,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 4.29,
+        "year": 2025
+      }
+    },
+    "CMR": {
+      "netMigration": {
+        "value": -15379,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 642948,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 690153001,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 1.29,
+        "year": 2024
+      }
+    },
+    "CAN": {
+      "netMigration": {
+        "value": 326204,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 8805839,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 22.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 834011823,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.04,
+        "year": 2025
+      }
+    },
+    "QAT": {
+      "netMigration": {
+        "value": 36288,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2337000,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 76.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1257967033,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.58,
+        "year": 2025
+      }
+    },
+    "KAZ": {
+      "netMigration": {
+        "value": -8834,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2089797,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 10.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 236761388,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.08,
+        "year": 2025
+      }
+    },
+    "KEN": {
+      "netMigration": {
+        "value": -27330,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 992536,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 5113701650,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.76,
+        "year": 2025
+      }
+    },
+    "KGZ": {
+      "netMigration": {
+        "value": 1815,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 194816,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3765701475,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 16.64,
+        "year": 2025
+      }
+    },
+    "KIR": {
+      "netMigration": {
+        "value": -462,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3302,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 22613411,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 5.91,
+        "year": 2025
+      }
+    },
+    "COL": {
+      "netMigration": {
+        "value": 129139,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3063518,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 5.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 13235957682,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.9,
+        "year": 2025
+      }
+    },
+    "COM": {
+      "netMigration": {
+        "value": -2127,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 12449,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 305575361,
+        "year": 2023
+      },
+      "remittancesPctGdp": {
+        "value": 21.09,
+        "year": 2023
+      }
+    },
+    "COG": {
+      "netMigration": {
+        "value": -2999,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 385589,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 6.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 43959696,
+        "year": 2021
+      },
+      "remittancesPctGdp": {
+        "value": 0.3,
+        "year": 2021
+      }
+    },
+    "KOR": {
+      "netMigration": {
+        "value": 65731,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1811507,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 7070900000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.38,
+        "year": 2025
+      }
+    },
+    "PRK": {
+      "netMigration": {
+        "value": -2787,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 50439,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.2,
+        "year": 2024
+      }
+    },
+    "XK": {
+      "netMigration": {
+        "value": -18380,
+        "year": 2025
+      },
+      "remittancesReceived": {
+        "value": 2156160683,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 17.28,
+        "year": 2025
+      }
+    },
+    "CRI": {
+      "netMigration": {
+        "value": 1000,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 628404,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 12.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 845522902,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.82,
+        "year": 2025
+      }
+    },
+    "CUB": {
+      "netMigration": {
+        "value": -22244,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2144,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0,
+        "year": 2024
+      }
+    },
+    "KWT": {
+      "netMigration": {
+        "value": 42775,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3323191,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 67.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 23930165,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.02,
+        "year": 2025
+      }
+    },
+    "LAO": {
+      "netMigration": {
+        "value": -10645,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 51446,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 472987326,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.58,
+        "year": 2025
+      }
+    },
+    "LSO": {
+      "netMigration": {
+        "value": -5192,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 15039,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 535008088,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 21.24,
+        "year": 2025
+      }
+    },
+    "LBN": {
+      "netMigration": {
+        "value": -10230,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1422583,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 24.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 6446167143,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 17.48,
+        "year": 2025
+      }
+    },
+    "LBR": {
+      "netMigration": {
+        "value": -9870,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 72423,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 979480007,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 18.78,
+        "year": 2025
+      }
+    },
+    "LBY": {
+      "netMigration": {
+        "value": -172,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 897751,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 12.2,
+        "year": 2024
+      }
+    },
+    "LIE": {
+      "netMigration": {
+        "value": 194,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 27669,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 69.4,
+        "year": 2024
+      }
+    },
+    "LTU": {
+      "netMigration": {
+        "value": -24618,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 175194,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 6.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1371795746,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.43,
+        "year": 2025
+      }
+    },
+    "LUX": {
+      "netMigration": {
+        "value": 5237,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 344309,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 51.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2733221442,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.7,
+        "year": 2025
+      }
+    },
+    "LVA": {
+      "netMigration": {
+        "value": -7330,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 220471,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 11.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1443051828,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.93,
+        "year": 2025
+      }
+    },
+    "MKD": {
+      "netMigration": {
+        "value": -5645,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 150902,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 8.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2007585665,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 9.93,
+        "year": 2025
+      }
+    },
+    "MDG": {
+      "netMigration": {
+        "value": -2227,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 38625,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 616368034,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.16,
+        "year": 2025
+      }
+    },
+    "MWI": {
+      "netMigration": {
+        "value": -5628,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 186719,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.9,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 305714489,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.16,
+        "year": 2025
+      }
+    },
+    "MDV": {
+      "netMigration": {
+        "value": -2283,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 75099,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 14.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 5934922,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.08,
+        "year": 2025
+      }
+    },
+    "MYS": {
+      "netMigration": {
+        "value": 166615,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3806514,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 10.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 8935072705,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.89,
+        "year": 2025
+      }
+    },
+    "MLI": {
+      "netMigration": {
+        "value": -48019,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 545323,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1068935477,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 3.99,
+        "year": 2024
+      }
+    },
+    "MLT": {
+      "netMigration": {
+        "value": 5161,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 199466,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 37,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 22705355,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.08,
+        "year": 2025
+      }
+    },
+    "MAR": {
+      "netMigration": {
+        "value": -56254,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 111069,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 13656589125,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 7.42,
+        "year": 2025
+      }
+    },
+    "MRT": {
+      "netMigration": {
+        "value": -5044,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 195937,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 94540781,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 0.87,
+        "year": 2024
+      }
+    },
+    "MUS": {
+      "netMigration": {
+        "value": -2784,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 29142,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 286874589,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 1.76,
+        "year": 2024
+      }
+    },
+    "MEX": {
+      "netMigration": {
+        "value": -108037,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1726089,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 65086796940,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.55,
+        "year": 2025
+      }
+    },
+    "FSM": {
+      "netMigration": {
+        "value": -1125,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2894,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.6,
+        "year": 2024
+      }
+    },
+    "MMR": {
+      "netMigration": {
+        "value": -39661,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 79052,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2553189788,
+        "year": 2019
+      },
+      "remittancesPctGdp": {
+        "value": 3.4,
+        "year": 2019
+      }
+    },
+    "MDA": {
+      "netMigration": {
+        "value": -29766,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 188207,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 6.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1916364718,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 9.42,
+        "year": 2025
+      }
+    },
+    "MCO": {
+      "netMigration": {
+        "value": 100,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 27106,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 70.2,
+        "year": 2024
+      }
+    },
+    "MNG": {
+      "netMigration": {
+        "value": 79,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 22589,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 557690631,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.2,
+        "year": 2025
+      }
+    },
+    "MOZ": {
+      "netMigration": {
+        "value": -65573,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 353143,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 265362822,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.13,
+        "year": 2025
+      }
+    },
+    "NAM": {
+      "netMigration": {
+        "value": 1866,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 116035,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 130185402,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.86,
+        "year": 2025
+      }
+    },
+    "NRU": {
+      "netMigration": {
+        "value": -122,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2548,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 21.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2235115,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 1.33,
+        "year": 2024
+      }
+    },
+    "NPL": {
+      "netMigration": {
+        "value": -364699,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 470719,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 14698762231,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 32.31,
+        "year": 2025
+      }
+    },
+    "DEU": {
+      "netMigration": {
+        "value": -334072,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 16750084,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 19.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 23900454358,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.47,
+        "year": 2025
+      }
+    },
+    "NER": {
+      "netMigration": {
+        "value": -7704,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 449236,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 650387381,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 3.3,
+        "year": 2024
+      }
+    },
+    "NGA": {
+      "netMigration": {
+        "value": -15258,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1403281,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 22789097830,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 7.84,
+        "year": 2025
+      }
+    },
+    "NIC": {
+      "netMigration": {
+        "value": -8371,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 43757,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 5245600000,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 26.63,
+        "year": 2024
+      }
+    },
+    "NOR": {
+      "netMigration": {
+        "value": 29798,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1012404,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 18.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1031611460,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.19,
+        "year": 2025
+      }
+    },
+    "NZL": {
+      "netMigration": {
+        "value": 17403,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1467989,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 28.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 407205402,
+        "year": 2022
+      },
+      "remittancesPctGdp": {
+        "value": 0.16,
+        "year": 2022
+      }
+    },
+    "OMN": {
+      "netMigration": {
+        "value": 113734,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2283366,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 43.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 39011704,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.04,
+        "year": 2025
+      }
+    },
+    "PAK": {
+      "netMigration": {
+        "value": -1235336,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 4175958,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 40478000000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 9.91,
+        "year": 2025
+      }
+    },
+    "PLW": {
+      "netMigration": {
+        "value": -16,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 5212,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 29.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2721000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.77,
+        "year": 2025
+      }
+    },
+    "PSE": {
+      "netMigration": {
+        "value": -23156,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 272481,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 693291253,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 4.04,
+        "year": 2025
+      }
+    },
+    "PAN": {
+      "netMigration": {
+        "value": 6151,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 477749,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 10.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 634548001,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.7,
+        "year": 2025
+      }
+    },
+    "PNG": {
+      "netMigration": {
+        "value": -284,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 31171,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 8711436,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.03,
+        "year": 2025
+      }
+    },
+    "PRY": {
+      "netMigration": {
+        "value": -12423,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 180837,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1525903924,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.1,
+        "year": 2025
+      }
+    },
+    "PER": {
+      "netMigration": {
+        "value": 11931,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1837219,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 5.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 5299341957,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.58,
+        "year": 2025
+      }
+    },
+    "POL": {
+      "netMigration": {
+        "value": -330820,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1739901,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 9461000000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.91,
+        "year": 2025
+      }
+    },
+    "PRT": {
+      "netMigration": {
+        "value": 16472,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1127184,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 10.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2709116527,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.78,
+        "year": 2025
+      }
+    },
+    "ZAF": {
+      "netMigration": {
+        "value": 146370,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2631100,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1004741847,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.22,
+        "year": 2025
+      }
+    },
+    "CAF": {
+      "netMigration": {
+        "value": -14693,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 94556,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.8,
+        "year": 2024
+      }
+    },
+    "CPV": {
+      "netMigration": {
+        "value": -1284,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 16515,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 356810196,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 11.67,
+        "year": 2025
+      }
+    },
+    "RUS": {
+      "netMigration": {
+        "value": -251822,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 7605774,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 5.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1611550000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.06,
+        "year": 2025
+      }
+    },
+    "ROU": {
+      "netMigration": {
+        "value": -29041,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 655579,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 11229890545,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.6,
+        "year": 2025
+      }
+    },
+    "RWA": {
+      "netMigration": {
+        "value": 6282,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 513316,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 655568706,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 4,
+        "year": 2025
+      }
+    },
+    "KNA": {
+      "netMigration": {
+        "value": 18,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 7958,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 17,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 39716697,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.38,
+        "year": 2025
+      }
+    },
+    "LCA": {
+      "netMigration": {
+        "value": -23,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 8079,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 62478904,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.35,
+        "year": 2025
+      }
+    },
+    "VCT": {
+      "netMigration": {
+        "value": -714,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 4820,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 88324437,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 7.39,
+        "year": 2025
+      }
+    },
+    "SLV": {
+      "netMigration": {
+        "value": -23934,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 43342,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 10098866981,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 27.51,
+        "year": 2025
+      }
+    },
+    "WSM": {
+      "netMigration": {
+        "value": -2815,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3843,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 288111684,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 22.37,
+        "year": 2025
+      }
+    },
+    "SMR": {
+      "netMigration": {
+        "value": 122,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 5838,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 17.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 24153445,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 1.1,
+        "year": 2023
+      }
+    },
+    "SEN": {
+      "netMigration": {
+        "value": -12636,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 281867,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3267137361,
+        "year": 2023
+      },
+      "remittancesPctGdp": {
+        "value": 9.31,
+        "year": 2023
+      }
+    },
+    "SRB": {
+      "netMigration": {
+        "value": -13086,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 712550,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 10.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 6557615145,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 6.46,
+        "year": 2025
+      }
+    },
+    "SYC": {
+      "netMigration": {
+        "value": 1590,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 13261,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 10.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 12506070,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.52,
+        "year": 2025
+      }
+    },
+    "SLE": {
+      "netMigration": {
+        "value": -11309,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 49997,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 320825634,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 4.6,
+        "year": 2024
+      }
+    },
+    "SGP": {
+      "netMigration": {
+        "value": 16892,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2841665,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 48.7,
+        "year": 2024
+      }
+    },
+    "SVK": {
+      "netMigration": {
+        "value": -31377,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 323991,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 5.9,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3196266309,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.07,
+        "year": 2025
+      }
+    },
+    "SVN": {
+      "netMigration": {
+        "value": 2711,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 315122,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 14.9,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1087735089,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.35,
+        "year": 2025
+      }
+    },
+    "SOM": {
+      "netMigration": {
+        "value": 12077,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 77972,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.4,
+        "year": 2024
+      }
+    },
+    "LKA": {
+      "netMigration": {
+        "value": -30724,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 40698,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 8305632653,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 7.63,
+        "year": 2025
+      }
+    },
+    "USA": {
+      "netMigration": {
+        "value": 1230663,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 52375047,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 15.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 9345000000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.03,
+        "year": 2025
+      }
+    },
+    "SDN": {
+      "netMigration": {
+        "value": 291469,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2397113,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 11940592,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.02,
+        "year": 2025
+      }
+    },
+    "SSD": {
+      "netMigration": {
+        "value": 6145,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 914001,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 7.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1175432300,
+        "year": 2023
+      },
+      "remittancesPctGdp": {
+        "value": 9.49,
+        "year": 2015
+      }
+    },
+    "SUR": {
+      "netMigration": {
+        "value": -967,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 51902,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 8.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 176127339,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.71,
+        "year": 2025
+      }
+    },
+    "SYR": {
+      "netMigration": {
+        "value": 421693,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 896042,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.6,
+        "year": 2024
+      }
+    },
+    "CHE": {
+      "netMigration": {
+        "value": 37253,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2773840,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 31.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3831533279,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.37,
+        "year": 2025
+      }
+    },
+    "SWE": {
+      "netMigration": {
+        "value": 47079,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2272158,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 21.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 4975690246,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.74,
+        "year": 2025
+      }
+    },
+    "TJK": {
+      "netMigration": {
+        "value": -21606,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 276777,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 10183959279,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 57.66,
+        "year": 2025
+      }
+    },
+    "THA": {
+      "netMigration": {
+        "value": 27509,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3179399,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 11700740944,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.03,
+        "year": 2025
+      }
+    },
+    "TZA": {
+      "netMigration": {
+        "value": -12730,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 462371,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1128033676,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.18,
+        "year": 2025
+      }
+    },
+    "TLS": {
+      "netMigration": {
+        "value": -2550,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 8303,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 189945050,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 9.49,
+        "year": 2025
+      }
+    },
+    "TGO": {
+      "netMigration": {
+        "value": -15010,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 281994,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 650385610,
+        "year": 2020
+      },
+      "remittancesPctGdp": {
+        "value": 8.69,
+        "year": 2020
+      }
+    },
+    "TON": {
+      "netMigration": {
+        "value": -2150,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3581,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 267081925,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 39.05,
+        "year": 2025
+      }
+    },
+    "TTO": {
+      "netMigration": {
+        "value": 691,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 113478,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 7.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 199557122,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.77,
+        "year": 2025
+      }
+    },
+    "TUN": {
+      "netMigration": {
+        "value": -14523,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 63201,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.5,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3876758456,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 6.77,
+        "year": 2025
+      }
+    },
+    "TUR": {
+      "netMigration": {
+        "value": -258205,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 7083501,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 8.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 761000000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.05,
+        "year": 2025
+      }
+    },
+    "TKM": {
+      "netMigration": {
+        "value": 13268,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 193763,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.6,
+        "year": 2024
+      }
+    },
+    "TUV": {
+      "netMigration": {
+        "value": -255,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 246,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2592766,
+        "year": 2023
+      },
+      "remittancesPctGdp": {
+        "value": 4.43,
+        "year": 2023
+      }
+    },
+    "UGA": {
+      "netMigration": {
+        "value": -119059,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2057759,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 2798033808,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 4.51,
+        "year": 2025
+      }
+    },
+    "UKR": {
+      "netMigration": {
+        "value": 1702358,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 5064173,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 13.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 9820000000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 4.58,
+        "year": 2025
+      }
+    },
+    "URY": {
+      "netMigration": {
+        "value": -1338,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 160064,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.7,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 149981549,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.18,
+        "year": 2025
+      }
+    },
+    "UZB": {
+      "netMigration": {
+        "value": -6987,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1154963,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 3.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 21944160469,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 12.98,
+        "year": 2025
+      }
+    },
+    "VUT": {
+      "netMigration": {
+        "value": -52,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3315,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 197828511,
+        "year": 2022
+      },
+      "remittancesPctGdp": {
+        "value": 17.17,
+        "year": 2022
+      }
+    },
+    "VEN": {
+      "netMigration": {
+        "value": -100467,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1263304,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 4.4,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 4305000000,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 4.32,
+        "year": 2025
+      }
+    },
+    "HUN": {
+      "netMigration": {
+        "value": -16331,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 689565,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 7.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 5894784996,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 2.39,
+        "year": 2025
+      }
+    },
+    "GBR": {
+      "netMigration": {
+        "value": 389911,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 11845479,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 17.1,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 5361118946,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.13,
+        "year": 2025
+      }
+    },
+    "VNM": {
+      "netMigration": {
+        "value": -48171,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 326418,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.3,
+        "year": 2024
+      }
+    },
+    "ITA": {
+      "netMigration": {
+        "value": 75448,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 6553671,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 11,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 14756124660,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 0.58,
+        "year": 2025
+      }
+    },
+    "CIV": {
+      "netMigration": {
+        "value": 11305,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2880839,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 9,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 1770769897,
+        "year": 2024
+      },
+      "remittancesPctGdp": {
+        "value": 2.03,
+        "year": 2024
+      }
+    },
+    "MHL": {
+      "netMigration": {
+        "value": -1698,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 3309,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 8.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 71116087,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 23.46,
+        "year": 2025
+      }
+    },
+    "SLB": {
+      "netMigration": {
+        "value": 1631,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 2469,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.3,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 91499519,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 5.23,
+        "year": 2025
+      }
+    },
+    "STP": {
+      "netMigration": {
+        "value": -650,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 1955,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 0.8,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 35910758,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 3.7,
+        "year": 2025
+      }
+    },
+    "ZMB": {
+      "netMigration": {
+        "value": 6562,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 249205,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 1.2,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 403524971,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 1.29,
+        "year": 2025
+      }
+    },
+    "ZWE": {
+      "netMigration": {
+        "value": -54555,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 429108,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 2.6,
+        "year": 2024
+      },
+      "remittancesReceived": {
+        "value": 3367900484,
+        "year": 2025
+      },
+      "remittancesPctGdp": {
+        "value": 6.91,
+        "year": 2025
+      }
+    },
+    "ARE": {
+      "netMigration": {
+        "value": 158634,
+        "year": 2025
+      },
+      "migrantStock": {
+        "value": 8157000,
+        "year": 2024
+      },
+      "migrantStockPct": {
+        "value": 74,
+        "year": 2024
+      }
+    }
+  }
+}

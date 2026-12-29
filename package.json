@@ -1,16 +1,17 @@
 {
-  "name": "meridian-atlas",
+  "name": "atlas-war",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Meridian — interaktywny globus informacyjny z krajami, kulturą, religią i trwającymi konfliktami.",
+  "description": "Atlas War — interaktywny globus informacyjny z krajami, kulturą, religią, migracjami i trwającymi konfliktami zbrojnymi.",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build --base ./",
     "preview": "vite preview --host 0.0.0.0",
     "refresh": "node scripts/refresh.mjs",
     "refresh:once": "node scripts/refresh.mjs --once",
-    "refresh:cron": "node scripts/refresh.mjs --cron"
+    "refresh:cron": "node scripts/refresh.mjs --cron",
+    "apk": "bash scripts/build-apk.sh"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

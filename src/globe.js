@@ -57,7 +57,7 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);
 }
 
-export class MeridianGlobe {
+export class AtlasWarGlobe {
   constructor({ stageEl, wrapEl, svgEl, tooltipEl, countries, conflicts, riskZones = [], onCountrySelect, onConflictSelect, onRiskSelect, onAutoRotateChange, onViewChange, onZoomChange }) {
     this.stageEl = stageEl;
     this.wrapEl = wrapEl;
@@ -208,6 +208,11 @@ export class MeridianGlobe {
         <g class="microstates"></g>
         <g class="markers"></g>
         <g class="risk-markers"></g>
+        <g class="user-location" pointer-events="none" style="display:none">
+          <circle class="user-pulse" r="11"/>
+          <circle class="user-ring" r="6"/>
+          <circle class="user-dot" r="2.8"/>
+        </g>
         <g class="callout-layer" pointer-events="none"></g>
       </g>
     `;
@@ -224,6 +229,7 @@ export class MeridianGlobe {
     this.microGroup = this.svg.querySelector('.microstates');
     this.markersGroup = this.svg.querySelector('.markers');
     this.riskMarkersGroup = this.svg.querySelector('.risk-markers');
+    this.userLocationGroup = this.svg.querySelector('.user-location');
     this.calloutLayer = this.svg.querySelector('.callout-layer');
 
     // Globus + siatka kartograficzna
@@ -418,6 +424,14 @@ export class MeridianGlobe {
     }
   }
 
+  /** Znacznik lokalizacji użytkownika na globusie. */
+  setUserLocation(lng, lat) {
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return;
+    this.userLocation = [lng, lat];
+    this.userLocationGroup.style.display = '';
+    this.render();
+  }
+
   _raiseSelected() {
     const els = this.elsByCode.get(this.selectedCode);
     if (!els) return;
@@ -556,6 +570,16 @@ export class MeridianGlobe {
       const visible = !!p && this.isVisible(m.zone.marker, 0.04);
       m.group.style.display = visible ? '' : 'none';
       if (visible) m.group.setAttribute('transform', `translate(${p[0].toFixed(2)},${p[1].toFixed(2)})`);
+    }
+
+    // Lokalizacja użytkownika
+    if (this.userLocation) {
+      const p = this.projection(this.userLocation);
+      const visible = !!p && this.isVisible(this.userLocation, 0.02);
+      this.userLocationGroup.style.display = visible ? '' : 'none';
+      if (visible) this.userLocationGroup.setAttribute('transform', `translate(${p[0].toFixed(2)},${p[1].toFixed(2)})`);
+    } else {
+      this.userLocationGroup.style.display = 'none';
     }
 
     // Etykieta wybranego kraju
