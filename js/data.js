@@ -688,7 +688,7 @@
     { id: 'farm', name: 'Gospodarstwo', short: 'Zagroda', icon: 'sprout', sub: 'Pola · Hodowla zwierząt', desc: 'Zasiej, nakarm i zbierz. Pola oraz zwierzęta pracują w czasie rzeczywistym.' },
     { id: 'combat', name: 'Walka', short: 'Walka', icon: 'swords', sub: 'Potwory · Ekwipunek', desc: 'Automatyczne starcia, łupy i wyposażenie. Pamiętaj o jedzeniu i miksturach.' },
     { id: 'journey', name: 'Wyprawa', short: 'Wyprawa', icon: 'scroll', sub: 'Zadania · Kolekcja · Sklep', desc: 'Cele, dziennik odkryć i targ, na którym wymienisz łupy na złoto.' },
-    { id: 'online', name: 'Świat online', short: 'Online', icon: 'globe', sub: 'Gildie · Czat · Tytani · Ranking', desc: 'Świat graczy: gildie, czat, wspólni tytani i rankingi. Zagraj z ludźmi z całego świata.' }
+    { id: 'online', name: 'Świat online', short: 'Online', icon: 'globe', sub: 'Gildie · Czat · Arena · Poczta · Rynek · Tytani · Ranking', desc: 'Świat graczy: gildie, czat, arena PvP, poczta, rynek, wspólni tytani i rankingi. Zagraj z ludźmi z całego świata.' }
   ];
   const TABS = {
     gather: [ { id: 'wood', name: 'Drewno', icon: 'axe' }, { id: 'mining', name: 'Górnictwo', icon: 'pick' }, { id: 'fishing', name: 'Wędkarstwo', icon: 'fish' } ],
@@ -696,7 +696,7 @@
     farm: [ { id: 'farming', name: 'Pola uprawne', icon: 'sprout' }, { id: 'breeding', name: 'Hodowla', icon: 'paw' } ],
     combat: [ { id: 'hunt', name: 'Polowanie', icon: 'swords' }, { id: 'gear', name: 'Ekwipunek', icon: 'shield' } ],
     journey: [ { id: 'quests', name: 'Zadania', icon: 'scroll' }, { id: 'achievements', name: 'Osiągnięcia', icon: 'trophy' }, { id: 'collection', name: 'Kolekcja', icon: 'book' }, { id: 'shop', name: 'Sklep', icon: 'cart' } ],
-    online: [ { id: 'guilds', name: 'Gildie', icon: 'users' }, { id: 'chat', name: 'Czat', icon: 'chat' }, { id: 'titans', name: 'Tytani', icon: 'trophy' }, { id: 'ranking', name: 'Ranking', icon: 'trophy' } ]
+    online: [ { id: 'guilds', name: 'Gildie', icon: 'users' }, { id: 'chat', name: 'Czat', icon: 'chat' }, { id: 'arena', name: 'Arena', icon: 'swords' }, { id: 'mail', name: 'Poczta', icon: 'scroll' }, { id: 'market', name: 'Rynek', icon: 'cart' }, { id: 'titans', name: 'Tytani', icon: 'trophy' }, { id: 'ranking', name: 'Ranking', icon: 'trophy' } ]
   };
 
   const CAT_NAMES = { raw: 'Surowce', rare: 'Rzadkie okazy', food: 'Potrawy', potion: 'Mikstury', gear: 'Ekwipunek', loot: 'Łupy z potworów', card: 'Karty potworów' };

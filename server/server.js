@@ -289,6 +289,14 @@ function refreshArenaDay(u) {
   return a;
 }
 function arenaPublic(u) {
+  if (!u) {
+    return {
+      rating: ARENA_START_RATING, wins: 0, losses: 0, streak: 0, bestStreak: 0, battles: 0,
+      dailyFights: 0, dailyLimit: ARENA_DAILY_LIMIT, cooldownMs: ARENA_COOLDOWN_MS,
+      sameTargetLimit: ARENA_SAME_TARGET_LIMIT, lastFightAt: 0, seasonDay: dayKey(),
+      league: arenaLeague(ARENA_START_RATING), history: []
+    };
+  }
   const a = refreshArenaDay(u);
   return {
     rating: a.rating, wins: a.wins, losses: a.losses, streak: a.streak, bestStreak: a.bestStreak,
@@ -426,6 +434,87 @@ function pruneListings() {
   return changed;
 }
 
+
+/* ---------------- social helpers ---------------- */
+function optionalAuth(req) {
+  let token = '';
+  const h = req.headers['authorization'] || '';
+  if (h.startsWith('Bearer ')) token = h.slice(7).trim();
+  if (!token && req.query && req.query.token) token = String(req.query.token);
+  if (!token) return null;
+  const s = db.sessions[token];
+  if (!s || s.expiresAt < nowMs()) return null;
+  const u = findUser(s.userId);
+  if (!u || u.blocked) return null;
+  if (db.settings.maintenance && !u.admin) return null;
+  return u;
+}
+function arenaNpcStats(npc, playerSave) {
+  const baseLvl = Math.max(1, Math.min(300, Number(playerSave && playerSave.lvl && playerSave.lvl.combat) || 1));
+  const lvl = Math.max(1, Math.min(300, baseLvl + (npc.diff || 0)));
+  return {
+    combat: lvl,
+    maxHp: Math.max(1, Math.round((70 + (lvl - 1) * 12) * npc.mult)),
+    atk: Math.max(1, Math.round((6 + (lvl - 1) * 2) * npc.mult)),
+    def: Math.max(0, Math.round(((lvl - 1) * 0.8) * npc.mult)),
+    crit: 0.05
+  };
+}
+function arenaDeltaForNpc(npc, win) {
+  if (win) return Math.max(8, Math.min(60, Math.round(18 * npc.mult + (npc.ratingDelta > 0 ? npc.ratingDelta * 0.5 : 0))));
+  return -Math.max(8, Math.min(70, Math.round(18 * (2 - npc.mult) + (npc.ratingDelta < 0 ? -npc.ratingDelta * 0.5 : 0))));
+}
+function arenaTargets(u) {
+  const mySave = (u && u.save) || {};
+  const myA = u ? refreshArenaDay(u) : null;
+  const npcs = ARENA_NPCS.map(n => {
+    const p = arenaNpcStats(n, mySave);
+    return {
+      id: n.id, type: 'npc', name: n.pl, nameEn: n.en, avatar: n.avatar,
+      level: p.combat, power: powerScore(p), ratingDelta: n.ratingDelta,
+      winDelta: arenaDeltaForNpc(n, true), lossDelta: arenaDeltaForNpc(n, false),
+      foughtToday: myA ? (myA.fought[n.id] || 0) : 0
+    };
+  });
+  const players = db.users.filter(x => !x.blocked && (!u || x.id !== u.id)).map(x => {
+    const save = x.save || {};
+    const p = heroPower(save);
+    const a = x.arena || {};
+    const rating = clampInt(a.rating, ARENA_START_RATING, 100, 5000);
+    return {
+      id: x.id, type: 'player', name: x.name, nameEn: x.name, avatar: userAvatar(x),
+      level: p.combat, power: powerScore(p), rating, league: arenaLeague(rating),
+      online: nowMs() - (x.lastSeen || 0) < ONLINE_MS, guild: guildTagOf(x),
+      foughtToday: myA ? (myA.fought[x.id] || 0) : 0
+    };
+  }).sort((a, b) => b.rating - a.rating || b.power - a.power).slice(0, 20);
+  return { npcs, players };
+}
+function arenaLeaderboard() {
+  return db.users.filter(x => !x.blocked).map(x => {
+    const a = normalizeArena(x);
+    return {
+      id: x.id, name: x.name, avatar: userAvatar(x), rating: a.rating, wins: a.wins, losses: a.losses,
+      league: arenaLeague(a.rating), combat: heroPower(x.save || {}).combat
+    };
+  }).sort((a, b) => b.rating - a.rating || b.wins - a.wins).slice(0, 50);
+}
+function pickWeighted(pool) {
+  const total = (pool || []).reduce((s, x) => s + Math.max(0, Number(x[1]) || 0), 0);
+  if (!total) return '';
+  let roll = Math.random() * total;
+  for (const x of pool) {
+    roll -= Math.max(0, Number(x[1]) || 0);
+    if (roll <= 0) return x[0];
+  }
+  return pool[pool.length - 1][0];
+}
+function listingPayload(l, viewer) {
+  const base = listingPublic(l, viewer);
+  const c = ITEM_CATALOG[l.itemId] || { id: l.itemId, name: l.itemId, cat: 'misc', sell: 0, rarity: '' };
+  return Object.assign(base, { item: c, expiresAt: l.at + MARKET_TTL_MS });
+}
+
 /* ---------------- persistence ---------------- */
 function loadDb() {
   let db = null;
@@ -435,6 +524,12 @@ function loadDb() {
   db.sessions = db.sessions && typeof db.sessions === 'object' ? db.sessions : {};
   db.guilds = Array.isArray(db.guilds) ? db.guilds : [];
   db.messages = Array.isArray(db.messages) ? db.messages : [];
+  db.mail = Array.isArray(db.mail) ? db.mail.filter(m => m && typeof m === 'object' && m.id && m.fromId && m.toId && m.text).map(m => Object.assign({}, m, {
+    subject: String(m.subject || '').slice(0, MAIL_SUBJECT_MAX), text: String(m.text || '').slice(0, MAIL_MAX_LENGTH),
+    at: Number(m.at) || 0, readAt: Number(m.readAt) || 0,
+    deletedBy: Array.isArray(m.deletedBy) ? m.deletedBy.filter(x => typeof x === 'string') : []
+  })) : [];
+  db.listings = Array.isArray(db.listings) ? db.listings.map(normalizeListing).filter(Boolean) : [];
   db.events = Array.isArray(db.events) && db.events.length ? db.events : EVENT_TEMPLATES.map(e => Object.assign({}, e, { createdAt: Date.now() }));
   db.settings = Object.assign({}, DEFAULT_SETTINGS, db.settings || {});
   db.settings.payment = normalizePayment(db.settings.payment);
@@ -449,6 +544,8 @@ function loadDb() {
     if (String(u.name || '').toLowerCase() === 'kuba') u.admin = true;
     u.avatar = normalizeAvatar(u.avatar || (u.save && u.save.avatar));
     if (u.save && typeof u.save === 'object') u.save.avatar = u.avatar;
+    u.arena = normalizeArena(u);
+    u.lastMailAt = Math.max(0, Number(u.lastMailAt) || 0);
   });
   return db;
 }
@@ -513,7 +610,7 @@ function publicUser(u) {
   return {
     id: u.id, name: u.name, avatar: userAvatar(u), createdAt: u.createdAt, lastSeen: u.lastSeen,
     blocked: !!u.blocked, crystals: u.crystals || 0, lang: u.lang || 'pl',
-    guildId: u.guildId || null, admin: !!u.admin
+    guildId: u.guildId || null
   };
 }
 function totalLevelOf(save) {
@@ -871,7 +968,7 @@ api['POST /api/register'] = async (req, res, body) => {
   const token = crypto.randomBytes(24).toString('hex');
   db.sessions[token] = { userId: u.id, createdAt: nowMs(), expiresAt: nowMs() + SESSION_TTL, lastSeen: nowMs() };
   persist();
-  send(res, 200, { ok: true, token, user: publicUser(u), save: u.save, rev: u.saveRev, admin: !!u.admin });
+  send(res, 200, { ok: true, token, user: publicUser(u), save: saveOut(u), rev: u.saveRev, admin: !!u.admin });
 };
 
 api['POST /api/login'] = async (req, res, body) => {
@@ -889,7 +986,7 @@ api['POST /api/login'] = async (req, res, body) => {
   const token = crypto.randomBytes(24).toString('hex');
   db.sessions[token] = { userId: user.id, createdAt: nowMs(), expiresAt: nowMs() + SESSION_TTL, lastSeen: nowMs() };
   persist();
-  send(res, 200, { ok: true, token, user: publicUser(user), save: user.save || null, rev: user.saveRev || 1, admin: !!user.admin });
+  send(res, 200, { ok: true, token, user: publicUser(user), save: saveOut(user), rev: user.saveRev || 1, admin: !!user.admin });
 };
 
 api['POST /api/logout'] = async (req, res) => {
@@ -908,7 +1005,7 @@ api['GET /api/me'] = async (req, res) => {
   send(res, 200, {
     ok: true, user: publicUser(u), admin: !!u.admin, save: saveOut, rev: u.saveRev || 1, crystals: u.crystals || 0,
     guild: guild ? { id: guild.id, name: guild.name, tag: guild.tag, members: guild.members.length } : null,
-    mutedUntil: u.mutedUntil || 0, world: worldPayload(u)
+    mutedUntil: u.mutedUntil || 0, unreadMail: unreadMail(u), arena: arenaPublic(u), world: worldPayload(u)
   });
 };
 
@@ -923,7 +1020,7 @@ api['PUT /api/save'] = async (req, res, body) => {
   if (raw.length > 800000) return send(res, 413, { error: 'ZAPIS_ZBYT_DUZY' });
   const currentRev = Number(u.saveRev) || 1;
   if (body && body.expectedRev != null && Number(body.expectedRev) !== currentRev && u.save) {
-    return send(res, 409, { error: 'KONFLIKT_ZAPISU', save: u.save, rev: currentRev, crystals: u.crystals || 0 });
+    return send(res, 409, { error: 'KONFLIKT_ZAPISU', save: saveOut(u), rev: currentRev, crystals: u.crystals || 0 });
   }
   save.lastSeen = nowMs();
   /* Premium currency is authoritative on the server. Client-sent balances are never trusted. */
@@ -935,7 +1032,7 @@ api['PUT /api/save'] = async (req, res, body) => {
   u.lastSeen = nowMs();
   bumpSave(u);
   persist();
-  send(res, 200, { ok: true, crystals: u.crystals || 0, rev: u.saveRev, savedAt: nowMs() });
+  send(res, 200, { ok: true, crystals: u.crystals || 0, rev: u.saveRev, avatar, savedAt: nowMs() });
 };
 
 api['POST /api/lang'] = async (req, res, body) => {
@@ -1242,7 +1339,7 @@ api['POST /api/titans/attack'] = async (req, res, body) => {
     t.rewardLog = rewards.slice().sort((a, b) => b.gold - a.gold).slice(0, 5).map(r => ({ name: r.name, damage: Math.round(t.participants[r.userId] || 0), gold: r.gold, items: r.items }));
     const myReward = rewards.find(r => r.userId === u.id) || null;
     persist();
-    return send(res, 200, { ok: true, damage: dmg, hp: 0, maxHp: t.maxHp, killed: true, reward: myReward, rev: u.saveRev, crystals: u.crystals || 0, save: u.save || null, allRewards: rewards.map(r => ({ name: r.name, gold: r.gold, xp: r.xp, crystals: r.crystals, rank: r.rank, items: r.items })), respawnIn: def.respawnSec });
+    return send(res, 200, { ok: true, damage: dmg, hp: 0, maxHp: t.maxHp, killed: true, reward: myReward, rev: u.saveRev, crystals: u.crystals || 0, save: saveOut(u), allRewards: rewards.map(r => ({ name: r.name, gold: r.gold, xp: r.xp, crystals: r.crystals, rank: r.rank, items: r.items })), respawnIn: def.respawnSec });
   }
   persist();
   send(res, 200, { ok: true, damage: dmg, hp: t.hp, maxHp: t.maxHp, killed: false, reward: null });
@@ -1264,6 +1361,324 @@ api['GET /api/leaderboard'] = async (req, res) => {
   const byGold = rows.slice().sort((a, b) => b.gold - a.gold).slice(0, 50);
   const byTitan = rows.slice().sort((a, b) => b.titanDamage - a.titanDamage).slice(0, 50);
   send(res, 200, { ok: true, byLevel, byGold, byTitan, online: db.users.filter(x => nowMs() - (x.lastSeen || 0) < ONLINE_MS).length });
+};
+
+
+/* ---------------- arena (PvP) ---------------- */
+api['GET /api/arena'] = async (req, res) => {
+  const u = optionalAuth(req);
+  const targets = arenaTargets(u);
+  send(res, 200, {
+    ok: true, my: arenaPublic(u), npcs: targets.npcs, players: targets.players,
+    leaderboard: arenaLeaderboard(), now: nowMs(),
+    rules: {
+      dailyLimit: ARENA_DAILY_LIMIT, sameTargetLimit: ARENA_SAME_TARGET_LIMIT,
+      cooldownMs: ARENA_COOLDOWN_MS, historyLimit: ARENA_HISTORY_LIMIT
+    }
+  });
+};
+
+api['POST /api/arena/fight'] = async (req, res, body) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  const arena = refreshArenaDay(u);
+  const now = nowMs();
+  if (arena.dailyFights >= ARENA_DAILY_LIMIT) return send(res, 429, { error: 'LIMIT_ARENY', dailyLimit: ARENA_DAILY_LIMIT });
+  if (arena.lastFightAt && now - arena.lastFightAt < ARENA_COOLDOWN_MS) {
+    return send(res, 429, { error: 'ARENA_ODNOWIENIE', cooldownMs: ARENA_COOLDOWN_MS - (now - arena.lastFightAt) });
+  }
+  const targetId = String(body.targetId || '').trim();
+  if (!targetId) return send(res, 400, { error: 'BRAK_CELU' });
+  if (targetId === u.id) return send(res, 400, { error: 'NIE_SIEBIE' });
+  if ((arena.fought[targetId] || 0) >= ARENA_SAME_TARGET_LIMIT) {
+    return send(res, 429, { error: 'LIMIT_CELU', sameTargetLimit: ARENA_SAME_TARGET_LIMIT });
+  }
+  const npc = ARENA_NPCS.find(n => n.id === targetId) || null;
+  const targetUser = npc ? null : findUser(targetId);
+  if (!npc && !targetUser) return send(res, 404, { error: 'BRAK_CELU' });
+  if (targetUser && targetUser.blocked) return send(res, 403, { error: 'CEL_ZABLOKOWANY' });
+
+  const myP = heroPower(u.save || {});
+  let oppP, delta, targetInfo, targetRating = null;
+  if (npc) {
+    oppP = arenaNpcStats(npc, u.save || {});
+    targetInfo = { id: npc.id, type: 'npc', name: npc.pl, nameEn: npc.en, avatar: npc.avatar };
+  } else {
+    oppP = heroPower(targetUser.save || {});
+    const ta = refreshArenaDay(targetUser);
+    targetRating = ta.rating;
+    targetInfo = { id: targetUser.id, type: 'player', name: targetUser.name, nameEn: targetUser.name, avatar: userAvatar(targetUser) };
+  }
+  const result = simulatePvp(myP, oppP);
+  const win = result.winner === 'a';
+  if (npc) {
+    delta = arenaDeltaForNpc(npc, win);
+  } else {
+    const expA = 1 / (1 + Math.pow(10, ((targetRating - arena.rating) / 400)));
+    const raw = 32 * ((win ? 1 : 0) - expA);
+    delta = win ? Math.max(4, Math.min(40, Math.round(raw))) : Math.min(-4, Math.max(-40, Math.round(raw)));
+  }
+  const prevRating = arena.rating;
+  arena.rating = Math.max(100, Math.min(5000, arena.rating + delta));
+  delta = arena.rating - prevRating;
+  arena.battles += 1;
+  arena.dailyFights += 1;
+  arena.fought[targetId] = (arena.fought[targetId] || 0) + 1;
+  arena.lastFightAt = now;
+  arena.day = dayKey(now);
+  if (win) {
+    arena.wins += 1;
+    arena.streak = (arena.streak || 0) + 1;
+    arena.bestStreak = Math.max(arena.bestStreak || 0, arena.streak);
+  } else {
+    arena.losses += 1;
+    arena.streak = 0;
+  }
+  const league = arenaLeague(arena.rating);
+  const lvl = myP.combat;
+  const gold = win ? Math.round((30 + lvl * 10) * (1 + league.index * 0.25)) : Math.round(8 + lvl * 2);
+  const xp = win ? Math.round((45 + lvl * 16) * (1 + league.index * 0.2)) : Math.round(15 + lvl * 5);
+  let itemId = '', itemQty = 0;
+  if (Math.random() < (win ? 0.45 : 0.10)) {
+    const picked = pickWeighted(ARENA_LOOT_POOLS[league.id] || []);
+    if (picked && ITEM_CATALOG[picked]) { itemId = picked; itemQty = 1; }
+  }
+  const hist = {
+    at: now, targetId: targetInfo.id, targetType: targetInfo.type, targetName: targetInfo.name,
+    targetNameEn: targetInfo.nameEn || targetInfo.name,
+    targetAvatar: targetInfo.avatar, win, ratingDelta: delta, rating: arena.rating,
+    rounds: result.rounds, gold, xp, item: itemId || null, itemQty
+  };
+  arena.history.unshift(hist);
+  arena.history = arena.history.slice(0, ARENA_HISTORY_LIMIT);
+  if (targetUser) {
+    const ta = refreshArenaDay(targetUser);
+    const prevTa = ta.rating;
+    ta.rating = Math.max(100, Math.min(5000, ta.rating - delta));
+    const taDelta = ta.rating - prevTa;
+    ta.battles += 1;
+    ta.losses += 1;
+    ta.streak = 0;
+    ta.history.unshift({
+      at: now, targetId: u.id, targetType: 'player', targetName: u.name, targetNameEn: u.name,
+      targetAvatar: userAvatar(u), win: false, ratingDelta: taDelta, rating: ta.rating,
+      rounds: result.rounds, gold: 0, xp: 0, item: null, itemQty: 0
+    });
+    ta.history = ta.history.slice(0, ARENA_HISTORY_LIMIT);
+  }
+  applyDeltaSave(u, (save) => {
+    save.gold = Math.max(0, Math.round((Number(save.gold) || 0) + gold));
+    save.stats = save.stats && typeof save.stats === 'object' ? save.stats : {};
+    save.stats.goldTotal = (Number(save.stats.goldTotal) || 0) + gold;
+    grantCombatXp(save, xp);
+    if (itemId && itemQty > 0) addItemToSave(save, itemId, itemQty);
+    bumpSocial(save, 'arenaBattles', 1);
+    if (win) bumpSocial(save, 'arenaWins', 1);
+  });
+  persist();
+  send(res, 200, {
+    ok: true, win, result, target: Object.assign({}, targetInfo, { power: powerScore(oppP), level: oppP.combat }),
+    rewards: { gold, xp, item: itemId ? { id: itemId, qty: itemQty } : null, ratingDelta: delta },
+    arena: arenaPublic(u), save: saveOut(u), rev: u.saveRev, crystals: u.crystals || 0, history: hist
+  });
+};
+
+/* ---------------- private mail ---------------- */
+api['GET /api/mail'] = async (req, res) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  const visible = db.mail.filter(m => mailVisible(m, u) && (m.toId === u.id || m.fromId === u.id));
+  const inbox = visible.filter(m => m.toId === u.id).sort((x, y) => y.at - x.at).slice(0, 100).map(m => mailPublic(m, u));
+  const outbox = visible.filter(m => m.fromId === u.id).sort((x, y) => y.at - x.at).slice(0, 100).map(m => mailPublic(m, u));
+  send(res, 200, {
+    ok: true, inbox, outbox, unread: unreadMail(u),
+    limits: { maxActive: MAIL_MAX_ACTIVE, maxLength: MAIL_MAX_LENGTH, subjectMax: MAIL_SUBJECT_MAX, rateMs: MAIL_RATE_MS }
+  });
+};
+
+api['POST /api/mail/send'] = async (req, res, body) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  const now = nowMs();
+  if (u.lastMailAt && now - u.lastMailAt < MAIL_RATE_MS) return send(res, 429, { error: 'ZBYT_SZYBKO' });
+  const toName = cleanText(body.to, 18);
+  const toId = cleanText(body.toId, 64);
+  const to = toId ? findUser(toId) : findUserByName(toName);
+  if (!to) return send(res, 404, { error: 'BRAK_UZYTKOWNIKA' });
+  if (to.id === u.id) return send(res, 400, { error: 'NIE_SIEBIE' });
+  if (to.blocked) return send(res, 403, { error: 'UZYTKOWNIK_ZABLOKOWANY' });
+  const subject = cleanText(body.subject, MAIL_SUBJECT_MAX) || 'Wiadomość';
+  const text = String(body.text == null ? '' : body.text).replace(/\r\n/g, '\n')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').trim().slice(0, MAIL_MAX_LENGTH);
+  if (!text) return send(res, 400, { error: 'PUSTA_WIADOMOSC' });
+  const outActive = db.mail.filter(m => m.fromId === u.id && mailVisible(m, u)).length;
+  if (outActive >= MAIL_MAX_ACTIVE) return send(res, 400, { error: 'SKRZYNKA_PELNA' });
+  const inActive = db.mail.filter(m => m.toId === to.id && mailVisible(m, to)).length;
+  if (inActive >= MAIL_MAX_ACTIVE) return send(res, 400, { error: 'ODBIORCA_PELNY' });
+  if (db.mail.length >= MAIL_GLOBAL_LIMIT) {
+    let idx = db.mail.findIndex(m => !mailVisible(m, findUser(m.fromId) || { id: '' }) && !mailVisible(m, findUser(m.toId) || { id: '' }));
+    if (idx < 0) idx = 0;
+    db.mail.splice(idx, 1);
+  }
+  const msg = {
+    id: rid('mail'), fromId: u.id, fromName: u.name, fromAvatar: userAvatar(u),
+    toId: to.id, toName: to.name, toAvatar: userAvatar(to), subject, text,
+    at: now, readAt: 0, deletedBy: []
+  };
+  db.mail.push(msg);
+  u.lastMailAt = now;
+  persist();
+  send(res, 200, { ok: true, message: mailPublic(msg, u), unread: unreadMail(u) });
+};
+
+api['POST /api/mail/read-all'] = async (req, res) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  let changed = false;
+  for (const m of db.mail) {
+    if (m.toId === u.id && !m.readAt && mailVisible(m, u)) { m.readAt = nowMs(); changed = true; }
+  }
+  if (changed) persist();
+  send(res, 200, { ok: true, unread: 0 });
+};
+
+api['POST /api/mail/:id/read'] = async (req, res) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  const m = db.mail.find(x => x.id === req.params.id);
+  if (!m || !mailVisible(m, u) || m.toId !== u.id) return send(res, 404, { error: 'BRAK_WIADOMOSCI' });
+  if (!m.readAt) { m.readAt = nowMs(); persist(); }
+  send(res, 200, { ok: true, message: mailPublic(m, u), unread: unreadMail(u) });
+};
+
+api['POST /api/mail/:id/delete'] = async (req, res) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  const m = db.mail.find(x => x.id === req.params.id);
+  if (!m || (m.toId !== u.id && m.fromId !== u.id)) return send(res, 404, { error: 'BRAK_WIADOMOSCI' });
+  m.deletedBy = Array.isArray(m.deletedBy) ? m.deletedBy : [];
+  if (!m.deletedBy.includes(u.id)) m.deletedBy.push(u.id);
+  const both = m.fromId === m.toId ? true : (m.deletedBy.includes(m.fromId) && m.deletedBy.includes(m.toId));
+  if (both) db.mail = db.mail.filter(x => x.id !== m.id);
+  persist();
+  send(res, 200, { ok: true, unread: unreadMail(u) });
+};
+
+/* ---------------- player market (items from js/data.js catalogue) ---------------- */
+api['GET /api/market'] = async (req, res) => {
+  const u = optionalAuth(req);
+  pruneListings();
+  const q = cleanText(req.query.q, 40).toLowerCase();
+  const cat = cleanText(req.query.cat, 24);
+  let rows = db.listings.map(l => listingPayload(l, u));
+  if (q) rows = rows.filter(l => l.item.name.toLowerCase().includes(q) || l.itemId.includes(q) || l.sellerName.toLowerCase().includes(q));
+  if (cat && cat !== 'all') rows = rows.filter(l => l.item.cat === cat);
+  const sort = String(req.query.sort || 'new');
+  if (sort === 'price_asc') rows.sort((a, b) => a.price - b.price || b.at - a.at);
+  else if (sort === 'price_desc') rows.sort((a, b) => b.price - a.price || b.at - a.at);
+  else rows.sort((a, b) => b.at - a.at);
+  rows = rows.slice(0, MARKET_LISTING_LIMIT);
+  send(res, 200, {
+    ok: true, listings: rows, total: db.listings.length,
+    myActive: u ? db.listings.filter(l => l.sellerId === u.id).length : 0,
+    fee: MARKET_FEE, ttlMs: MARKET_TTL_MS, maxActive: MARKET_MAX_ACTIVE, now: nowMs()
+  });
+};
+
+api['POST /api/market/list'] = async (req, res, body) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  pruneListings();
+  const itemId = String(body.itemId || '').trim();
+  const item = ITEM_CATALOG[itemId];
+  if (!item) return send(res, 400, { error: 'BRAK_PRZEDMIOTU' });
+  if (!(item.sell > 0)) return send(res, 400, { error: 'PRZEDMIOT_NIEHANDLOWY' });
+  const qty = Math.floor(Number(body.qty));
+  const price = Math.floor(Number(body.price));
+  if (!isFinite(qty) || qty < 1 || qty > 999) return send(res, 400, { error: 'ZLA_ILOSC' });
+  if (!isFinite(price) || price < 1 || price > MARKET_MAX_PRICE) return send(res, 400, { error: 'ZLA_CENA' });
+  const active = db.listings.filter(l => l.sellerId === u.id).length;
+  if (active >= MARKET_MAX_ACTIVE) return send(res, 400, { error: 'LIMIT_OFERT', maxActive: MARKET_MAX_ACTIVE });
+  if (db.listings.length >= MARKET_LISTING_LIMIT) return send(res, 400, { error: 'RYNEK_PELNY' });
+  const owned = Math.floor(Number(u.save && u.save.inv && u.save.inv[itemId]) || 0);
+  if (owned < qty) return send(res, 400, { error: 'BRAK_PRZEDMIOTU', owned });
+  applyDeltaSave(u, (save) => {
+    const left = (Number(save.inv[itemId]) || 0) - qty;
+    if (left > 0) save.inv[itemId] = left; else delete save.inv[itemId];
+    bumpSocial(save, 'marketListings', 1);
+  });
+  const listing = {
+    id: rid('lst'), sellerId: u.id, sellerName: u.name, itemId, qty, price, at: nowMs()
+  };
+  db.listings.push(listing);
+  persist();
+  send(res, 200, {
+    ok: true, listing: listingPayload(listing, u), save: saveOut(u), rev: u.saveRev, crystals: u.crystals || 0
+  });
+};
+
+api['POST /api/market/buy'] = async (req, res, body) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  pruneListings();
+  const listingId = String(body.listingId || '').trim();
+  const l = db.listings.find(x => x.id === listingId);
+  if (!l) return send(res, 404, { error: 'OFERTA_NIEAKTYWNA' });
+  if (l.sellerId === u.id) return send(res, 400, { error: 'WLASNA_OFERTA' });
+  const seller = findUser(l.sellerId);
+  if (!seller) {
+    db.listings = db.listings.filter(x => x.id !== l.id);
+    persist();
+    return send(res, 409, { error: 'OFERTA_NIEAKTYWNA' });
+  }
+  const total = l.price * l.qty;
+  const gold = Math.floor(Number(u.save && u.save.gold) || 0);
+  if (gold < total) return send(res, 400, { error: 'BRAK_ZLOTA', needed: total, gold });
+  const fee = Math.ceil(total * MARKET_FEE);
+  const payout = Math.max(0, total - fee);
+  applyDeltaSave(u, (save) => {
+    save.gold = Math.max(0, gold - total);
+    addItemToSave(save, l.itemId, l.qty);
+    bumpSocial(save, 'marketBuys', 1);
+  });
+  applyDeltaSave(seller, (save) => {
+    const add = Math.round(payout);
+    save.gold = Math.max(0, Math.round((Number(save.gold) || 0) + add));
+    save.stats = save.stats && typeof save.stats === 'object' ? save.stats : {};
+    save.stats.goldTotal = (Number(save.stats.goldTotal) || 0) + add;
+    bumpSocial(save, 'marketSales', 1);
+  });
+  db.listings = db.listings.filter(x => x.id !== l.id);
+  persist();
+  send(res, 200, {
+    ok: true, listing: listingPayload(l, u), itemId: l.itemId, qty: l.qty, total, fee, payout,
+    sellerName: seller.name, save: saveOut(u), rev: u.saveRev, crystals: u.crystals || 0
+  });
+};
+
+api['POST /api/market/cancel'] = async (req, res, body) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const u = a.user;
+  pruneListings();
+  const listingId = String(body.listingId || '').trim();
+  const l = db.listings.find(x => x.id === listingId);
+  if (!l) return send(res, 404, { error: 'OFERTA_NIEAKTYWNA' });
+  if (l.sellerId !== u.id) return send(res, 403, { error: 'BRAK_UPRAWNIEN' });
+  db.listings = db.listings.filter(x => x.id !== l.id);
+  applyDeltaSave(u, (save) => { addItemToSave(save, l.itemId, l.qty); });
+  persist();
+  send(res, 200, {
+    ok: true, listing: listingPayload(l, u), save: saveOut(u), rev: u.saveRev, crystals: u.crystals || 0
+  });
 };
 
 /* ---------------- admin ---------------- */
@@ -1574,6 +1989,8 @@ api['POST /api/admin/users/:id/delete'] = async (req, res, body) => {
   db.users = db.users.filter(u => u.id !== target.id);
   db.guilds.forEach(g => { g.members = g.members.filter(id => id !== target.id); if (g.leaderId === target.id) g.leaderId = g.members[0] || ''; });
   db.guilds = db.guilds.filter(g => g.members.length);
+  db.listings = db.listings.filter(l => l.sellerId !== target.id);
+  db.mail = db.mail.filter(m => m.fromId !== target.id && m.toId !== target.id);
   logAdmin(a.user, 'delete-user', `${target.name}`);
   persistNow();
   send(res, 200, { ok: true });

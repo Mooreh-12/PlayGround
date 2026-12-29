@@ -55,6 +55,7 @@
   let guildInfo = null;   // { id, name, tag, members }
   let crystals = 0;
   let saveRev = 1;
+  let lastServerSave = null;
   let world = { mods: {}, events: [], announcement: null, online: 0, players: 0, guilds: 0, premiumPacks: [], premiumGoods: [], payments: null, titanDefs: [] };
   let authGateOpen = false;
   let authMode = 'login';
@@ -74,6 +75,11 @@
   let titanData = [];
   let titanAuto = false, titanAutoTimer = null, titanBusy = false;
   let leaderData = null, leaderBoard = 'level';
+  let arenaData = null, arenaBusy = false, arenaLastResult = null;
+  let mailData = { inbox: [], outbox: [], unread: 0, limits: {} }, mailBox = 'inbox', mailSelected = null, mailLoaded = false, mailReplyTo = null, mailBusy = false, unreadMailCount = 0;
+  let mailDraft = { to: '', subject: '', text: '' };
+  let marketData = { listings: [], fee: 0.05, ttlMs: 604800000, maxActive: 10, myActive: 0, total: 0 }, marketCat = 'all', marketQuery = '', marketSort = 'new', marketLoaded = false, marketBusy = false;
+  let marketDraft = { item: '', qty: '1', price: '' };
   let pollTimer = null;
   let adminOpen = false, adminTab = 'overview';
   let adminData = {}, adminUsers = [], adminSearch = '', adminSelected = '';
@@ -101,7 +107,16 @@
     PLATNOSCI_WYLACZONE: 'Płatności są chwilowo wyłączone.', METODA_NIEDOSTEPNA: 'Wybrana metoda płatności jest niedostępna.',
     BRAK_PAKIETU: 'Ten pakiet kryształów jest niedostępny.', BRAK_ZAMOWIENIA: 'Nie znaleziono zamówienia.',
     ORDER_NIEOCZEKUJACY: 'To zamówienie nie oczekuje już na płatność.', BRAK_ZAKUPU: 'Nie znaleziono zakupu.',
-    JUZ_ZWROCONY: 'Ten zakup został już zwrócony.'
+    JUZ_ZWROCONY: 'Ten zakup został już zwrócony.',
+    LIMIT_ARENY: 'Wykorzystano dzienny limit walk na arenie (25).', ARENA_ODNOWIENIE: 'Arena odpoczywa — poczekaj chwilę przed kolejną walką.',
+    LIMIT_CELU: 'Ten przeciwnik został dziś wyzwany już 3 razy.', BRAK_CELU: 'Nie znaleziono przeciwnika.',
+    CEL_ZABLOKOWANY: 'Ten gracz jest zablokowany.', BRAK_UZYTKOWNIKA: 'Nie znaleziono gracza o tym nicku.',
+    UZYTKOWNIK_ZABLOKOWANY: 'Nie można wysłać wiadomości do zablokowanego gracza.', BRAK_WIADOMOSCI: 'Nie znaleziono wiadomości.',
+    SKRZYNKA_PELNA: 'Twoja skrzynka wysłanych jest pełna.', ODBIORCA_PELNY: 'Skrzynka odbiorcy jest pełna.',
+    BRAK_PRZEDMIOTU: 'Nie masz wystarczającej liczby tego przedmiotu.', PRZEDMIOT_NIEHANDLOWY: 'Tego przedmiotu nie można wystawić na rynku.',
+    ZLA_ILOSC: 'Podaj poprawną ilość (1–999).', ZLA_CENA: 'Podaj poprawną cenę za sztukę.', LIMIT_OFERT: 'Masz już 10 aktywnych ofert.',
+    RYNEK_PELNY: 'Rynek jest chwilowo pełny — spróbuj później.', OFERTA_NIEAKTYWNA: 'Ta oferta nie jest już dostępna.',
+    WLASNA_OFERTA: 'Nie możesz kupić własnej oferty.', BRAK_ZLOTA: 'Nie masz wystarczającej ilości złota.'
   };
   const ERRORS_EN = {
     NIEPRAWIDLOWY_NICK: 'Nickname must be 3–18 characters long.', NIEPRAWIDLOWE_HASLO: 'Password must be at least 4 characters long.',
@@ -122,7 +137,16 @@
     PLATNOSCI_WYLACZONE: 'Payments are temporarily disabled.', METODA_NIEDOSTEPNA: 'The selected payment method is unavailable.',
     BRAK_PAKIETU: 'This crystal pack is unavailable.', BRAK_ZAMOWIENIA: 'Order not found.',
     ORDER_NIEOCZEKUJACY: 'This order is no longer awaiting payment.', BRAK_ZAKUPU: 'Purchase not found.',
-    JUZ_ZWROCONY: 'This purchase has already been refunded.'
+    JUZ_ZWROCONY: 'This purchase has already been refunded.',
+    LIMIT_ARENY: 'Daily arena battle limit reached (25).', ARENA_ODNOWIENIE: 'The arena is resting — wait a moment.',
+    LIMIT_CELU: 'This opponent has already been challenged 3 times today.', BRAK_CELU: 'Opponent not found.',
+    CEL_ZABLOKOWANY: 'This player is blocked.', BRAK_UZYTKOWNIKA: 'No player found with that nickname.',
+    UZYTKOWNIK_ZABLOKOWANY: 'You cannot message a blocked player.', BRAK_WIADOMOSCI: 'Message not found.',
+    SKRZYNKA_PELNA: 'Your sent mailbox is full.', ODBIORCA_PELNY: 'The recipient inbox is full.',
+    BRAK_PRZEDMIOTU: 'You do not have enough of this item.', PRZEDMIOT_NIEHANDLOWY: 'This item cannot be listed on the market.',
+    ZLA_ILOSC: 'Enter a valid quantity (1–999).', ZLA_CENA: 'Enter a valid price per unit.', LIMIT_OFERT: 'You already have 10 active listings.',
+    RYNEK_PELNY: 'The market is temporarily full — try again later.', OFERTA_NIEAKTYWNA: 'This listing is no longer available.',
+    WLASNA_OFERTA: 'You cannot buy your own listing.', BRAK_ZLOTA: 'You do not have enough gold.'
   };
   function errText(err) {
     if (!err) return L('Nieznany błąd.', 'Unknown error.');
@@ -173,7 +197,11 @@
     const wasLogged = !!me || !!token;
     saveToken('');
     me = null; adminFlag = false; guildInfo = null; crystals = 0; adminOpen = false; titanAuto = false;
+    lastServerSave = null; saveRev = 1;
     premiumOrders = []; premiumOrdersLoaded = false; premiumOrdersSig = '';
+    arenaData = null; arenaLastResult = null;
+    mailData = { inbox: [], outbox: [], unread: 0, limits: {} }; mailLoaded = false; mailSelected = null; mailReplyTo = null; unreadMailCount = 0; mailDraft = { to: '', subject: '', text: '' };
+    marketData = { listings: [], fee: 0.05, ttlMs: 604800000, maxActive: 10, myActive: 0, total: 0 }; marketLoaded = false; marketDraft = { item: '', qty: '1', price: '' };
     if (wasLogged && err) {
       setTimeout(() => {
         toast(errText(err), 'warn', 'lock');
@@ -215,6 +243,10 @@
       saveRev = r.rev || saveRev;
       if (r.crystals != null) crystals = r.crystals;
       if (r.crystals != null) applyCrystalsToState(crystals);
+      if (r.avatar) {
+        const av = avatarOf(r.avatar);
+        if (me && me.avatar !== av) { me = Object.assign({}, me, { avatar: av }); if (PK && PK.getState && PK.getState().ui.view === 'online') markPanel(); }
+      }
       setSyncStatus('saved');
     } catch (err) {
       failed = true;
@@ -323,12 +355,16 @@
     }, 50);
   }
 
-  async function refreshMe() {
+  async function refreshMe(keepRev) {
     if (!token) return false;
     try {
       const r = await api('GET', '/api/me', undefined, { noAuthReset: true });
       me = r.user; adminFlag = !!r.admin; crystals = num(r.crystals != null ? r.crystals : r.user.crystals);
-      guildInfo = r.guild || null; saveRev = r.rev || 1;
+      guildInfo = r.guild || null;
+      lastServerSave = r.save && typeof r.save === 'object' ? r.save : null;
+      if (!keepRev) saveRev = r.rev || 1;
+      unreadMailCount = num(r.unreadMail);
+      if (r.arena && arenaData) arenaData.my = r.arena;
       if (r.world) { world = Object.assign(world, r.world); applyWorldMeta(); }
       applyCrystalsToState(crystals);
       return true;
@@ -345,12 +381,16 @@
     pollTimer = setInterval(() => {
       if (document.hidden) return;
       refreshWorld();
+      if (isLoggedIn()) refreshMe(true);
       const st = PK && PK.getState ? PK.getState() : null;
       if (!st || st.ui.view !== 'online') return;
       const tab = st.ui.tabs.online || 'guilds';
       if (tab === 'chat' && isLoggedIn()) pollChat();
       if (tab === 'titans') { loadTitans(true); }
       if (tab === 'guilds' && isLoggedIn() && !panelDraftActive()) loadGuilds(true);
+      if (tab === 'arena') loadArena(true);
+      if (tab === 'mail' && isLoggedIn() && !panelDraftActive()) loadMail(true);
+      if (tab === 'market' && !panelDraftActive()) loadMarket(true);
     }, ONLINE_POLL_MS);
   }
 
@@ -456,6 +496,9 @@
     me = r.user || null;
     adminFlag = !!(r.admin || (me && me.admin));
     premiumOrders = []; premiumOrdersLoaded = false; premiumOrdersSig = '';
+    arenaData = null; arenaLastResult = null;
+    mailData = { inbox: [], outbox: [], unread: 0, limits: {} }; mailLoaded = false; mailSelected = null; mailReplyTo = null; unreadMailCount = 0; mailDraft = { to: '', subject: '', text: '' };
+    marketData = { listings: [], fee: 0.05, ttlMs: 604800000, maxActive: 10, myActive: 0, total: 0 }; marketLoaded = false; marketDraft = { item: '', qty: '1', price: '' };
     crystals = num(r.user ? r.user.crystals : r.crystals);
     saveRev = r.rev || 1;
     guildInfo = r.guild || null;
@@ -498,7 +541,11 @@
     try { if (token) await api('POST', '/api/logout', {}, { noAuthReset: true }); } catch (e) { /* ignore */ }
     saveToken('');
     me = null; adminFlag = false; guildInfo = null; crystals = 0; adminOpen = false; titanAuto = false;
+    lastServerSave = null; saveRev = 1;
     premiumOrders = []; premiumOrdersLoaded = false; premiumOrdersSig = '';
+    arenaData = null; arenaLastResult = null;
+    mailData = { inbox: [], outbox: [], unread: 0, limits: {} }; mailLoaded = false; mailSelected = null; mailReplyTo = null; unreadMailCount = 0; mailDraft = { to: '', subject: '', text: '' };
+    marketData = { listings: [], fee: 0.05, ttlMs: 604800000, maxActive: 10, myActive: 0, total: 0 }; marketLoaded = false; marketDraft = { item: '', qty: '1', price: '' };
     world = Object.assign(world, { mods: {} });
     if (showGate !== false) { authMode = 'login'; authError = ''; authGateOpen = true; }
     renderAuthGate();
@@ -506,6 +553,24 @@
     if (PK) { PK.closeModal(); PK.hardRender(); }
   }
 
+  function reconcileSessionSave() {
+    const local = PK && PK.getState ? PK.getState() : null;
+    const serverSave = lastServerSave;
+    if (!serverSave) {
+      if (local && localHasProgress(local)) { syncPending = true; flushSave(true).catch(() => {}); }
+      return;
+    }
+    if (!localHasProgress(local) || num(serverSave.lastSeen) >= num(local && local.lastSeen)) {
+      /* Server copy is at least as recent; adopt it so stale local data cannot overwrite remote changes. */
+      adoptServerSave(serverSave);
+      applyCrystalsToState(crystals);
+      try { PK.hardRender(); } catch (e) { /* ignore */ }
+    } else {
+      /* Local progress is newer than the last server sync: push it. */
+      syncPending = true;
+      flushSave(true).catch(() => {});
+    }
+  }
   function enforceStartScreen() {
     let entered = false;
     try { entered = localStorage.getItem(ENTERED_KEY) === '1'; } catch (e) { entered = false; }
@@ -513,6 +578,7 @@
     if (token) {
       refreshMe().then(ok => {
         if (ok) {
+          reconcileSessionSave();
           markPanel();
           if (!entered) { /* stay at gate? If a valid session exists, still show welcome; user can click continue */ }
         } else if (!entered) { authGateOpen = true; renderAuthGate(); }
@@ -755,15 +821,15 @@
   function onlineTopbar() {
     const evs = (world.events || []).map(e => `<span class="chip violet">${icon('spark')} ${esc(I18N.isEn ? (e.nameEn || e.name) : e.name)}${e.endsAt ? ' · ' + fmtTime((e.endsAt - Date.now()) / 1000) : ''}</span>`).join('');
     const acct = isLoggedIn()
-      ? `<span class="chip good">${avatarMini(me && me.avatar, 'xs')} ${esc(me ? me.name : '')}</span><span class="chip violet">${icon('crown')} ${fmt(crystals)}</span><span class="sync-badge" id="onlineSyncBadge"></span>`
+      ? `<span class="chip good">${avatarMini(me && me.avatar, 'xs')} ${esc(me ? me.name : '')}</span><span class="chip violet">${icon('crown')} ${fmt(crystals)}</span>${unreadMailCount > 0 ? `<button class="chip violet" data-act="on-mail-open" title="${esc(L('Nieprzeczytana poczta', 'Unread mail'))}">${icon('chat')} ${fmt(unreadMailCount)}</button>` : ''}<span class="sync-badge" id="onlineSyncBadge"></span>`
       : `<span class="chip">${icon('logo')} ${esc(L('Tryb offline', 'Offline mode'))}</span>`;
     return `<div class="online-top">
       <div class="online-top-left"><span class="chip">${icon('users')} ${fmt(world.online || 0)} ${esc(L('online', 'online'))}</span><span class="chip">${icon('globe')} ${fmt(world.players || 0)} ${esc(L('graczy', 'players'))}</span>${evs}</div>
-      <div class="online-top-right">${window.PK_APK ? `<button class="btn tiny ghost" data-act="on-open-server" title="${esc(L('Ustaw adres serwera online', 'Set online server address'))}">${icon('globe')} ${esc(L('Serwer', 'Server'))}</button>` : ''}${acct}${me && me.admin ? `<button class="btn tiny" data-act="on-admin-open">${icon('gear')} ${esc(L('Panel administratora', 'Admin Panel'))}</button>` : ''}${isLoggedIn() ? `<button class="btn tiny ghost" data-act="on-logout">${esc(L('Wyloguj', 'Log out'))}</button>` : `<button class="btn tiny primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się', 'Log in'))}</button>`}</div>
+      <div class="online-top-right">${window.PK_APK ? `<button class="btn tiny ghost" data-act="on-open-server" title="${esc(L('Ustaw adres serwera online', 'Set online server address'))}">${icon('globe')} ${esc(L('Serwer', 'Server'))}</button>` : ''}${acct}${adminFlag ? `<button class="btn tiny" data-act="on-admin-open">${icon('gear')} ${esc(L('Panel administratora', 'Admin Panel'))}</button>` : ''}${isLoggedIn() ? `<button class="btn tiny ghost" data-act="on-logout">${esc(L('Wyloguj', 'Log out'))}</button>` : `<button class="btn tiny primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się', 'Log in'))}</button>`}</div>
     </div>`;
   }
   function onlineCta() {
-    return `<div class="online-cta"><span class="ico-tile lg">${icon('globe')}</span><h3>${esc(L('Dołącz do świata graczy', 'Join the world of players'))}</h3><p>${esc(L('Zaloguj się lub załóż darmowe konto, aby korzystać z gildii, czatu, Tytanów i rankingu. Możesz też dalej grać offline.', 'Log in or create a free account to use guilds, chat, Titans and the leaderboard. You can also keep playing offline.'))}</p><div class="chip-row"><button class="btn primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się / Załóż konto', 'Log in / Sign up'))}</button></div></div>`;
+    return `<div class="online-cta"><span class="ico-tile lg">${icon('globe')}</span><h3>${esc(L('Dołącz do świata graczy', 'Join the world of players'))}</h3><p>${esc(L('Zaloguj się lub załóż darmowe konto, aby korzystać z gildii, czatu, areny PvP, poczty, rynku, Tytanów i rankingu. Możesz też dalej grać offline.', 'Log in or create a free account to use guilds, chat, PvP arena, mail, market, Titans and the leaderboard. You can also keep playing offline.'))}</p><div class="chip-row"><button class="btn primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się / Załóż konto', 'Log in / Sign up'))}</button></div></div>`;
   }
   function renderPanel(tab) {
     const body = $('panelBody'); if (!body) return;
@@ -771,12 +837,18 @@
     let inner = '';
     if (tab === 'guilds') inner = guildsHtml();
     else if (tab === 'chat') inner = chatHtml();
+    else if (tab === 'arena') inner = arenaHtml();
+    else if (tab === 'mail') inner = mailHtml();
+    else if (tab === 'market') inner = marketHtml();
     else if (tab === 'titans') inner = titansHtml();
     else if (tab === 'ranking') inner = leaderHtml();
     body.innerHTML = `<div class="online-wrap">${onlineTopbar()}${inner}</div>`;
     if (!onlineRefreshing) {
       if (tab === 'guilds') { if (isLoggedIn()) loadGuilds(true); }
       else if (tab === 'chat') { if (isLoggedIn()) loadChat(chatChannel, false); }
+      else if (tab === 'arena') { loadArena(true); }
+      else if (tab === 'mail') { if (isLoggedIn()) loadMail(true); }
+      else if (tab === 'market') { loadMarket(true); }
       else if (tab === 'titans') { loadTitans(true); }
       else if (tab === 'ranking') { loadLeaderboard(true); }
     }
@@ -1078,6 +1150,400 @@
     });
   }
 
+  /* ---------- arena (PvP) ---------- */
+  function applyGameSave(r) {
+    if (!r) return;
+    if (r.rev) saveRev = r.rev;
+    if (r.crystals != null) { crystals = num(r.crystals); applyCrystalsToState(crystals); }
+    if (r.save) {
+      applyingRemote = true;
+      try { adoptServerSave(r.save); } catch (err) { /* ignore */ }
+      applyingRemote = false;
+    }
+  }
+  function arenaDeltaText(d) { const n = num(d); return (n > 0 ? '+' : '') + fmt(n); }
+  function arenaHtml() {
+    if (!isLoggedIn()) return onlineCta();
+    if (!arenaData) return loadingHtml();
+    const my = arenaData.my || {};
+    const league = my.league || { pl: 'Liga Brązu', en: 'Bronze League' };
+    const leagueName = I18N.isEn ? league.en : league.pl;
+    const rules = arenaData.rules || {};
+    const dailyLimit = num(my.dailyLimit) || num(rules.dailyLimit) || 25;
+    const sameLimit = num(my.sameTargetLimit) || num(rules.sameTargetLimit) || 3;
+    const fights = num(my.dailyFights);
+    const dailyLeft = Math.max(0, dailyLimit - fights);
+    const now = Date.now();
+    const cdLeft = Math.max(0, (num(my.lastFightAt) + (num(my.cooldownMs) || 6000)) - now);
+    const myId = me ? me.id : '';
+    const npcCards = (arenaData.npcs || []).map(n => {
+      const cnt = num(n.foughtToday);
+      const can = !arenaBusy && dailyLeft > 0 && cdLeft <= 0 && cnt < sameLimit;
+      const nm = I18N.isEn ? (n.nameEn || n.name) : n.name;
+      return `<div class="arena-card">
+        <span class="arena-avatar">${avatarMini(n.avatar, 'arena')}</span>
+        <div class="arena-meta"><b>${esc(nm)}</b><small>${esc(L('Poziom', 'Level'))} ${fmt(n.level)} · ${esc(L('Moc', 'Power'))} ${fmt(n.power)}</small><div class="chip-row"><span class="chip good">${icon('trophy')} ${esc(L('Wygrana', 'Win'))} ${arenaDeltaText(n.winDelta || 0)}</span><span class="chip bad">${esc(L('Porażka', 'Loss'))} ${arenaDeltaText(n.lossDelta || 0)}</span><span class="chip">${fmt(cnt)}/${sameLimit}</span></div></div>
+        <button class="btn small primary" data-act="on-arena-fight" data-id="${esc(n.id)}" ${can ? '' : 'disabled'}>${icon('swords')} ${esc(L('Walcz', 'Fight'))}</button>
+      </div>`;
+    }).join('');
+    const playerRows = (arenaData.players || []).map(p => {
+      const cnt = num(p.foughtToday);
+      const can = !arenaBusy && dailyLeft > 0 && cdLeft <= 0 && cnt < sameLimit;
+      const lg = p.league ? (I18N.isEn ? p.league.en : p.league.pl) : '';
+      const nm = I18N.isEn ? (p.nameEn || p.name) : p.name;
+      return `<div class="arena-player ${p.id === myId ? 'me' : ''}">
+        <span class="avatar-slot ${p.online ? 'online' : ''}">${avatarMini(p.avatar, 'arena')}</span>
+        <div class="arena-meta"><b>${esc(nm)}${p.guild ? ` <span class="chip gold">[${esc(p.guild)}]</span>` : ''}</b><small>${esc(L('Poziom', 'Level'))} ${fmt(p.level)} · ${esc(L('Moc', 'Power'))} ${fmt(p.power)} · ${esc(L('Ocena', 'Rating'))} ${fmt(p.rating)}</small><div class="chip-row"><span class="chip violet">${esc(lg)}</span>${p.online ? `<span class="chip good">${esc(L('Online', 'Online'))}</span>` : ''}<span class="chip">${fmt(cnt)}/${sameLimit}</span></div></div>
+        <button class="btn tiny primary" data-act="on-arena-fight" data-id="${esc(p.id)}" ${can ? '' : 'disabled'}>${icon('swords')} ${esc(L('Wyzwij', 'Challenge'))}</button>
+      </div>`;
+    }).join('');
+    let resultHtml = '';
+    if (arenaLastResult) {
+      const r = arenaLastResult, res = r.result || {}, rew = r.rewards || {};
+      const oppName = (I18N.isEn ? (r.target.nameEn || r.target.name) : r.target.name) || '?';
+      const lines = (res.log || []).slice(-10).map(e => {
+        const who = e.side === 'a' ? L('Ty', 'You') : oppName;
+        const hp = e.side === 'a' ? e.hpB : e.hpA;
+        const maxHp = e.side === 'a' ? res.maxHpB : res.maxHpA;
+        return `<span class="arena-log-line ${e.side === 'a' ? 'me' : 'foe'} ${e.crit ? 'crit' : ''}">R${fmt(e.r)} ${esc(who)}: -${fmt(e.d)}${e.crit ? ' ★' : ''} <small>${fmt(hp)}/${fmt(maxHp)} HP</small></span>`;
+      }).join('');
+      const itemHtml = rew.item ? ` · <span class="loot-chip">${icon(rew.item.id)} ${fmt(rew.item.qty || 1)}× ${esc(itemName(rew.item.id))}</span>` : '';
+      resultHtml = `<div class="arena-result ${r.win ? 'win' : 'loss'}">
+        <div class="arena-result-head"><span class="ico-tile">${icon(r.win ? 'trophy' : 'swords')}</span><div><b>${esc(r.win ? L('Zwycięstwo!', 'Victory!') : L('Porażka', 'Defeat'))}</b><small>${esc(oppName)} · ${esc(L('Rundy', 'Rounds'))}: ${fmt(res.rounds || 0)}</small></div>
+          <div class="chip-row"><span class="chip ${r.win ? 'good' : 'bad'}">${icon('swords')} ${arenaDeltaText(rew.ratingDelta || 0)}</span><span class="chip gold">${icon('coin')} +${fmt(rew.gold || 0)}</span><span class="chip violet">${icon('spark')} +${fmt(rew.xp || 0)} XP</span>${itemHtml}</div></div>
+        <div class="arena-log">${lines || `<span class="arena-log-line">${esc(L('Brak szczegółów walki.', 'No battle details.'))}</span>`}</div>
+      </div>`;
+    }
+    let notice = '';
+    if (dailyLeft <= 0) notice = `<div class="chat-warn">${icon('clock')} ${esc(L('Wykorzystano dzienny limit walk. Wróć jutro po nowe walki!', 'Daily battle limit reached. Come back tomorrow!'))}</div>`;
+    else if (cdLeft > 0) notice = `<div class="chat-warn">${icon('clock')} ${esc(L('Kolejna walka za ', 'Next battle in '))}${esc(fmtTime(cdLeft / 1000))}</div>`;
+    const histRows = (my.history || []).slice(0, 10).map(h => `<div class="arena-hist ${h.win ? 'win' : 'loss'}">${avatarMini(h.targetAvatar || 'wanderer', 'tiny')}<div class="arena-meta"><b>${esc(h.win ? L('Wygrana', 'Win') : L('Porażka', 'Loss'))} vs ${esc(I18N.isEn ? (h.targetNameEn || h.targetName || '?') : (h.targetName || '?'))}</b><small>${esc(dateStr(h.at))} ${clock(h.at)} · ${esc(L('Ocena', 'Rating'))} ${fmt(h.rating)}</small></div><span class="chip ${h.win ? 'good' : 'bad'}">${arenaDeltaText(h.ratingDelta || 0)}</span></div>`).join('') || `<div class="empty-state">${esc(L('Brak walk w historii.', 'No battles yet.'))}</div>`;
+    const lbRows = (arenaData.leaderboard || []).slice(0, 15).map((p, i) => `<tr class="${p.id === myId ? 'me' : ''}"><td><span class="lb-rank ${i < 3 ? 'top' : ''}">${i + 1}</span></td><td><span class="lb-player">${avatarMini(p.avatar, 'lb')}<b>${esc(p.name)}</b></span></td><td>${fmt(p.rating)}</td><td>${fmt(p.wins)}–${fmt(p.losses)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty-state">${esc(L('Brak danych.', 'No data.'))}</td></tr>`;
+    return `<div class="arena-wrap">
+      <div class="arena-hero">
+        <div class="arena-rating"><span class="ico-tile lg">${icon('swords')}</span><div><small>${esc(L('Ocena areny', 'Arena rating'))}</small><b>${fmt(my.rating || 1000)}</b><span class="chip violet">${esc(leagueName)}</span></div></div>
+        <div class="arena-chips"><span class="chip good">${icon('trophy')} ${fmt(my.wins || 0)} W</span><span class="chip bad">${fmt(my.losses || 0)} L</span><span class="chip">${icon('spark')} ${esc(L('Seria', 'Streak'))} ${fmt(my.streak || 0)}</span><span class="chip">${icon('clock')} ${fmt(fights)}/${fmt(dailyLimit)}</span></div>
+        <button class="btn tiny ghost" data-act="on-arena-refresh">${icon('clock')} ${esc(L('Odśwież', 'Refresh'))}</button>
+      </div>
+      <p class="arena-rules">${esc(L('Zasady: 25 walk dziennie, maks. 3 walki z tym samym celem i 6 s przerwy. Zwycięstwo daje punkty oceny, złoto, XP i szansę na eliksir z ligi; porażka obniża ocenę. Walki z graczami są asynchroniczne — obrońca nie traci złota ani przedmiotów.', 'Rules: 25 battles per day, max 3 against the same target and a 6 s cooldown. Victory grants rating, gold, XP and a chance for a league potion; defeat lowers rating. Player battles are asynchronous — the defender loses no gold or items.'))}</p>
+      ${notice}${resultHtml}
+      <div class="section-label">${esc(L('Przeciwnicy treningowi', 'Training opponents'))}</div>
+      <div class="arena-grid">${npcCards}</div>
+      <div class="section-label">${esc(L('Gracze na arenie', 'Players in the arena'))} <b>${(arenaData.players || []).length}</b></div>
+      <div class="arena-players">${playerRows || `<div class="empty-state">${esc(L('Nie ma jeszcze innych graczy na arenie.', 'No other players in the arena yet.'))}</div>`}</div>
+      <div class="arena-cols">
+        <div><div class="section-label">${esc(L('Historia walk', 'Battle history'))}</div><div class="arena-history">${histRows}</div></div>
+        <div><div class="section-label">${esc(L('Tabela areny', 'Arena leaderboard'))}</div><div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>#</th><th>${esc(L('Gracz', 'Player'))}</th><th>${esc(L('Ocena', 'Rating'))}</th><th>W–L</th></tr></thead><tbody>${lbRows}</tbody></table></div></div>
+      </div>
+    </div>`;
+  }
+  async function loadArena(silent) {
+    try {
+      const r = await api('GET', '/api/arena', undefined, { noAuthReset: true });
+      arenaData = Object.assign({ my: null, npcs: [], players: [], leaderboard: [], rules: {} }, arenaData || {}, r || {});
+      refreshOnlineIfActive(!silent);
+    } catch (err) { if (!silent) toast(errText(err), 'warn', 'info'); }
+  }
+  async function fightArena(targetId) {
+    if (!isLoggedIn() || arenaBusy || !targetId) return;
+    arenaBusy = true;
+    try {
+      await flushSave(true);
+      const r = await api('POST', '/api/arena/fight', { targetId });
+      arenaLastResult = { win: !!r.win, result: r.result || {}, target: r.target || {}, rewards: r.rewards || {}, history: r.history || {} };
+      if (arenaData) {
+        if (r.arena) arenaData.my = r.arena;
+        const tid = r.target && r.target.id;
+        arenaData.players = (arenaData.players || []).map(p => p.id === tid ? Object.assign({}, p, { foughtToday: (p.foughtToday || 0) + 1 }) : p);
+        arenaData.npcs = (arenaData.npcs || []).map(n => n.id === tid ? Object.assign({}, n, { foughtToday: (n.foughtToday || 0) + 1 }) : n);
+      }
+      const rew = r.rewards || {};
+      if (r.win) {
+        sound('level');
+        toast(L('Zwycięstwo na arenie! ', 'Arena victory! ') + `${arenaDeltaText(rew.ratingDelta || 0)} ${L('pkt oceny', 'rating')}`, 'good', 'swords');
+      } else {
+        sound('error');
+        toast(L('Porażka na arenie. ', 'Arena defeat. ') + `${arenaDeltaText(rew.ratingDelta || 0)} ${L('pkt oceny', 'rating')}`, 'warn', 'swords');
+      }
+      log(L('Arena: ', 'Arena: ') + (r.win ? L('wygrana', 'win') : L('porażka', 'loss')) + ` vs ${r.target.name} (${arenaDeltaText(rew.ratingDelta || 0)}).`, r.win ? 'gold' : '');
+      applyGameSave(r);
+      refreshOnlineIfActive(true);
+      loadArena(true);
+    } catch (err) {
+      toast(errText(err), 'warn', 'info');
+      if (err.code === 'LIMIT_ARENY' || err.code === 'ARENA_ODNOWIENIE' || err.code === 'LIMIT_CELU') loadArena(true);
+    } finally {
+      arenaBusy = false;
+    }
+  }
+
+  /* ---------- private mail ---------- */
+  function mailHtml() {
+    if (!isLoggedIn()) return onlineCta();
+    if (!mailLoaded) return loadingHtml();
+    const unread = num(mailData.unread);
+    const list = mailBox === 'outbox' ? (mailData.outbox || []) : (mailData.inbox || []);
+    const sel = mailSelected ? list.find(m => m.id === mailSelected) : null;
+    const limits = mailData.limits || {};
+    const compose = `<div class="mail-compose">
+      <div class="section-label">${mailReplyTo ? esc(L('Odpowiedz: ', 'Reply to: ') + mailReplyTo) : esc(L('Nowa wiadomość', 'New message'))}${mailReplyTo ? ` <button class="btn tiny ghost" data-act="on-mail-compose-cancel">${esc(L('Anuluj odpowiedź', 'Cancel reply'))}</button>` : ''}</div>
+      <div class="inline-form"><input class="text-input" id="mailTo" maxlength="18" value="${esc(mailDraft.to || '')}" placeholder="${esc(L('Odbiorca (nick)', 'Recipient (nickname)'))}" autocomplete="off"><input class="text-input" id="mailSubject" maxlength="${num(limits.subjectMax) || 80}" value="${esc(mailDraft.subject || '')}" placeholder="${esc(L('Temat', 'Subject'))}" autocomplete="off"></div>
+      <textarea class="text-input mail-textarea" id="mailText" maxlength="${num(limits.maxLength) || 600}" placeholder="${esc(L('Treść wiadomości…', 'Message text…'))}">${esc(mailDraft.text || '')}</textarea>
+      <div class="mail-compose-foot"><small>${esc(L('Limit ', 'Limit '))}${num(limits.maxLength) || 600} ${esc(L('znaków. Wiadomość widzi tylko odbiorca.', 'characters. Only the recipient can read it.'))}</small><button class="btn small primary" data-act="on-mail-send" ${mailBusy ? 'disabled' : ''}>${icon('chat')} ${esc(L('Wyślij', 'Send'))}</button></div>
+    </div>`;
+    const rows = list.map(m => {
+      const otherName = mailBox === 'inbox' ? m.fromName : m.toName;
+      const otherAvatar = mailBox === 'inbox' ? m.fromAvatar : m.toAvatar;
+      const unreadCls = mailBox === 'inbox' && !m.read ? ' unread' : '';
+      return `<button type="button" class="mail-item${unreadCls}${mailSelected === m.id ? ' active' : ''}" data-act="on-mail-open-msg" data-id="${esc(m.id)}">
+        ${avatarMini(otherAvatar, 'mail')}
+        <span class="mail-item-meta"><b>${esc(otherName)}</b><span>${esc(m.subject || L('Bez tematu', 'No subject'))}</span><small>${esc(dateStr(m.at))} ${clock(m.at)} · ${esc(String(m.text || '').slice(0, 80))}</small></span>
+        ${mailBox === 'inbox' && !m.read ? '<i class="mail-dot"></i>' : ''}
+      </button>`;
+    }).join('');
+    const detailHtml = sel ? `<div class="mail-detail">
+      <div class="mail-detail-head">${avatarMini(mailBox === 'inbox' ? sel.fromAvatar : sel.toAvatar, 'mail')}<div><b>${esc(sel.subject || L('Bez tematu', 'No subject'))}</b><small>${mailBox === 'inbox' ? esc(L('Od: ', 'From: ') + sel.fromName) : esc(L('Do: ', 'To: ') + sel.toName)} · ${esc(dateStr(sel.at))} ${clock(sel.at)}</small></div></div>
+      <div class="mail-detail-text">${esc(sel.text || '')}</div>
+      <div class="mail-detail-foot">${mailBox === 'inbox' ? `<button class="btn small primary" data-act="on-mail-reply" data-id="${esc(sel.id)}">${icon('chat')} ${esc(L('Odpowiedz', 'Reply'))}</button>` : ''}<button class="btn small ghost danger" data-act="on-mail-delete" data-id="${esc(sel.id)}">${icon('trash')} ${esc(L('Usuń', 'Delete'))}</button></div>
+    </div>` : '';
+    return `<div class="mail-wrap">${compose}
+      <div class="mail-box">
+        <div class="mail-toolbar">
+          <div class="chip-row"><button class="filter-pill ${mailBox === 'inbox' ? 'active' : ''}" data-act="on-mail-box" data-box="inbox">${icon('scroll')} ${esc(L('Odebrane', 'Inbox'))}${unread ? ` (${fmt(unread)})` : ''}</button><button class="filter-pill ${mailBox === 'outbox' ? 'active' : ''}" data-act="on-mail-box" data-box="outbox">${icon('chat')} ${esc(L('Wysłane', 'Sent'))}</button></div>
+          ${unread > 0 ? `<button class="btn tiny" data-act="on-mail-read-all">${icon('check')} ${esc(L('Oznacz jako przeczytane', 'Mark all read'))}</button>` : ''}
+        </div>
+        <div class="mail-list">${rows || `<div class="empty-state">${esc(mailBox === 'inbox' ? L('Skrzynka odbiorcza jest pusta.', 'Your inbox is empty.') : L('Nie wysłano jeszcze żadnych wiadomości.', 'No sent messages yet.'))}</div>`}</div>
+        ${detailHtml}
+      </div>
+    </div>`;
+  }
+  async function loadMail(silent) {
+    if (!isLoggedIn()) return;
+    try {
+      const r = await api('GET', '/api/mail');
+      mailData = { inbox: Array.isArray(r.inbox) ? r.inbox : [], outbox: Array.isArray(r.outbox) ? r.outbox : [], unread: num(r.unread), limits: r.limits || {} };
+      unreadMailCount = mailData.unread;
+      mailLoaded = true;
+      refreshOnlineIfActive(!silent);
+    } catch (err) { if (!silent) toast(errText(err), 'warn', 'info'); }
+  }
+  async function openMail(id) {
+    const m = (mailData.inbox || []).find(x => x.id === id) || (mailData.outbox || []).find(x => x.id === id);
+    if (!m) return;
+    mailSelected = id;
+    if (mailBox === 'inbox' && !m.read) {
+      try {
+        const r = await api('POST', '/api/mail/' + encodeURIComponent(id) + '/read', {});
+        m.read = true;
+        m.readAt = (r.message && r.message.readAt) || Date.now();
+        mailData.unread = num(r.unread);
+        unreadMailCount = mailData.unread;
+      } catch (err) { toast(errText(err), 'warn', 'info'); }
+    }
+    refreshOnlineIfActive(true);
+  }
+  async function sendMail() {
+    if (mailBusy) return;
+    const to = readVal('mailTo');
+    const subject = readVal('mailSubject');
+    const ta = $('mailText');
+    const text = String(ta ? ta.value : mailDraft.text || '').trim();
+    if (!to) { toast(L('Podaj nick odbiorcy.', 'Enter the recipient nickname.'), 'warn', 'info'); return; }
+    if (!text) { toast(L('Wiadomość nie może być pusta.', 'Message cannot be empty.'), 'warn', 'info'); return; }
+    mailBusy = true;
+    try {
+      await api('POST', '/api/mail/send', { to, subject, text });
+      toast(L('Wiadomość wysłana.', 'Message sent.'), 'good', 'chat');
+      sound('click');
+      mailDraft = { to: '', subject: '', text: '' };
+      mailReplyTo = null;
+      mailBox = 'outbox';
+      mailSelected = null;
+      lastPanelInputAt = 0;
+      await loadMail(true);
+      refreshOnlineIfActive(true);
+    } catch (err) { toast(errText(err), 'warn', 'info'); }
+    finally { mailBusy = false; }
+  }
+  function replyMail(id) {
+    const m = (mailData.inbox || []).find(x => x.id === id);
+    if (!m) return;
+    mailReplyTo = m.fromName;
+    let subj = String(m.subject || '').trim();
+    if (!/^re:/i.test(subj)) subj = 'Re: ' + (subj || L('Wiadomość', 'Message'));
+    mailDraft = { to: m.fromName, subject: subj, text: '' };
+    lastPanelInputAt = 0;
+    refreshOnlineIfActive(true);
+    setTimeout(() => { const ta = $('mailText'); if (ta) { try { ta.focus(); } catch (e) { /* ignore */ } } }, 30);
+  }
+  async function deleteMail(id) {
+    if (mailBusy) return;
+    if (typeof window.confirm === 'function' && !window.confirm(L('Usunąć tę wiadomość?', 'Delete this message?'))) return;
+    mailBusy = true;
+    try {
+      const r = await api('POST', '/api/mail/' + encodeURIComponent(id) + '/delete', {});
+      if (mailSelected === id) mailSelected = null;
+      unreadMailCount = num(r.unread);
+      toast(L('Usunięto wiadomość.', 'Message deleted.'), 'info', 'trash');
+      lastPanelInputAt = 0;
+      await loadMail(true);
+      refreshOnlineIfActive(true);
+    } catch (err) { toast(errText(err), 'warn', 'info'); }
+    finally { mailBusy = false; }
+  }
+  async function readAllMail() {
+    if (mailBusy) return;
+    mailBusy = true;
+    try {
+      await api('POST', '/api/mail/read-all', {});
+      mailData.inbox = (mailData.inbox || []).map(m => Object.assign({}, m, { read: true, readAt: m.readAt || Date.now() }));
+      mailData.unread = 0;
+      unreadMailCount = 0;
+      toast(L('Oznaczono wszystkie jako przeczytane.', 'All messages marked as read.'), 'info', 'check');
+      refreshOnlineIfActive(true);
+    } catch (err) { toast(errText(err), 'warn', 'info'); }
+    finally { mailBusy = false; }
+  }
+
+  /* ---------- player market ---------- */
+  function tradableInventory() {
+    const st = PK && PK.getState ? PK.getState() : null;
+    if (!st) return [];
+    return (D.ORDER || []).filter(id => {
+      const it = D.ITEMS && D.ITEMS[id];
+      const n = (st.inv && st.inv[id]) || 0;
+      return it && n > 0 && Number(it.sell) > 0;
+    }).map(id => ({ id, n: st.inv[id] || 0, it: D.ITEMS[id] }));
+  }
+  function marketVisibleListings() {
+    let rows = (marketData.listings || []).slice();
+    if (marketCat !== 'all') rows = rows.filter(l => l.item && l.item.cat === marketCat);
+    const q = String(marketQuery || '').trim().toLowerCase();
+    if (q) rows = rows.filter(l => {
+      const nm = l.item ? (I18N.isEn ? I18N.tr(l.item.name) : l.item.name) : l.itemId;
+      return String(nm || '').toLowerCase().includes(q) || l.itemId.toLowerCase().includes(q) || String(l.sellerName || '').toLowerCase().includes(q);
+    });
+    if (marketSort === 'price_asc') rows.sort((a, b) => a.price - b.price || b.at - a.at);
+    else if (marketSort === 'price_desc') rows.sort((a, b) => b.price - a.price || b.at - a.at);
+    else rows.sort((a, b) => b.at - a.at);
+    return rows;
+  }
+  function marketHtml() {
+    if (!isLoggedIn()) return onlineCta();
+    if (!marketLoaded) return loadingHtml();
+    const st = PK && PK.getState ? PK.getState() : null;
+    const gold = st ? Math.floor(num(st.gold)) : 0;
+    const items = tradableInventory();
+    if (!marketDraft.item && items.length) marketDraft.item = items[0].id;
+    if (marketDraft.item && !items.some(x => x.id === marketDraft.item)) marketDraft.item = items.length ? items[0].id : '';
+    const selItem = items.find(x => x.id === marketDraft.item) || items[0] || null;
+    const itemOpts = items.map(x => `<option value="${esc(x.id)}" ${selItem && x.id === selItem.id ? 'selected' : ''}>${esc(itemName(x.id))} (${fmt(x.n)} ${esc(L('szt.', 'pcs'))})</option>`).join('');
+    const createHtml = items.length ? `<div class="market-create">
+      <div class="section-label">${esc(L('Wystaw przedmiot', 'List an item'))} <b>${esc(L('Prowizja 5% · ważność 7 dni · maks. 10 ofert', '5% fee · 7 day expiry · max 10 listings'))}</b></div>
+      <div class="inline-form">
+        <select class="text-input" id="mktItem" aria-label="${esc(L('Przedmiot', 'Item'))}">${itemOpts}</select>
+        <input class="text-input short" id="mktQty" type="number" min="1" max="999" step="1" value="${esc(marketDraft.qty || '1')}" placeholder="${esc(L('Ilość', 'Qty'))}" aria-label="${esc(L('Ilość', 'Quantity'))}">
+        <input class="text-input short" id="mktPrice" type="number" min="1" max="1000000000" step="1" value="${esc(marketDraft.price || '')}" placeholder="${esc(selItem ? String(selItem.it.sell) : L('Cena/szt.', 'Price/unit'))}" aria-label="${esc(L('Cena za sztukę', 'Price per unit'))}">
+        <button class="btn small primary" data-act="on-market-list" ${marketBusy ? 'disabled' : ''}>${icon('cart')} ${esc(L('Wystaw', 'List'))}</button>
+      </div>
+      <small class="market-hint">${esc(L('Cena za sztukę w złocie. Przedmiot znika z plecaka; jeśli oferta wygaśnie, wróci automatycznie.', 'Price per unit in gold. The item is taken from your backpack; if the listing expires it returns automatically.'))}${selItem ? ' ' + esc(L('Sugerowana cena: ', 'Suggested price: ') + fmt(selItem.it.sell) + ' zł.') : ''}</small>
+    </div>` : `<div class="empty-state">${esc(L('Brak przedmiotów handlowych w plecaku. Surowce, potrawy i łupy możesz wystawić tutaj.', 'No tradable items in your backpack. List resources, food and loot here.'))}</div>`;
+    const catLabels = { raw: 'Surowce', rare: 'Rzadkie okazy', food: 'Potrawy', potion: 'Mikstury', gear: 'Ekwipunek', loot: 'Łupy', card: 'Karty' };
+    const catLabelsEn = { raw: 'Resources', rare: 'Rare finds', food: 'Food', potion: 'Potions', gear: 'Gear', loot: 'Monster loot', card: 'Monster cards' };
+    const cats = [{ id: 'all', name: L('Wszystko', 'All') }].concat(Object.keys(D.CAT_NAMES || {}).map(id => ({ id, name: I18N.isEn ? (catLabelsEn[id] || id) : ((D.CAT_NAMES && D.CAT_NAMES[id]) || catLabels[id] || id) })));
+    const catPills = cats.map(c => `<button class="filter-pill ${marketCat === c.id ? 'active' : ''}" data-act="on-market-cat" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join('');
+    const sorts = [['new', L('Najnowsze', 'Newest')], ['price_asc', L('Cena ↑', 'Price ↑')], ['price_desc', L('Cena ↓', 'Price ↓')]];
+    const sortPills = sorts.map(s => `<button class="filter-pill ${marketSort === s[0] ? 'active' : ''}" data-act="on-market-sort" data-sort="${s[0]}">${esc(s[1])}</button>`).join('');
+    const rows = marketVisibleListings();
+    const now = Date.now();
+    const cards = rows.map(l => {
+      const catName = I18N.isEn ? (catLabelsEn[l.item && l.item.cat] || l.item.cat || '') : ((D.CAT_NAMES && D.CAT_NAMES[l.item && l.item.cat]) || catLabels[l.item && l.item.cat] || '');
+      const left = Math.max(0, Math.ceil(((num(l.expiresAt) || now) - now) / 1000));
+      const can = !marketBusy && gold >= l.total;
+      return `<div class="market-card ${l.mine ? 'mine' : ''}">
+        <span class="ico-tile lg">${icon(l.itemId)}</span>
+        <div class="market-info"><b>${esc(itemName(l.itemId))} <span class="chip">${esc(catName)}</span>${l.mine ? ` <span class="chip gold">${esc(L('Moja oferta', 'Your listing'))}</span>` : ''}</b><small>${fmt(l.qty)} ${esc(L('szt.', 'pcs'))} · ${fmt(l.price)} ${esc(L('zł/szt.', 'gold each'))} · ${esc(L('wygasa za', 'expires in'))} ${esc(fmtTime(left))}</small><small class="market-seller">${avatarMini(l.sellerAvatar, 'tiny')} ${esc(L('Sprzedawca', 'Seller'))}: <b>${esc(l.sellerName)}</b>${l.sellerOnline ? ` · <span class="online-txt">${esc(L('online', 'online'))}</span>` : ''}</small></div>
+        <div class="market-buy"><b>${fmt(l.total)} ${esc(L('zł', 'gold'))}</b>${l.mine ? `<button class="btn tiny danger" data-act="on-market-cancel" data-id="${esc(l.id)}" ${marketBusy ? 'disabled' : ''}>${icon('close')} ${esc(L('Wycofaj', 'Cancel'))}</button>` : `<button class="btn small primary" data-act="on-market-buy" data-id="${esc(l.id)}" ${can ? '' : 'disabled'}>${icon('cart')} ${esc(L('Kup', 'Buy'))}</button>`}</div>
+      </div>`;
+    }).join('');
+    return `<div class="market-wrap">
+      <div class="market-head"><div class="chip-row"><span class="chip gold">${icon('coin')} ${esc(L('Masz', 'You have'))} ${fmt(gold)} ${esc(L('zł', 'gold'))}</span><span class="chip">${icon('cart')} ${esc(L('Twoje oferty', 'Your listings'))}: ${fmt(marketData.myActive || 0)}/${fmt(marketData.maxActive || 10)}</span><span class="chip">${icon('globe')} ${esc(L('Ofert łącznie', 'Total listings'))}: ${fmt(marketData.total || 0)}</span></div><button class="btn tiny ghost" data-act="on-market-refresh">${icon('clock')} ${esc(L('Odśwież', 'Refresh'))}</button></div>
+      ${createHtml}
+      <div class="market-tools"><div class="chip-row">${catPills}</div><div class="inline-form" style="margin:0"><input class="text-input" id="marketSearch" maxlength="40" value="${esc(marketQuery || '')}" placeholder="${esc(L('Szukaj przedmiotu lub sprzedawcy…', 'Search item or seller…'))}" autocomplete="off"><button class="btn small" data-act="on-market-search">${icon('scroll')} ${esc(L('Szukaj', 'Search'))}</button></div></div>
+      <div class="market-toolbar"><span class="section-label" style="margin:0">${esc(L('Oferty', 'Listings'))} <b>${fmt(rows.length)}</b></span><div class="chip-row">${sortPills}</div></div>
+      <div class="market-list">${cards || `<div class="empty-state">${esc(L('Brak ofert spełniających kryteria. Wystaw pierwszy przedmiot!', 'No listings match your filters. List the first item!'))}</div>`}</div>
+    </div>`;
+  }
+  async function loadMarket(silent) {
+    try {
+      const r = await api('GET', '/api/market', undefined, { noAuthReset: true });
+      marketData = Object.assign({ listings: [], fee: 0.05, ttlMs: 604800000, maxActive: 10, myActive: 0, total: 0 }, marketData || {}, r || {});
+      marketLoaded = true;
+      refreshOnlineIfActive(!silent);
+    } catch (err) { if (!silent) toast(errText(err), 'warn', 'info'); }
+  }
+  async function listMarketItem() {
+    if (!isLoggedIn() || marketBusy) return;
+    const selEl = $('mktItem');
+    const itemId = (selEl && selEl.value) || marketDraft.item || '';
+    const qtyEl = $('mktQty'), priceEl = $('mktPrice');
+    const qty = Math.floor(Number(qtyEl ? qtyEl.value : marketDraft.qty) || 0);
+    const price = Math.floor(Number(priceEl ? priceEl.value : marketDraft.price) || 0);
+    if (!itemId) { toast(L('Wybierz przedmiot z plecaka.', 'Pick an item from your backpack.'), 'warn', 'info'); return; }
+    if (!(qty >= 1)) { toast(L('Podaj poprawną ilość (1–999).', 'Enter a valid quantity (1–999).'), 'warn', 'info'); return; }
+    if (!(price >= 1)) { toast(L('Podaj poprawną cenę za sztukę.', 'Enter a valid price per unit.'), 'warn', 'info'); return; }
+    marketBusy = true;
+    try {
+      await flushSave(true);
+      const r = await api('POST', '/api/market/list', { itemId, qty, price });
+      toast(L('Wystawiono na rynku: ', 'Listed on the market: ') + `${qty}× ${itemName(itemId)}`, 'good', 'cart');
+      sound('click');
+      log(L('Wystawiono na rynku: ', 'Listed on the market: ') + `${qty}× ${itemName(itemId)} (${fmt(price)} zł/szt.).`, 'gold');
+      marketDraft = { item: '', qty: '1', price: '' };
+      marketCat = 'all'; marketQuery = ''; marketSort = 'new'; lastPanelInputAt = 0;
+      applyGameSave(r);
+      await loadMarket(true);
+      refreshOnlineIfActive(true);
+    } catch (err) { toast(errText(err), 'warn', 'info'); }
+    finally { marketBusy = false; }
+  }
+  async function buyMarketItem(id) {
+    if (!isLoggedIn() || marketBusy || !id) return;
+    const l = (marketData.listings || []).find(x => x.id === id);
+    if (!l) { toast(errText({ code: 'OFERTA_NIEAKTYWNA' }), 'warn', 'info'); return; }
+    if (typeof window.confirm === 'function' && !window.confirm(L(`Kupić ${l.qty}× ${itemName(l.itemId)} za ${fmt(l.total)} zł?`, `Buy ${l.qty}× ${itemName(l.itemId)} for ${fmt(l.total)} gold?`))) return;
+    marketBusy = true;
+    try {
+      await flushSave(true);
+      const r = await api('POST', '/api/market/buy', { listingId: id });
+      toast(L('Kupiono: ', 'Bought: ') + `${r.qty}× ${itemName(r.itemId)}`, 'good', 'cart');
+      sound('click');
+      log(L('Kupiono na rynku: ', 'Bought on the market: ') + `${r.qty}× ${itemName(r.itemId)} (${fmt(r.total)} zł).`, 'gold');
+      marketData.listings = (marketData.listings || []).filter(x => x.id !== id);
+      applyGameSave(r);
+      await loadMarket(true);
+      refreshOnlineIfActive(true);
+    } catch (err) {
+      toast(errText(err), 'warn', 'info');
+      if (err.code === 'OFERTA_NIEAKTYWNA' || err.code === 'WLASNA_OFERTA') loadMarket(true);
+    } finally { marketBusy = false; }
+  }
+  async function cancelMarketItem(id) {
+    if (!isLoggedIn() || marketBusy || !id) return;
+    if (typeof window.confirm === 'function' && !window.confirm(L('Wycofać tę ofertę i odzyskać przedmiot?', 'Cancel this listing and get the item back?'))) return;
+    marketBusy = true;
+    try {
+      await flushSave(true);
+      const r = await api('POST', '/api/market/cancel', { listingId: id });
+      toast(L('Wycofano ofertę.', 'Listing cancelled.'), 'info', 'cart');
+      sound('click');
+      applyGameSave(r);
+      await loadMarket(true);
+      refreshOnlineIfActive(true);
+    } catch (err) { toast(errText(err), 'warn', 'info'); }
+    finally { marketBusy = false; }
+  }
+
   /* ---------- leaderboard ---------- */
   function leaderHtml() {
     if (!leaderData) return `<div class="empty-state">${esc(L('Ładowanie…', 'Loading…'))}</div>`;
@@ -1142,6 +1608,23 @@
       case 'on-chat-channel': chatChannel = ds.channel === 'guild' ? 'guild' : 'world'; lastPanelInputAt = 0; loadChat(chatChannel, true); refreshOnlineIfActive(true); break;
       case 'on-send-chat': sendChat(); break;
       case 'on-chat-del': deleteChatMsg(ds.id); break;
+      case 'on-mail-open': if (window.PK && PK.setView) PK.setView('online', 'mail'); loadMail(false); markPanel(); break;
+      case 'on-arena-refresh': loadArena(false); break;
+      case 'on-arena-fight': fightArena(ds.id); break;
+      case 'on-mail-box': mailBox = ds.box === 'outbox' ? 'outbox' : 'inbox'; mailSelected = null; refreshOnlineIfActive(true); break;
+      case 'on-mail-open-msg': openMail(ds.id); break;
+      case 'on-mail-send': sendMail(); break;
+      case 'on-mail-reply': replyMail(ds.id); break;
+      case 'on-mail-delete': deleteMail(ds.id); break;
+      case 'on-mail-read-all': readAllMail(); break;
+      case 'on-mail-compose-cancel': mailReplyTo = null; mailDraft = { to: '', subject: '', text: '' }; refreshOnlineIfActive(true); break;
+      case 'on-market-refresh': loadMarket(false); break;
+      case 'on-market-cat': marketCat = ds.cat || 'all'; refreshOnlineIfActive(true); break;
+      case 'on-market-sort': marketSort = ds.sort || 'new'; refreshOnlineIfActive(true); break;
+      case 'on-market-search': marketQuery = readVal('marketSearch'); refreshOnlineIfActive(true); break;
+      case 'on-market-list': listMarketItem(); break;
+      case 'on-market-buy': buyMarketItem(ds.id); break;
+      case 'on-market-cancel': cancelMarketItem(ds.id); break;
       case 'on-titan-attack': attackTitan(ds.id, false); break;
       case 'on-titan-auto': titanAuto = !!el.checked; if (titanAuto) tickTitans(); break;
       case 'on-lb-board': leaderBoard = ds.board || 'level'; refreshOnlineIfActive(true); break;
@@ -1521,11 +2004,20 @@
       const t = e.target;
       if (t && t.closest && t.closest('#panelBody')) lastPanelInputAt = Date.now();
       if (t && t.closest && t.closest('#adminBody')) adminDirty = true;
+      if (t && t.id) {
+        if (t.id === 'mailTo') mailDraft.to = t.value;
+        else if (t.id === 'mailSubject') mailDraft.subject = t.value;
+        else if (t.id === 'mailText') mailDraft.text = t.value;
+        else if (t.id === 'marketSearch') marketQuery = t.value;
+        else if (t.id === 'mktQty') marketDraft.qty = t.value;
+        else if (t.id === 'mktPrice') marketDraft.price = t.value;
+      }
     }, true);
     document.addEventListener('change', function (e) {
       const t = e.target;
       if (t && t.closest && t.closest('#panelBody')) lastPanelInputAt = Date.now();
       if (t && t.closest && t.closest('#adminBody')) adminDirty = true;
+      if (t && t.id === 'mktItem') marketDraft.item = t.value;
       const el = t && t.closest ? t.closest('select[data-act], input[data-act]') : null;
       if (el && el.getAttribute('data-act') === 'on-titan-auto') { titanAuto = !!el.checked; if (titanAuto) tickTitans(); }
     }, true);
@@ -1549,14 +2041,21 @@
     enforceStartScreen();
     if (I18N.onChange) I18N.onChange(function () { if (authGateOpen) renderAuthGate(); if (adminOpen) renderAdmin(); if (titanAuto) tickTitans(); });
   }
+  function syncAvatar(id) {
+    if (!isLoggedIn()) return;
+    const av = avatarOf(id);
+    me = Object.assign({}, me, { avatar: av });
+    flushSave(true).catch(() => {});
+    if (PK && PK.getState && PK.getState().ui.view === 'online') markPanel();
+  }
   window.Online = {
-    renderPanel, renderPremiumShop, mult, onLocalSave, onReset,
+    renderPanel, renderPremiumShop, mult, onLocalSave, onReset, syncAvatar,
     isLoggedIn: () => isLoggedIn(),
     ensureAuthGate: () => { authMode = 'login'; authError = ''; authGateOpen = true; renderAuthGate(); },
     refreshWorld, flushSave,
     getCrystals: () => crystals,
     openAdmin: () => openAdmin(),
-    debug: () => ({ token: !!token, me, crystals, saveRev, world, titanData, guildData, chatData, syncStatus })
+    debug: () => ({ token: !!token, me, crystals, saveRev, world, titanData, guildData, chatData, syncStatus, arenaData, mailData, marketData })
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

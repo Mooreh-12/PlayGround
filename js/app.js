@@ -2310,7 +2310,7 @@
       <div class="section-label" style="margin-top:15px">Język</div>
       <div class="setting-row"><div style="flex:1;min-width:0"><b>Język gry</b><small>Język interfejsu: polski lub angielski.</small></div><div class="chip-row"><button class="btn small ${window.I18N && window.I18N.isEn ? '' : 'primary'}" data-act="on-lang" data-lang="pl">Polski</button><button class="btn small ${window.I18N && window.I18N.isEn ? 'primary' : ''}" data-act="on-lang" data-lang="en">English</button></div></div>
       <div class="section-label" style="margin-top:15px">Konto online</div>
-      <div id="onlineAccountBox"><div class="setting-row"><div style="flex:1"><b>Konto online</b><small>Zaloguj się, aby synchronizować zapis, korzystać z gildii, czatu i Tytanów.</small></div>${window.Online && window.Online.isLoggedIn && window.Online.isLoggedIn() ? `<button class="btn small danger" data-act="on-logout">Wyloguj się</button>` : `<button class="btn small primary" data-act="on-open-auth">Zaloguj się</button>`}</div></div>
+      <div id="onlineAccountBox"><div class="setting-row"><div style="flex:1"><b>Konto online</b><small>Zaloguj się, aby synchronizować zapis, korzystać z gildii, czatu, areny, poczty, rynku i Tytanów.</small></div>${window.Online && window.Online.isLoggedIn && window.Online.isLoggedIn() ? `<button class="btn small danger" data-act="on-logout">Wyloguj się</button>` : `<button class="btn small primary" data-act="on-open-auth">Zaloguj się</button>`}</div></div>
       <div class="section-label" style="margin-top:15px">Dźwięk i wygoda</div>
       ${toggleRow('sound', 'Dźwięki', 'Krótkie sygnały przy zbieraniu, wytwarzaniu i awansach.')}
       ${toggleRow('autoEat', 'Auto-jedzenie', 'W walce automatycznie zjada potrawę, gdy HP spadnie poniżej 45%.')}
@@ -2707,7 +2707,8 @@
         addToast(`${en ? 'Avatar saved: ' : 'Zapisano awatar: '}${name}.`, { type: 'good', icon: 'check', ms: 2000 });
         sound('level');
         saveGame(false);
-        markDirty({ profile: true, hero: true });
+        if (window.Online && typeof window.Online.syncAvatar === 'function') { try { window.Online.syncAvatar(id); } catch (err) { /* ignore */ } }
+        markDirty({ profile: true, hero: true, panel: true, top: true, mobile: true });
         if (modalKind === 'settings') renderModal();
         break;
       }
