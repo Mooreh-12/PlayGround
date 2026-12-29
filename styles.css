@@ -215,7 +215,7 @@ sub { font-size: .64em; line-height: 0; }
   transition: transform .2s ease, box-shadow .2s ease; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .eod-tile:hover { transform: translateY(-4px) rotate(-2deg) scale(1.03); }
 .eod-tile-model { position: absolute; inset: 0; display: grid; place-items: center; opacity: .58; pointer-events: none; }
-.eod-tile-model .atom-viz { --av-size: 96px; }
+.eod-tile-model .atom-viz { --av-size: 72px; }
 .eod-tile-model .mol-glow { display: none; }
 .eod-tile-model .mol-bond { background: linear-gradient(180deg, #1e293b, #0f172a); opacity: .7; }
 .eod-tile-model .mol-atom { box-shadow: 0 1px 4px rgba(7, 16, 31, .5), inset -1px -2px 4px rgba(0, 0, 0, .28); }
@@ -359,7 +359,7 @@ body.modal-open { overflow: hidden; }
 .el-model-card { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px 14px; border-radius: 16px; min-width: 0;
   border: 1px solid color-mix(in srgb, var(--tc, #38bdf8) 26%, var(--line));
   background: linear-gradient(110deg, color-mix(in srgb, var(--tc, #38bdf8) 8%, transparent), rgba(255, 255, 255, .02)); }
-.el-model-viz { width: 118px; height: 118px; flex: none; display: grid; place-items: center; }
+.el-model-viz { width: 88px; height: 88px; flex: none; display: grid; place-items: center; }
 .el-model-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .el-model-copy strong { font-size: 14.5px; font-weight: 800; color: #e2e8f8; }
 .el-model-copy strong span { color: var(--muted); font-weight: 600; font-size: .9em; }
@@ -434,7 +434,7 @@ body.modal-open { overflow: hidden; }
 .formula-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--cc); }
 .formula-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--cc) 42%, transparent); box-shadow: 0 14px 32px rgba(0, 0, 0, .3); }
 .fc-top { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; min-width: 0; }
-.fc-model { width: 84px; height: 84px; flex: none; border-radius: 15px; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--line);
+.fc-model { width: 66px; height: 66px; flex: none; border-radius: 13px; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--line);
   background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--cc) 17%, transparent), rgba(5, 9, 20, .36)); }
 .fc-model .atom-viz { width: 100%; height: 100%; }
 .fc-top-info { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -1356,7 +1356,7 @@ body.in-game .toast-root { top: 18px; }
 .atom-card.is-flash { animation: atomFlash 1.05s ease; }
 @keyframes atomFlash { 0%, 100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); } 30%, 65% { box-shadow: 0 0 0 3px rgba(45, 212, 191, .65), 0 0 30px rgba(45, 212, 191, .3); } }
 .atom-card-head { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.atom-card-viz { width: 62px; height: 62px; flex: none; display: grid; place-items: center; border-radius: 15px; background: rgba(5, 9, 20, .38); border: 1px solid var(--line); overflow: hidden; }
+.atom-card-viz { width: 50px; height: 50px; flex: none; display: grid; place-items: center; border-radius: 13px; background: rgba(5, 9, 20, .38); border: 1px solid var(--line); overflow: hidden; }
 .atom-locked { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--faint); background: rgba(255, 255, 255, .04); border: 1px dashed var(--line-strong); }
 .atom-locked .icon { width: 22px; height: 22px; opacity: .75; }
 .atom-card-title { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -1377,14 +1377,12 @@ body.in-game .toast-root { top: 18px; }
 .atom-card-foot .btn { flex: 1 1 auto; justify-content: center; }
 
 /* Zoptymalizowany model 3D cząsteczki — kule atomów i pałeczki wiązań (CSS 3D, bez WebGL) */
-.atom-viz { width: var(--av-size, 170px); height: var(--av-size, 170px); max-width: 100%; display: grid; place-items: center; perspective: 680px; }
+.atom-viz { width: var(--av-size, 150px); height: var(--av-size, 150px); max-width: 100%; display: grid; place-items: center; perspective: 680px; position: relative; user-select: none; -webkit-user-select: none; touch-action: pan-y; cursor: grab; -webkit-tap-highlight-color: transparent; }
 .atom-viz.compact { width: 100%; height: 100%; perspective: 360px; }
-.mol-stage { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
-.atom-viz.is-anim .mol-stage { animation: molSway 19s ease-in-out infinite alternate; }
-@keyframes molSway {
-  from { transform: rotateX(-15deg) rotateY(-36deg); }
-  to { transform: rotateX(5deg) rotateY(36deg); }
-}
+.atom-viz:focus-visible { outline: 2px solid color-mix(in srgb, var(--tc, #38bdf8) 72%, #fff); outline-offset: 2px; border-radius: 12px; }
+.atom-viz.is-dragging { cursor: grabbing; }
+.mol-stage { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(var(--rx, -13deg)) rotateY(var(--ry, -24deg)); }
+.atom-viz.is-dragging .mol-stage { will-change: transform; }
 .mol-glow { position: absolute; left: 50%; top: 50%; width: 88%; height: 88%; margin: -44% 0 0 -44%; border-radius: 50%; pointer-events: none; transform: translateZ(-18px);
   background: radial-gradient(circle, color-mix(in srgb, var(--tc, #38bdf8) 26%, transparent) 0%, color-mix(in srgb, var(--rarity, #38bdf8) 14%, transparent) 42%, transparent 70%); }
 .mol-bonds, .mol-atoms { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
@@ -1405,9 +1403,7 @@ body.in-game .toast-root { top: 18px; }
 .atom-viz.tiny .mol-atom b { display: none; }
 .atom-viz.compact .mol-glow { opacity: .65; }
 .atom-viz.compact .mol-stage { will-change: auto; }
-@media (prefers-reduced-motion: reduce) {
-  .atom-viz.is-anim .mol-stage { animation: none !important; transform: rotateX(-12deg) rotateY(-28deg); }
-}
+.atom-viz.compact.is-dragging .mol-stage { will-change: transform; }
 .atom-card-viz { position: relative; }
 .atom-card-viz.locked .atom-viz { filter: saturate(.55); opacity: .62; }
 .atom-lock-badge { position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: #cbd5ee; background: rgba(7, 11, 23, .78); border: 1px solid var(--line-strong); }
@@ -1538,11 +1534,11 @@ body.in-game .toast-root { top: 18px; }
 .merge-plus, .merge-arrow { display: grid; place-items: center; color: var(--faint); font-weight: 800; font-size: 15px; flex: none; }
 .merge-arrow .icon { width: 18px; height: 18px; }
 .merge-output { display: flex; align-items: center; gap: 9px; flex: 1 1 170px; min-width: 0; padding: 8px 10px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--rarity, #64748b) 36%, var(--line)); background: color-mix(in srgb, var(--rarity, #64748b) 8%, rgba(255, 255, 255, .02)); }
-.merge-out-viz { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 12px; background: rgba(5, 9, 20, .35); border: 1px solid var(--line); overflow: hidden; position: relative; }
+.merge-out-viz { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 11px; background: rgba(5, 9, 20, .35); border: 1px solid var(--line); overflow: hidden; position: relative; }
 .merge-out-viz .atom-viz { width: 100%; height: 100%; }
 .merge-out-viz.preview .atom-viz { opacity: .72; filter: saturate(.7); }
-.merge-out-viz .atom-locked { width: 28px; height: 28px; }
-.merge-out-viz .atom-locked .icon { width: 16px; height: 16px; }
+.merge-out-viz .atom-locked { width: 24px; height: 24px; }
+.merge-out-viz .atom-locked .icon { width: 14px; height: 14px; }
 .merge-out-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .merge-out-copy strong { font-size: 13px; font-weight: 800; line-height: 1.15; }
 .merge-out-copy strong span { color: var(--muted); font-weight: 600; font-size: .82em; }
@@ -1660,7 +1656,7 @@ body.in-game .toast-root { top: 18px; }
 .inbox-gift { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 18px; margin-bottom: 12px;
   border: 1px solid rgba(56, 189, 248, .34); background: linear-gradient(110deg, rgba(56, 189, 248, .12), rgba(167, 139, 250, .07)); }
 .inbox-gift.claimed { border-color: rgba(52, 211, 153, .3); background: linear-gradient(110deg, rgba(52, 211, 153, .09), rgba(255, 255, 255, .025)); }
-.inbox-gift-viz { width: 78px; height: 78px; border-radius: 15px; flex: none; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, .2), rgba(5, 9, 20, .42)); }
+.inbox-gift-viz { width: 64px; height: 64px; border-radius: 14px; flex: none; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, .2), rgba(5, 9, 20, .42)); }
 .inbox-gift-copy { min-width: 0; }
 .inbox-gift-copy strong { display: block; font-size: 16px; font-weight: 800; letter-spacing: -.012em; line-height: 1.2; margin-top: 3px; }
 .inbox-gift-copy p { color: var(--muted); font-size: 12.6px; line-height: 1.5; margin-top: 4px; }
@@ -1711,7 +1707,7 @@ body.in-game .toast-root { top: 18px; }
   .inbox-head h2 { font-size: 22px; }
   .inbox-head p { font-size: 12.8px; }
   .inbox-gift { align-items: flex-start; padding: 12px; gap: 11px; }
-  .inbox-gift-viz { width: 62px; height: 62px; border-radius: 13px; }
+  .inbox-gift-viz { width: 52px; height: 52px; border-radius: 12px; }
   .inbox-gift-copy strong { font-size: 14.5px; }
   .inbox-native { flex-wrap: wrap; }
   .inbox-native .btn { flex: 1 1 100%; justify-content: center; }

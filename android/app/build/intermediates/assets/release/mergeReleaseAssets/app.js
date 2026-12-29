@@ -603,7 +603,7 @@
     const n = ensureNotifications();
     const claimed = !!n.giftClaimed;
     return `<section class="inbox-gift${claimed ? ' claimed' : ''}">
-      <div class="inbox-gift-viz" aria-hidden="true">${moleculeVisualHtml('H2O', { name: 'woda', size: 60, compact: true, cap: 3, tc: '#38bdf8' })}</div>
+      <div class="inbox-gift-viz" aria-hidden="true">${moleculeVisualHtml('H2O', { name: 'woda', size: 48, compact: true, cap: 3, tc: '#38bdf8' })}</div>
       <div class="inbox-gift-copy">
         <span class="eyebrow plain">${ic('gift')} Prezent powitalny</span>
         <strong>Darmowa skrzynka: 2 unikatowe próbki</strong>
@@ -1151,7 +1151,7 @@
             <h2 id="el-modal-title">${esc(el.name)} <span>(${esc(el.symbol)})</span></h2>
             <p class="el-sub">Pierwiastek nr ${el.z} · okres ${el.period} · grupa ${esc(el.groupDisplay)} · blok ${esc(el.block)}</p>
             <div class="el-model-card" style="--tc:${cat.color}">
-              <div class="el-model-viz">${atomVisualHtml(el.z, 'none', { size: 118, cap: 8 })}</div>
+              <div class="el-model-viz">${atomVisualHtml(el.z, 'none', { size: 88, cap: 8 })}</div>
               <div class="el-model-copy">
                 <span class="eyebrow plain">${ic('atom')} Model 3D cząsteczki</span>
                 <strong>${esc(mol.n)} <span>(${formulaHtml(mol.f)})</span></strong>
@@ -1808,7 +1808,7 @@
       const cat = CATEGORIES[el.cat];
       eod.innerHTML = `<div class="eod-card glass">
         <button class="eod-tile" type="button" data-el="${el.z}" style="--tc:${cat.color}" aria-label="Otwórz kartę pierwiastka ${esc(el.name)}">
-          <span class="eod-tile-model" aria-hidden="true">${atomVisualHtml(el.z, 'none', { size: 96, compact: true })}</span>
+          <span class="eod-tile-model" aria-hidden="true">${atomVisualHtml(el.z, 'none', { size: 72, compact: true })}</span>
           <span class="num">${el.z}</span><span class="sym">${esc(el.symbol)}</span><span class="nm">${esc(el.name)}</span>
         </button>
         <div class="eod-info">
@@ -1893,7 +1893,7 @@
         const foot = streak >= 3
           ? `<span class="fc-mastered">✓ Opanowany</span><span>3/3</span>`
           : `<span>${masteryDotsHtml(streak)}</span><span>Postęp ${streak}/3</span>`;
-        const model = moleculeVisualHtml(c.f, { name: c.n, size: 84, compact: true, cap: 8, tc: cc });
+        const model = moleculeVisualHtml(c.f, { name: c.n, size: 60, compact: true, cap: 8, tc: cc });
         return `<article class="formula-card glass" style="--cc:${cc}">
           <div class="fc-top">
             <div class="fc-model">${model}</div>
@@ -2345,7 +2345,6 @@
     const tc = opts.tc || opts.color || '#38bdf8';
     const rarityId = opts.rarityId || 'none';
     const name = opts.name ? String(opts.name) : key;
-    const animate = opts.animate !== undefined ? !!opts.animate : !compact;
     const shown = layout.atoms.length;
     const ballPx = Math.max(compact ? 7 : 11, Math.min(size * 0.3, size * 0.64 / Math.sqrt(Math.max(2, shown))));
     const radiusPx = size * 0.34;
@@ -2354,7 +2353,8 @@
     const tiltX = opts.tiltX != null ? Number(opts.tiltX) : -13;
     const tiltY = opts.tiltY != null ? Number(opts.tiltY) : -24;
     const seedY = ((parseInt(key.replace(/\D/g, ''), 10) || 11) % 7) * 3;
-    const stageStyle = `transform:rotateX(${tiltX}deg) rotateY(${(tiltY + seedY - 9).toFixed(1)}deg)`;
+    const rx = (Number.isFinite(tiltX) ? tiltX : -13).toFixed(1);
+    const ry = ((Number.isFinite(tiltY) ? tiltY : -24) + seedY - 9).toFixed(1);
     const pts = layout.atoms.map(a => ({ x: a.x * radiusPx, y: a.y * radiusPx, z: a.z * radiusPx }));
     const bondsHtml = layout.bonds.map(([a, b]) => {
       const pa = pts[a], pb = pts[b];
@@ -2372,9 +2372,9 @@
       const fg = molTextColor(col);
       return `<span class="mol-atom" style="--x:${p.x.toFixed(1)}px;--y:${p.y.toFixed(1)}px;--z:${p.z.toFixed(1)}px;--as:${ballPx.toFixed(1)}px;--fs:${fontPx.toFixed(1)}px;--bc:${col};--fg:${fg}"><b>${esc(a.sym)}</b></span>`;
     }).join('');
-    const aria = `Model 3D cząsteczki ${name} (${key}) z atomów połączonych pałeczkami${layout.truncated ? ' — model poglądowy' : ''}`;
-    return `<div class="atom-viz mol-viz rarity-${esc(rarityId)}${compact ? ' compact' : ''}${animate ? ' is-anim' : ''}${size <= 60 ? ' tiny' : ''}" style="--av-size:${size}px;--tc:${esc(tc)}" role="img" aria-label="${esc(aria)}">
-      <div class="mol-stage"${animate ? '' : ` style="${stageStyle}"`}>
+    const aria = `Model 3D cząsteczki ${name} (${key}) z atomów połączonych pałeczkami${layout.truncated ? ' — model poglądowy' : ''} — przeciągnij, aby obrócić${compact ? '' : ' (lub użyj strzałek)'}`;
+    return `<div class="atom-viz mol-viz rarity-${esc(rarityId)}${compact ? ' compact' : ''}${size <= 48 ? ' tiny' : ''}" style="--av-size:${size}px;--tc:${esc(tc)};--rx:${rx}deg;--ry:${ry}deg" data-rx="${rx}" data-ry="${ry}" role="img" aria-label="${esc(aria)}" title="Przeciągnij, aby obrócić"${compact ? '' : ' tabindex="0"'}>
+      <div class="mol-stage">
         <span class="mol-glow" aria-hidden="true"></span>
         <span class="mol-bonds" aria-hidden="true">${bondsHtml}</span>
         <span class="mol-atoms" aria-hidden="true">${atomsHtml}</span>
@@ -2389,6 +2389,90 @@
     return moleculeVisualHtml(mol.f, Object.assign({
       name: mol.n, rarityId: rarityId || 'none', tc: cat.color
     }, opts));
+  }
+  /* Obrącanie modeli 3D — delegowane zdarzenia wskaźnika, aktualizacja w rAF. */
+  let molDrag = null;
+  let molDragRaf = 0;
+  let molSuppressClickUntil = 0;
+  function molSetRotation(viz, rx, ry, syncData = true) {
+    if (!viz) return;
+    const nx = Math.max(-85, Math.min(85, Number(rx) || 0));
+    const ny = ((Number(ry) || 0) + 540) % 360 - 180;
+    if (syncData) {
+      viz.dataset.rx = nx.toFixed(1);
+      viz.dataset.ry = ny.toFixed(1);
+    }
+    viz.style.setProperty('--rx', nx.toFixed(1) + 'deg');
+    viz.style.setProperty('--ry', ny.toFixed(1) + 'deg');
+  }
+  function onMolPointerDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const viz = e.target instanceof Element ? e.target.closest('.mol-viz') : null;
+    if (!viz) return;
+    const rx = parseFloat(viz.dataset.rx);
+    const ry = parseFloat(viz.dataset.ry);
+    const baseRx = Number.isFinite(rx) ? rx : -13;
+    const baseRy = Number.isFinite(ry) ? ry : -24;
+    molSuppressClickUntil = 0;
+    molDrag = {
+      viz, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
+      baseRx, baseRy, rx: baseRx, ry: baseRy, moved: false
+    };
+    viz.classList.add('is-dragging');
+    try { viz.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  }
+  function onMolPointerMove(e) {
+    const d = molDrag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    d.moved = true;
+    d.rx = d.baseRx - dy * 0.45;
+    d.ry = d.baseRy + dx * 0.55;
+    if (!molDragRaf) {
+      molDragRaf = requestAnimationFrame(() => {
+        molDragRaf = 0;
+        if (molDrag) molSetRotation(molDrag.viz, molDrag.rx, molDrag.ry, false);
+      });
+    }
+  }
+  function onMolPointerEnd(e) {
+    const d = molDrag;
+    if (!d || (e.pointerId !== undefined && e.pointerId !== d.pointerId)) return;
+    if (molDragRaf) { cancelAnimationFrame(molDragRaf); molDragRaf = 0; }
+    if (d.moved) {
+      molSetRotation(d.viz, d.rx, d.ry);
+      molSuppressClickUntil = performance.now() + 300;
+    }
+    d.viz.classList.remove('is-dragging');
+    try { d.viz.releasePointerCapture(d.pointerId); } catch (err) { /* ignore */ }
+    molDrag = null;
+  }
+  function onMolClickCapture(e) {
+    if (performance.now() >= molSuppressClickUntil) return;
+    molSuppressClickUntil = 0;
+    if (e.target instanceof Element && e.target.closest('.mol-viz')) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+  function rotateFocusedModel(e) {
+    const viz = e.target instanceof Element ? e.target.closest('.mol-viz:not(.compact)') : null;
+    if (!viz) return false;
+    if (e.key === 'Home') {
+      molSetRotation(viz, -13, -24);
+      return true;
+    }
+    const step = e.shiftKey ? 25 : 12;
+    let drx = 0, dry = 0;
+    if (e.key === 'ArrowUp') drx = step;
+    else if (e.key === 'ArrowDown') drx = -step;
+    else if (e.key === 'ArrowRight') dry = step;
+    else if (e.key === 'ArrowLeft') dry = -step;
+    else return false;
+    molSetRotation(viz, (parseFloat(viz.dataset.rx) || -13) + drx, (parseFloat(viz.dataset.ry) || -24) + dry);
+    return true;
   }
   function tokenTotal(z) {
     const inv = state.inventory && state.inventory[z];
@@ -2738,7 +2822,7 @@
     const mixNote = a.mixNote ? `<span class="recipe-note">${ic('lightbulb')} ${esc(a.mixNote)}</span>` : '';
     return `<article class="atom-card glass${built ? ' built' : ''}${cs.ready ? ' ready' : ''}${rarityId ? ' rarity-' + rarityId : ' none'}" data-atom-card="${a.z}" style="--tc:${cat.color};--rc:${rarity ? rarity.color : '#64748b'}">
       <div class="atom-card-head">
-        <div class="atom-card-viz${built ? '' : ' locked'}">${atomVisualHtml(a.z, built ? built.rarity : 'none', { size: 58, compact: true })}${built ? '' : `<span class="atom-lock-badge">${ic('lock')}</span>`}</div>
+        <div class="atom-card-viz${built ? '' : ' locked'}">${atomVisualHtml(a.z, built ? built.rarity : 'none', { size: 46, compact: true })}${built ? '' : `<span class="atom-lock-badge">${ic('lock')}</span>`}</div>
         <div class="atom-card-title">
           <span class="atom-card-num">Z = ${a.z} · ${esc(cat.name)}</span>
           <h4>${esc(el.name)} <span>${esc(el.symbol)}</span></h4>
@@ -2913,7 +2997,7 @@
           ${ingHtml}
           <span class="merge-arrow">${ic('arrow-right')}</span>
           <div class="merge-output rarity-${outputRarity || 'none'}" style="--tc:${outCat.color}">
-            <span class="merge-out-viz${built ? '' : ' preview'}">${atomVisualHtml(z, built ? built.rarity : 'none', { size: 48, compact: true })}</span>
+            <span class="merge-out-viz${built ? '' : ' preview'}">${atomVisualHtml(z, built ? built.rarity : 'none', { size: 38, compact: true })}</span>
             <div class="merge-out-copy"><strong>${esc(targetEl.name)} <span>${esc(targetEl.symbol)}</span></strong><small>${esc(outputLabel)}</small></div>
           </div>
         </div>
@@ -2991,7 +3075,7 @@
         <button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij model atomu">${ic('close')}</button>
         <div class="atom-modal-top">
           <div class="atom-modal-visual" style="--tc:${cat.color}">
-            ${atomVisualHtml(z, rarityId, { size: opts.justCrafted ? 250 : 220, cap: 10 })}
+            ${atomVisualHtml(z, rarityId, { size: opts.justCrafted ? 180 : 160, cap: 10 })}
             <span class="atom-mol-caption">${ic('atom')} Model 3D cząsteczki: <b>${esc(mol.n)}</b> (${formulaHtml(mol.f)})</span>
             ${rarityBadgeHtml(rarityId, 'Atom ' + rarity.adj)}
             ${opts.justCrafted ? `<span class="atom-synth-label">${ic('spark')} ${opts.upgraded ? 'Ulepszenie zakończone!' : 'Synteza zakończona!'}</span>` : ''}
@@ -6767,6 +6851,7 @@
 
   function onDocumentKeydown(e) {
     if (e.defaultPrevented) return;
+    if (rotateFocusedModel(e)) { e.preventDefault(); return; }
     const root = $('#modal-root');
     const modal = root ? root.firstElementChild : null;
 
@@ -6959,6 +7044,11 @@
     renderProgress();
 
     document.addEventListener('click', onDocumentClick);
+    document.addEventListener('click', onMolClickCapture, true);
+    document.addEventListener('pointerdown', onMolPointerDown, { passive: true });
+    document.addEventListener('pointermove', onMolPointerMove, { passive: true });
+    document.addEventListener('pointerup', onMolPointerEnd, { passive: true });
+    document.addEventListener('pointercancel', onMolPointerEnd, { passive: true });
     document.addEventListener('input', onDocumentInput);
     document.addEventListener('keydown', onDocumentKeydown);
     document.addEventListener('submit', onDocumentSubmit);
