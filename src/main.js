@@ -31,7 +31,7 @@ import {
 
 const APK_VERSION = '1.0.0';
 const APK_FILE = `Atlas-War-${APK_VERSION}.apk`;
-const APK_URL = `./download/${APK_FILE}`;
+const APK_URL = `https://github.com/Mooreh-12/PlayGround/releases/download/atlas-war-v${APK_VERSION}/${APK_FILE}`;
 const LOCATION_KEY = 'atlaswar.location.v1';
 const isNativeApp = typeof window !== 'undefined' && !!window.AtlasWarNative;
 
@@ -1542,6 +1542,15 @@ const ABOUT_HTML = `
         <div><strong>29.12.2026</strong><span>data migawki</span></div>
       </div>
 
+      <a class="modal-download" href="${APK_URL}" target="_blank" rel="noopener noreferrer">
+        <span class="modal-download-icon">${icon('download', 18)}</span>
+        <span class="modal-download-text">
+          <strong>Pobierz Atlas War na Androida (APK)</strong>
+          <small>Wersja ${APK_VERSION} · 1,9 MB · podpisany plik · Android 7.0+ · GitHub Releases</small>
+        </span>
+        ${icon('arrowUpRight', 15)}
+      </a>
+
       <h3>Zakres danych</h3>
       <p>Zestawienie obejmuje 193 państwa członkowskie ONZ oraz siedem profili obserwowanych: Watykan, Palestynę, Tajwan, Kosowo, Wyspy Cooka, Niue i Saharę Zachodnią. Dla każdego kraju podajemy najnowsze dostępne dane; ich roczniki różnią się w zależności od źródła. Oprócz ${conflicts.length} aktywnych konfliktów atlas wskazuje ${riskZones.length} stref ryzyka konfliktu zbrojnego – miejsc, w których napięcia, obecność grup zbrojnych lub spory terytorialne mogą doprowadzić do wybuchu albo eskalacji walk.</p>
 
@@ -1972,6 +1981,11 @@ function init() {
   cacheElements();
   els.aboutModal.hidden = true;
   if (isNativeApp && els.apkBtn) els.apkBtn.hidden = true;
+  if (els.apkBtn && !isNativeApp) {
+    els.apkBtn.href = APK_URL;
+    els.apkBtn.target = '_blank';
+    els.apkBtn.rel = 'noopener noreferrer';
+  }
   if (els.statusDate) els.statusDate.textContent = SNAPSHOT_LABEL;
   els.topbarCounts.textContent = `${countries.length} krajów · ${conflicts.length} ${plural(conflicts.length, 'konflikt', 'konflikty', 'konfliktów')} · ${riskZones.length} stref ryzyka`;
   $('#tabConflictsCount').textContent = String(conflicts.length);
