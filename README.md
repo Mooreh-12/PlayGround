@@ -63,8 +63,8 @@ Gotowe pliki trafiają do `android/app/build/outputs/apk/`, a skopiowane wydania
 
 ### Pobieranie APK (1.0.0)
 
-- [ChemioMistrz-1.0.0-release.apk](https://live-52598165973-1.omgithub.com/dist/ChemioMistrz-1.0.0-release.apk?v=6) — wydanie podpisane (4881440 B)
-- [ChemioMistrz-1.0.0-debug.apk](https://live-52598165973-1.omgithub.com/dist/ChemioMistrz-1.0.0-debug.apk?v=6) — wersja debug (5342994 B)
+- [ChemioMistrz-1.0.0-release.apk](https://raw.githubusercontent.com/Mooreh-12/PlayGround/apk-download/dist/ChemioMistrz-1.0.0-release.apk) — wydanie podpisane (4881440 B)
+- [ChemioMistrz-1.0.0-debug.apk](https://raw.githubusercontent.com/Mooreh-12/PlayGround/apk-download/dist/ChemioMistrz-1.0.0-debug.apk) — wersja debug (5342994 B)
 
 Sumy SHA-256:
 
