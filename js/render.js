@@ -5,7 +5,7 @@ import {
   ASSETS, ASSET_BY_ID, COURSES, COURSE_BY_ID, JOBS, BUSINESSES, PROPERTIES,
   HOUSINGS, TRANSPORTS, WELLNESS, ACHIEVEMENTS, DEPOSIT_TERMS, MONTH_SECONDS,
   YEAR_SECONDS, START_AGE, RETIREMENT_AGE, WORK_ENERGY_COST, MAX_ENERGY,
-  HELP_STEPS, ORIGINS, AVATARS, SAVINGS_APY,
+  HELP_STEPS, ORIGINS, AVATARS, SAVINGS_APY, LOAN_TERMS, INFLATION_RATE,
 } from './data.js';
 import * as E from './engine.js';
 import { icon } from './icons.js';
@@ -33,7 +33,6 @@ export const ALLOC_COLORS = {
 };
 
 export function allocationParts(s, d) {
-  const total = Math.max(1, d.netWorth);
   const raw = [
     { key: 'cash', label: 'Gotówka', color: ALLOC_COLORS.cash, value: s.cash },
     { key: 'stocks', label: 'Akcje', color: ALLOC_COLORS.stocks, value: d.stocksValue },
@@ -42,6 +41,7 @@ export function allocationParts(s, d) {
     { key: 'business', label: 'Biznesy', color: ALLOC_COLORS.business, value: d.businessValue },
     { key: 'savings', label: 'Oszczędności', color: ALLOC_COLORS.savings, value: d.savingsValue + d.depositsValue },
   ];
+  const total = Math.max(1, raw.reduce((sum, p) => sum + p.value, 0));
   return raw.map((p) => ({ ...p, pct: total > 0 ? (p.value / total) * 100 : 0 }));
 }
 
@@ -334,11 +334,23 @@ function viewPulpit(s, ui) {
           <div class="flow-row flow-expense">
             <span class="flow-dot" style="background:#E5644B"></span>
             <span class="flow-name">Styl życia</span>
-            <span class="flow-bar"><i style="background:#E5644B" data-live-w="expensePct"></i></span>
+            <span class="flow-bar"><i style="background:#E5644B" data-live-w="expLifestylePct"></i></span>
             <b class="neg" data-live="expLifestyle"></b>
           </div>
+          <div class="flow-row flow-subexpense">
+            <span class="flow-dot" style="background:#B9773D"></span>
+            <span class="flow-name">Utrzymanie</span>
+            <span class="flow-bar"><i style="background:#B9773D" data-live-w="expLivingPct"></i></span>
+            <b class="neg" data-live="expLiving"></b>
+          </div>
+          <div class="flow-row flow-subexpense">
+            <span class="flow-dot" style="background:#8B5CF6"></span>
+            <span class="flow-name">Raty kredytów</span>
+            <span class="flow-bar"><i style="background:#8B5CF6" data-live-w="expLoanPct"></i></span>
+            <b class="neg" data-live="expLoan"></b>
+          </div>
         </div>
-        <p class="card-note">${icon('info')} Miesiąc w grze trwa ${MONTH_SECONDS} s. Wpływy i wydatki rozliczane są na bieżąco.</p>
+        <p class="card-note">${icon('info')} Miesiąc w grze trwa ${MONTH_SECONDS} s. Koszty utrzymania rosną z inflacją ${Math.round(INFLATION_RATE * 100)}% rocznie.</p>
       </section>
 
       <section class="card alloc-card">
@@ -417,7 +429,7 @@ function viewKariera(s, ui) {
   const jobIdx = JOBS.findIndex((j) => j.id === s.jobId);
   const nextJob = JOBS[jobIdx + 1] || null;
   const age = E.getAge(s);
-  const salaryFor = (job) => job.salary * (1 + d.courseBoost) * d.legacyMult * d.productivity;
+  const salaryFor = (job) => job.salary * (1 + d.courseBoost) * d.legacyMult * d.raiseMult * d.productivity;
   const coursesDone = s.courses.length;
   const nextMissing = nextJob ? nextJob.req.filter((r) => !s.courses.includes(r)) : [];
   const nextSalary = nextJob ? salaryFor(nextJob) : 0;
@@ -538,7 +550,14 @@ function viewKariera(s, ui) {
           <span><b data-live="workLabel"></b><small>${s.retired ? 'dorabianie na emeryturze' : 'weź dniówkę od razu'} • ${WORK_ENERGY_COST} energii</small></span>
           <strong data-live="clickReward"></strong>
         </button>
-        <p class="card-note">${icon('info')} Energia regeneruje się z czasem. Kliknięcia przyspieszają zdobywanie gotówki, a pensja i tak wpływa automatycznie.</p>
+        <div class="raise-box">
+          <div class="raise-info">
+            <span class="raise-ic">🤝</span>
+            <div><b>Negocjuj podwyżkę</b><small data-live="raiseHint"></small></div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="negotiate-raise" ${s.retired || s.gameTime < (s.raiseReadyAt || 0) ? 'disabled' : ''}>${s.retired ? 'Emerytura' : s.gameTime < (s.raiseReadyAt || 0) ? 'Odczekaj' : 'Porozmawiaj z szefem'}</button>
+        </div>
+        <p class="card-note">${icon('info')} Energia regeneruje się z czasem. Kliknięcia przyspieszają zdobywanie gotówki, a pensja i tak wpływa automatycznie. Udane negocjacje dają stały bonus do pensji (łącznie <span data-live="raiseBoostLabel">${d.raiseMult > 1 ? `+${Math.round((d.raiseMult - 1) * 100)}%` : '—'}</span>).</p>
       </section>
 
       ${nextCard}
@@ -761,6 +780,74 @@ function savingsPanel(s, ui) {
     </section>`;
 }
 
+function loansPanel(s, ui) {
+  const d = E.getDerived(s);
+  const limit = E.getCreditLimit(s, d);
+  const term = LOAN_TERMS.find((t) => t.months === ui.loanTerm) || LOAN_TERMS[0];
+  const termCards = LOAN_TERMS.map((t) => `
+    <button type="button" class="term-card loan-term ${t.months === term.months ? 'is-selected' : ''}" data-action="loan-term" data-term="${t.months}">
+      <span>${t.label}</span><b>${t.badge}</b><i>${icon('check')}</i>
+    </button>`).join('');
+  const activeLoans = (s.loans || []).length
+    ? s.loans.map((loan) => {
+        const paid = Math.max(0, Math.min(1, 1 - loan.balance / Math.max(1, loan.principal)));
+        const remaining = Math.max(1, Math.ceil(loan.balance / loan.monthlyPayment));
+        return `
+        <div class="deposit-row loan-row" data-loan="${loan.id}">
+          <div class="deposit-main">
+            <span class="deposit-ic loan-ic">${icon('banknote')}</span>
+            <div><b data-loan-balance>${F.money(loan.balance)}</b><small>rata ${F.money(loan.monthlyPayment)}/mies. • ${F.num(loan.rate * 100, 1)}% rocznie • ok. ${remaining} mies. do spłaty${loan.missed ? ` • zaległe raty: ${loan.missed}` : ''}</small></div>
+          </div>
+          <div class="deposit-progress">
+            <div class="progress tone-coral"><i data-loan-bar style="width:${(paid * 100).toFixed(1)}%"></i></div>
+            <small data-loan-next>następna rata: ${F.dateLabelFull(loan.nextPaymentAt)}</small>
+          </div>
+          <div class="loan-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-action="loan-overpay" data-id="${loan.id}" data-loan-over>Nadpłać ${F.money(Math.min(loan.monthlyPayment, loan.balance))}</button>
+            <button type="button" class="btn btn-dark btn-sm" data-action="loan-repay-full" data-id="${loan.id}" data-loan-full>Spłać ${F.money(loan.balance)}</button>
+          </div>
+        </div>`;
+      }).join('')
+    : `<div class="empty-state">${icon('shield')}<b>Brak aktywnych kredytów</b><span>Nie masz żadnych zobowiązań. Jeśli potrzebujesz gotówki, możesz pożyczyć środki w ramach swojego limitu.</span></div>`;
+
+  return `
+    <div class="info-banner warn-banner">${icon('info')} <span>Kredyt zasila gotówkę od razu, ale rata co miesiąc obciąża budżet. Jeśli zabraknie na ratę, zaległość powiększy dług. Możesz nadpłacać lub spłacić kredyt wcześniej — bez dodatkowych opłat.</span></div>
+    <div class="savings-grid loan-grid">
+      <section class="card savings-account-card">
+        <div class="card-head">
+          <div><p class="eyebrow">Kredyt gotówkowy</p><h3>Gotówka na już</h3></div>
+          <span class="apy-pill">Limit: <span data-live="creditLimit">${F.money(limit)}</span></span>
+        </div>
+        <div class="savings-balance loan-balance">
+          <span>Twoje zadłużenie</span>
+          <b data-live="debtBalance">${F.money(d.debtBalance)}</b>
+          <small>Miesięczne raty: <span data-live="loanMonthly">${F.money(d.loanMonthly)} / mies.</span></small>
+        </div>
+        <div class="term-grid" role="group" aria-label="Okres kredytu" style="margin-top:14px">${termCards}</div>
+        <div class="money-form">
+          <label class="field-label sm" for="loan-amount">Kwota kredytu (min. 1 000 zł)</label>
+          <div class="money-input-row">
+            <div class="qty-field"><input id="loan-amount" type="number" min="1000" step="100" inputmode="decimal" placeholder="np. 10000" autocomplete="off" aria-label="Kwota kredytu" /><span>zł</span></div>
+            <button type="button" id="loan-submit" class="btn btn-dark" data-action="loan-borrow" disabled>Weź kredyt</button>
+          </div>
+          <div class="quick-row">
+            <button type="button" class="quick-chip" data-action="loan-quick" data-amount="5000">5 000</button>
+            <button type="button" class="quick-chip" data-action="loan-quick" data-amount="15000">15 000</button>
+            <button type="button" class="quick-chip" data-action="loan-quick" data-amount="max">MAX limitu</button>
+          </div>
+        </div>
+        <div class="deposit-preview" id="loan-preview">Wpisz kwotę, aby zobaczyć ratę i koszt kredytu.</div>
+      </section>
+      <section class="card deposits-card loan-list-card">
+        <div class="card-head">
+          <div><p class="eyebrow">Twoje kredyty</p><h3>Harmonogram spłat</h3></div>
+          <span class="count-pill">${(s.loans || []).length} ${(s.loans || []).length === 1 ? 'kredyt' : 'kredytów'}</span>
+        </div>
+        <div class="deposit-list">${activeLoans}</div>
+      </section>
+    </div>`;
+}
+
 function viewInwestycje(s, ui) {
   const d = E.getDerived(s);
   const tab = ui.investTab || 'stock';
@@ -769,11 +856,13 @@ function viewInwestycje(s, ui) {
   let content;
   if (tab === 'stock') content = marketPanel(s, ui, 'stock');
   else if (tab === 'crypto') content = marketPanel(s, ui, 'crypto');
+  else if (tab === 'loans') content = loansPanel(s, ui);
   else content = savingsPanel(s, ui);
   const tabs = [
     { id: 'stock', label: 'Giełda', icon: 'chart' },
     { id: 'crypto', label: 'Krypto', icon: 'sparkles' },
     { id: 'savings', label: 'Oszczędności', icon: 'shield' },
+    { id: 'loans', label: 'Kredyty', icon: 'banknote' },
   ].map((t) => `<button type="button" class="seg-btn ${tab === t.id ? 'is-active' : ''}" data-action="invest-tab" data-tab-target="${t.id}">${icon(t.icon)} ${t.label}</button>`).join('');
 
   return `
@@ -947,7 +1036,7 @@ function viewStyl(s, ui) {
       <div class="head-stat">
         <span>Wydatki miesięczne</span>
         <b class="neg" data-live="expenseMonthly"></b>
-        <small>${fx.wellness.length} ${fx.wellness.length === 1 ? 'usługa' : 'usługi'} dobrostanu</small>
+        <small><span data-live="livingMonthly"></span> na utrzymanie • inflacja ${Math.round(INFLATION_RATE * 100)}% rocznie</small>
       </div>
     </header>
 
@@ -1024,6 +1113,8 @@ function viewKronika(s, ui) {
     { icon: 'chart', label: 'Transakcje rynkowe', value: F.num(s.stats.trades), tone: 'purple' },
     { icon: 'percent', label: 'Najlepsza transakcja', value: s.stats.trades > 0 ? F.moneySigned(s.stats.bestTrade) : '—', tone: 'coral' },
     { icon: 'layers', label: 'Pokolenie', value: `${s.legacy.generation}${s.legacy.boost > 0 ? ` • +${Math.round(s.legacy.boost * 100)}%` : ''}`, tone: 'cyan' },
+    { icon: 'banknote', label: 'Aktualny dług', value: d.debtBalance > 0 ? F.money(d.debtBalance) : 'Brak', tone: 'coral' },
+    { icon: 'briefcase', label: 'Udane negocjacje', value: `${s.stats.raisesWon || 0} • +${Math.round((d.raiseMult - 1) * 100)}%`, tone: 'green' },
   ];
   const achCards = ACHIEVEMENTS.map((a) => {
     const has = s.achievements.includes(a.id);
