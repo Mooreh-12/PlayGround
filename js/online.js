@@ -1267,13 +1267,13 @@
       }
       log(L('Arena: ', 'Arena: ') + (r.win ? L('wygrana', 'win') : L('porażka', 'loss')) + ` vs ${r.target.name} (${arenaDeltaText(rew.ratingDelta || 0)}).`, r.win ? 'gold' : '');
       applyGameSave(r);
-      refreshOnlineIfActive(true);
       loadArena(true);
     } catch (err) {
       toast(errText(err), 'warn', 'info');
       if (err.code === 'LIMIT_ARENY' || err.code === 'ARENA_ODNOWIENIE' || err.code === 'LIMIT_CELU') loadArena(true);
     } finally {
       arenaBusy = false;
+      refreshOnlineIfActive(true);
     }
   }
 
@@ -1361,9 +1361,8 @@
       mailSelected = null;
       lastPanelInputAt = 0;
       await loadMail(true);
-      refreshOnlineIfActive(true);
     } catch (err) { toast(errText(err), 'warn', 'info'); }
-    finally { mailBusy = false; }
+    finally { mailBusy = false; refreshOnlineIfActive(true); }
   }
   function replyMail(id) {
     const m = (mailData.inbox || []).find(x => x.id === id);
@@ -1387,9 +1386,8 @@
       toast(L('Usunięto wiadomość.', 'Message deleted.'), 'info', 'trash');
       lastPanelInputAt = 0;
       await loadMail(true);
-      refreshOnlineIfActive(true);
     } catch (err) { toast(errText(err), 'warn', 'info'); }
-    finally { mailBusy = false; }
+    finally { mailBusy = false; refreshOnlineIfActive(true); }
   }
   async function readAllMail() {
     if (mailBusy) return;
@@ -1400,9 +1398,8 @@
       mailData.unread = 0;
       unreadMailCount = 0;
       toast(L('Oznaczono wszystkie jako przeczytane.', 'All messages marked as read.'), 'info', 'check');
-      refreshOnlineIfActive(true);
     } catch (err) { toast(errText(err), 'warn', 'info'); }
-    finally { mailBusy = false; }
+    finally { mailBusy = false; refreshOnlineIfActive(true); }
   }
 
   /* ---------- player market ---------- */
@@ -1503,9 +1500,8 @@
       marketCat = 'all'; marketQuery = ''; marketSort = 'new'; lastPanelInputAt = 0;
       applyGameSave(r);
       await loadMarket(true);
-      refreshOnlineIfActive(true);
     } catch (err) { toast(errText(err), 'warn', 'info'); }
-    finally { marketBusy = false; }
+    finally { marketBusy = false; refreshOnlineIfActive(true); }
   }
   async function buyMarketItem(id) {
     if (!isLoggedIn() || marketBusy || !id) return;
@@ -1522,11 +1518,10 @@
       marketData.listings = (marketData.listings || []).filter(x => x.id !== id);
       applyGameSave(r);
       await loadMarket(true);
-      refreshOnlineIfActive(true);
     } catch (err) {
       toast(errText(err), 'warn', 'info');
       if (err.code === 'OFERTA_NIEAKTYWNA' || err.code === 'WLASNA_OFERTA') loadMarket(true);
-    } finally { marketBusy = false; }
+    } finally { marketBusy = false; refreshOnlineIfActive(true); }
   }
   async function cancelMarketItem(id) {
     if (!isLoggedIn() || marketBusy || !id) return;
@@ -1539,9 +1534,8 @@
       sound('click');
       applyGameSave(r);
       await loadMarket(true);
-      refreshOnlineIfActive(true);
     } catch (err) { toast(errText(err), 'warn', 'info'); }
-    finally { marketBusy = false; }
+    finally { marketBusy = false; refreshOnlineIfActive(true); }
   }
 
   /* ---------- leaderboard ---------- */
