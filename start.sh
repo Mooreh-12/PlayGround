@@ -30,6 +30,9 @@ if [[ "$BUILT" == false ]]; then
   /usr/bin/time -p rm -rf "$BUILD_DIR"
   /usr/bin/time -p mkdir -p "$BUILD_DIR"
   /usr/bin/time -p cp -a -- index.html styles.css js assets "$BUILD_DIR"/
+  if [[ -f PikseloweKrainy-v1.1.apk ]]; then
+    /usr/bin/time -p cp -a -- PikseloweKrainy-v1.1.apk "$BUILD_DIR"/
+  fi
 fi
 /usr/bin/time -p test -f "$BUILD_DIR/index.html"
 
