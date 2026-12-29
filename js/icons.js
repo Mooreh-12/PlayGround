@@ -78,6 +78,12 @@
 
   function register(id, tpl, colors) {
     const rows = typeof tpl === 'string' ? T[tpl] : tpl;
+    if (!rows) {
+      if (typeof tpl === 'string' && cache.has(tpl)) { cache.set(id, cache.get(tpl)); return; }
+      console.warn('Brak ikony:', id, tpl);
+      store(id, T.core, { k: '#1a1328', a: '#8a8aa0', b: '#555566', c: '#c0c0d0', d: '#c0c0d0', w: '#ffffff' });
+      return;
+    }
     let a, b, c, d;
     if (Array.isArray(colors)) { [a, b, c, d] = colors; }
     else { a = colors.a; b = colors.b; c = colors.c; d = colors.d; }
@@ -126,6 +132,10 @@
   registerUI('trash', ["..kkkkkk..", ".k......k.", "kkkkkkkkkk", ".kbbbbbbk.", ".kbckkcbk.", ".kbcbbcbk.", ".kbcbbcbk.", ".kbcbbcbk.", ".kbbbbbbk.", "..kkkkkk.."]);
   registerUI('trophy', ["kkkkkkkkkk", "kggggggggk", "kkggggggkk", ".kkggggkk.", "..kggggk..", "...kggk...", "....kk....", "...kggk...", "..kggggk..", "..kkkkkk.."]);
   registerUI('pawprint', [".kk....kk.", "kbbk..kbbk", "kbbk..kbbk", ".kk.kk.kk.", "..kbbbbk..", ".kbbbbbbk.", ".kbbbbbbk.", "..kbbbbk..", "...kkkk...", ".........."]);
+  registerUI('globe', ["...kkkk...", ".kkcccckk.", ".kcckkcck.", "kcckcckcck", "kcckcckcck", "kcckcckcck", "kcckcckcck", ".kcckkcck.", ".kkcccckk.", "...kkkk..."]);
+  registerUI('users', ["..kk..kk..", ".kcckkcck.", ".kcckkcck.", "..kk..kk..", ".kkkkkkkk.", "kcccccccck", "kcckkkkcck", "kcck..kcck", "kbbk..kbbk", ".kk....kk."]);
+  registerUI('chat', ["kkkkkkkkkk", "kcccccccck", "kckkkkkkck", "kcccccccck", "kckkkkkkck", "kcccccccck", ".kkkkkkkk.", "..kcck....", "..kck.....", "..kk......"]);
+  registerUI('crown', ["..........", "k..k..k..k", "kk.k..k.kk", "kcckcckcck", "kcccccccck", "kcdcccdcck", "kcccccccck", "kkkkkkkkkk", "kbbbbbbbbk", "kkkkkkkkkk"]);
 
   window.Icons = {
     register,

@@ -68,7 +68,7 @@
       stats: { xpTotal: 0, goldTotal: 0, kills: 0, playSec: 0, created: Date.now() },
       log: [],
       settings: { sound: true, autoEat: true, fx: true },
-      ui: { view: 'gather', tabs: { gather: 'wood', craft: 'cooking', farm: 'farming', combat: 'hunt', journey: 'quests' }, selectedSeed: 'wheat_seed', shopTab: 'seeds', colFilter: 'all', zone: 'forest' },
+      ui: { view: 'gather', tabs: { gather: 'wood', craft: 'cooking', farm: 'farming', combat: 'hunt', journey: 'quests', online: 'guilds' }, selectedSeed: 'wheat_seed', shopTab: 'seeds', colFilter: 'all', zone: 'forest' },
       lastSeen: Date.now()
     };
     SKILL_ORDER.forEach(sk => { st.lvl[sk] = 1; st.xp[sk] = 0; });
@@ -169,7 +169,7 @@
       });
       s.buffs = Array.isArray(d.buffs) ? d.buffs.filter(b => b && typeof b.until === 'number' && b.until > Date.now()).map(b => ({
         id: String(b.id || 'buff'), until: b.until, label: String(b.label || 'Wzmocnienie'),
-        xp: Number(b.xp) || 0, speed: Number(b.speed) || 0, attack: Number(b.attack) || 0, luck: Number(b.luck) || 0
+        xp: Number(b.xp) || 0, speed: Number(b.speed) || 0, attack: Number(b.attack) || 0, luck: Number(b.luck) || 0, loot: Number(b.loot) || 0, gold: Number(b.gold) || 0
       })) : [];
       s.settings = Object.assign({ sound: true, autoEat: true, fx: true }, d.settings || {});
       s.ui = Object.assign({}, def.ui, d.ui || {});
@@ -178,7 +178,7 @@
       Object.keys(TABS).forEach(view => { if (!TABS[view].some(t => t.id === s.ui.tabs[view])) s.ui.tabs[view] = TABS[view][0].id; });
       if (!SEED_BY_ID[s.ui.selectedSeed]) s.ui.selectedSeed = 'wheat_seed';
       if (!ZONES.some(z => z.id === s.ui.zone)) s.ui.zone = 'forest';
-      if (!['seeds', 'blessings', 'sell'].includes(s.ui.shopTab)) s.ui.shopTab = 'seeds';
+      if (!['seeds', 'blessings', 'premium', 'sell'].includes(s.ui.shopTab)) s.ui.shopTab = 'seeds';
       if (!['all', 'raw', 'rare', 'food', 'potion', 'gear', 'loot', 'card'].includes(s.ui.colFilter)) s.ui.colFilter = 'all';
       s.stats = Object.assign({ xpTotal: 0, goldTotal: 0, kills: 0, playSec: 0, created: Date.now() }, d.stats || {});
       s.log = Array.isArray(d.log) ? d.log.slice(0, 60).filter(x => x && typeof x.text === 'string') : [];
@@ -203,6 +203,7 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); lastSavedAt = Date.now(); }
     catch (err) { console.warn('Zapis nieudany:', err); if (manual) addToast('Nie udało się zapisać gry.', { type: 'warn', icon: 'info' }); }
     setSaveStatus(manual ? 'saved' : 'blink');
+    if (window.Online && typeof window.Online.onLocalSave === 'function') { try { window.Online.onLocalSave(state); } catch (err) { /* ignore */ } }
   }
   function setSaveStatus(mode) {
     const txt = $('saveText'), dot = $('saveDot'); if (!txt || !dot) return;
@@ -217,10 +218,11 @@
   const invCount = id => state.inv[id] || 0;
   const totalLevel = () => SKILL_ORDER.reduce((sum, sk) => sum + (state.lvl[sk] || 1), 0);
   const buffSum = stat => state.buffs.reduce((sum, b) => sum + (Number(b[stat]) || 0), 0);
-  const xpMult = () => 1 + 0.10 * (state.blessings.wisdom || 0) + buffSum('xp');
+  const onlineMod = k => (window.Online && typeof window.Online.mult === 'function') ? (Number(window.Online.mult(k)) || 1) : 1;
+  const xpMult = () => (1 + 0.10 * (state.blessings.wisdom || 0) + buffSum('xp')) * onlineMod('xp');
   const speedMult = () => 1 + 0.07 * (state.blessings.haste || 0) + buffSum('speed');
-  const goldMult = () => 1 + 0.12 * (state.blessings.fortune || 0);
-  const luckValue = () => 0.04 * (state.blessings.fortune || 0) + buffSum('luck');
+  const goldMult = () => (1 + 0.12 * (state.blessings.fortune || 0) + buffSum('gold')) * onlineMod('gold');
+  const luckValue = () => 0.04 * (state.blessings.fortune || 0) + buffSum('luck') + buffSum('loot');
 
   function invAddRaw(id, n) {
     if (!ITEMS[id] || !(n > 0)) return;
@@ -318,7 +320,7 @@
     state.buffs = state.buffs.filter(x => x.id !== item.id);
     state.buffs.push({
       id: item.id, label: b.label || 'Wzmocnienie', until: Date.now() + b.dur * 1000,
-      xp: b.xp || 0, speed: b.speed || 0, attack: b.attack || 0, luck: b.luck || 0
+      xp: b.xp || 0, speed: b.speed || 0, attack: b.attack || 0, luck: b.luck || 0, loot: b.loot || 0, gold: b.gold || 0
     });
   }
   function expireBuffs(now, silent) {
@@ -826,7 +828,7 @@
     const rareDrops = [];
     for (const l of (enemy.loot || [])) {
       const isCard = String(l.id).startsWith('card_');
-      const chance = Math.min(1, l.chance * (1 + luckValue() * (isCard ? 1 : 0.35)));
+      const chance = Math.min(1, l.chance * onlineMod('loot') * (1 + luckValue() * (isCard ? 1 : 0.35)));
       if (Math.random() < chance) {
         const n = randInt(l.n[0], l.n[1]);
         addItem(l.id, n); drops[l.id] = (drops[l.id] || 0) + n;
@@ -1277,7 +1279,7 @@
     markDirty({ panel: state.ui.view === 'journey' && state.ui.tabs.journey === 'shop', right: true, top: true, mobile: true, hero: true });
   }
   function sellItem(id, all, qty) {
-    const it = ITEMS[id]; if (!it) return;
+    const it = ITEMS[id]; if (!it || !(it.sell > 0)) return;
     const have = invCount(id);
     if (have <= 0) return;
     let n = all ? have : Math.max(1, Math.floor(qty) || 1);
@@ -1999,9 +2001,11 @@
 
   function renderShopPanel() {
     const tab = state.ui.shopTab || 'seeds';
-    const tabs = [['seeds', 'Nasiona', 'seed'], ['blessings', 'Błogosławieństwa', 'spark'], ['sell', 'Sprzedaż', 'coin']].map(([id, name, ic]) => `<button class="filter-pill ${tab === id ? 'active' : ''}" data-act="shop-tab" data-tab="${id}">${icon(ic)} ${name}</button>`).join('');
+    const tabs = [['seeds', 'Nasiona', 'seed'], ['blessings', 'Błogosławieństwa', 'spark'], ['premium', 'Premium', 'crown'], ['sell', 'Sprzedaż', 'coin']].map(([id, name, ic]) => `<button class="filter-pill ${tab === id ? 'active' : ''}" data-act="shop-tab" data-tab="${id}">${icon(ic)} ${name}</button>`).join('');
     let body = '';
-    if (tab === 'seeds') {
+    if (tab === 'premium' && window.Online) {
+      body = window.Online.renderPremiumShop();
+    } else if (tab === 'seeds') {
       const lvl = state.lvl.farming || 1;
       const cards = SEEDS.map(s => {
         const locked = lvl < s.lvl;
@@ -2029,7 +2033,7 @@
       body = `<div class="zone-note"><span>${icon('spark')} Iskry zdobywasz za zadania. Błogosławieństwa działają na stałe i obejmują całą wyprawę.</span><span class="chip violet">${icon('spark')} Masz ${fmt(state.sparks)} iskier</span></div><div class="shop-grid">${cards}</div>`;
     } else {
       const eqSet = new Set(Object.keys(state.equipped).map(k => state.equipped[k]).filter(Boolean));
-      const items = ORDER.filter(id => invCount(id) > 0);
+      const items = ORDER.filter(id => invCount(id) > 0 && ITEMS[id].sell > 0);
       const rows = items.map(id => {
         const it = ITEMS[id], n = invCount(id);
         return `<div class="sell-row">
@@ -2069,6 +2073,9 @@
       if (tab === 'collection') renderCollectionPanel();
       else if (tab === 'shop') renderShopPanel();
       else renderQuestsPanel();
+    }
+    else if (view === 'online' && window.Online) {
+      try { window.Online.renderPanel(tab); } catch (err) { console.warn('Online:', err); body.innerHTML = '<div class="empty-state">Błąd modułu online.</div>'; }
     }
     afterPanelRender();
   }
@@ -2111,8 +2118,10 @@
     if (it.gear) actions.push(eqSlot ? `<button class="btn" data-act="modal-item" data-op="unequip" data-id="${id}">${icon('close')} Zdejmij</button>` : `<button class="btn primary" data-act="modal-item" data-op="equip" data-id="${id}">${icon('shield')} Załóż</button>`);
     if (it.buff) actions.push(`<button class="btn primary" data-act="modal-item" data-op="use" data-id="${id}" ${n > 0 ? '' : 'disabled'}>${icon('flask')} Wypij</button>`);
     if (it.heal) actions.push(`<button class="btn primary" data-act="modal-item" data-op="use" data-id="${id}" ${n > 0 ? '' : 'disabled'}>${icon('heart')} Zjedz</button>`);
-    const canSell = n > 0 && !(eqSlot && n <= 1);
-    actions.push(`<button class="btn" data-act="modal-item" data-op="sell" data-id="${id}" ${canSell ? '' : 'disabled'} title="${eqSlot && n <= 1 ? 'Zdejmij przedmiot, aby go sprzedać' : 'Sprzedaj 1 sztukę'}">${icon('coin')} Sprzedaj 1 (${it.sell} zł)</button>`);
+    if (it.title) actions.push(`<button class="btn primary" data-act="on-use-title" data-id="${id}" ${n > 0 ? '' : 'disabled'}>${icon('crown')} Ustaw tytuł</button>`);
+    if (id === 'premium_chest') actions.push(`<button class="btn primary" data-act="on-open-chest" ${n > 0 ? '' : 'disabled'}>${icon('crown')} Otwórz skrzynię</button>`);
+    const canSell = it.sell > 0 && n > 0 && !(eqSlot && n <= 1);
+    if (it.sell > 0) actions.push(`<button class="btn" data-act="modal-item" data-op="sell" data-id="${id}" ${canSell ? '' : 'disabled'} title="${eqSlot && n <= 1 ? 'Zdejmij przedmiot, aby go sprzedać' : 'Sprzedaj 1 sztukę'}">${icon('coin')} Sprzedaj 1 (${it.sell} zł)</button>`);
     const foot = `<button class="btn ghost" data-act="open-bag">${icon('bag')} Plecak</button>${actions.join('')}`;
     return modalShell(it.name, id, body, foot);
   }
@@ -2135,10 +2144,14 @@
   function settingsBodyHtml() {
     const st = state.stats || {};
     let created = '—';
-    try { created = new Date(st.created || Date.now()).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (err) { created = '—'; }
+    try { created = new Date(st.created || Date.now()).toLocaleDateString(window.I18N && window.I18N.isEn ? 'en-US' : 'pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (err) { created = '—'; }
     const toggleRow = (key, title, desc) => `<div class="setting-row"><div><b>${title}</b><small>${desc}</small></div><label class="toggle"><input type="checkbox" data-change="setting" data-key="${key}" ${state.settings[key] ? 'checked' : ''}><span class="track"></span></label></div>`;
     return `<div class="section-label">Podróżnik</div>
       <div class="setting-row"><div style="flex:1;min-width:0"><b>Imię bohatera</b><small>Widoczne w profilu i dzienniku wyprawy.</small></div><input class="text-input" id="nameInput" type="text" maxlength="18" value="${esc(state.name)}" aria-label="Imię bohatera" autocomplete="off"><button class="btn small primary" data-act="save-name">Zapisz</button></div>
+      <div class="section-label" style="margin-top:15px">Język</div>
+      <div class="setting-row"><div style="flex:1;min-width:0"><b>Język gry</b><small>Język interfejsu: polski lub angielski.</small></div><div class="chip-row"><button class="btn small ${window.I18N && window.I18N.isEn ? '' : 'primary'}" data-act="on-lang" data-lang="pl">Polski</button><button class="btn small ${window.I18N && window.I18N.isEn ? 'primary' : ''}" data-act="on-lang" data-lang="en">English</button></div></div>
+      <div class="section-label" style="margin-top:15px">Konto online</div>
+      <div id="onlineAccountBox"><div class="setting-row"><div style="flex:1"><b>Konto online</b><small>Zaloguj się, aby synchronizować zapis, korzystać z gildii, czatu i Tytanów.</small></div>${window.Online && window.Online.isLoggedIn && window.Online.isLoggedIn() ? `<button class="btn small danger" data-act="on-logout">Wyloguj się</button>` : `<button class="btn small primary" data-act="on-open-auth">Zaloguj się</button>`}</div></div>
       <div class="section-label" style="margin-top:15px">Dźwięk i wygoda</div>
       ${toggleRow('sound', 'Dźwięki', 'Krótkie sygnały przy zbieraniu, wytwarzaniu i awansach.')}
       ${toggleRow('autoEat', 'Auto-jedzenie', 'W walce automatycznie zjada potrawę, gdy HP spadnie poniżej 45%.')}
@@ -2404,16 +2417,14 @@
   function resetGame() {
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
     state = newState();
-    offlineCtx = null; selectedEnemyId = null;
-    lastFarmSig = ''; lastBreedSig = ''; lastTick = Date.now(); lastSavedAt = 0;
-    battleFx.texts = []; battleFx.enemyAtkAt = 0; battleFx.heroAtkAt = 0; battleFx.enemyFlashAt = 0; battleFx.heroFlashAt = 0; battleFx.killedAt = 0; battleFx.spawnAt = 0;
-    Object.keys(hitState).forEach(k => { hitState[k] = 0; });
+    resetTransient();
     modalKind = null; modalArg = null; renderModal();
     closeJournal();
     sound('level');
     markDirty({ top: true, panel: true, hero: true, right: true, nav: true, profile: true, mobile: true, side: true });
     renderBrand();
     saveGame(true);
+    if (window.Online && typeof window.Online.onReset === 'function') { try { window.Online.onReset(); } catch (err) { /* ignore */ } }
     addToast('Nowa wyprawa rozpoczęta! Powodzenia, wędrowcze.', { type: 'level', icon: 'logo', ms: 3400 });
   }
 
@@ -2638,6 +2649,48 @@
     if (now - lastSavedAt >= 5000) saveGame(false);
     refreshLiveValues(now);
   }
+
+  function resetTransient() {
+    offlineCtx = null; selectedEnemyId = null;
+    lastFarmSig = ''; lastBreedSig = ''; lastTick = Date.now(); lastSavedAt = 0;
+    battleFx.texts = []; battleFx.enemyAtkAt = 0; battleFx.heroAtkAt = 0; battleFx.enemyFlashAt = 0; battleFx.heroFlashAt = 0; battleFx.killedAt = 0; battleFx.spawnAt = 0;
+    Object.keys(hitState).forEach(k => { hitState[k] = 0; });
+  }
+  function adoptSave(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(obj)); } catch (err) { /* ignore */ }
+    state = loadGame();
+    resetTransient();
+    modalKind = null; modalArg = null; renderModal();
+    closeJournal();
+    markDirty({ top: true, panel: true, hero: true, right: true, nav: true, profile: true, mobile: true, side: true });
+    try { saveGame(false); } catch (err) { /* ignore */ }
+    return state;
+  }
+  function hardRender(keepModal) {
+    if (!keepModal) { modalKind = null; modalArg = null; renderModal(); }
+    else renderModal();
+    renderBrand(); renderTop(); renderProfile(); renderNav(); renderSideFoot(); renderBottomNav();
+    renderHeroInfo(); renderPanelAll(); renderRight(); renderMobileTask(); refreshLiveValues(Date.now());
+  }
+  window.PK = {
+    getState: () => state,
+    adoptSave, hardRender,
+    saveGame: (m) => saveGame(!!m),
+    addItem: (id, n) => addItem(id, n),
+    removeItem: (id, n) => removeItem(id, n),
+    heroStats: () => heroStats(),
+    addGold: (n) => addGold(n),
+    addXp: (skill, n) => addXp(skill, n),
+    addToast: (t, o) => addToast(t, o),
+    addLog: (t, ty) => addLog(t, ty),
+    markDirty: (o) => markDirty(o || { panel: true, top: true, right: true, profile: true, mobile: true, nav: true }),
+    setView: (v, t) => setView(v, t),
+    openModal: (k, arg) => { if (k === 'settings' && window.Online && window.Online.ensureAuthGate && !(window.Online.isLoggedIn && window.Online.isLoggedIn())) return window.Online.ensureAuthGate(); openModal(k, arg); },
+    sound: (t) => sound(t),
+    closeModal,
+    refreshSettings: () => { if (modalKind === 'settings') renderModal(); }
+  };
 
   function init() {
     Icons.apply(document);

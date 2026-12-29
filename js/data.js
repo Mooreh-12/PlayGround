@@ -17,7 +17,8 @@
   const food = (id, name, icon, c, sell, heal, desc) => item(id, { name, icon, colors: c, cat: 'food', sell, heal, desc });
   const potion = (id, name, icon, c, sell, buff, desc) => item(id, { name, icon, colors: c, cat: 'potion', sell, buff, desc });
   const loot = (id, name, icon, c, sell, desc) => item(id, { name, icon, colors: c, cat: 'loot', sell, desc });
-  const gear = (id, name, icon, c, rarity, g, desc) => item(id, { name, icon, colors: c, cat: 'gear', rarity, gear: g, desc });
+  const gearSell = g => Math.max(4, Math.round((g.atk || 0) * 2 + (g.def || 0) * 3 + (g.hp || 0) * 0.25 + (g.crit || 0) * 800));
+  const gear = (id, name, icon, c, rarity, g, desc) => item(id, { name, icon, colors: c, cat: 'gear', rarity, gear: g, sell: gearSell(g), desc });
 
   /* ---------- Raw resources: wood ---------- */
   raw('logs', 'Polano', 'log', ['#8a5a32', '#6a4123', '#d9a066', '#f0c58a'], 2, 'Podstawowy budulec i paliwo.');
@@ -153,6 +154,14 @@
   potion('void_elixir', 'Eliksir pustki', 'vial', ['#7a62b8', '#33265c', '#b9a3f2', '#e0d2ff'], 1500, { xp: 1.2, speed: 0.3, dur: 420, label: '+120% doświadczenia, +30% szybkości' }, '+120% doświadczenia i +30% szybkości przez 7 minut.');
   potion('celestial_draught', 'Napój niebios', 'potion', ['#f2c45a', '#946a22', '#fff0b0', '#ffffff'], 3200, { attack: 0.9, speed: 0.4, luck: 0.4, dur: 420, label: '+90% obrażeń, +40% szybkości, +40% szczęścia' }, '+90% obrażeń, +40% szybkości i +40% szczęścia przez 7 minut.');
   potion('world_elixir', 'Eliksir świata', 'potion', ['#7ee08b', '#2f7a4c', '#d4ffd9', '#ffd27a'], 7000, { xp: 1.5, attack: 0.8, speed: 0.5, dur: 480, label: '+150% XP, +80% obrażeń, +50% szybkości' }, '+150% doświadczenia, +80% obrażeń i +50% szybkości przez 8 minut.');
+  /* ---------- Sklep premium (kryształy) ---------- */
+  potion('premium_xp_1h', 'Eliksir doświadczenia II', 'vial', ['#ffe08a', '#a87a2a', '#ffffff', '#ffd27a'], 0, { xp: 1.0, dur: 3600, label: 'Podwójne XP (×2) · 1 godz.' }, '+100% doświadczenia (×2) przez 1 godzinę. Przedmiot premium.');
+  potion('premium_xp_4h', 'Eliksir doświadczenia IV', 'vial', ['#fff0b0', '#b0762a', '#ffffff', '#ffd27a'], 0, { xp: 1.0, dur: 14400, label: 'Podwójne XP (×2) · 4 godz.' }, '+100% doświadczenia (×2) przez 4 godziny. Przedmiot premium.');
+  potion('premium_loot_2h', 'Talizman łupu', 'amulet', ['#b9f59a', '#3f8a4a', '#ffffff', '#ffe08a'], 0, { loot: 1.0, dur: 7200, label: 'Podwójny łup (×2) · 2 godz.' }, '+100% szansy na łupy (×2) przez 2 godziny. Przedmiot premium.');
+  potion('premium_gold_2h', 'Talizman bogactwa', 'ring', ['#ffe08a', '#a87a2a', '#ffffff', '#ffd27a'], 0, { gold: 1.0, dur: 7200, label: 'Podwójne złoto (×2) · 2 godz.' }, '+100% zdobywanego złota (×2) przez 2 godziny. Przedmiot premium.');
+  potion('premium_speed_2h', 'Klepsydra pośpiechu', 'clock', ['#9be6f5', '#2e6f8a', '#ffffff', '#c2f4ff'], 0, { speed: 0.5, dur: 7200, label: '+50% szybkości · 2 godz.' }, '+50% szybkości wszystkich działań przez 2 godziny. Przedmiot premium.');
+  item('premium_chest', { name: 'Skrzynia Tytanów', icon: 'relic', colors: ['#ffe08a', '#a85a1e', '#fff8d6', '#ff8a5a'], cat: 'loot', sell: 0, desc: 'Skrzynia premium. Otwórz, aby otrzymać rzadkie materiały z Cytadeli Tytanów.' });
+  item('premium_title_patron', { name: 'Tytuł: Mecenas Krain', icon: 'trophy', colors: ['#ffe08a', '#b0762a', '#ffffff', '#ffd27a'], cat: 'loot', sell: 0, title: 'Mecenas Krain', desc: 'Użyj, aby ustawić tytuł bohatera na „Mecenas Krain”.' });
 
   /* ---------- Equipment ---------- */
   gear('rusty_sword', 'Zardzewiały miecz', 'sword', ['#c7c0b8', '#7d6f62', '#c7c0b8', '#b56b3f'], 'common', { slot: 'weapon', atk: 2 }, 'Pamięta lepsze czasy. +2 ataku.');
@@ -190,6 +199,12 @@
   gear('celestial_amulet', 'Niebiański amulet', 'amulet', ['#ffe9a8', '#a87a2a', '#ffffff', '#ffd27a'], 'legendary', { slot: 'trinket', atk: 520, hp: 3200, crit: 0.12 }, 'Nosi cząstkę boskiego światła. +520 ataku, +3200 HP, +12% kryta.');
   gear('world_sword', 'Miecz Światów', 'sword', ['#fff3c4', '#b0762a', '#ffffff', '#ffd27a'], 'legendary', { slot: 'weapon', atk: 1400, crit: 0.15 }, 'Broń, o której marzą bogowie. +1400 ataku, +15% szansy na kryt.');
   gear('world_armor', 'Zbroja Strażnika Światów', 'armor', ['#ffe08a', '#8a5a1e', '#fff8d6'], 'legendary', { slot: 'armor', def: 680, hp: 7200 }, 'Niezniszczalna jak sam świat. +680 obrony, +7200 HP.');
+  gear('titan_slayer', 'Zabójca Tytanów', 'sword', ['#ffd27a', '#8a2b1e', '#ffffff', '#ff8a5a'], 'legendary', { slot: 'weapon', atk: 1900, crit: 0.16 }, 'Legendarne ostrze wykute z serc Tytanów. +1900 ataku, +16% szansy na kryt.');
+  gear('titan_plate', 'Płyta Tytana', 'armor', ['#d9b48a', '#5a2f1e', '#fff0d0'], 'legendary', { slot: 'armor', def: 820, hp: 9000 }, 'Nie do przebicia. +820 obrony, +9000 HP.');
+  gear('titan_amulet', 'Amulet Tytana', 'amulet', ['#ffe08a', '#7a3a1e', '#ffffff', '#b48cff'], 'legendary', { slot: 'trinket', atk: 950, hp: 5200, crit: 0.14 }, 'Bije mocą pokonanych olbrzymów. +950 ataku, +5200 HP, +14% kryta.');
+  gear('eternal_edge', 'Wieczne Ostrze', 'sword', ['#fff8e0', '#b0762a', '#ffffff', '#ffd27a'], 'legendary', { slot: 'weapon', atk: 2500, crit: 0.18 }, 'Ostrze, które przetrwa koniec świata. +2500 ataku, +18% szansy na kryt.');
+  gear('eternal_aegis', 'Tarcza Wieczności', 'armor', ['#fff3c4', '#8a5a1e', '#ffffff', '#ffe08a'], 'legendary', { slot: 'armor', def: 1050, hp: 12000 }, 'Tarcza z samej wieczności. +1050 obrony, +12000 HP.');
+  gear('eternal_ring', 'Pierścień Wieczności', 'ring', ['#fff3c4', '#a85a1e', '#ffffff', '#ff8a5a'], 'legendary', { slot: 'trinket', atk: 1150, hp: 7000, crit: 0.16 }, 'Czas zatrzymuje się w jego wnętrzu. +1150 ataku, +7000 HP, +16% kryta.');
   gear('world_sigil', 'Sigil Strażnika', 'amulet', ['#fff0a8', '#8a5a1e', '#ffffff', '#7ee08b'], 'legendary', { slot: 'trinket', atk: 720, hp: 4200, crit: 0.13 }, 'Pieczęć ostatniego strażnika. +720 ataku, +4200 HP, +13% kryta.');
 
   /* ---------- Monster loot ---------- */
@@ -225,6 +240,17 @@
   loot('reaper_sigil', 'Pieczęć żniwiarza', 'relic', ['#ff8a9a', '#3a2448', '#ffffff', '#b48cff'], 18000, 'Znaczy koniec każdej drogi.');
   loot('chaos_essence', 'Esencja chaosu', 'core', ['#ff7a9a', '#4a1530', '#ffd27a', '#8a6ad6'], 28000, 'Zmienia kształt, gdy nie patrzysz.');
   loot('eternal_crown', 'Korona wieczności', 'relic', ['#fff3c4', '#b0762a', '#ffffff', '#ffd27a'], 60000, 'Kto ją nosi, ten trwa poza czasem.');
+  /* ---------- Cytadela Tytanów: łupy, klucze i materiały legend ---------- */
+  loot('titan_heart', 'Serce Tytana', 'core', ['#ff9a6b', '#6a1f2e', '#ffd27a', '#b48cff'], 12000, 'Wciąż bije potęgą pierwszych olbrzymów. Materiał legendarnych kuźni.');
+  loot('astral_essence', 'Astralna esencja', 'gel', ['#c2b6ff', '#3f3690', '#ffffff', '#ffd27a'], 9500, 'Skroplone światło gwiazd. Niezbędna do pieczęci Tytana.');
+  loot('ancient_sigil', 'Prastara pieczęć', 'relic', ['#ffe09a', '#7a5a2a', '#ffffff', '#8f8cf2'], 11000, 'Pieczęć starsza niż samo królestwo.');
+  loot('boss_core', 'Rdzeń bossa', 'core', ['#ff8a9a', '#4a1530', '#ffd27a', '#ffffff'], 8000, 'Skondensowana moc potężnych istot. Serce każdej legendy.');
+  loot('hydra_venom', 'Jad hydry', 'flask', ['#8fe08a', '#2f6a3a', '#d4ffb0', '#ffffff'], 7000, 'Trucizna tak ostra, że trawi stal.');
+  loot('legendary_shard', 'Odłamek legendy', 'gem', ['#fff0a8', '#b0762a', '#ffffff', '#ff9a5a'], 20000, 'Fragment pradawnej broni. Legendarni kowale cenią go ponad złoto.');
+  item('titan_alloy', { name: 'Stop Tytanów', icon: 'bar', colors: ['#ffe08a', '#8a3a1e', '#fff8d6', '#ff8a5a'], cat: 'rare', sell: 15000, desc: 'Legendarny stop z rdzenia bossa i sztaby Drzewa Świata. Materiał do wytwarzania broni legendarnych.' });
+  loot('quest_boss_key', 'Klucz Cytadeli', 'relic', ['#ffd27a', '#7a3a1e', '#fff3c4', '#ff8a5a'], 3000, 'Otwiera komnaty bossów w Cytadeli Tytanów. Wymagany do wytworzenia Pieczęci Tytana.');
+  loot('quest_titan_seal', 'Pieczęć Tytana', 'relic', ['#ffe08a', '#8a4a1e', '#ffffff', '#b48cff'], 0, 'Wytwór rzemiosła: pieczęć z jadu hydry i prastarych znaków. Wymagana do Relikwii Wieczności.');
+  loot('quest_eternal_relic', 'Relikwia Wieczności', 'relic', ['#fff3c4', '#a85a1e', '#ffffff', '#ffd27a'], 0, 'Ostateczny wytwór kuźni. Klucz do broni Wiecznego Strażnika.');
 
   /* ---------- Skills ---------- */
   const SKILLS = {
@@ -355,7 +381,17 @@
     sm('world_bar', 288, 7.0, 11500, { celestial_ore: 3, world_log: 1, star_gem: 1 }, 'Wytop sztaby Drzewa Świata.'),
     sm('world_sword', 292, 7.2, 12000, { world_bar: 3, world_log: 2, star_gem: 2 }, 'Miecz, o którym marzą bogowie.', true),
     sm('world_armor', 295, 7.4, 12300, { world_bar: 4, world_log: 1, titan_bone: 1 }, 'Zbroja ostatniego strażnika.', true),
-    sm('world_sigil', 298, 7.2, 12600, { world_bar: 2, celestial_essence: 1, star_gem: 3 }, 'Pieczęć zamykająca krąg świata.', true)
+    sm('world_sigil', 298, 7.2, 12600, { world_bar: 2, celestial_essence: 1, star_gem: 3 }, 'Pieczęć zamykająca krąg świata.', true),
+    /* --- Kuźnia Tytanów: przedmioty do zadań i legendy z Cytadeli --- */
+    sm('titan_alloy', 290, 7.0, 13500, { world_bar: 2, boss_core: 2, star_gem: 2 }, 'Stop Tytanów: rdzeń bossa i sztaba Drzewa Świata.'),
+    sm('quest_titan_seal', 294, 7.4, 14500, { quest_boss_key: 2, ancient_sigil: 1, hydra_venom: 1, titan_alloy: 1 }, 'Wytwór do zadania: Pieczęć Tytana z kluczy Cytadeli, jadu hydry i prastarych znaków.'),
+    sm('titan_slayer', 296, 8.0, 16000, { titan_alloy: 3, titan_heart: 2, star_gem: 3 }, 'Legendarny Zabójca Tytanów.', true),
+    sm('titan_plate', 297, 8.0, 16000, { titan_alloy: 4, titan_bone: 3, boss_core: 3 }, 'Legendarna Płyta Tytana.', true),
+    sm('titan_amulet', 298, 8.0, 16500, { astral_essence: 3, ancient_sigil: 2, star_gem: 4 }, 'Legendarny Amulet Tytana.', true),
+    sm('quest_eternal_relic', 300, 8.2, 18000, { quest_titan_seal: 1, titan_heart: 1, astral_essence: 2, celestial_essence: 1 }, 'Wytwór do zadania: Relikwia Wieczności z Pieczęci Tytana i esencji niebios.'),
+    sm('eternal_edge', 300, 8.5, 20000, { quest_eternal_relic: 1, titan_alloy: 4, astral_essence: 4 }, 'Legendarne Wieczne Ostrze.', true),
+    sm('eternal_aegis', 300, 8.5, 20000, { quest_eternal_relic: 1, titan_alloy: 5, titan_heart: 3 }, 'Legendarna Tarcza Wieczności.', true),
+    sm('eternal_ring', 300, 8.5, 20000, { quest_eternal_relic: 1, ancient_sigil: 3, celestial_essence: 2 }, 'Legendarny Pierścień Wieczności.', true)
   ];
 
   /* ---------- Brewing ---------- */
@@ -480,6 +516,11 @@
       { id: 'chaos_herald', name: 'Zwiastun Chaosu', lvl: 292, req: 290, hp: 23000, atk: 1850, def: 1450, interval: 1.9, xp: 62000, gold: [180000, 240000], sprite: 'witch', tint: 'shadow', scale: 2, loot: [{ id: 'chaos_essence', chance: 0.22, n: [1, 1] }, { id: 'void_heart', chance: 0.4, n: [1, 1] }, { id: 'reaper_sigil', chance: 0.12, n: [1, 1] }, { id: 'card_chaos_herald', chance: 0.035, n: [1, 1] }] },
       { id: 'eternal_guardian', name: 'Wieczny Strażnik', lvl: 300, req: 295, hp: 45000, atk: 2000, def: 1650, interval: 2.1, xp: 105000, gold: [450000, 650000], sprite: 'dragon', tint: 'celestial', scale: 2, boss: true, loot: [{ id: 'eternal_crown', chance: 0.08, n: [1, 1] }, { id: 'chaos_essence', chance: 0.5, n: [1, 2] }, { id: 'titan_bone', chance: 0.6, n: [1, 2] }, { id: 'celestial_essence', chance: 0.5, n: [1, 2] }, { id: 'card_eternal_guardian', chance: 0.08, n: [1, 1] }] }
     ]},
+    { id: 'titan_citadel', name: 'Cytadela Tytanów', req: 290, icon: 'trophy', scene: 'combat_world', desc: 'Strefa bossów: komnaty tytanów pełne materiałów do zadań i legendarnych kuźni. Każdy boss zostawia klucz Cytadeli, rdzenie i odłamki legendy.', bossZone: true, enemies: [
+      { id: 'citadel_hydra', name: 'Hydra Cytadeli', lvl: 295, req: 290, hp: 32000, atk: 1900, def: 1550, interval: 2.2, xp: 90000, gold: [320000, 480000], sprite: 'dragon', tint: 'verdant', scale: 2.3, boss: true, loot: [{ id: 'hydra_venom', chance: 0.85, n: [1, 2] }, { id: 'quest_boss_key', chance: 0.8, n: [1, 2] }, { id: 'boss_core', chance: 0.55, n: [1, 2] }, { id: 'astral_essence', chance: 0.35, n: [1, 1] }, { id: 'card_citadel_hydra', chance: 0.08, n: [1, 1] }] },
+      { id: 'primordial_colossus', name: 'Kolos Pierwotny', lvl: 298, req: 294, hp: 42000, atk: 2050, def: 1700, interval: 2.4, xp: 110000, gold: [420000, 620000], sprite: 'golem', tint: 'star', scale: 2.5, boss: true, loot: [{ id: 'titan_heart', chance: 0.6, n: [1, 1] }, { id: 'titan_bone', chance: 0.75, n: [1, 2] }, { id: 'quest_boss_key', chance: 0.8, n: [1, 2] }, { id: 'ancient_sigil', chance: 0.4, n: [1, 1] }, { id: 'legendary_shard', chance: 0.25, n: [1, 1] }, { id: 'card_primordial_colossus', chance: 0.08, n: [1, 1] }] },
+      { id: 'eternal_titan', name: 'Wieczny Tytan', lvl: 300, req: 298, hp: 60000, atk: 2200, def: 1850, interval: 2.1, xp: 150000, gold: [650000, 900000], sprite: 'knight', tint: 'void', scale: 2.6, boss: true, loot: [{ id: 'titan_heart', chance: 0.85, n: [1, 2] }, { id: 'astral_essence', chance: 0.7, n: [1, 2] }, { id: 'legendary_shard', chance: 0.5, n: [1, 1] }, { id: 'ancient_sigil', chance: 0.55, n: [1, 1] }, { id: 'world_bar', chance: 0.3, n: [1, 1] }, { id: 'card_eternal_titan', chance: 0.1, n: [1, 1] }] }
+    ]},
   ];
   const ENEMY_BY_ID = {};
   const ZONE_BY_ENEMY = {};
@@ -586,6 +627,13 @@
     { id: 'q76', title: 'Sztaby Drzewa Świata', desc: 'Wytop pięć sztab Drzewa Świata. Zrośnięte z żywiołem samego świata.', goal: { type: 'crafted', key: 'world_bar', target: 5, label: 'Sztaba Drzewa Świata' }, reward: { gold: 900000, sparks: 18, items: { world_log: 6 }, xp: { smithing: 900000 } } },
     { id: 'q77', title: 'Miecz Światów', desc: 'Wykuj miecz, o którym marzą bogowie. To broń ostatniego strażnika.', goal: { type: 'crafted', key: 'world_sword', target: 1, label: 'Miecz Światów' }, reward: { gold: 1100000, sparks: 19, items: { world_bar: 3 }, xp: { smithing: 1100000, combat: 100000 } } },
     { id: 'q78', title: 'Wieczny Strażnik', desc: 'Osiągnij poziom 300 walki i pokonaj Wiecznego Strażnika. Twoja legenda trwa poza czasem.', goal: { type: 'killEnemy', key: 'eternal_guardian', target: 1, label: 'Pokonany Wieczny Strażnik' }, reward: { gold: 2000000, sparks: 25, items: { eternal_crown: 1 }, xp: { combat: 500000 }, title: 'Wieczny Strażnik' } },
+    { id: 'q79', title: 'Brama Cytadeli', desc: 'Cytadela Tytanów otwiera swoje podwoje. Pokonaj Hydrę Cytadeli i zdobądź pierwsze klucze do komnat bossów.', goal: { type: 'killEnemy', key: 'citadel_hydra', target: 1, label: 'Pokonana Hydra Cytadeli' }, reward: { gold: 2500000, sparks: 26, items: { titan_alloy: 2, premium_xp_1h: 1 }, xp: { combat: 600000 }, title: 'Pogromca Hydry' } },
+    { id: 'q80', title: 'Jad i pieczęcie', desc: 'Wykuj Pieczęć Tytana z jadu hydry, kluczy Cytadeli i prastarych znaków. To pierwszy krok do broni wieczności.', goal: { type: 'crafted', key: 'quest_titan_seal', target: 1, label: 'Pieczęć Tytana' }, reward: { gold: 3000000, sparks: 27, items: { astral_essence: 3, boss_core: 3 }, xp: { smithing: 1200000 } } },
+    { id: 'q81', title: 'Kolos Pierwotny', desc: 'Kolos Pierwotny strzeże serc Tytanów. Pokonaj go, aby zdobyć materiał na legendarny oręż.', goal: { type: 'killEnemy', key: 'primordial_colossus', target: 1, label: 'Pokonany Kolos Pierwotny' }, reward: { gold: 3500000, sparks: 28, items: { titan_heart: 2, legendary_shard: 1 }, xp: { combat: 900000 }, title: 'Pogromca Kolosów' } },
+    { id: 'q82', title: 'Kuźnia Tytanów', desc: 'Wykuj Zabójcę Tytanów. Legendarne ostrze powstaje wyłącznie ze stopu Tytanów i ich serc.', goal: { type: 'crafted', key: 'titan_slayer', target: 1, label: 'Zabójca Tytanów' }, reward: { gold: 4000000, sparks: 28, items: { celestial_essence: 4, astral_essence: 4 }, xp: { smithing: 1600000, combat: 200000 } } },
+    { id: 'q83', title: 'Wieczny Tytan', desc: 'Najpotężniejsza istota Cytadeli czeka na śmiałka. Pokonaj Wiecznego Tytana.', goal: { type: 'killEnemy', key: 'eternal_titan', target: 1, label: 'Pokonany Wieczny Tytan' }, reward: { gold: 5000000, sparks: 30, items: { legendary_shard: 2, titan_heart: 2 }, xp: { combat: 1500000 }, title: 'Pogromca Tytanów' } },
+    { id: 'q84', title: 'Relikwia Wieczności', desc: 'Połącz Pieczęć Tytana z esencjami, by wykować Relikwię Wieczności — klucz do najwyższej legendy.', goal: { type: 'crafted', key: 'quest_eternal_relic', target: 1, label: 'Relikwia Wieczności' }, reward: { gold: 6000000, sparks: 32, items: { astral_essence: 5, celestial_essence: 5 }, xp: { smithing: 2500000 } } },
+    { id: 'q85', title: 'Wieczne Ostrze', desc: 'Wykuj Wieczne Ostrze z Relikwii Wieczności. Legenda głosi, że przetrwa koniec świata.', goal: { type: 'crafted', key: 'eternal_edge', target: 1, label: 'Wieczne Ostrze' }, reward: { gold: 8000000, sparks: 35, items: { eternal_aegis: 1 }, xp: { smithing: 3000000, combat: 500000 }, title: 'Wieczny Kowal' } },
   ];
 
   /* ---------- Blessings (10 poziomów) ---------- */
@@ -601,18 +649,20 @@
     { id: 'craft', name: 'Rzemiosło', short: 'Rzemiosło', icon: 'anvil', sub: 'Gotowanie · Kowalstwo · Warzenie', desc: 'Przetwarzaj surowce w potrawy, oręż i mikstury. Działaj nawet wtedy, gdy nie patrzysz.' },
     { id: 'farm', name: 'Gospodarstwo', short: 'Zagroda', icon: 'sprout', sub: 'Pola · Hodowla zwierząt', desc: 'Zasiej, nakarm i zbierz. Pola oraz zwierzęta pracują w czasie rzeczywistym.' },
     { id: 'combat', name: 'Walka', short: 'Walka', icon: 'swords', sub: 'Potwory · Ekwipunek', desc: 'Automatyczne starcia, łupy i wyposażenie. Pamiętaj o jedzeniu i miksturach.' },
-    { id: 'journey', name: 'Wyprawa', short: 'Wyprawa', icon: 'scroll', sub: 'Zadania · Kolekcja · Sklep', desc: 'Cele, dziennik odkryć i targ, na którym wymienisz łupy na złoto.' }
+    { id: 'journey', name: 'Wyprawa', short: 'Wyprawa', icon: 'scroll', sub: 'Zadania · Kolekcja · Sklep', desc: 'Cele, dziennik odkryć i targ, na którym wymienisz łupy na złoto.' },
+    { id: 'online', name: 'Świat online', short: 'Online', icon: 'globe', sub: 'Gildie · Czat · Tytani · Ranking', desc: 'Świat graczy: gildie, czat, wspólni tytani i rankingi. Zagraj z ludźmi z całego świata.' }
   ];
   const TABS = {
     gather: [ { id: 'wood', name: 'Drewno', icon: 'axe' }, { id: 'mining', name: 'Górnictwo', icon: 'pick' }, { id: 'fishing', name: 'Wędkarstwo', icon: 'fish' } ],
     craft: [ { id: 'cooking', name: 'Gotowanie', icon: 'pot' }, { id: 'smithing', name: 'Kowalstwo', icon: 'anvil' }, { id: 'brewing', name: 'Warzenie', icon: 'flask' } ],
     farm: [ { id: 'farming', name: 'Pola uprawne', icon: 'sprout' }, { id: 'breeding', name: 'Hodowla', icon: 'paw' } ],
     combat: [ { id: 'hunt', name: 'Polowanie', icon: 'swords' }, { id: 'gear', name: 'Ekwipunek', icon: 'shield' } ],
-    journey: [ { id: 'quests', name: 'Zadania', icon: 'scroll' }, { id: 'collection', name: 'Kolekcja', icon: 'book' }, { id: 'shop', name: 'Sklep', icon: 'cart' } ]
+    journey: [ { id: 'quests', name: 'Zadania', icon: 'scroll' }, { id: 'collection', name: 'Kolekcja', icon: 'book' }, { id: 'shop', name: 'Sklep', icon: 'cart' } ],
+    online: [ { id: 'guilds', name: 'Gildie', icon: 'users' }, { id: 'chat', name: 'Czat', icon: 'chat' }, { id: 'titans', name: 'Tytani', icon: 'trophy' }, { id: 'ranking', name: 'Ranking', icon: 'trophy' } ]
   };
 
   const CAT_NAMES = { raw: 'Surowce', rare: 'Rzadkie okazy', food: 'Potrawy', potion: 'Mikstury', gear: 'Ekwipunek', loot: 'Łupy z potworów', card: 'Karty potworów' };
-  const RARITY_NAMES = { common: 'Zwykły', uncommon: 'Niezwykły', rare: 'Rzadki', epic: 'Epicki', legendary: 'Legendarny' };
+  const RARITY_NAMES = { common: 'Zwykły', uncommon: 'Unikatowy', rare: 'Elitarny', epic: 'Elitarny', legendary: 'Legendarny' };
 
   window.DATA = { MAX_LEVEL, xpForLevel, ITEMS, ORDER, SKILLS, SKILL_ORDER, NODES, RECIPES, COOKING, SMITHING, BREWING, SEEDS, SEED_BY_ID, PLOT_UNLOCK, BREED, BREED_BY_ID, ZONES, ENEMY_BY_ID, ZONE_BY_ENEMY, QUESTS, BLESSINGS, NAV, TABS, CAT_NAMES, RARITY_NAMES };
 })();
