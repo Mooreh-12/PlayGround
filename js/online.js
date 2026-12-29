@@ -259,13 +259,25 @@
     if (cEl) cEl.textContent = fmt(crystals);
     markPanelLight();
   }
-  let lightTimer = null;
+  let lightTimer = null, lightSig = '';
   function markPanelLight() {
+    const sig = JSON.stringify([
+      world.online, world.players, world.guilds, world.maintenance, world.chatEnabled, world.announcement,
+      (world.events || []).map(e => [e.id, e.name, e.nameEn, e.endsAt, e.xpMult, e.lootMult, e.goldMult, e.speedMult])
+    ]);
+    if (sig === lightSig) return;
+    /* Never rebuild the online panel while the player is typing in a form field (chat, guild, search). */
+    const ae = document.activeElement;
+    if (ae && ae.closest && ae.closest('#panelBody') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    lightSig = sig;
     if (lightTimer) return;
     lightTimer = setTimeout(() => {
       lightTimer = null;
       const view = PK && PK.getState ? PK.getState().ui.view : '';
-      if (view === 'online') markPanel();
+      if (view !== 'online') return;
+      const ae = document.activeElement;
+      if (ae && ae.closest && ae.closest('#panelBody') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { lightSig = ''; return; }
+      markPanel();
     }, 50);
   }
 
