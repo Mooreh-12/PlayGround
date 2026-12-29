@@ -17,7 +17,8 @@
   const food = (id, name, icon, c, sell, heal, desc) => item(id, { name, icon, colors: c, cat: 'food', sell, heal, desc });
   const potion = (id, name, icon, c, sell, buff, desc) => item(id, { name, icon, colors: c, cat: 'potion', sell, buff, desc });
   const loot = (id, name, icon, c, sell, desc) => item(id, { name, icon, colors: c, cat: 'loot', sell, desc });
-  const gear = (id, name, icon, c, rarity, g, desc) => item(id, { name, icon, colors: c, cat: 'gear', rarity, gear: g, desc });
+  const gearSell = g => Math.max(4, Math.round((g.atk || 0) * 2 + (g.def || 0) * 3 + (g.hp || 0) * 0.25 + (g.crit || 0) * 800));
+  const gear = (id, name, icon, c, rarity, g, desc) => item(id, { name, icon, colors: c, cat: 'gear', rarity, gear: g, sell: gearSell(g), desc });
 
   /* ---------- Raw resources: wood ---------- */
   raw('logs', 'Polano', 'log', ['#8a5a32', '#6a4123', '#d9a066', '#f0c58a'], 2, 'Podstawowy budulec i paliwo.');

@@ -15,7 +15,7 @@
     'Sklep': 'Shop', 'Gildie': 'Guilds', 'Czat': 'Chat', 'Tytani': 'Titans', 'Ranking': 'Leaderboard',
     'Panel administratora': 'Admin Panel', 'Przegląd': 'Overview', 'Użytkownicy': 'Users', 'Eventy': 'Events',
     'Ustawienia': 'Settings', 'Moderacja': 'Moderation', 'Logi': 'Logs',
-    'Surowce · Górnictwo · Połów': 'Wood · Mining · Fishing', 'Gotowanie · Kowalstwo · Warzenie': 'Cooking · Smithing · Brewing',
+    'Drewno · Górnictwo · Połów': 'Wood · Mining · Fishing', 'Gotowanie · Kowalstwo · Warzenie': 'Cooking · Smithing · Brewing',
     'Pola · Hodowla zwierząt': 'Fields · Animal breeding', 'Potwory · Ekwipunek': 'Monsters · Equipment',
     'Zadania · Kolekcja · Sklep': 'Quests · Collection · Shop', 'Gildie · Czat · Tytani · Ranking': 'Guilds · Chat · Titans · Leaderboard',
     'Surowce rosną tu same. Wybierz zajęcie i pozwól, by wyprawa toczyła się dalej.': 'Resources grow on their own. Pick a job and let the journey continue.',
@@ -26,7 +26,7 @@
     'Świat graczy: gildie, czat, wspólni tytani i rankingi. Zagraj z ludźmi z całego świata.': 'Player world: guilds, chat, shared titans and rankings. Play with people from all over the world.',
 
     /* static shell */
-    'Idlowe RPG': 'Idle RPG', 'Nawigacja główna': 'Main navigation', 'Wyprawa': 'Journey',
+    'Idlowe RPG': 'Idle RPG', 'Idlowe RPG · Online': 'Idle RPG · Online', 'Nawigacja główna': 'Main navigation', 'Wyprawa': 'Journey',
     'Gra działa też bez Ciebie.': 'The game runs without you too.', 'Postęp offline naliczy się do 8 godzin.': 'Offline progress is counted for up to 8 hours.',
     'Profil i ustawienia': 'Profile & settings', 'Poziom łączny': 'Total level', 'Plecak': 'Backpack', 'Menu': 'Menu',
     'Dziennik wyprawy': 'Adventure journal', 'Autozapis co 5 s · Postęp offline do 8 h': 'Autosave every 5 s · Offline progress up to 8 h',
@@ -94,6 +94,8 @@
     'Menu wyprawy': 'Adventure menu', 'Pomoc i zasady': 'Help & rules', 'Witaj z powrotem!': 'Welcome back!',
     'Rozpocząć nową wyprawę?': 'Start a new adventure?', 'Przedmiot': 'Item',
     'Podróżnik': 'Traveler', 'Imię bohatera': 'Hero name', 'Widoczne w profilu i dzienniku wyprawy.': 'Shown in your profile and adventure journal.',
+    'Język gry': 'Language', 'Język interfejsu: polski lub angielski.': 'Interface language: Polish or English.',
+    'Konto online': 'Online account', 'Zaloguj się, aby synchronizować zapis, korzystać z gildii, czatu i Tytanów.': 'Log in to sync your save and use guilds, chat and Titans.',
     'Dźwięk i wygoda': 'Sound & comfort', 'Dźwięki': 'Sounds', 'Krótkie sygnały przy zbieraniu, wytwarzaniu i awansach.': 'Short cues when gathering, crafting and leveling up.',
     'Auto-jedzenie': 'Auto-eat', 'W walce automatycznie zjada potrawę, gdy HP spadnie poniżej 45%.': 'Automatically eats food in combat when HP drops below 45%.',
     'Efekty unoszące': 'Floating effects', 'Latające liczby i napisy nad sceną oraz walką.': 'Floating numbers and labels over the scene and battle.',
@@ -126,16 +128,16 @@
     /* item names (new content + key gear) */
     'Serce Tytana': 'Titan Heart', 'Astralna esencja': 'Astral Essence', 'Prastara pieczęć': 'Ancient Sigil', 'Rdzeń bossa': 'Boss Core',
     'Jad hydry': 'Hydra Venom', 'Odłamek legendy': 'Legend Shard', 'Klucz Cytadeli': 'Citadel Key', 'Pieczęć Tytana': 'Titan Seal',
-    'Relikwia Wieczności': 'Eternal Relic', 'Stop Tytanów': 'Titan Alloy', 'Zabójca Tytanów': 'Titan Slayer', 'Płyta Tytana': 'Titan Plate',
+    'Relikwia Wieczności': 'Relic of Eternity', 'Stop Tytanów': 'Titan Alloy', 'Zabójca Tytanów': 'Titan Slayer', 'Płyta Tytana': 'Titan Plate',
     'Amulet Tytana': 'Titan Amulet', 'Wieczne Ostrze': 'Eternal Edge', 'Tarcza Wieczności': 'Eternal Aegis', 'Pierścień Wieczności': 'Eternal Ring',
-    'Korona wieczności': 'Eternal Crown', 'Miecz Światów': 'World Sword', 'Zbroja Strażnika Światów': 'World Guardian Armor', 'Sigil Strażnika': 'Guardian Sigil',
+    'Korona wieczności': 'Eternal Crown', 'Miecz Światów': 'Sword of Worlds', 'Zbroja Strażnika Światów': 'World Guardian Armor', 'Sigil Strażnika': 'Guardian Sigil',
     'Eliksir doświadczenia II': 'Double XP Elixir II', 'Eliksir doświadczenia IV': 'Double XP Elixir IV', 'Talizman łupu': 'Loot Talisman',
     'Talizman bogactwa': 'Wealth Talisman', 'Klepsydra pośpiechu': 'Haste Hourglass', 'Skrzynia Tytanów': 'Titan Chest', 'Tytuł: Mecenas Krain': 'Title: Patron of the Lands',
-    'Mecenas Krain': 'Patron of the Lands', 'Karta': 'Card', 'Zardzewiały miecz': 'Rusty Sword', 'Płócienna tunika': 'Cloth Tunic',
+    'Mecenas Krain': 'Patron of the Lands', 'Karta': 'Card', 'Zardzewiały miecz': 'Rusty Sword', 'Płócienna tunika': 'Linen Tunic',
     'Drewniana maczuga': 'Wooden Club', 'Miedziany miecz': 'Copper Sword', 'Żelazny miecz': 'Iron Sword', 'Żelazna zbroja': 'Iron Armor',
     'Niebiański miecz': 'Celestial Sword', 'Niebiańska zbroja': 'Celestial Armor', 'Niebiański amulet': 'Celestial Amulet',
     'Mithrilowy miecz': 'Mithril Sword', 'Obsydianowy miecz': 'Obsidian Sword', 'Mroźne ostrze': 'Frost Blade', 'Żarowy miecz': 'Ember Sword',
-    'Gwiezdny miecz': 'Starmetal Sword', 'Ostrze pustki': 'Void Blade', 'Chleb': 'Bread', 'Polano': 'Log', 'Bryłka miedzi': 'Copper Ore',
+    'Gwiezdny miecz': 'Star Sword', 'Ostrze pustki': 'Void Blade', 'Chleb': 'Bread', 'Polano': 'Log', 'Bryłka miedzi': 'Copper Ore',
     'Krewetka': 'Shrimp', 'Krewetki z rusztu': 'Grilled Shrimp', 'Nasiona pszenicy': 'Wheat Seeds', 'Szlam': 'Slime Gel', 'Kieł dzika': 'Boar Tusk',
 
     /* mobs/bosses (new) */
@@ -220,13 +222,53 @@
     'Tytuł ustawiony:': 'Title set:', 'Użyto:': 'Used:', 'Konto online wymagane do otwarcia skrzyni — otwarto lokalnie.': 'Online account required to open the chest — opened locally.',
     'Gracz': 'Player', 'Gildia': 'Guild', 'Rola': 'Role', 'Ostatnio widziany': 'Last seen', 'IP': 'IP',
     'Kryształy': 'Crystals', 'Poziom walki': 'Combat level', 'Zadania': 'Quests', 'Zapis': 'Save', 'Akcje': 'Actions',
-    'administrator': 'administrator', 'gracz': 'player'
+    'administrator': 'administrator', 'gracz': 'player',
+    'Wędrowiec': 'Wanderer', 'Poszukiwacz przygód': 'Adventurer', 'Obozowisko': 'Camp', 'Kolekcja zdobyczy': 'Trophy Collection',
+    'Brak aktywnego zajęcia.': 'No active task.', 'Wybierz cel w panelu, a wyprawa ruszy sama.': 'Pick a goal in the panel and the adventure will run on its own.',
+    'Witaj w Pikselowych Krainach! Wybierz zajęcie i pozwól, by wyprawa potoczyła się sama.': 'Welcome to Pikselowe Krainy! Pick a job and let the adventure run on its own.',
+    'Autozapis co 5 s': 'Autosave every 5 s', 'Postęp offline do 8 h': 'Offline progress up to 8 h',
+    'Ten przedmiot jest aktualnie założony.': 'This item is currently equipped.',
+    'Możesz użyć potrawy teraz — działa tylko w walce.': 'You can use food now — it only works in combat.',
+    'Potrawy działają tylko podczas polowania.': 'Food only works while hunting.',
+    'Zdejmij przedmiot, aby go sprzedać': 'Unequip the item to sell it', 'Sprzedaj 1 sztukę': 'Sell 1 piece',
+    'Szczegóły przedmiotu': 'Item details', 'Brak aktywnego zajęcia': 'No active task',
+    'Brak nasion. Kup je w Sklepie.': 'No seeds. Buy them in the Shop.', 'Brak wolnych pól do zasiania.': 'No free fields to sow.',
+    'Żaden plon nie jest jeszcze gotowy.': 'No crop is ready yet.', 'Ten plon nie jest jeszcze gotowy.': 'This crop is not ready yet.',
+    'Ten przedmiot nie został jeszcze odkryty.': 'This item has not been discovered yet.',
+    'To zadanie nie jest jeszcze ukończone.': 'This quest is not completed yet.',
+    'Nowa wyprawa rozpoczęta! Powodzenia, wędrowcze.': 'A new adventure begins! Good luck, wanderer.',
+    'Imię nie może być puste.': 'The name cannot be empty.', 'Dźwięk włączony.': 'Sound on.', 'Dźwięk wyłączony.': 'Sound off.',
+    'Zwykły': 'Common', 'Unikatowy': 'Uncommon', 'Elitarny': 'Elite', 'Legendarny': 'Legendary',
+    'Spokojna puszcza': 'Quiet Forest', 'Ciemna kopalnia': 'Dark Mine', 'Złoty brzeg jeziora': 'Golden Lakeshore',
+    'Ciepła kuchnia': 'Warm Kitchen', 'Płomień kuźni': 'Forge Flame', 'Dymiący kocioł': 'Steaming Cauldron',
+    'Kuźnia': 'Forge', 'Targ': 'Market', 'Targ wędrowny': 'Wandering Market', 'Zagroda': 'Pasture',
+    'Brak mikstur. Uwarz je w Warzelni, by zyskać przewagę.': 'No potions. Brew some in the Brewery to gain the upper hand.',
+    'Nie znaleziono przedmiotu.': 'Item not found.'
   };
+
+  const DATA_DICT = (typeof window !== 'undefined' && window.I18N_DATA_EN) || {};
+  const trName = n => DICT[n] || DATA_DICT[n] || n;
+
+  let nameRe = null;
+  function replaceNames(str) {
+    if (!nameRe) {
+      const keys = Object.keys(DATA_DICT)
+        .filter(k => k.length >= 3 && /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/.test(k) && !/[.·×\n]/.test(k))
+        .sort((a, b) => b.length - a.length);
+      if (!keys.length) { nameRe = /$^/; }
+      else {
+        const escRe = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const alpha = 'A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż';
+        nameRe = new RegExp(`(^|[^${alpha}])(${keys.map(escRe).join('|')})(?![${alpha}])`, 'g');
+      }
+    }
+    return str.replace(nameRe, (m, pre, key) => pre + (DATA_DICT[key] || DICT[key] || key));
+  }
 
   const PATTERNS = [
     [/^Poziom (\d+)$/, 'Level $1'],
-    [/^Poziom (\d+) \/ (\d+)$/, 'Level $1 / $2'],
-    [/^Poziom łączny$/, 'Total level'],
+    [/^Poziom (\d+) \/ (\d+)$/, 'Level $1 \/ $2'],
+    [/^Poziom łączny(?: (\d+))?$/, (m, n) => (n ? `Total level ${n}` : 'Total level')],
     [/^Lv\. (\d+)$/, 'Lv. $1'],
     [/^Wymaga poziomu (\d+)$/, 'Requires level $1'],
     [/^Wymaga poziomu walki (\d+)$/, 'Requires combat level $1'],
@@ -238,6 +280,20 @@
     [/^Wymaga poziomu (\d+) walki$/, 'Requires combat level $1'],
     [/^Zadanie (\d+) z (\d+)( · ukończone)?$/, (m, a, b, c) => `Quest ${a} of ${b}${c ? ' · completed' : ''}`],
     [/^Pole (\d+)$/, 'Field $1'],
+    [/^Zbieractwo · (.+)$/, (m, x) => `Gathering · ${trName(x)}`],
+    [/^Rzemiosło · (.+)$/, (m, x) => `Crafting · ${trName(x)}`],
+    [/^Gospodarstwo · (.+)$/, (m, x) => `Homestead · ${trName(x)}`],
+    [/^Walka · (.+)$/, (m, x) => `Combat · ${trName(x)}`],
+    [/^Wyprawa · (.+)$/, (m, x) => `Journey · ${trName(x)}`],
+    [/^Świat online · (.+)$/, (m, x) => `Online World · ${trName(x)}`],
+    [/^Mnożnik szybkości: ×(.+)$/, 'Speed multiplier: ×$1'],
+    [/^\+1 szt\. za ([\d\s.,]+) zł$/, '+1 pc for $1 gold'],
+    [/^([\d\s.,]+) zł\/szt\. · posiadasz ([\d\s.,]+)$/, '$1 gold\/pc · owned $2'],
+    [/^(\d+)× · ([\d\s.,]+) zł$/, '$1× · $2 gold'],
+    [/^Posiadasz: ([\d\s.,]+) · Wymaga rolnictwa Lv\. (\d+)$/, 'Owned: $1 · Requires Farming Lv. $2'],
+    [/^Posiadasz: ([\d\s.,]+) · Rolnictwo Lv\. (\d+) ✓$/, 'Owned: $1 · Farming Lv. $2 ✓'],
+    [/^(.+?) Rośnie (.+?)\. Plon: (.+?)\.$/, (m, desc, t, y) => `${trName(desc)} Grows in ${t}. Yield: ${y}.`],
+    [/^(Wszystko|Rzadkie|Potrawy|Mikstury|Surowce|Ekwipunek|Łupy|Karty) (\d+)$/, (m, c, n) => `${trName(c)} ${n}`],
     [/^Pozostało (.+)$/, 'Remaining $1'],
     [/^Jeszcze (.+)$/, 'Still $1'],
     [/^Rośnie (.+)$/, 'Grows in $1'],
@@ -253,16 +309,54 @@
     [/^(\d+) – (\d+)$/, '$1 – $2'],
     [/^(\d+) godz\. (\d+) min$/, '$1 h $2 min'],
     [/^(\d+) min (\d+) s$/, '$1 min $2 s'],
-    [/^Tytuł: (.+)$/, 'Title: $1'],
-    [/^Karta: (.+)$/, 'Card: $1'],
+    [/^(\d+) godz\.$/, '$1 h'],
+    [/^Tytuł: (.+)$/, (m, name) => `Title: ${trName(name)}`],
+    [/^Karta: (.+)$/, (m, name) => `Card: ${trName(name)}`],
     [/^Karta (.+)$/, 'Card $1'],
     [/^(\d+) \/ (\d+) odkrytych$/, '$1 \/ $2 discovered'],
     [/^(\d+)% kolekcji$/, '$1% collection'],
-    [/^Zadanie (\d+) z (\d+)$/, 'Quest $1 of $2'],
-    [/^(\d+) \/ (\d+)$/, '$1 \/ $2'],
     [/^(\d+) \/ (\d+)$/, '$1 \/ $2'],
     [/^Twój wynik: (.+)$/, 'Your score: $1'],
-    [/^(\d+) graczy online$/, '$1 players online']
+    [/^(\d+) graczy online$/, '$1 players online'],
+    [/^Pełny plecak · (\d+) (rodzaj[\wąćęłńóśźż]*), ([\d\s.,]+) szt\.$/, (m, n, r, q) => `Full backpack · ${n} types, ${q} pcs`],
+    [/^Masz (\d+) (rodzaj[\wąćęłńóśźż]*) przedmiotów \(([\d\s.,]+) sztuk łącznie\)\. Kliknij przedmiot, aby go użyć, założyć lub sprzedać\.$/,
+      (m, n, r, q) => `You have ${n} items (${q} pcs total). Click an item to use, equip or sell it.`],
+    [/^([\d\s.,]+) szt\. · ([\d\s.,]+) zł$/, '$1 pcs · $2 gold'],
+    [/^Masz: ([\d\s.,]+)$/, 'You have: $1'],
+    [/^([\d\s.,]+) zł$/, '$1 gold'],
+    [/^Kupiono przedmiot premium: (.+)$/, (m, n) => `Premium item purchased: ${trName(n)}`],
+    [/^Kupiono: (.+)$/, (m, x) => `Bought: ${x}`],
+    [/^Nowy poziom: (.+) \((\d+)\)!$/, (m, sk, lv) => `New level: ${trName(sk)} (${lv})!`],
+    [/^Awans: (.+) osiąga poziom (\d+)\.$/, (m, sk, lv) => `Level up: ${trName(sk)} reaches level ${lv}.`],
+    [/^Wymagany poziom (\d+) umiejętności (.+)\.$/, (m, lv, sk) => `Requires ${trName(sk)} level ${lv}.`],
+    [/^Wymagany poziom walki (\d+)\.$/, 'Requires combat level $1.'],
+    [/^Wymagany poziom (\d+)\.$/, 'Requires level $1.'],
+    [/^(.+) wymaga poziomu walki (\d+)\.$/, (m, n, lv) => `${trName(n)} requires combat level ${lv}.`],
+    [/^(.+) wymaga poziomu rolnictwa (\d+)\.$/, (m, n, lv) => `${trName(n)} requires farming level ${lv}.`],
+    [/^(.+) wymaga poziomu hodowli (\d+)\.$/, (m, n, lv) => `${trName(n)} requires breeding level ${lv}.`],
+    [/^Rzadki okaz: (.+)!$/, (m, n) => `Rare find: ${n}!`],
+    [/^Rzadki łup: (.+)!$/, (m, n) => `Rare loot: ${n}!`],
+    [/^Pokonano bossa: (.+)!$/, (m, n) => `Boss defeated: ${n}!`],
+    [/^Ukończono zadanie: (.+)!$/, (m, q) => `Quest completed: ${q}!`],
+    [/^Odebrano nagrodę za zadanie „(.+)”\.$/, (m, q) => `Claimed the reward for quest "${q}".`],
+    [/^Brak składników: (.+)\.( Wytwarzanie przerwane\.)?$/, (m, x, y) => `Missing ingredients: ${x}.${y ? ' Crafting interrupted.' : ''}`],
+    [/^Brak paszy: (.+)\.$/, 'Missing feed: $1.'],
+    [/^Brak nasion: (.+)\.( Kup je w Sklepie\.)?$/, (m, n, y) => `No seeds: ${n}.${y ? ' Buy them in the Shop.' : ''}`],
+    [/^Brak złota\. Potrzebujesz ([\d\s.,]+) zł\.$/, 'Not enough gold. You need $1 gold.'],
+    [/^Brak iskier\. Potrzebujesz (\d+), masz (\d+)\.$/, 'Not enough sparks. You need $1, you have $2.'],
+    [/^Sprzedano: (\d+)× (.+) \(\+([\d\s.,]+) zł\)\.$/, (m, n, it, g) => `Sold: ${n}× ${it} (+${g} gold).`],
+    [/^Sprzedano: (\d+)× (.+) za ([\d\s.,]+) zł\.$/, (m, n, it, g) => `Sold: ${n}× ${it} for ${g} gold.`],
+    [/^Kupiono: (\d+)× (.+)\.$/, (m, n, it) => `Bought: ${n}× ${it}.`],
+    [/^Kupiono w targu: (\d+)× (.+) za ([\d\s.,]+) zł\.$/, (m, n, it, g) => `Bought at the market: ${n}× ${it} for ${g} gold.`],
+    [/^Założono: (.+)\.$/, (m, it) => `Equipped: ${it}.`],
+    [/^Zdjęto: (.+)\.$/, (m, it) => `Unequipped: ${it}.`],
+    [/^Wypito: (.+) \((.+)\)\.$/, (m, it, b) => `Drank: ${it} (${b}).`],
+    [/^Zjedzono: (.+) \(\+(\d+) HP\)\.$/, (m, it, hp) => `Ate: ${it} (+${hp} HP).`],
+    [/^Auto-jedzenie: (.+) \(\+(\d+) HP\)\.$/, (m, it, hp) => `Auto-eat: ${it} (+${hp} HP).`],
+    [/^Zapisano imię: (.+)\.$/, 'Name saved: $1.'],
+    [/^Bohater przyjmuje imię: (.+)\.$/, 'The hero takes the name: $1.'],
+    [/^Powrót po (.+?): (.+?)\.$/, (m, time, sum) => `Return after ${time}: ${sum}.`],
+    [/^Po nieobecności \((.+?)\): (.+?)\.$/, (m, time, sum) => `After being away (${time}): ${sum}.`]
   ];
 
   function translateCore(str) {
@@ -272,33 +366,52 @@
     const lead = m[1], core = m[2], tail = m[3];
     if (!core || !/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/.test(core)) return str;
     let out = DICT[core];
+    if (!out && Object.prototype.hasOwnProperty.call(DATA_DICT, core)) out = DATA_DICT[core];
     if (!out) {
       for (const [re, rep] of PATTERNS) {
-        if (re.test(core)) { out = typeof rep === 'function' ? core.replace(re, rep) : core.replace(re, rep); break; }
+        if (re.test(core)) { out = core.replace(re, rep); break; }
       }
     }
-    if (!out) {
-      // Unit-level fallbacks for mixed phrases.
-      let s = core
-        .replace(/(\d[\d\s.,]*)\s*zł\b/g, '$1 gold')
-        .replace(/(\d[\d\s.,]*)\s*szt\./g, '$1 pcs')
-        .replace(/^Zapisz (.*)$/i, 'Save $1')
-        .replace(/^Kupiono: (.*)$/, 'Bought: $1')
-        .replace(/^Sprzedano: (.*)$/, 'Sold: $1')
-        .replace(/^Zebrano: (.*)$/, 'Gathered: $1')
-        .replace(/^Wytworzono: (.*)$/, 'Crafted: $1')
-        .replace(/^Założono: (.*)$/, 'Equipped: $1')
-        .replace(/^Zdjęto: (.*)$/, 'Unequipped: $1')
-        .replace(/^Wypito: (.*)$/, 'Drank: $1')
-        .replace(/^Zjedzono: (.*)$/, 'Ate: $1')
-        .replace(/^Pokonano (.*)$/, 'Defeated $1')
-        .replace(/^Pokonany przez (.*)\. Powstajesz za chwilę…$/, 'Defeated by $1. Rising again shortly…')
-        .replace(/^Rozpoczęto polowanie: /, 'Hunting started: ')
-        .replace(/^Przerwano (.*)$/, 'Stopped $1')
-        .replace(/^Brakuje (.*)$/, 'Missing $1')
-        .replace(/^Brak (.*)$/, 'Missing $1');
-      if (s !== core) out = s;
+    if (out) {
+      out = replaceNames(out);
+      return lead + out + tail;
     }
+    // Unit-level fallbacks for mixed phrases.
+    let s = core
+      .replace(/^Zapisz (.*)$/i, 'Save $1')
+      .replace(/^Kupiono: (.*)$/, 'Bought: $1')
+      .replace(/^Kupiono przedmiot premium: (.*)$/, 'Premium item purchased: $1')
+      .replace(/^Sprzedano: (.*)$/, 'Sold: $1')
+      .replace(/^Zebrano: (.*)$/, 'Gathered: $1')
+      .replace(/^Wytworzono: (.*)$/, 'Crafted: $1')
+      .replace(/^Założono: (.*)$/, 'Equipped: $1')
+      .replace(/^Zdjęto: (.*)$/, 'Unequipped: $1')
+      .replace(/^Wypito: (.*)$/, 'Drank: $1')
+      .replace(/^Zjedzono: (.*)$/, 'Ate: $1')
+      .replace(/^Auto-jedzenie: (.*)$/, 'Auto-eat: $1')
+      .replace(/^Rozpoczęto: (.*)$/, 'Started: $1')
+      .replace(/^Rozpoczęto wytwarzanie: (.*)$/, 'Started crafting: $1')
+      .replace(/^Rozpoczęto polowanie: (.*)$/, 'Hunting started: $1')
+      .replace(/^Zasiano: (.*)$/, 'Sown: $1')
+      .replace(/^Nakarmiono: (.*)$/, 'Fed: $1')
+      .replace(/^Odebrano: (.*)$/, 'Collected: $1')
+      .replace(/^Zebrano plony \((\d+)\): (.*)$/, 'Harvested crops ($1): $2')
+      .replace(/^Zebrano z pola (\d+): (.*)$/, 'Harvested from field $1: $2')
+      .replace(/^Zebrano plony z (\d+) pól: (.*)$/, 'Harvested from $1 fields: $2')
+      .replace(/^Pokonano (.*)$/, 'Defeated $1')
+      .replace(/^Pokonany przez (.*)\. Powstajesz za chwilę…$/, 'Defeated by $1. Rising again shortly…')
+      .replace(/^Pokonany przez (.*)!$/, 'Defeated by $1!')
+      .replace(/^Przerwano (.*)$/, 'Stopped $1')
+      .replace(/\+(\d+) ataku/g, '+$1 attack')
+      .replace(/\+(\d+) obrony/g, '+$1 defense')
+      .replace(/\+(\d+) życia/g, '+$1 health')
+      .replace(/(\d+)% kryta/g, '$1% crit')
+      .replace(/ · założone/g, ' · equipped')
+      .replace(/(\d[\d\s.,]*)\s*zł\b/g, '$1 gold')
+      .replace(/(\d[\d\s.,]*)\s*szt\./g, (mm, n) => n.trim() + ' pcs')
+      .replace(/(\d[\d\s.,]*)\s*iskier\b/g, (mm, n) => n.trim() + ' sparks');
+    s = replaceNames(s);
+    if (s !== core) out = s;
     return out ? lead + out + tail : str;
   }
 
@@ -326,7 +439,10 @@
     if (node.nodeType === 3) {
       if (skipNode(node)) return;
       const v = node.nodeValue, nv = translateCore(v);
-      if (nv !== v) node.nodeValue = nv;
+      if (nv !== v) {
+        node._pkOrigText = v;
+        node.nodeValue = nv;
+      }
       return;
     }
     if (node.nodeType !== 1) return;
@@ -336,14 +452,41 @@
     ATTRS.forEach(a => {
       if (!node.hasAttribute || !node.hasAttribute(a)) return;
       const v = node.getAttribute(a), nv = translateCore(v);
-      if (nv !== v) node.setAttribute(a, nv);
+      if (nv !== v) {
+        if (!node._pkOrigAttrs) node._pkOrigAttrs = {};
+        node._pkOrigAttrs[a] = v;
+        node.setAttribute(a, nv);
+      }
     });
     if (node.tagName === 'INPUT' && node.type === 'submit' && node.value) {
-      const nv = translateCore(node.value); if (nv !== node.value) node.value = nv;
+      const nv = translateCore(node.value); if (nv !== node.value) {
+        node._pkOrigValue = node.value;
+        node.value = nv;
+      }
     }
     if (node.tagName === 'OPTION' && node.textContent) return;
     if (node.childNodes && node.childNodes.length) {
       for (let i = 0; i < node.childNodes.length; i++) translateNode(node.childNodes[i]);
+    }
+  }
+  function restoreTree(root) {
+    if (!root) return;
+    const start = root.nodeType === 3 ? root : root;
+    const walker = document.createTreeWalker(start, NodeFilter.SHOW_TEXT, null);
+    let n = start.nodeType === 3 ? start : walker.nextNode();
+    while (n) {
+      if (n._pkOrigText != null) n.nodeValue = n._pkOrigText;
+      n = walker.nextNode();
+    }
+    const roots = root.nodeType === 1 ? [root] : [];
+    if (root.nodeType === 1 && root.querySelectorAll) {
+      const els = root.querySelectorAll('*');
+      for (let i = 0; i < els.length; i++) roots.push(els[i]);
+    }
+    for (const el of roots) {
+      const oa = el._pkOrigAttrs;
+      if (oa) for (const a of Object.keys(oa)) el.setAttribute(a, oa[a]);
+      if (el._pkOrigValue != null && el.tagName === 'INPUT') el.value = el._pkOrigValue;
     }
   }
   function translateTree(root) {
@@ -372,6 +515,7 @@
       }
     });
     obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    if (current === 'en') translateTree(document.body);
   }
 
   const listeners = [];
@@ -380,6 +524,7 @@
     try { localStorage.setItem(KEY, current); } catch (err) { /* ignore */ }
     document.documentElement.lang = current;
     if (current === 'en') translateTree(document.body);
+    else restoreTree(document.body);
     listeners.forEach(fn => { try { fn(current); } catch (err) { /* ignore */ } });
   }
 

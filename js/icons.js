@@ -78,6 +78,12 @@
 
   function register(id, tpl, colors) {
     const rows = typeof tpl === 'string' ? T[tpl] : tpl;
+    if (!rows) {
+      if (typeof tpl === 'string' && cache.has(tpl)) { cache.set(id, cache.get(tpl)); return; }
+      console.warn('Brak ikony:', id, tpl);
+      store(id, T.core, { k: '#1a1328', a: '#8a8aa0', b: '#555566', c: '#c0c0d0', d: '#c0c0d0', w: '#ffffff' });
+      return;
+    }
     let a, b, c, d;
     if (Array.isArray(colors)) { [a, b, c, d] = colors; }
     else { a = colors.a; b = colors.b; c = colors.c; d = colors.d; }

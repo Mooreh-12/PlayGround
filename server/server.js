@@ -501,10 +501,8 @@ api['PUT /api/save'] = async (req, res, body) => {
     return send(res, 409, { error: 'KONFLIKT_ZAPISU', save: u.save, rev: currentRev, crystals: u.crystals || 0 });
   }
   save.lastSeen = nowMs();
-  if (save.crystals != null) {
-    const c = Math.max(0, Math.floor(Number(save.crystals) || 0));
-    save.crystals = c; u.crystals = c;
-  } else save.crystals = u.crystals || 0;
+  /* Premium currency is authoritative on the server. Client-sent balances are never trusted. */
+  save.crystals = Math.max(0, Math.floor(Number(u.crystals) || 0));
   u.save = save;
   u.lastSeen = nowMs();
   bumpSave(u);
@@ -744,10 +742,8 @@ api['POST /api/titans/attack'] = async (req, res, body) => {
       const atkTable = {
         world_sword: 1400, world_sigil: 720, world_armor: 0, celestial_sword: 1040, celestial_amulet: 520, celestial_armor: 0,
         void_blade: 740, void_ring: 340, void_armor: 0, starmetal_sword: 500, starmetal_amulet: 210, starmetal_armor: 0,
-        ember_sword: 330, ember_heart: 120, ember_armor: 0, titan_slayer: 1900, eternal_edge: 2500, titan_amulet: 950, eternal_aegis: 0, titan_plate: 0,
-        frost_sword: 165, frost_pendant: 60, frost_armor: 0,
-        titan_slayer: 1900, titan_amulet: 950, titan_plate: 0,
-        eternal_edge: 2500, eternal_ring: 1150, eternal_aegis: 0
+        ember_sword: 330, ember_heart: 120, ember_armor: 0,
+        frost_sword: 165, frost_pendant: 60, frost_armor: 0
       };
       gearAtk += atkTable[id] || 0;
     }
