@@ -6,7 +6,8 @@
   const { ITEMS, ORDER, SKILLS, SKILL_ORDER, NODES, RECIPES, SEEDS, SEED_BY_ID, PLOT_UNLOCK, BREED, BREED_BY_ID, ZONES, ENEMY_BY_ID, QUESTS, BLESSINGS, NAV, TABS, CAT_NAMES, RARITY_NAMES } = D;
 
   const SAVE_KEY = 'pikselowe-krainy-save-v1';
-  const MAX_LEVEL = 60;
+  const MAX_LEVEL = D.MAX_LEVEL || 300;
+  const MAX_LEVEL_XP = Math.max(0, Math.round((D.xpForLevel ? D.xpForLevel(MAX_LEVEL) : 24 * Math.pow(MAX_LEVEL, 1.6)) - 1));
   const MAX_OFFLINE = 8 * 3600;
   const GATHER_SCENE = { wood: 'forest', mining: 'mine', fishing: 'lake' };
   const CRAFT_SCENE = { cooking: 'kitchen', smithing: 'forge', brewing: 'brewery' };
@@ -15,7 +16,7 @@
     kitchen: ['pot', 'Kuchnia'], forge: ['anvil', 'Kuźnia'], brewery: ['flask', 'Warzelnia'],
     farm: ['sprout', 'Pole uprawne'], pasture: ['paw', 'Zagroda'], camp: ['logo', 'Obozowisko'], market: ['cart', 'Targ']
   };
-  const RARITY_CHIP = { common: '', uncommon: 'good', rare: 'violet', epic: 'gold' };
+  const RARITY_CHIP = { common: '', uncommon: 'good', rare: 'violet', epic: 'gold', legendary: 'legendary' };
 
   /* ---------- tiny helpers ---------- */
   const $ = id => document.getElementById(id);
@@ -62,7 +63,7 @@
       farm: { plots: [null, null, null, null, null, null] },
       breed: {},
       quests: { done: [] },
-      counters: { obtained: {}, crafted: {}, kills: 0, harvests: 0, breedCollected: 0 },
+      counters: { obtained: {}, crafted: {}, enemyKills: {}, kills: 0, harvests: 0, breedCollected: 0 },
       blessings: { wisdom: 0, haste: 0, fortune: 0 },
       stats: { xpTotal: 0, goldTotal: 0, kills: 0, playSec: 0, created: Date.now() },
       log: [],
@@ -118,9 +119,15 @@
       s.lvl = Object.assign({}, def.lvl, d.lvl || {});
       s.xp = Object.assign({}, def.xp, d.xp || {});
       SKILL_ORDER.forEach(sk => {
-        if (typeof s.lvl[sk] !== 'number' || s.lvl[sk] < 1) s.lvl[sk] = 1;
-        s.lvl[sk] = Math.min(MAX_LEVEL, Math.floor(s.lvl[sk]));
-        if (typeof s.xp[sk] !== 'number' || s.xp[sk] < 0) s.xp[sk] = 0;
+        const lv = Number(s.lvl[sk]);
+        if (!isFinite(lv) || lv < 1) s.lvl[sk] = 1;
+        else s.lvl[sk] = Math.min(MAX_LEVEL, Math.floor(lv));
+        const xp = Number(s.xp[sk]);
+        if (!isFinite(xp) || xp < 0) s.xp[sk] = 0;
+        else {
+          s.xp[sk] = Math.floor(xp);
+          if (s.lvl[sk] >= MAX_LEVEL) s.xp[sk] = Math.min(s.xp[sk], MAX_LEVEL_XP);
+        }
       });
       s.inv = Object.assign({}, d.inv || {});
       Object.keys(s.inv).forEach(id => { if (!ITEMS[id] || !(s.inv[id] > 0)) delete s.inv[id]; else s.inv[id] = Math.floor(s.inv[id]); });
@@ -131,9 +138,14 @@
         const id = s.equipped[slot];
         if (!id || !ITEMS[id] || !ITEMS[id].gear || ITEMS[id].gear.slot !== slot || !s.inv[id]) s.equipped[slot] = null;
       });
-      s.counters = Object.assign({ obtained: {}, crafted: {}, kills: 0, harvests: 0, breedCollected: 0 }, d.counters || {});
+      s.counters = Object.assign({ obtained: {}, crafted: {}, enemyKills: {}, kills: 0, harvests: 0, breedCollected: 0 }, d.counters || {});
       s.counters.obtained = Object.assign({}, s.counters.obtained);
       s.counters.crafted = Object.assign({}, s.counters.crafted);
+      s.counters.enemyKills = Object.assign({}, s.counters.enemyKills);
+      ['kills', 'harvests', 'breedCollected'].forEach(k => {
+        const n = Number(s.counters[k]);
+        s.counters[k] = (isFinite(n) && n > 0) ? Math.floor(n) : 0;
+      });
       s.blessings = Object.assign({ wisdom: 0, haste: 0, fortune: 0 }, d.blessings || {});
       BLESSINGS.forEach(bl => { s.blessings[bl.id] = clamp(Math.floor(Number(s.blessings[bl.id]) || 0), 0, bl.max); });
       s.quests = Object.assign({ done: [] }, d.quests || {});
@@ -201,7 +213,7 @@
   }
 
   /* ---------- derived values ---------- */
-  const xpNeed = lvl => Math.round(20 * Math.pow(lvl, 1.5));
+  const xpNeed = D.xpForLevel || (lvl => Math.round(24 * Math.pow(lvl, 1.6)));
   const invCount = id => state.inv[id] || 0;
   const totalLevel = () => SKILL_ORDER.reduce((sum, sk) => sum + (state.lvl[sk] || 1), 0);
   const buffSum = stat => state.buffs.reduce((sum, b) => sum + (Number(b[stat]) || 0), 0);
@@ -387,6 +399,7 @@
       case 'crafted': cur = state.counters.crafted[g.key] || 0; break;
       case 'harvests': cur = state.counters.harvests || 0; break;
       case 'kills': cur = state.counters.kills || 0; break;
+      case 'killEnemy': cur = (state.counters.enemyKills && state.counters.enemyKills[g.key]) || 0; break;
       case 'breedCollected': cur = state.counters.breedCollected || 0; break;
       case 'skill': cur = state.lvl[g.key] || 1; break;
       case 'totalLevel': cur = totalLevel(); break;
@@ -408,7 +421,7 @@
     const g = q.goal;
     if (g.type === 'obtained' || g.type === 'crafted') return (ITEMS[g.key] && ITEMS[g.key].icon) || 'scroll';
     if (g.type === 'harvests') return 'sprout';
-    if (g.type === 'kills') return 'swords';
+    if (g.type === 'kills' || g.type === 'killEnemy') return 'swords';
     if (g.type === 'breedCollected') return 'paw';
     if (g.type === 'skill') return (SKILLS[g.key] && SKILLS[g.key].icon) || 'spark';
     if (g.type === 'collection') return 'book';
@@ -676,7 +689,7 @@
     const p = heroFxPos(); floatFx(`+${qty}× ${it.name}`, 'xp', p.x, p.y);
     sound('craft');
     hitState[CRAFT_SCENE[skill]] = 1;
-    addLog(`Wytworzono: ${qty}× ${it.name} (+${Math.round(rec.xp * xpMult())} XP).`, it.rarity === 'rare' || it.rarity === 'epic' ? 'rare' : 'good');
+    addLog(`Wytworzono: ${qty}× ${it.name} (+${Math.round(rec.xp * xpMult())} XP).`, ['rare', 'epic', 'legendary'].includes(it.rarity) ? 'rare' : 'good');
   }
   function processCraftOnline(task, dt) {
     const rec = (RECIPES[task.skill] || []).find(r => r.id === task.recipeId);
@@ -817,10 +830,12 @@
       if (Math.random() < chance) {
         const n = randInt(l.n[0], l.n[1]);
         addItem(l.id, n); drops[l.id] = (drops[l.id] || 0) + n;
-        if (isCard || (ITEMS[l.id] && (ITEMS[l.id].rarity === 'rare' || ITEMS[l.id].rarity === 'epic'))) rareDrops.push(l.id);
+        if (isCard || (ITEMS[l.id] && ['rare', 'epic', 'legendary'].includes(ITEMS[l.id].rarity))) rareDrops.push(l.id);
       }
     }
     state.counters.kills = (state.counters.kills || 0) + 1;
+    state.counters.enemyKills = state.counters.enemyKills || {};
+    state.counters.enemyKills[enemy.id] = (state.counters.enemyKills[enemy.id] || 0) + 1;
     state.stats.kills = (state.stats.kills || 0) + 1;
     if (off) { if (offlineCtx) offlineCtx.kills += 1; return; }
     const b = task.battle;
@@ -1968,9 +1983,10 @@
     const pills = CAT_FILTERS.map(([id, name]) => `<button class="filter-pill ${filter === id ? 'active' : ''}" data-act="col-filter" data-filter="${id}">${esc(name)} ${counts[id]}</button>`).join('');
     const cards = list.map(id => {
       const it = ITEMS[id], seen = !!state.seen[id], cnt = invCount(id);
-      const rare = it.rarity === 'rare' || it.rarity === 'epic';
+      const rare = ['rare', 'epic', 'legendary'].includes(it.rarity);
       const subtitle = seen ? (cnt > 0 ? `×${fmt(cnt)}` : 'odkryto') : '???';
-      return `<button class="col-item ${seen ? '' : 'missing'} ${seen && rare ? 'rare' : ''}" data-act="col-item" data-id="${id}" title="${seen ? esc(it.name + ' — ' + it.desc) : 'Nieodkryty przedmiot'}" aria-label="${seen ? esc(it.name) : 'Nieodkryty przedmiot'}">
+      const rareCls = seen && rare ? (it.rarity === 'legendary' ? 'legendary' : 'rare') : '';
+      return `<button class="col-item ${seen ? '' : 'missing'} ${rareCls}" data-act="col-item" data-id="${id}" title="${seen ? esc(it.name + ' — ' + it.desc) : 'Nieodkryty przedmiot'}" aria-label="${seen ? esc(it.name) : 'Nieodkryty przedmiot'}">
         ${seen && rare ? '<span class="rarity-dot"></span>' : ''}
         <span class="ico-tile ${seen ? '' : 'empty'}">${icon(id)}</span>
         <span class="cname">${seen ? esc(it.name) : '???'}</span>

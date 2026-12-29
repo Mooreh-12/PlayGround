@@ -93,6 +93,7 @@
   }
 
   // --- UI icons (10x10) ---
+  registerUI('seed', T.seed);
   registerUI('logo', ["....kkkk....", "...kggggk...", "..kggggggk..", ".kggkkkkggk.", "kggkggggkggk", "kggkgwwgkggk", ".kgkggggkgk.", "..kggggggk..", "...kggggk...", "....kbbk....", "....kbbk....", "...kkbbkk..."]);
   registerUI('axe', ["....kkkk..", "...kaaaak.", "..kaaaaak.", "..kaaaak..", "..kkkak...", "....knk...", "...knk....", "..knk.....", ".knk......", "kkk......."]);
   registerUI('pick', ["..kkkkkk..", ".kaaaaaak.", "kaaakkaaak", "kkk.kk.kkk", "....kk....", "...knk....", "...knk....", "...knk....", "...knk....", "...kkk...."]);

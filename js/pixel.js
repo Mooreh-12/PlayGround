@@ -307,7 +307,14 @@
   const P_OVERRIDES = {
     bog: { g: '#7c5ad6', l: '#b79cff', b: '#3a2b78', w: '#f2e6b0' },
     merchant: { h: '#7a4638', l: '#a5664f', g: '#f2d27a', s: '#e8b98d' },
-    king: { r: '#b9b3c4', l: '#e6e1ee', b: '#6f6878', d: '#ffd27a', w: '#ffffff' }
+    king: { r: '#b9b3c4', l: '#e6e1ee', b: '#6f6878', d: '#ffd27a', w: '#ffffff' },
+    frost: { g: '#8fd0f2', l: '#d6f4ff', b: '#3f6f9c', w: '#ffffff', p: '#bfe6f7', r: '#bfe6f7', d: '#e6f8ff', f: '#7fb8e0', h: '#ffffff', s: '#c2ebff', c: '#e6f6ff', n: '#5a86b0' },
+    ember: { g: '#ff9a5a', l: '#ffe0b0', b: '#7a2f1f', w: '#fff0c0', p: '#ffb06b', r: '#ffb06b', d: '#ffd27a', f: '#c2452a', h: '#ffe9a0', s: '#ffd0a0', c: '#ffd0a0', n: '#6a3a2a' },
+    star: { g: '#b9b4ff', l: '#f1f0ff', b: '#4a44a0', w: '#ffffff', p: '#d6d4ff', r: '#d6d4ff', d: '#ffe27a', f: '#8a7fe8', h: '#fff3c4', s: '#d6d4ff', c: '#e6e3ff', n: '#4f48b0' },
+    void: { g: '#9a7ae0', l: '#e6d9ff', b: '#2a1f48', w: '#f2e6ff', p: '#b48cff', r: '#b48cff', d: '#ffd27a', f: '#6a4aa0', h: '#e6d9ff', s: '#c9b4f2', c: '#d9c8ff', n: '#3a2f5a' },
+    celestial: { g: '#ffe08a', l: '#fffbe0', b: '#a87a2a', w: '#ffffff', p: '#fff0b0', r: '#ffd27a', d: '#ffffff', f: '#f2c45a', h: '#fff3c4', s: '#ffe9a8', c: '#fff8d6', n: '#b08030' },
+    verdant: { g: '#8fe08a', l: '#ecffdc', b: '#2f6a45', w: '#ffffff', p: '#b7f0c0', r: '#b7f0c0', d: '#ffe27a', f: '#5caf63', h: '#e0ffd8', s: '#c9f2c2', c: '#dfffe0', n: '#3a6a45' },
+    shadow: { g: '#8f80b8', l: '#e0d2ff', b: '#2c2548', w: '#f0e8ff', p: '#b9a3f2', r: '#b9a3f2', d: '#ffd27a', f: '#5a4a8a', h: '#d9ccff', s: '#c2b4e6', c: '#d6ccec', n: '#3a3158' }
   };
 
   const spriteCache = new Map();
@@ -499,6 +506,60 @@
     PX.px(g, 10, -10 + hy, 1, 1, '#1c1428');
     g.restore();
   };
+  PX.drawPig = (g, x, y, t, s) => {
+    s = s || 1; const graze = Math.sin(t * 1.5 + x * 0.04) > 0.6 ? 2 : 0;
+    g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, s);
+    PX.px(g, -13, -14, 20, 10, '#e8909a'); PX.px(g, -11, -17, 14, 4, '#f2a3ac'); PX.px(g, -12, -13, 18, 2, '#f7bcc2');
+    PX.px(g, -10, -5, 3, 5, '#c46f7a'); PX.px(g, 3, -5, 3, 5, '#c46f7a'); PX.px(g, -11, -1, 5, 2, '#6a4450'); PX.px(g, 2, -1, 5, 2, '#6a4450');
+    PX.px(g, -16, -13, 3, 2, '#e8909a'); PX.px(g, -18, -15, 2, 2, '#f2a3ac');
+    PX.px(g, 5, -14 + graze, 8, 8, '#f2a3ac'); PX.px(g, 9, -10 + graze, 5, 4, '#e8909a'); PX.px(g, 11, -9 + graze, 1, 2, '#8a4a58');
+    PX.px(g, 6, -17 + graze, 3, 3, '#e8909a'); PX.px(g, 11, -17 + graze, 3, 3, '#e8909a'); PX.px(g, 10, -12 + graze, 1, 1, '#1c1428');
+    g.restore();
+  };
+  PX.drawGoose = (g, x, y, t, s) => {
+    s = s || 1; const peck = Math.max(0, Math.sin(t * 2 + x * 0.25)) * 3;
+    g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, s);
+    PX.px(g, -11, -11, 15, 8, '#d8d2c6'); PX.px(g, -10, -13, 13, 5, '#f7f3ea'); PX.px(g, -8, -14, 9, 2, '#ffffff');
+    PX.px(g, -3, -10, 9, 5, '#e6e0d4'); PX.px(g, -5, -8, 8, 2, '#c9c2b6');
+    PX.px(g, 2, -20, 4, 11, '#f7f3ea'); PX.px(g, 3, -22, 4, 4, '#ffffff'); PX.px(g, 6, -21 + peck, 4, 2, '#f2a33c');
+    PX.px(g, 4, -21 + peck, 1, 1, '#1c1428'); PX.px(g, -8, -4, 2, 4, '#f2a33c'); PX.px(g, 0, -4, 2, 4, '#f2a33c');
+    PX.px(g, -10, -3, 4, 1, '#f2a33c'); PX.px(g, -2, -3, 4, 1, '#f2a33c');
+    g.restore();
+  };
+  PX.drawYak = (g, x, y, t, s) => {
+    s = s || 1; const step = Math.sin(t * 1.1 + x * 0.03) > 0.7 ? 1 : 0;
+    g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, s);
+    PX.px(g, -15, -18, 24, 12, '#5f7fa6'); PX.px(g, -13, -21, 20, 5, '#7fa4c9'); PX.px(g, -12, -19, 16, 3, '#b9dcf2');
+    PX.px(g, -15, -11, 24, 5, '#42648a'); PX.px(g, -13, -7, 20, 3, '#7fa4c9');
+    PX.px(g, -13, -5, 4, 6, '#35516f'); PX.px(g, 3, -5, 4, 6 + step, '#35516f'); PX.px(g, 8, -5, 4, 6, '#35516f'); PX.px(g, -8, -6, 4, 6 - step, '#35516f');
+    PX.px(g, -15, -1, 5, 2, '#263c54'); PX.px(g, 1, -1, 5, 2, '#263c54'); PX.px(g, 6, -1, 5, 2, '#263c54');
+    PX.px(g, 7, -17, 9, 8, '#6f93ba'); PX.px(g, 10, -13, 6, 4, '#b9dcf2'); PX.px(g, 13, -12, 1, 1, '#1c1428');
+    PX.px(g, 7, -20, 2, 3, '#d6f4ff'); PX.px(g, 14, -20, 2, 3, '#d6f4ff'); PX.px(g, 5, -19, 3, 1, '#e6f8ff'); PX.px(g, 11, -19, 4, 1, '#e6f8ff');
+    g.restore();
+  };
+  PX.drawPhoenix = (g, x, y, t, s) => {
+    s = s || 1; const flap = Math.sin(t * 4 + x * 0.1) * 5;
+    g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, s);
+    PX.px(g, -12, -9, 5, 7, '#e8552a'); PX.px(g, -15, -6, 4, 4, '#ff9a3c'); PX.px(g, -17, -3, 3, 3, '#ffd27a');
+    PX.px(g, -6, -17 + flap, 11, 12, '#f26a2e'); PX.px(g, -5, -18 + flap, 8, 7, '#ffb45a'); PX.px(g, -3, -20 + flap, 4, 4, '#ffe08a');
+    PX.px(g, -11, -20 - flap, 8, 7, '#d94a2a'); PX.px(g, -10, -21 - flap, 6, 4, '#ff9a3c'); PX.px(g, -8, -22 - flap, 3, 2, '#fff0b0');
+    PX.px(g, 4, -16, 6, 11, '#ffb45a'); PX.px(g, 7, -21, 4, 6, '#ffd27a'); PX.px(g, 10, -18, 4, 2, '#f2a33c'); PX.px(g, 8, -19, 1, 1, '#1c1428');
+    PX.px(g, 4, -27, 2, 5, '#e8552a'); PX.px(g, 6, -26, 3, 4, '#ff9a3c'); PX.px(g, 1, -26, 3, 3, '#ffd27a');
+    PX.px(g, 0, -5, 2, 4, '#f2a33c'); PX.px(g, 5, -5, 2, 4, '#f2a33c'); PX.px(g, -1, -2, 4, 1, '#ffe08a'); PX.px(g, 4, -2, 4, 1, '#ffe08a');
+    g.restore();
+  };
+  PX.drawDrake = (g, x, y, t, s) => {
+    s = s || 1; const flap = Math.sin(t * 2.4 + x * 0.08) * 4;
+    g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, s);
+    PX.px(g, -15, -8, 4, 4, '#3a7a9c'); PX.px(g, -18, -10, 4, 3, '#8fe6e2'); PX.px(g, -20, -13, 3, 3, '#d4ffff');
+    PX.px(g, -13, -15, 18, 9, '#4f8fb0'); PX.px(g, -11, -17, 14, 5, '#7fd0d6'); PX.px(g, -9, -18, 8, 3, '#c2fbff');
+    PX.px(g, -12, -8, 15, 3, '#356a8a'); PX.px(g, -10, -5, 4, 5, '#3a7a9c'); PX.px(g, 2, -5, 4, 5, '#3a7a9c'); PX.px(g, -11, -1, 5, 2, '#274c66'); PX.px(g, 1, -1, 5, 2, '#274c66');
+    PX.px(g, -7, -23 - flap, 12, 7, '#6fb7d6'); PX.px(g, -4, -25 - flap, 9, 5, '#a8f0f2'); PX.px(g, -1, -26 - flap, 5, 3, '#e6ffff');
+    PX.px(g, 3, -18, 9, 8, '#6fc9c9'); PX.px(g, 7, -14, 7, 5, '#8fe6e2'); PX.px(g, 12, -13, 2, 2, '#d4ffff'); PX.px(g, 9, -16, 1, 1, '#1c1428');
+    PX.px(g, 5, -21, 2, 4, '#d4ffff'); PX.px(g, 9, -21, 2, 4, '#d4ffff'); PX.px(g, 3, -20, 3, 1, '#e6ffff');
+    PX.px(g, -6, -12, 2, 2, '#e6ffff'); PX.px(g, -1, -11, 2, 2, '#b48cff'); PX.px(g, 1, -14, 1, 1, '#e6ffff');
+    g.restore();
+  };
   PX.drawHive = (g, x, y, t, s) => {
     s = s || 1; g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s, s);
     PX.px(g, -12, -2, 24, 2, '#5a3e28'); PX.px(g, -10, -16, 20, 14, '#d9a441'); PX.px(g, -10, -12, 20, 2, '#a06e2c'); PX.px(g, -10, -7, 20, 2, '#a06e2c');
@@ -513,6 +574,11 @@
     if (species === 'sheep') PX.drawSheep(g, 32 * s, 52 * s, 0, 2.7 * s);
     if (species === 'cow') PX.drawCow(g, 32 * s, 58 * s, 0, 2.3 * s);
     if (species === 'bees') { PX.drawHive(g, 24 * s, 54 * s, 0, 2.2 * s); PX.drawBee(g, 44 * s, 24 * s, 0, 3 * s); PX.drawBee(g, 54 * s, 36 * s, 0.4, 2.4 * s); }
+    if (species === 'pig') PX.drawPig(g, 28 * s, 54 * s, 0.2, 2.7 * s);
+    if (species === 'goose') PX.drawGoose(g, 32 * s, 56 * s, 0.3, 2.7 * s);
+    if (species === 'yak' || species === 'frost_yak') PX.drawYak(g, 32 * s, 58 * s, 0.2, 2.3 * s);
+    if (species === 'phoenix') PX.drawPhoenix(g, 32 * s, 56 * s, 0.5, 2.6 * s);
+    if (species === 'drake' || species === 'crystal_drake') PX.drawDrake(g, 32 * s, 56 * s, 0.2, 2.5 * s);
   };
 
   PX.SPRITES = SPRITES;

@@ -178,6 +178,7 @@ b{font-weight:800}
 .chip.bad{color:#ffb9be;background:rgba(242,122,138,.1);border-color:rgba(242,122,138,.24)}
 .chip.gold{color:#ffe0a0;background:rgba(246,185,74,.1);border-color:rgba(246,185,74,.24)}
 .chip.violet{color:#ddcfff;background:rgba(169,139,240,.11);border-color:rgba(169,139,240,.26)}
+.chip.legendary{color:#fff3c4;background:linear-gradient(135deg,rgba(246,185,74,.26),rgba(232,90,120,.18) 55%,rgba(169,139,240,.24));border-color:rgba(255,211,122,.55);box-shadow:0 0 10px rgba(246,185,74,.12) inset}
 .chip-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 14px;border-radius:11px;font-weight:800;font-size:12.5px;background:rgba(255,255,255,.06);border:1px solid var(--line2);color:var(--ink);transition:transform .12s,background .15s,border-color .15s,filter .15s;white-space:nowrap}
 .btn .pico{width:17px;height:17px}
@@ -384,6 +385,7 @@ b{font-weight:800}
 .col-item.missing:hover{opacity:.8}
 .col-item .rarity-dot{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--gold)}
 .col-item.rare .rarity-dot{background:var(--violet);box-shadow:0 0 6px var(--violet)}
+.col-item.legendary .rarity-dot{background:linear-gradient(135deg,var(--gold),#f2a05a);box-shadow:0 0 8px var(--gold);width:7px;height:7px}
 
 /* ============ Sklep ============ */
 .shop-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}

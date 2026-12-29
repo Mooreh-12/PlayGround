@@ -333,6 +333,30 @@
     const kn = a.cow || 0;
     const kpos = [[454, 168], [482, 154], [424, 158], [498, 172], [438, 172], [470, 164], [408, 170], [492, 160]];
     for (let i = 0; i < Math.min(kn, kpos.length); i++) PX.drawCow(g, kpos[i][0] + Math.sin(now * 0.25 + i * 1.7) * 4, kpos[i][1], now + i * 1.4, 1.55);
+    // pigs
+    const pn = a.pig || 0;
+    const ppos = [[250, 172], [282, 166], [314, 172], [346, 168], [378, 174], [410, 166]];
+    for (let i = 0; i < Math.min(pn, ppos.length); i++) PX.drawPig(g, ppos[i][0] + Math.sin(now * 0.35 + i * 1.8) * 4, ppos[i][1], now + i * 1.2, 1.35);
+    // geese
+    const gn = a.goose || 0;
+    const gpos = [[228, 144], [250, 136], [272, 144], [294, 136], [316, 144], [338, 136]];
+    for (let i = 0; i < Math.min(gn, gpos.length); i++) PX.drawGoose(g, gpos[i][0] + Math.sin(now * 0.4 + i * 1.5) * 5, gpos[i][1], now + i * 1.6, 1.25);
+    // frost yaks
+    const yn = a.frost_yak || 0;
+    const ypos = [[318, 168], [350, 174], [384, 164], [420, 174], [452, 166]];
+    for (let i = 0; i < Math.min(yn, ypos.length); i++) PX.drawYak(g, ypos[i][0] + Math.sin(now * 0.22 + i * 1.9) * 3, ypos[i][1], now + i * 1.1, 1.25);
+    // crystal drakes
+    const dn = a.crystal_drake || 0;
+    const dpos = [[300, 150], [332, 142], [364, 152], [396, 140], [428, 150]];
+    for (let i = 0; i < Math.min(dn, dpos.length); i++) PX.drawDrake(g, dpos[i][0] + Math.sin(now * 0.5 + i * 1.4) * 4, dpos[i][1], now + i * 1.3, 1.15);
+    // phoenixes circling above the pasture
+    const fn = a.phoenix || 0;
+    const fpos = [[260, 72], [306, 56], [352, 78], [398, 60], [444, 74]];
+    for (let i = 0; i < Math.min(fn, fpos.length); i++) {
+      const fx = fpos[i][0] + Math.cos(now * 0.45 + i * 1.7) * 18, fy = fpos[i][1] + Math.sin(now * 1.1 + i * 1.3) * 8;
+      PX.glow(g, fx, fy, 24, '#ff9a3c', 0.18);
+      PX.drawPhoenix(g, fx, fy, now + i, 1.2);
+    }
     // hero
     PX.drawHero(g, 158, 156, { facing: 1, tool: null, p: null, t: now, bob: Math.sin(now * 2.2) * 0.8 });
     // butterflies / hearts

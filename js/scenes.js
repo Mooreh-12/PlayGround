@@ -129,7 +129,7 @@
     }
   }
 
-  ['combat_forest', 'combat_cave', 'combat_swamp', 'combat_ruins'].forEach(key => { BD.dynamic[key] = combatFrame; });
+  Object.keys(BD.static).filter(key => key.startsWith('combat_')).forEach(key => { BD.dynamic[key] = combatFrame; });
 
   /* ---------- public API ---------- */
   function spriteThumb(canvas, enemy) {
