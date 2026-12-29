@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#12271E" />
+  <meta name="description" content="Życiorys — polski idle life sim. Zbuduj karierę, inwestuj na giełdzie i w krypto, rozwijaj biznesy i nieruchomości, dbaj o życie." />
+  <title>Życiorys — symulator życia</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2312271E'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-style='italic' font-weight='700' font-size='38' fill='%23D6F47C'%3EŻ%3C/text%3E%3C/svg%3E" />
+  <link rel="preload" href="assets/fonts/manrope-normal-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/fraunces-normal-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div class="boot-screen" aria-hidden="true">
+      <span class="boot-mark">Ż</span>
+      <span class="boot-text">Życiorys</span>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <div id="fx-root" class="fx-root" aria-hidden="true"></div>
+  <noscript>
+    <div class="noscript-box">Ta gra wymaga włączonego JavaScriptu, aby symulować Twoje życie.</div>
+  </noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
