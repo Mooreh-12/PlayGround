@@ -126,6 +126,10 @@
   registerUI('trash', ["..kkkkkk..", ".k......k.", "kkkkkkkkkk", ".kbbbbbbk.", ".kbckkcbk.", ".kbcbbcbk.", ".kbcbbcbk.", ".kbcbbcbk.", ".kbbbbbbk.", "..kkkkkk.."]);
   registerUI('trophy', ["kkkkkkkkkk", "kggggggggk", "kkggggggkk", ".kkggggkk.", "..kggggk..", "...kggk...", "....kk....", "...kggk...", "..kggggk..", "..kkkkkk.."]);
   registerUI('pawprint', [".kk....kk.", "kbbk..kbbk", "kbbk..kbbk", ".kk.kk.kk.", "..kbbbbk..", ".kbbbbbbk.", ".kbbbbbbk.", "..kbbbbk..", "...kkkk...", ".........."]);
+  registerUI('globe', ["...kkkk...", ".kkcccckk.", ".kcckkcck.", "kcckcckcck", "kcckcckcck", "kcckcckcck", "kcckcckcck", ".kcckkcck.", ".kkcccckk.", "...kkkk..."]);
+  registerUI('users', ["..kk..kk..", ".kcckkcck.", ".kcckkcck.", "..kk..kk..", ".kkkkkkkk.", "kcccccccck", "kcckkkkcck", "kcck..kcck", "kbbk..kbbk", ".kk....kk."]);
+  registerUI('chat', ["kkkkkkkkkk", "kcccccccck", "kckkkkkkck", "kcccccccck", "kckkkkkkck", "kcccccccck", ".kkkkkkkk.", "..kcck....", "..kck.....", "..kk......"]);
+  registerUI('crown', ["..........", "k..k..k..k", "kk.k..k.kk", "kcckcckcck", "kcccccccck", "kcdcccdcck", "kcccccccck", "kkkkkkkkkk", "kbbbbbbbbk", "kkkkkkkkkk"]);
 
   window.Icons = {
     register,
