@@ -104,13 +104,37 @@ const EVENT_TEMPLATES = [
   { id: 'ev_speed', type: 'speed', name: 'Przyspieszenie czasu', nameEn: 'Time Warp', xpMult: 1, lootMult: 1, goldMult: 1, speedMult: 1.25, farmMult: 1.2, active: false, endsAt: 0 },
   { id: 'ev_titan', type: 'titan', name: 'Przebudzenie Tytanów', nameEn: 'Awakening of Titans', xpMult: 1.5, lootMult: 1.5, goldMult: 1.5, speedMult: 1, farmMult: 1, active: false, endsAt: 0 }
 ];
+const PAYMENT_METHODS = ['card', 'blik', 'transfer', 'paypal'];
+const PAYMENT_CURRENCIES = ['PLN', 'EUR', 'USD', 'GBP'];
+const DEFAULT_PAYMENT = {
+  enabled: true,
+  mode: 'simulated',
+  provider: 'demo',
+  merchantId: '',
+  gatewayUrl: '',
+  currency: 'PLN',
+  instructions: 'Płatność demonstracyjna — kryształy są dodawane od razu po zakupie.',
+  instructionsEn: 'Demo payment — crystals are added immediately after purchase.',
+  methods: { card: true, blik: true, transfer: true, paypal: true },
+  packs: {
+    pack_small: { enabled: true, price: 9.99, crystals: 100 },
+    pack_medium: { enabled: true, price: 49.99, crystals: 550 },
+    pack_large: { enabled: true, price: 99.99, crystals: 1200 },
+    pack_epic: { enabled: true, price: 199.99, crystals: 2500 }
+  },
+  goods: {
+    premium_xp_1h: 90, premium_xp_4h: 240, premium_loot_2h: 120, premium_gold_2h: 100,
+    premium_speed_2h: 100, premium_chest: 180, premium_title_patron: 300
+  }
+};
 const DEFAULT_SETTINGS = {
   maintenance: false, maintenanceMsg: '', maintenanceMsgEn: '',
   registrationOpen: true,
   globalXpMult: 1, globalLootMult: 1, globalGoldMult: 1, globalSpeedMult: 1,
   chatEnabled: true, maxChatLen: 240,
   announcement: '', announcementEn: '', announcementUntil: 0,
-  titanEventMult: 1
+  titanEventMult: 1,
+  payment: null
 };
 
 /* ---------------- persistence ---------------- */
@@ -124,11 +148,13 @@ function loadDb() {
   db.messages = Array.isArray(db.messages) ? db.messages : [];
   db.events = Array.isArray(db.events) && db.events.length ? db.events : EVENT_TEMPLATES.map(e => Object.assign({}, e, { createdAt: Date.now() }));
   db.settings = Object.assign({}, DEFAULT_SETTINGS, db.settings || {});
+  db.settings.payment = normalizePayment(db.settings.payment);
   db.bans = db.bans && typeof db.bans === 'object' ? db.bans : {};
   db.bans.ips = Array.isArray(db.bans.ips) ? db.bans.ips : [];
   db.titans = Array.isArray(db.titans) && db.titans.length ? db.titans : initTitans();
   db.logs = Array.isArray(db.logs) ? db.logs : [];
   db.purchases = Array.isArray(db.purchases) ? db.purchases : [];
+  db.paymentOrders = Array.isArray(db.paymentOrders) ? db.paymentOrders : [];
   db.users.forEach(u => {
     if (typeof u.saveRev !== 'number' || !isFinite(u.saveRev)) u.saveRev = 1;
     if (String(u.name || '').toLowerCase() === 'kuba') u.admin = true;
@@ -201,6 +227,100 @@ function totalLevelOf(save) {
 }
 function cleanText(s, max) {
   return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 240);
+}
+function normalizePayment(raw) {
+  const d = DEFAULT_PAYMENT;
+  raw = raw && typeof raw === 'object' ? raw : {};
+  const money = (v, fallback) => {
+    const n = Number(v);
+    return isFinite(n) ? Math.max(0.01, Math.min(99999, Math.round(n * 100) / 100)) : fallback;
+  };
+  const whole = (v, fallback, min, max) => {
+    const n = Math.floor(Number(v));
+    return isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  const gateway = String(raw.gatewayUrl == null ? '' : raw.gatewayUrl).trim();
+  const p = {
+    enabled: raw.enabled !== false,
+    mode: raw.mode === 'external' ? 'external' : 'simulated',
+    provider: cleanText(raw.provider == null ? d.provider : raw.provider, 40) || 'demo',
+    merchantId: cleanText(raw.merchantId || '', 120),
+    gatewayUrl: /^https?:\/\/[^\s]+$/i.test(gateway) ? gateway.slice(0, 400) : '',
+    currency: PAYMENT_CURRENCIES.includes(raw.currency) ? raw.currency : d.currency,
+    instructions: cleanText(raw.instructions == null ? d.instructions : raw.instructions, 300),
+    instructionsEn: cleanText(raw.instructionsEn == null ? d.instructionsEn : raw.instructionsEn, 300),
+    methods: {}, packs: {}, goods: {}
+  };
+  for (const m of PAYMENT_METHODS) p.methods[m] = raw.methods && typeof raw.methods === 'object' ? raw.methods[m] !== false : d.methods[m];
+  for (const id of Object.keys(PREMIUM_PACKS)) {
+    const r = raw.packs && raw.packs[id] && typeof raw.packs[id] === 'object' ? raw.packs[id] : {};
+    const def = d.packs[id];
+    p.packs[id] = {
+      enabled: r.enabled !== false,
+      price: money(r.price, def.price),
+      crystals: whole(r.crystals, def.crystals, 1, 1000000)
+    };
+  }
+  for (const id of Object.keys(PREMIUM_GOODS)) {
+    const def = d.goods[id];
+    p.goods[id] = whole(raw.goods ? raw.goods[id] : def, def, 1, 1000000);
+  }
+  return p;
+}
+function paymentConfig() {
+  db.settings.payment = normalizePayment(db.settings.payment);
+  return db.settings.payment;
+}
+function paymentPacks() {
+  const p = paymentConfig();
+  return Object.keys(PREMIUM_PACKS).filter(id => p.packs[id].enabled).map(id => Object.assign({}, PREMIUM_PACKS[id], {
+    price: p.packs[id].price, crystals: p.packs[id].crystals, currency: p.currency
+  }));
+}
+function paymentGoods() {
+  const p = paymentConfig();
+  return Object.keys(PREMIUM_GOODS).map(id => ({ id, crystals: p.goods[id] }));
+}
+function paymentPublic() {
+  const p = paymentConfig();
+  return {
+    enabled: p.enabled, mode: p.mode, provider: p.provider, currency: p.currency,
+    instructions: p.instructions, instructionsEn: p.instructionsEn,
+    methods: PAYMENT_METHODS.filter(m => p.methods[m]), packs: paymentPacks(), goods: paymentGoods()
+  };
+}
+function paymentUrlFor(order, user) {
+  const base = paymentConfig().gatewayUrl;
+  if (!base) return '';
+  const vars = {
+    order: order.id, pack: order.packId, price: order.price.toFixed(2), currency: order.currency,
+    user: user.name, userId: user.id
+  };
+  if (/\{(order|pack|price|currency|user|userId)\}/.test(base)) {
+    return base.replace(/\{(order|pack|price|currency|user|userId)\}/g, (_, k) => encodeURIComponent(String(vars[k])));
+  }
+  const q = Object.keys(vars).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(String(vars[k]))).join('&');
+  return base + (base.includes('?') ? '&' : '?') + q;
+}
+function publicOrder(o) {
+  return {
+    id: o.id, packId: o.packId, crystals: o.crystals, price: o.price, currency: o.currency, method: o.method,
+    status: o.status, provider: o.provider || '', createdAt: o.createdAt, paidAt: o.paidAt || 0, cancelledAt: o.cancelledAt || 0
+  };
+}
+function paymentStats() {
+  const paid = db.purchases.filter(p => p.status !== 'refunded' && p.status !== 'cancelled');
+  const byMethod = {};
+  let revenue = 0;
+  for (const p of paid) {
+    revenue += Number(p.price) || 0;
+    byMethod[p.method || 'other'] = (byMethod[p.method || 'other'] || 0) + 1;
+  }
+  return {
+    purchases: paid.length, pending: db.paymentOrders.filter(o => o.status === 'pending').length,
+    refunded: db.purchases.filter(p => p.status === 'refunded').length,
+    revenue: Math.round(revenue * 100) / 100, byMethod, currency: paymentConfig().currency, simulated: paid.filter(p => p.simulated).length
+  };
 }
 function logAdmin(actor, action, detail) {
   db.logs.unshift({ id: rid('log'), at: nowMs(), actor: actor ? actor.name : 'system', action, detail: detail || '' });
@@ -332,13 +452,19 @@ function worldPayload(u) {
   const evs = activeEvents().map(e => ({ id: e.id, type: e.type, name: e.name, nameEn: e.nameEn, xpMult: e.xpMult, lootMult: e.lootMult, goldMult: e.goldMult, speedMult: e.speedMult, farmMult: e.farmMult, endsAt: e.endsAt }));
   const ann = db.settings.announcement && (!db.settings.announcementUntil || db.settings.announcementUntil > nowMs())
     ? { text: db.settings.announcement, textEn: db.settings.announcementEn } : null;
+  const pay = paymentPublic();
   return {
     now: nowMs(), online, events: evs, mods: worldMods(), announcement: ann,
     maintenance: !!db.settings.maintenance && !(u && u.admin),
     maintenanceMsg: db.settings.maintenanceMsg, maintenanceMsgEn: db.settings.maintenanceMsgEn,
     registrationOpen: !!db.settings.registrationOpen, chatEnabled: !!db.settings.chatEnabled,
     guilds: db.guilds.length, players: db.users.length,
-    premiumPacks: Object.values(PREMIUM_PACKS), premiumGoods: Object.values(PREMIUM_GOODS),
+    premiumPacks: pay.packs, premiumGoods: pay.goods,
+    payments: {
+      enabled: pay.enabled, mode: pay.mode, provider: pay.provider, currency: pay.currency,
+      instructions: pay.instructions, instructionsEn: pay.instructionsEn, methods: pay.methods,
+      gatewayConfigured: !!paymentConfig().gatewayUrl
+    },
     titanDefs: TITAN_DEFS.map(d => ({ id: d.id, name: d.name, nameEn: d.nameEn, level: d.level, maxHp: d.maxHp, xp: d.xp, gold: d.gold, crystals: d.crystals, respawnSec: d.respawnSec, sprite: d.sprite, tint: d.tint, loot: d.loot })),
     auth: u ? { id: u.id, admin: !!u.admin } : null
   };
@@ -531,27 +657,67 @@ api['GET /api/world'] = async (req, res) => {
 api['POST /api/premium/buy'] = async (req, res, body) => {
   const a = authUser(req);
   if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
-  const pack = PREMIUM_PACKS[body.packId];
-  if (!pack) return send(res, 400, { error: 'BRAK_PAKIETU' });
-  const method = ['card', 'blik', 'sms', 'paypal'].includes(body.method) ? body.method : 'card';
+  const cfg = paymentConfig();
+  if (!cfg.enabled) return send(res, 403, { error: 'PLATNOSCI_WYLACZONE' });
+  const base = PREMIUM_PACKS[body.packId];
+  const pp = base ? cfg.packs[base.id] : null;
+  if (!base || !pp || !pp.enabled) return send(res, 400, { error: 'BRAK_PAKIETU' });
+  const method = String(body.method || '').toLowerCase();
+  if (!PAYMENT_METHODS.includes(method) || !cfg.methods[method]) return send(res, 400, { error: 'METODA_NIEDOSTEPNA' });
+  const pack = { id: base.id, crystals: pp.crystals, price: pp.price, currency: cfg.currency };
   const u = a.user;
+  if (cfg.mode === 'external') {
+    const order = {
+      id: rid('ord'), userId: u.id, userName: u.name, packId: pack.id, packName: base.name, crystals: pack.crystals,
+      price: pack.price, currency: pack.currency, method, provider: cfg.provider, status: 'pending',
+      createdAt: nowMs(), paidAt: 0, cancelledAt: 0
+    };
+    db.paymentOrders.unshift(order);
+    if (db.paymentOrders.length > 1000) db.paymentOrders.length = 1000;
+    persist();
+    return send(res, 200, {
+      ok: true, pending: true, order: publicOrder(order), paymentUrl: paymentUrlFor(order, u),
+      instructions: cfg.instructions, instructionsEn: cfg.instructionsEn, crystals: u.crystals || 0
+    });
+  }
   u.crystals = Math.max(0, Math.floor((Number(u.crystals) || 0) + pack.crystals));
   u.purchases = Array.isArray(u.purchases) ? u.purchases : [];
-  const record = { id: rid('pay'), packId: pack.id, crystals: pack.crystals, price: pack.price, currency: pack.currency, method, at: nowMs(), simulated: true };
+  const record = { id: rid('pay'), packId: pack.id, crystals: pack.crystals, price: pack.price, currency: pack.currency, method, at: nowMs(), simulated: true, status: 'paid' };
   u.purchases.unshift(record);
   if (u.purchases.length > 50) u.purchases.length = 50;
   db.purchases.unshift({ userId: u.id, userName: u.name, ...record });
   if (db.purchases.length > 500) db.purchases.length = 500;
   if (u.save && typeof u.save === 'object') { u.save.crystals = u.crystals; bumpSave(u); }
   persist();
-  send(res, 200, { ok: true, crystals: u.crystals, purchase: record, rev: u.saveRev || 1 });
+  send(res, 200, { ok: true, pending: false, crystals: u.crystals, purchase: record, rev: u.saveRev || 1 });
+};
+
+api['GET /api/premium/orders'] = async (req, res) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const orders = db.paymentOrders.filter(o => o.userId === a.user.id).slice(0, 20).map(o => Object.assign(publicOrder(o), {
+    paymentUrl: o.status === 'pending' ? paymentUrlFor(o, a.user) : ''
+  }));
+  send(res, 200, { ok: true, orders });
+};
+
+api['POST /api/premium/orders/:id/cancel'] = async (req, res) => {
+  const a = authUser(req);
+  if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
+  const order = db.paymentOrders.find(o => o.id === req.params.id && o.userId === a.user.id);
+  if (!order) return send(res, 404, { error: 'BRAK_ZAMOWIENIA' });
+  if (order.status !== 'pending') return send(res, 400, { error: 'ORDER_NIEOCZEKUJACY' });
+  order.status = 'cancelled'; order.cancelledAt = nowMs(); order.cancelledBy = a.user.name;
+  persistNow();
+  send(res, 200, { ok: true, order: publicOrder(order) });
 };
 
 api['POST /api/premium/spend'] = async (req, res, body) => {
   const a = authUser(req);
   if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
-  const good = PREMIUM_GOODS[body.itemId];
-  if (!good) return send(res, 400, { error: 'BRAK_TOWARU' });
+  const base = PREMIUM_GOODS[body.itemId];
+  if (!base) return send(res, 400, { error: 'BRAK_TOWARU' });
+  const good = { id: base.id, crystals: paymentConfig().goods[base.id] };
   const u = a.user;
   if ((u.crystals || 0) < good.crystals) return send(res, 400, { error: 'BRAK_KRYSTALOW', crystals: u.crystals || 0 });
   u.crystals -= good.crystals;
@@ -804,14 +970,16 @@ api['GET /api/admin/overview'] = async (req, res) => {
   refreshTitans();
   const now = nowMs();
   const online = db.users.filter(u => !u.blocked && now - (u.lastSeen || 0) < ONLINE_MS);
+  const pstats = paymentStats();
   send(res, 200, {
     ok: true, now, settings: db.settings, events: db.events,
     stats: {
       users: db.users.length, online: online.length, blocked: db.users.filter(u => u.blocked).length,
       guilds: db.guilds.length, messages: db.messages.filter(m => !m.deleted).length,
       activeEvents: activeEvents().length, ipBans: db.bans.ips.length,
-      titansAlive: db.titans.filter(t => t.status === 'active').length, purchases: db.purchases.length,
-      revenue: Math.round(db.purchases.reduce((s, p) => s + (Number(p.price) || 0), 0) * 100) / 100,
+      titansAlive: db.titans.filter(t => t.status === 'active').length, purchases: pstats.purchases,
+      revenue: pstats.revenue, pendingPayments: pstats.pending, refundedPayments: pstats.refunded,
+      paymentMode: paymentConfig().mode, paymentCurrency: paymentConfig().currency,
       crystalsInCirculation: db.users.reduce((s, u) => s + (Number(u.crystals) || 0), 0)
     },
     online: online.map(u => ({ id: u.id, name: u.name, lastSeen: u.lastSeen, ip: u.lastIp || '' })),
@@ -917,6 +1085,19 @@ api['POST /api/admin/users/:id/password'] = async (req, res, body) => {
   logAdmin(a.user, 'password', `${target.name}`);
   persistNow();
   send(res, 200, { ok: true });
+};
+
+api['POST /api/admin/users/:id/admin'] = async (req, res, body) => {
+  const a = requireAdmin(req);
+  if (a.error) return send(res, a.status || 403, { error: a.error });
+  const target = findUser(req.params.id);
+  if (!target) return send(res, 404, { error: 'BRAK_UZYTKOWNIKA' });
+  const makeAdmin = !!body.admin;
+  if (target.id === a.user.id && !makeAdmin) return send(res, 400, { error: 'NIE_SIEBIE' });
+  target.admin = makeAdmin;
+  logAdmin(a.user, makeAdmin ? 'grant-admin' : 'revoke-admin', target.name);
+  persistNow();
+  send(res, 200, { ok: true, admin: !!target.admin });
 };
 
 api['POST /api/admin/ips/block'] = async (req, res, body) => {
@@ -1095,6 +1276,103 @@ api['POST /api/admin/users/:id/delete'] = async (req, res, body) => {
   send(res, 200, { ok: true });
 };
 
+api['GET /api/admin/payments'] = async (req, res) => {
+  const a = requireAdmin(req);
+  if (a.error) return send(res, a.status || 403, { error: a.error });
+  const cfg = paymentConfig();
+  send(res, 200, {
+    ok: true, config: cfg, stats: paymentStats(),
+    orders: db.paymentOrders.slice(0, 100), purchases: db.purchases.slice(0, 100),
+    methods: PAYMENT_METHODS, currencies: PAYMENT_CURRENCIES
+  });
+};
+
+api['POST /api/admin/payments'] = async (req, res, body) => {
+  const a = requireAdmin(req);
+  if (a.error) return send(res, a.status || 403, { error: a.error });
+  const cur = paymentConfig();
+  const inc = body && (body.payments || body.config) ? (body.payments || body.config) : (body || {});
+  const mergeMap = (a1, b1) => Object.assign({}, a1, b1 && typeof b1 === 'object' ? b1 : {});
+  const merged = Object.assign({}, cur, inc, {
+    methods: mergeMap(cur.methods, inc.methods),
+    packs: mergeMap(cur.packs, inc.packs),
+    goods: mergeMap(cur.goods, inc.goods)
+  });
+  db.settings.payment = normalizePayment(merged);
+  const cfg = db.settings.payment;
+  const activeMethods = PAYMENT_METHODS.filter(m => cfg.methods[m]).join(',') || 'none';
+  logAdmin(a.user, 'payments', `${cfg.enabled ? 'on' : 'off'} mode=${cfg.mode} provider=${cfg.provider} ${cfg.currency} methods=${activeMethods}`);
+  persistNow();
+  send(res, 200, { ok: true, config: cfg, stats: paymentStats() });
+};
+
+api['POST /api/admin/payments/orders/:id/confirm'] = async (req, res) => {
+  const a = requireAdmin(req);
+  if (a.error) return send(res, a.status || 403, { error: a.error });
+  const order = db.paymentOrders.find(o => o.id === req.params.id);
+  if (!order) return send(res, 404, { error: 'BRAK_ZAMOWIENIA' });
+  if (order.status !== 'pending') return send(res, 400, { error: 'ORDER_NIEOCZEKUJACY' });
+  const u = findUser(order.userId);
+  if (!u) return send(res, 404, { error: 'BRAK_UZYTKOWNIKA' });
+  u.crystals = Math.max(0, Math.floor((Number(u.crystals) || 0) + (Number(order.crystals) || 0)));
+  const record = {
+    id: order.id, packId: order.packId, crystals: order.crystals, price: order.price, currency: order.currency,
+    method: order.method, at: nowMs(), simulated: false, status: 'paid', orderId: order.id, confirmedBy: a.user.name
+  };
+  u.purchases = Array.isArray(u.purchases) ? u.purchases : [];
+  u.purchases.unshift(record);
+  if (u.purchases.length > 50) u.purchases.length = 50;
+  db.purchases.unshift({ userId: u.id, userName: u.name, ...record });
+  if (db.purchases.length > 500) db.purchases.length = 500;
+  if (u.save && typeof u.save === 'object') { u.save.crystals = u.crystals; bumpSave(u); }
+  order.status = 'paid'; order.paidAt = nowMs(); order.confirmedBy = a.user.name;
+  logAdmin(a.user, 'payment-confirm', `${order.id} ${u.name} +${order.crystals} kr. (${order.price} ${order.currency})`);
+  persistNow();
+  send(res, 200, { ok: true, order: publicOrder(order), crystals: u.crystals, stats: paymentStats() });
+};
+
+api['POST /api/admin/payments/orders/:id/cancel'] = async (req, res) => {
+  const a = requireAdmin(req);
+  if (a.error) return send(res, a.status || 403, { error: a.error });
+  const order = db.paymentOrders.find(o => o.id === req.params.id);
+  if (!order) return send(res, 404, { error: 'BRAK_ZAMOWIENIA' });
+  if (order.status !== 'pending') return send(res, 400, { error: 'ORDER_NIEOCZEKUJACY' });
+  order.status = 'cancelled'; order.cancelledAt = nowMs(); order.cancelledBy = a.user.name;
+  logAdmin(a.user, 'payment-cancel', `${order.id} ${order.userName || ''}`);
+  persistNow();
+  send(res, 200, { ok: true, order: publicOrder(order), stats: paymentStats() });
+};
+
+api['POST /api/admin/purchases/:id/refund'] = async (req, res) => {
+  const a = requireAdmin(req);
+  if (a.error) return send(res, a.status || 403, { error: a.error });
+  const rec = db.purchases.find(p => p.id === req.params.id);
+  if (!rec) return send(res, 404, { error: 'BRAK_ZAKUPU' });
+  if (rec.status === 'refunded') return send(res, 400, { error: 'JUZ_ZWROCONY' });
+  const u = findUser(rec.userId);
+  if (u) {
+    u.crystals = Math.max(0, Math.floor((Number(u.crystals) || 0) - (Number(rec.crystals) || 0)));
+    if (Array.isArray(u.purchases)) {
+      const up = u.purchases.find(p => p.id === rec.id);
+      if (up) { up.status = 'refunded'; up.refundedAt = nowMs(); }
+    }
+    if (u.save && typeof u.save === 'object') { u.save.crystals = u.crystals; bumpSave(u); }
+  }
+  rec.status = 'refunded'; rec.refundedAt = nowMs(); rec.refundedBy = a.user.name;
+  logAdmin(a.user, 'payment-refund', `${rec.id} ${rec.userName || ''} -${rec.crystals} kr.`);
+  persistNow();
+  send(res, 200, { ok: true, purchase: rec, stats: paymentStats() });
+};
+
+api['POST /api/admin/logs/clear'] = async (req, res) => {
+  const a = requireAdmin(req);
+  if (a.error) return send(res, a.status || 403, { error: a.error });
+  db.logs = [];
+  logAdmin(a.user, 'logs-clear', 'Wyczyszczono logi administratora');
+  persistNow();
+  send(res, 200, { ok: true, logs: db.logs });
+};
+
 api['GET /api/admin/logs'] = async (req, res) => {
   const a = requireAdmin(req);
   if (a.error) return send(res, a.status || 403, { error: a.error });
@@ -1122,7 +1400,8 @@ function matchRoute(method, pathname) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg'
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg',
+  '.apk': 'application/vnd.android.package-archive'
 };
 function serveStatic(req, res, pathname) {
   let rel = decodeURIComponent(pathname);

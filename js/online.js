@@ -39,7 +39,7 @@
   let guildInfo = null;   // { id, name, tag, members }
   let crystals = 0;
   let saveRev = 1;
-  let world = { mods: {}, events: [], announcement: null, online: 0, players: 0, guilds: 0, premiumPacks: [], premiumGoods: [], titanDefs: [] };
+  let world = { mods: {}, events: [], announcement: null, online: 0, players: 0, guilds: 0, premiumPacks: [], premiumGoods: [], payments: null, titanDefs: [] };
   let authGateOpen = false;
   let authMode = 'login';
   let authError = '';
@@ -47,7 +47,9 @@
   let entering = false;
   let applyingRemote = false;
   let syncTimer = null, syncInFlight = false, syncPending = false, syncStatus = 'idle', syncRetry = null;
-  let payMethod = 'card';
+  let payMethod = '';
+  let premiumOrders = [], premiumOrdersLoaded = false, premiumOrdersLoading = false, premiumOrdersSig = '';
+  let lastPanelInputAt = 0;
   let chatChannel = 'world';
   let chatData = { world: [], guild: [] };
   let chatEnabled = true;
@@ -59,6 +61,7 @@
   let pollTimer = null;
   let adminOpen = false, adminTab = 'overview';
   let adminData = {}, adminUsers = [], adminSearch = '', adminSelected = '';
+  let adminDirty = false;
   const msgCache = {};
   const busy = {};
   let onlineRefreshing = false;
@@ -78,7 +81,11 @@
     ZA_NISKI_POZIOM: 'Wymagany poziom walki: 100.', TYTAN_MARTWY: 'Tytan został pokonany i czeka na odrodzenie.',
     BRAK_TYTANA: 'Nie znaleziono Tytana.', NIE_SIEBIE: 'Nie możesz wykonać tej akcji na sobie.',
     PUSTA_WIADOMOSC: 'Wiadomość nie może być pusta.', BRAK_ENDPOINTU: 'Funkcja niedostępna.',
-    ZAPIS_ZBYT_DUZY: 'Zapis jest zbyt duży.', BRAK_ZAPISU: 'Brak zapisu.', BLAD_SERWERA: 'Serwer jest chwilowo niedostępny. Spróbuj ponownie.'
+    ZAPIS_ZBYT_DUZY: 'Zapis jest zbyt duży.', BRAK_ZAPISU: 'Brak zapisu.', BLAD_SERWERA: 'Serwer jest chwilowo niedostępny. Spróbuj ponownie.',
+    PLATNOSCI_WYLACZONE: 'Płatności są chwilowo wyłączone.', METODA_NIEDOSTEPNA: 'Wybrana metoda płatności jest niedostępna.',
+    BRAK_PAKIETU: 'Ten pakiet kryształów jest niedostępny.', BRAK_ZAMOWIENIA: 'Nie znaleziono zamówienia.',
+    ORDER_NIEOCZEKUJACY: 'To zamówienie nie oczekuje już na płatność.', BRAK_ZAKUPU: 'Nie znaleziono zakupu.',
+    JUZ_ZWROCONY: 'Ten zakup został już zwrócony.'
   };
   const ERRORS_EN = {
     NIEPRAWIDLOWY_NICK: 'Nickname must be 3–18 characters long.', NIEPRAWIDLOWE_HASLO: 'Password must be at least 4 characters long.',
@@ -95,7 +102,11 @@
     ZA_NISKI_POZIOM: 'Required combat level: 100.', TYTAN_MARTWY: 'Titan is defeated and waiting to respawn.',
     BRAK_TYTANA: 'Titan not found.', NIE_SIEBIE: 'You cannot perform this action on yourself.',
     PUSTA_WIADOMOSC: 'Message cannot be empty.', BRAK_ENDPOINTU: 'Feature unavailable.',
-    ZAPIS_ZBYT_DUZY: 'Save is too large.', BRAK_ZAPISU: 'Missing save.', BLAD_SERWERA: 'Server is temporarily unavailable. Please try again.'
+    ZAPIS_ZBYT_DUZY: 'Save is too large.', BRAK_ZAPISU: 'Missing save.', BLAD_SERWERA: 'Server is temporarily unavailable. Please try again.',
+    PLATNOSCI_WYLACZONE: 'Payments are temporarily disabled.', METODA_NIEDOSTEPNA: 'The selected payment method is unavailable.',
+    BRAK_PAKIETU: 'This crystal pack is unavailable.', BRAK_ZAMOWIENIA: 'Order not found.',
+    ORDER_NIEOCZEKUJACY: 'This order is no longer awaiting payment.', BRAK_ZAKUPU: 'Purchase not found.',
+    JUZ_ZWROCONY: 'This purchase has already been refunded.'
   };
   function errText(err) {
     if (!err) return L('Nieznany błąd.', 'Unknown error.');
@@ -111,6 +122,10 @@
 
   async function api(method, path, body, opts) {
     opts = opts || {};
+    /* Packaged APK without a configured server runs fully offline; never try to fetch file:///api/... */
+    if (!API_BASE && typeof location !== 'undefined' && location.protocol === 'file:') {
+      const off = new Error('network'); off.code = 'NETWORK'; off.status = 0; throw off;
+    }
     const headers = { 'Content-Type': 'application/json' };
     const tk = opts.token != null ? opts.token : token;
     if (tk) headers.Authorization = 'Bearer ' + tk;
@@ -142,6 +157,7 @@
     const wasLogged = !!me || !!token;
     saveToken('');
     me = null; adminFlag = false; guildInfo = null; crystals = 0; adminOpen = false; titanAuto = false;
+    premiumOrders = []; premiumOrdersLoaded = false; premiumOrdersSig = '';
     if (wasLogged && err) {
       setTimeout(() => {
         toast(errText(err), 'warn', 'lock');
@@ -260,23 +276,33 @@
     markPanelLight();
   }
   let lightTimer = null, lightSig = '';
+  /* Background sync must never wipe a form the player is filling in (guild name/tag/description, chat draft, etc.). */
+  function panelDraftActive() {
+    const body = $('panelBody'); if (!body) return false;
+    if (Date.now() - lastPanelInputAt < 6000) return true;
+    const ae = document.activeElement;
+    if (ae && body.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+    const fields = body.querySelectorAll('input,textarea,select');
+    for (const f of fields) {
+      if (f.type === 'checkbox' || f.type === 'radio' || f.type === 'hidden') continue;
+      if (String(f.value || '').trim() !== '') return true;
+    }
+    return false;
+  }
   function markPanelLight() {
     const sig = JSON.stringify([
       world.online, world.players, world.guilds, world.maintenance, world.chatEnabled, world.announcement,
-      (world.events || []).map(e => [e.id, e.name, e.nameEn, e.endsAt, e.xpMult, e.lootMult, e.goldMult, e.speedMult])
+      (world.events || []).map(e => [e.id, e.name, e.nameEn, e.endsAt, e.xpMult, e.lootMult, e.goldMult, e.speedMult]),
+      world.payments && [world.payments.enabled, world.payments.mode, world.payments.currency, world.payments.methods]
     ]);
     if (sig === lightSig) return;
-    /* Never rebuild the online panel while the player is typing in a form field (chat, guild, search). */
-    const ae = document.activeElement;
-    if (ae && ae.closest && ae.closest('#panelBody') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
     lightSig = sig;
     if (lightTimer) return;
     lightTimer = setTimeout(() => {
       lightTimer = null;
       const view = PK && PK.getState ? PK.getState().ui.view : '';
       if (view !== 'online') return;
-      const ae = document.activeElement;
-      if (ae && ae.closest && ae.closest('#panelBody') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { lightSig = ''; return; }
+      if (panelDraftActive()) { lightSig = ''; return; }
       markPanel();
     }, 50);
   }
@@ -297,6 +323,7 @@
   }
   function worldTitanDef(id) { return (world.titanDefs || []).find(d => d.id === id) || null; }
 
+  const ONLINE_POLL_MS = 12000;
   function startPolling() {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(() => {
@@ -307,8 +334,8 @@
       const tab = st.ui.tabs.online || 'guilds';
       if (tab === 'chat' && isLoggedIn()) pollChat();
       if (tab === 'titans') { loadTitans(true); }
-      if (tab === 'guilds' && isLoggedIn()) loadGuilds(true);
-    }, 4000);
+      if (tab === 'guilds' && isLoggedIn() && !panelDraftActive()) loadGuilds(true);
+    }, ONLINE_POLL_MS);
   }
 
   /* ---------- auth gate / start screen ---------- */
@@ -353,6 +380,11 @@
         </div>
         <h2>${esc(isReg ? L('Dołącz do świata graczy', 'Join the world of players') : L('Witaj ponownie!', 'Welcome back!'))}</h2>
         <p class="auth-sub">${esc(isReg ? L('Załóż darmowe konto i dołącz do świata.', 'Create a free account and join the world.') : L('Zaloguj się na swoje konto, aby kontynuować wyprawę.', 'Log in to your account to continue your adventure.'))}</p>
+        ${window.PK_APK ? `<div class="apk-server" data-no-i18n>
+          <label for="apkServerUrl"><span>${esc(L('Serwer online (opcjonalnie)', 'Online server (optional)'))}</span><small>${esc(L('Wpisz adres serwera Pikselowych Krain, aby korzystać z konta, gildii i czatu. Gra offline działa bez niego.', 'Enter the Pikselowe Krainy server address to use your account, guilds and chat. Offline play works without it.'))}</small></label>
+          <div class="inline-form"><input class="text-input" id="apkServerUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://twoj-serwer.pl" value="${esc(API_BASE)}"><button class="btn small primary" type="button" data-act="on-save-server">${icon('globe')} ${esc(L('Zapisz', 'Save'))}</button></div>
+          <span class="apk-server-state">${API_BASE ? esc(L('Połączono z: ', 'Connected to: ') + API_BASE) : esc(L('Brak serwera — tryb offline.', 'No server — offline mode.'))}</span>
+        </div>` : ''}
         <form id="authForm" class="auth-form" data-no-i18n>
           <label><span>${esc(L('Nazwa konta (nick)', 'Account name (nickname)'))}</span><input id="authName" class="text-input" type="text" maxlength="18" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="${esc(L('np. Wędrowiec', 'e.g. Wanderer'))}" value="${esc(msgCache.__authName || '')}"></label>
           <label><span>${esc(L('Hasło', 'Password'))}</span><input id="authPass" class="text-input" type="password" maxlength="100" autocomplete="${isReg ? 'new-password' : 'current-password'}" autocapitalize="none" enterkeyhint="${isReg ? 'next' : 'go'}" placeholder="••••••••"></label>
@@ -407,6 +439,7 @@
     saveToken(r.token);
     me = r.user || null;
     adminFlag = !!(r.admin || (me && me.admin));
+    premiumOrders = []; premiumOrdersLoaded = false; premiumOrdersSig = '';
     crystals = num(r.user ? r.user.crystals : r.crystals);
     saveRev = r.rev || 1;
     guildInfo = r.guild || null;
@@ -448,7 +481,9 @@
   async function logout(showGate) {
     try { if (token) await api('POST', '/api/logout', {}, { noAuthReset: true }); } catch (e) { /* ignore */ }
     saveToken('');
-    me = null; adminFlag = false; guildInfo = null; crystals = 0; adminOpen = false; titanAuto = false; world = Object.assign(world, { mods: {} });
+    me = null; adminFlag = false; guildInfo = null; crystals = 0; adminOpen = false; titanAuto = false;
+    premiumOrders = []; premiumOrdersLoaded = false; premiumOrdersSig = '';
+    world = Object.assign(world, { mods: {} });
     if (showGate !== false) { authMode = 'login'; authError = ''; authGateOpen = true; }
     renderAuthGate();
     markPanel();
@@ -497,24 +532,80 @@
     pack_small: ['Mały mieszek', 'Small Pouch'], pack_medium: ['Skrzynia kryształów', 'Crystal Chest'],
     pack_large: ['Kufer kryształów', 'Crystal Coffer'], pack_epic: ['Skarbiec kryształów', 'Crystal Vault']
   };
+  const PREMIUM_PACK_IDS = ['pack_small', 'pack_medium', 'pack_large', 'pack_epic'];
   const PACKS_FALLBACK = [
     { id: 'pack_small', crystals: 100, price: 9.99, currency: 'PLN' }, { id: 'pack_medium', crystals: 550, price: 49.99, currency: 'PLN' },
     { id: 'pack_large', crystals: 1200, price: 99.99, currency: 'PLN' }, { id: 'pack_epic', crystals: 2500, price: 199.99, currency: 'PLN' }
   ];
-  function packsList() { return (world.premiumPacks && world.premiumPacks.length) ? world.premiumPacks : PACKS_FALLBACK; }
+  const METHOD_DEFS = [['card', 'Karta', 'Card'], ['blik', 'BLIK', 'BLIK'], ['transfer', 'Przelew', 'Transfer'], ['paypal', 'PayPal', 'PayPal']];
+  function payCfg() {
+    const p = (world && world.payments) || {};
+    const methods = Array.isArray(p.methods) ? p.methods.filter(m => METHOD_DEFS.some(d => d[0] === m)) : METHOD_DEFS.map(d => d[0]);
+    return Object.assign({
+      enabled: true, mode: 'simulated', provider: 'demo', currency: 'PLN', methods,
+      instructions: '', instructionsEn: '', gatewayConfigured: false
+    }, p, { methods });
+  }
+  function packsList() {
+    if (world.premiumPacks && world.premiumPacks.length) return world.premiumPacks;
+    return world.now ? [] : PACKS_FALLBACK;
+  }
   function premiumGoodsList() {
     if (world.premiumGoods && world.premiumGoods.length) return world.premiumGoods.map(g => ({ id: g.id, crystals: num(g.crystals) }));
     return Object.keys(GOODS_PRICES).map(id => ({ id, crystals: GOODS_PRICES[id] }));
   }
+  async function loadPremiumOrders(force) {
+    if (!isLoggedIn() || premiumOrdersLoading) return;
+    if (premiumOrdersLoaded && !force) return;
+    premiumOrdersLoading = true;
+    try {
+      const r = await api('GET', '/api/premium/orders');
+      premiumOrders = Array.isArray(r.orders) ? r.orders : [];
+      premiumOrdersLoaded = true;
+      const sig = JSON.stringify(premiumOrders.map(o => [o.id, o.status]));
+      if (sig !== premiumOrdersSig) { premiumOrdersSig = sig; markPanel(); }
+    } catch (err) { premiumOrdersLoaded = true; }
+    premiumOrdersLoading = false;
+  }
+  async function cancelPremiumOrder(id) {
+    if (!id || busy.onBuy) return;
+    busy.onBuy = true;
+    try {
+      await api('POST', '/api/premium/orders/' + encodeURIComponent(id) + '/cancel', {});
+      premiumOrders = premiumOrders.map(o => o.id === id ? Object.assign({}, o, { status: 'cancelled' }) : o);
+      premiumOrdersLoaded = true; premiumOrdersSig = JSON.stringify(premiumOrders.map(o => [o.id, o.status]));
+      toast(L('Anulowano zamówienie.', 'Order cancelled.'), 'info', 'cart');
+    } catch (err) { toast(errText(err), 'warn', 'info'); }
+    busy.onBuy = false; markPanel();
+  }
+  function renderPremiumOrders() {
+    if (!isLoggedIn() || !premiumOrders.length) return '';
+    const rows = premiumOrders.slice(0, 5).map(o => {
+      const statusPl = o.status === 'pending' ? 'Oczekuje na płatność' : o.status === 'paid' ? 'Opłacone' : o.status === 'cancelled' ? 'Anulowane' : o.status;
+      const statusEn = o.status === 'pending' ? 'Awaiting payment' : o.status === 'paid' ? 'Paid' : o.status === 'cancelled' ? 'Cancelled' : o.status;
+      return `<div class="prem-order ${o.status}">
+        <span class="chip">${esc(o.id)}</span><b>${fmt(o.crystals)} ${esc(L('kryształów', 'crystals'))}</b>
+        <span>${num(o.price).toFixed(2).replace('.', ',')} ${esc(o.currency || 'PLN')}</span>
+        <span class="chip ${o.status === 'pending' ? 'gold' : o.status === 'paid' ? 'good' : ''}">${esc(I18N.isEn ? statusEn : statusPl)}</span>
+        ${o.status === 'pending' ? `<button class="btn tiny ghost danger" data-act="on-cancel-order" data-id="${esc(o.id)}">${esc(L('Anuluj', 'Cancel'))}</button>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="section-label" style="margin-top:14px">${esc(L('Twoje zamówienia', 'Your orders'))}</div><div class="prem-orders">${rows}</div>`;
+  }
   function renderPremiumShop() {
     const logged = isLoggedIn();
-    const balance = `<div class="prem-balance"><div><small>${esc(L('Twoje kryształy', 'Your crystals'))}</small><b>${icon('crown')} ${fmt(crystals)}</b></div>${logged ? `<span class="chip violet">${esc(L('Konto:', 'Account:'))} ${esc(me ? me.name : '')}</span>` : ''}</div>`;
+    const cfg = payCfg();
+    const available = cfg.methods || [];
+    if (!available.length || !available.includes(payMethod)) payMethod = available[0] || '';
+    if (logged) loadPremiumOrders(false);
+    const balance = `<div class="prem-balance"><div><small>${esc(L('Twoje kryształy', 'Your crystals'))}</small><b>${icon('crown')} ${fmt(crystals)}</b></div><div class="chip-row">${logged ? `<span class="chip violet">${esc(L('Konto:', 'Account:'))} ${esc(me ? me.name : '')}</span>` : ''}<span class="chip ${cfg.mode === 'external' ? 'violet' : 'gold'}">${esc(cfg.mode === 'external' ? L('Płatność zewnętrzna', 'External payment') : L('Płatność demo', 'Demo payment'))}</span><span class="chip">${esc(cfg.currency)}</span></div></div>`;
+    const canBuy = logged && cfg.enabled && !busy.onBuy && !!payMethod;
     const packs = packsList().map(p => {
       const nm = PACK_NAMES[p.id] || [p.name || p.id, p.nameEn || p.id];
       return `<div class="prem-pack ${p.id === 'pack_medium' ? 'featured' : ''}">
         <div class="prem-pack-top"><span class="ico-tile lg">${icon('crown')}</span><div><b>${esc(I18N.isEn ? nm[1] : nm[0])}</b><small>${fmt(p.crystals)} ${esc(L('kryształów', 'crystals'))}</small></div></div>
-        <div class="prem-price">${num(p.price).toFixed(2).replace('.', ',')} ${esc(p.currency || 'PLN')}</div>
-        <button class="btn primary wide" data-act="on-buy-pack" data-pack="${esc(p.id)}" ${logged && !busy.onBuy ? '' : 'disabled'}>${icon('cart')} ${esc(L('Kup', 'Buy'))}</button>
+        <div class="prem-price">${num(p.price).toFixed(2).replace('.', ',')} ${esc(p.currency || cfg.currency || 'PLN')}</div>
+        <button class="btn primary wide" data-act="on-buy-pack" data-pack="${esc(p.id)}" ${canBuy ? '' : 'disabled'}>${icon('cart')} ${esc(cfg.mode === 'external' ? L('Zamów', 'Order') : L('Kup', 'Buy'))}</button>
       </div>`;
     }).join('');
     const goods = premiumGoodsList().map(g => {
@@ -528,16 +619,25 @@
         <button class="btn small ${can ? 'primary' : ''}" data-act="on-buy-good" data-id="${esc(g.id)}" ${can ? '' : 'disabled'}>${icon('crown')} ${fmt(g.crystals)}</button>
       </div>`;
     }).join('');
-    const methods = [['card', 'Karta', 'Card'], ['blik', 'BLIK', 'BLIK'], ['transfer', 'Przelew', 'Transfer'], ['paypal', 'PayPal', 'PayPal']].map(m =>
-      `<button class="filter-pill ${payMethod === m[0] ? 'active' : ''}" data-act="on-pay-method" data-method="${m[0]}">${esc(I18N.isEn ? m[2] : m[1])}</button>`).join('');
+    const methods = available.map(id => {
+      const m = METHOD_DEFS.find(d => d[0] === id) || [id, id, id];
+      return `<button class="filter-pill ${payMethod === m[0] ? 'active' : ''}" data-act="on-pay-method" data-method="${m[0]}">${esc(I18N.isEn ? m[2] : m[1])}</button>`;
+    }).join('');
+    const instr = I18N.isEn ? (cfg.instructionsEn || cfg.instructions) : (cfg.instructions || cfg.instructionsEn);
+    const note = !cfg.enabled
+      ? L('Płatności są chwilowo wyłączone przez administratora. Kryształy i przedmioty premium możesz nadal kupować za posiadane kryształy.', 'Payments are temporarily disabled by the administrator. You can still buy premium items with crystals you own.')
+      : cfg.mode === 'external'
+        ? L('Tryb płatności zewnętrznej: po złożeniu zamówienia zostaniesz przekierowany do bramki płatności, a kryształy zostaną dodane po potwierdzeniu wpłaty przez administratora.', 'External payment mode: after placing an order you will be redirected to the payment gateway, and crystals are added once an administrator confirms the payment.')
+        : L('Płatność jest symulowana w wersji demonstracyjnej — kryształy dodają się od razu, a prawdziwe obciążenie konta wymaga podłączenia dostawcy płatności.', 'Payment is simulated in this demo version — crystals are added immediately; real charges require a payment provider integration.');
     return `<div class="prem-wrap">
       <div class="zone-note"><span>${icon('crown')} ${esc(L('Kup kryształy za prawdziwe pieniądze i wymieniaj je na przedmioty premium. Podwójne XP i inne bonusy działają od razu po zakupie.', 'Buy crystals with real money and exchange them for premium items. Double XP and other boosts apply immediately after purchase.'))}</span></div>
       ${logged ? '' : `<div class="prem-login"><span>${icon('lock')} ${esc(L('Sklep premium wymaga konta online. Zaloguj się, aby kupować kryształy i przedmioty premium.', 'The premium shop requires an online account. Log in to buy crystals and premium items.'))}</span><button class="btn small primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się', 'Log in'))}</button></div>`}
       ${balance}
       <div class="section-label">${esc(L('Kup kryształy za prawdziwe pieniądze', 'Buy crystals with real money'))} <b>${icon('crown')} ${esc(L('Pakiety', 'Packs'))}</b></div>
-      <div class="prem-methods"><span>${esc(L('Metoda płatności', 'Payment method'))}:</span>${methods}</div>
-      <div class="prem-packs">${packs}</div>
-      <p class="prem-note">${icon('info')} ${esc(L('Płatność jest symulowana w wersji demonstracyjnej — prawdziwe obciążenie konta wymaga podłączenia dostawcy płatności. Zakupione kryształy i przedmioty są zapisywane na koncie.', 'Payment is simulated in this demo version — real charges require a payment provider integration. Purchased crystals and items are stored on the account.'))}</p>
+      <div class="prem-methods"><span>${esc(L('Metoda płatności', 'Payment method'))}:</span>${methods || `<span class="chip bad">${esc(L('Brak metod płatności', 'No payment methods'))}</span>`}</div>
+      ${packs ? `<div class="prem-packs">${packs}</div>` : `<div class="empty-state">${esc(L('Brak dostępnych pakietów kryształów.', 'No crystal packs available.'))}</div>`}
+      <p class="prem-note">${icon('info')} <span>${esc(note)}${instr ? `<br><b>${esc(L('Informacja od sprzedawcy:', 'Seller note:'))}</b> ${esc(instr)}` : ''}</span></p>
+      ${renderPremiumOrders()}
       <div class="section-label" style="margin-top:16px">${esc(L('Przedmioty premium', 'Premium items'))} <b>${icon('crown')} ${esc(L('Kryształy', 'Crystals'))}</b></div>
       <div class="prem-goods">${goods}</div>
     </div>`;
@@ -545,9 +645,22 @@
   async function buyPack(packId) {
     if (!isLoggedIn()) { toast(L('Zaloguj się, aby kupić kryształy.', 'Log in to buy crystals.'), 'warn', 'lock'); return; }
     if (busy.onBuy) return;
+    const cfg = payCfg();
+    if (!cfg.enabled) { toast(L('Płatności są chwilowo wyłączone.', 'Payments are temporarily disabled.'), 'warn', 'info'); return; }
+    if (!payMethod) { toast(L('Wybierz metodę płatności.', 'Choose a payment method.'), 'warn', 'info'); return; }
     busy.onBuy = true; markPanel();
     try {
-      const r = await api('POST', '/api/premium/buy', { packId, method: payMethod === 'transfer' ? 'card' : payMethod });
+      const r = await api('POST', '/api/premium/buy', { packId, method: payMethod });
+      if (r.pending) {
+        const oid = r.order ? r.order.id : '';
+        premiumOrders = [r.order].concat(premiumOrders.filter(o => o.id !== oid));
+        premiumOrdersLoaded = true; premiumOrdersSig = JSON.stringify(premiumOrders.map(o => [o.id, o.status]));
+        toast(L('Zamówienie ', 'Order ') + oid + (r.paymentUrl ? L(' utworzone — przekierowanie do płatności…', ' created — redirecting to payment…') : L(' oczekuje na potwierdzenie płatności przez administratora.', ' is awaiting payment confirmation by an administrator.')), 'info', 'crown');
+        log(L('Zamówienie premium: ', 'Premium order: ') + oid + ' (' + (r.order ? r.order.price + ' ' + r.order.currency : '') + ')', 'gold');
+        busy.onBuy = false; markPanel();
+        if (r.paymentUrl) { try { window.location.href = r.paymentUrl; } catch (e) { /* ignore */ } }
+        return;
+      }
       crystals = num(r.crystals); if (r.rev) saveRev = r.rev; applyCrystalsToState(crystals);
       sound('coin');
       toast(L('Kupiono kryształy: +', 'Crystals purchased: +') + (r.purchase ? r.purchase.crystals : '') + '. ' + L('Płatność symulowana.', 'Simulated payment.'), 'good', 'crown');
@@ -630,7 +743,7 @@
       : `<span class="chip">${icon('logo')} ${esc(L('Tryb offline', 'Offline mode'))}</span>`;
     return `<div class="online-top">
       <div class="online-top-left"><span class="chip">${icon('users')} ${fmt(world.online || 0)} ${esc(L('online', 'online'))}</span><span class="chip">${icon('globe')} ${fmt(world.players || 0)} ${esc(L('graczy', 'players'))}</span>${evs}</div>
-      <div class="online-top-right">${acct}${me && me.admin ? `<button class="btn tiny" data-act="on-admin-open">${icon('gear')} ${esc(L('Panel administratora', 'Admin Panel'))}</button>` : ''}${isLoggedIn() ? `<button class="btn tiny ghost" data-act="on-logout">${esc(L('Wyloguj', 'Log out'))}</button>` : `<button class="btn tiny primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się', 'Log in'))}</button>`}</div>
+      <div class="online-top-right">${window.PK_APK ? `<button class="btn tiny ghost" data-act="on-open-server" title="${esc(L('Ustaw adres serwera online', 'Set online server address'))}">${icon('globe')} ${esc(L('Serwer', 'Server'))}</button>` : ''}${acct}${me && me.admin ? `<button class="btn tiny" data-act="on-admin-open">${icon('gear')} ${esc(L('Panel administratora', 'Admin Panel'))}</button>` : ''}${isLoggedIn() ? `<button class="btn tiny ghost" data-act="on-logout">${esc(L('Wyloguj', 'Log out'))}</button>` : `<button class="btn tiny primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się', 'Log in'))}</button>`}</div>
     </div>`;
   }
   function onlineCta() {
@@ -654,12 +767,12 @@
     if (tab === 'chat') scrollChat();
     if (I18N.isEn) I18N.translateTree(body);
   }
-  function refreshOnlineIfActive() {
+  function refreshOnlineIfActive(force) {
     const st = PK && PK.getState ? PK.getState() : null;
     if (!st || st.ui.view !== 'online') return;
+    /* A forced refresh follows an explicit user action; background refreshes wait until the form is untouched. */
+    if (!force && panelDraftActive()) return;
     const ms = $('mainScroll'); const top = ms ? ms.scrollTop : 0;
-    const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('#panelBody') && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-    if (focused) return;
     onlineRefreshing = true;
     try { renderPanel(st.ui.tabs.online || 'guilds'); } finally { onlineRefreshing = false; }
     if (ms) ms.scrollTop = top;
@@ -708,7 +821,7 @@
       const r = await api('GET', '/api/guilds');
       guildData = { guilds: r.guilds || [], myGuild: r.myGuild || null };
       guildInfo = r.myGuild ? { id: r.myGuild.id, name: r.myGuild.name, tag: r.myGuild.tag, members: r.myGuild.memberCount } : null;
-      refreshOnlineIfActive();
+      refreshOnlineIfActive(!silent);
     } catch (err) { if (!silent) toast(errText(err), 'warn', 'info'); }
   }
   async function guildAction(path, body, okMsg) {
@@ -720,8 +833,9 @@
       if (path.includes('/leave')) guildInfo = null;
       toast(okMsg, 'good', 'users');
       sound('click');
+      lastPanelInputAt = 0;
       await loadGuilds(true);
-      refreshOnlineIfActive();
+      refreshOnlineIfActive(true);
     } catch (err) { toast(errText(err), 'warn', 'info'); }
   }
 
@@ -861,7 +975,7 @@
       const st = PK && PK.getState ? PK.getState() : null;
       if (st && st.ui.view === 'online' && st.ui.tabs.online === 'titans') {
         const focused = document.activeElement && (document.activeElement.id === 'titanAutoChk' || /^titanHp_/.test(document.activeElement.id || ''));
-        if (!focused) refreshOnlineIfActive();
+        if (!focused) refreshOnlineIfActive(!silent);
       }
     } catch (err) { if (!silent) toast(errText(err), 'warn', 'info'); }
   }
@@ -870,7 +984,7 @@
     t.hp = r.hp; if (r.maxHp) t.maxHp = r.maxHp;
     t.myDamage = (t.myDamage || 0) + (r.damage || 0);
     if (r.killed) { t.status = 'dead'; t.hp = 0; t.respawnAt = Date.now() + (r.respawnIn || 60) * 1000; t.respawnIn = r.respawnIn || 60; }
-    refreshOnlineIfActive();
+    refreshOnlineIfActive(true);
   }
   function applyTitanReward(reward, r) {
     const st = PK.getState(); if (!st || !reward) return;
@@ -964,7 +1078,7 @@
     try {
       leaderData = await api('GET', '/api/leaderboard', undefined, { noAuthReset: true });
       const st = PK && PK.getState ? PK.getState() : null;
-      if (st && st.ui.view === 'online' && st.ui.tabs.online === 'ranking') refreshOnlineIfActive();
+      if (st && st.ui.view === 'online' && st.ui.tabs.online === 'ranking') refreshOnlineIfActive(true);
     } catch (err) { /* ignore */ }
   }
 
@@ -986,10 +1100,19 @@
       case 'on-fullscreen': toggleFullscreen(); break;
       case 'on-play-offline': hideAuthGate(); toast(L('Tryb offline: postęp zapisuje się tylko w tej przeglądarce.', 'Offline mode: progress is saved in this browser only.'), 'info', 'logo'); break;
       case 'on-open-auth': authMode = 'login'; authError = ''; authGateOpen = true; renderAuthGate(); break;
+      case 'on-open-server': authMode = 'login'; authError = ''; authGateOpen = true; renderAuthGate(); { const inp = $('apkServerUrl'); if (inp) { try { inp.scrollIntoView({ block: 'center' }); inp.focus(); } catch (e) {} } } break;
+      case 'on-save-server': {
+        let url = readVal('apkServerUrl').replace(/\/+$/, '');
+        if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+        try { if (url) localStorage.setItem('pk_api_base', url); else localStorage.removeItem('pk_api_base'); } catch (e) { /* ignore */ }
+        location.reload();
+        break;
+      }
       case 'on-auth-mode': authMode = ds.mode === 'register' ? 'register' : 'login'; authError = ''; authBusy = false; renderAuthGate(); break;
       case 'on-logout': logout(true); break;
       case 'on-pay-method': payMethod = ds.method || 'card'; markPanel(); break;
       case 'on-buy-pack': buyPack(ds.pack); break;
+      case 'on-cancel-order': cancelPremiumOrder(ds.id); break;
       case 'on-buy-good': buyGood(ds.id); break;
       case 'on-open-chest': openPremiumChest(); break;
       case 'on-use-title': useTitleItem(ds.id); break;
@@ -998,33 +1121,33 @@
       case 'on-guild-leave': guildAction('/api/guild/leave', {}, L('Opuściłeś gildię.', 'You left the guild.')); break;
       case 'on-guild-kick': guildAction('/api/guild/kick', { userId: ds.id }, L('Wyrzucono członka gildii.', 'Member removed.')); break;
       case 'on-guild-desc': guildAction('/api/guild/update', { desc: readVal('guildDescInput') }, L('Zapisano opis gildii.', 'Guild description saved.')); break;
-      case 'on-chat-channel': chatChannel = ds.channel === 'guild' ? 'guild' : 'world'; loadChat(chatChannel, true); refreshOnlineIfActive(); break;
+      case 'on-chat-channel': chatChannel = ds.channel === 'guild' ? 'guild' : 'world'; lastPanelInputAt = 0; loadChat(chatChannel, true); refreshOnlineIfActive(true); break;
       case 'on-send-chat': sendChat(); break;
       case 'on-chat-del': deleteChatMsg(ds.id); break;
       case 'on-titan-attack': attackTitan(ds.id, false); break;
       case 'on-titan-auto': titanAuto = !!el.checked; if (titanAuto) tickTitans(); break;
-      case 'on-lb-board': leaderBoard = ds.board || 'level'; refreshOnlineIfActive(); break;
+      case 'on-lb-board': leaderBoard = ds.board || 'level'; refreshOnlineIfActive(true); break;
       case 'on-admin-open': openAdmin(); break;
       case 'on-admin-close': closeAdmin(); break;
-      case 'on-admin-tab': adminTab = ds.tab || 'overview'; adminSelected = ''; renderAdmin(); loadAdminTab(); break;
+      case 'on-admin-tab': adminTab = ds.tab || 'overview'; adminSelected = ''; adminDirty = false; renderAdmin(); loadAdminTab(); break;
       default: if (act.startsWith('on-admin-')) handleAdminAction(act, el, ds); break;
     }
   }
 
   /* ---------- admin panel ---------- */
-  const ADMIN_TABS = [['overview', 'Przegląd', 'book'], ['users', 'Użytkownicy', 'users'], ['events', 'Eventy', 'spark'], ['settings', 'Ustawienia', 'gear'], ['moderation', 'Moderacja', 'shield'], ['logs', 'Logi', 'scroll']];
+  const ADMIN_TABS = [['overview', 'Przegląd', 'book'], ['users', 'Użytkownicy', 'users'], ['payments', 'Płatności', 'crown'], ['events', 'Eventy', 'spark'], ['settings', 'Ustawienia', 'gear'], ['moderation', 'Moderacja', 'shield'], ['logs', 'Logi', 'scroll']];
   function openAdmin() {
     if (!adminFlag) { toast(L('Brak uprawnień.', 'No permission.'), 'warn', 'lock'); return; }
-    adminOpen = true; adminTab = 'overview'; adminData = {}; adminSelected = '';
+    adminOpen = true; adminTab = 'overview'; adminData = {}; adminSelected = ''; adminDirty = false;
     renderAdmin(); loadAdminTab();
   }
   function closeAdmin() {
-    adminOpen = false;
+    adminOpen = false; adminDirty = false;
     const el = $('adminOverlay'); if (el) el.remove();
     document.body.classList.remove('admin-open');
   }
   function adminShell(bodyHtml) {
-    const tabs = ADMIN_TABS.map(t => `<button class="admin-tab ${adminTab === t[0] ? 'active' : ''}" data-act="on-admin-tab" data-tab="${t[0]}">${icon(t[2])}<span>${esc(L(t[1], ({ 'Przegląd': 'Overview', 'Użytkownicy': 'Users', 'Eventy': 'Events', 'Ustawienia': 'Settings', 'Moderacja': 'Moderation', 'Logi': 'Logs' })[t[1]] || t[1]))}</span></button>`).join('');
+    const tabs = ADMIN_TABS.map(t => `<button class="admin-tab ${adminTab === t[0] ? 'active' : ''}" data-act="on-admin-tab" data-tab="${t[0]}">${icon(t[2])}<span>${esc(L(t[1], ({ 'Przegląd': 'Overview', 'Użytkownicy': 'Users', 'Płatności': 'Payments', 'Eventy': 'Events', 'Ustawienia': 'Settings', 'Moderacja': 'Moderation', 'Logi': 'Logs' })[t[1]] || t[1]))}</span></button>`).join('');
     return `<div class="admin-panel" role="dialog" aria-modal="true">
       <div class="admin-head"><div class="admin-title"><span class="ico-tile">${icon('gear')}</span><div><h2>${esc(L('Panel administratora', 'Admin Panel'))}</h2><small>${esc(L('Zarządzaj grą, użytkownikami i eventami.', 'Manage the game, users and events.'))}</small></div></div><div class="chip-row"><button class="btn small" data-act="on-admin-refresh">${icon('clock')} ${esc(L('Odśwież', 'Refresh'))}</button><button class="btn small danger" data-act="on-admin-close">${icon('close')} ${esc(L('Zamknij', 'Close'))}</button></div></div>
       <div class="admin-tabs">${tabs}</div>
@@ -1039,6 +1162,7 @@
     let body = '';
     if (adminTab === 'overview') body = adminOverviewHtml();
     else if (adminTab === 'users') body = adminUsersHtml();
+    else if (adminTab === 'payments') body = adminPaymentsHtml();
     else if (adminTab === 'events') body = adminEventsHtml();
     else if (adminTab === 'settings') body = adminSettingsHtml();
     else if (adminTab === 'moderation') body = adminModerationHtml();
@@ -1053,8 +1177,8 @@
     const cards = [['users', L('Użytkownicy łącznie', 'Total users'), s.users], ['users', L('Online teraz', 'Online now'), s.online], ['lock', L('Zablokowani', 'Blocked'), s.blocked],
       ['users', L('Gildie', 'Guilds'), s.guilds], ['chat', L('Wiadomości', 'Messages'), s.messages], ['spark', L('Aktywne eventy', 'Active events'), s.activeEvents],
       ['shield', L('Blokady IP', 'IP bans'), s.ipBans], ['trophy', L('Tytani żywi', 'Titans alive'), s.titansAlive],
-      ['crown', L('Zakupy premium', 'Premium purchases'), s.purchases], ['coin', L('Przychód', 'Revenue'), (num(s.revenue)).toFixed(2) + ' zł'],
-      ['crown', L('Kryształy w obiegu', 'Crystals in circulation'), fmt(s.crystalsInCirculation)]].map(c =>
+      ['crown', L('Zakupy premium', 'Premium purchases'), s.purchases], ['coin', L('Przychód', 'Revenue'), (num(s.revenue)).toFixed(2) + ' ' + (s.paymentCurrency || 'PLN')],
+      ['clock', L('Płatności oczekujące', 'Pending payments'), s.pendingPayments], ['crown', L('Kryształy w obiegu', 'Crystals in circulation'), fmt(s.crystalsInCirculation)]].map(c =>
       `<div class="admin-stat"><span class="ico-tile sm">${icon(c[0])}</span><div><small>${esc(c[1])}</small><b>${esc(typeof c[2] === 'number' ? fmt(c[2]) : String(c[2] == null ? '—' : c[2]))}</b></div></div>`).join('');
     const online = (d.online || []).map(u => `<span class="chip good">${icon('users')} ${esc(u.name)} <small>${esc(u.ip || '')}</small></span>`).join('') || `<span class="chip">${esc(L('Brak danych.', 'No data.'))}</span>`;
     const logs = (d.logs || []).slice(0, 12).map(l => `<div class="admin-log-row"><time>${clock(l.at)}</time><b>${esc(l.actor)}</b><span class="chip">${esc(l.action)}</span><span>${esc(l.detail)}</span></div>`).join('') || `<div class="empty-state">${esc(L('Brak danych.', 'No data.'))}</div>`;
@@ -1091,6 +1215,7 @@
         <button class="btn tiny" data-act="on-admin-kick" data-id="${esc(u.id)}">${icon('close')} ${esc(L('Wyrzuć z gry', 'Kick'))}</button>
         <button class="btn tiny" data-act="on-admin-mute" data-id="${esc(u.id)}" data-minutes="60">${icon('chat')} ${esc(L('Wycisz 60 min', 'Mute 60 min'))}</button>
         <button class="btn tiny" data-act="on-admin-mute" data-id="${esc(u.id)}" data-minutes="0">${esc(L('Odcisz', 'Unmute'))}</button>
+        ${me && u.id !== me.id ? `<button class="btn tiny ${u.role === 'admin' ? 'danger' : 'moss'}" data-act="on-admin-role" data-id="${esc(u.id)}" data-admin="${u.role === 'admin' ? '0' : '1'}">${icon('gear')} ${esc(u.role === 'admin' ? L('Odbierz admina', 'Revoke admin') : L('Nadaj admina', 'Grant admin'))}</button>` : ''}
         <button class="btn tiny danger" data-act="on-admin-reset-save" data-id="${esc(u.id)}">${icon('trash')} ${esc(L('Reset zapisu', 'Reset save'))}</button>
         <button class="btn tiny danger" data-act="on-admin-delete-user" data-id="${esc(u.id)}">${icon('trash')} ${esc(L('Usuń konto', 'Delete account'))}</button>
       </div>
@@ -1154,6 +1279,88 @@
     </div>
     <button class="btn primary" data-act="on-admin-save-settings">${icon('check')} ${esc(L('Zapisz ustawienia', 'Save settings'))}</button>`;
   }
+  function adminPaymentsHtml() {
+    const d = adminData.payments; if (!d) return loadingHtml();
+    const cfg = d.config || {}; const st = d.stats || {};
+    const methodLabels = { card: ['Karta', 'Card'], blik: ['BLIK', 'BLIK'], transfer: ['Przelew', 'Transfer'], paypal: ['PayPal', 'PayPal'] };
+    const currencies = d.currencies || ['PLN', 'EUR', 'USD', 'GBP'];
+    const modeLabel = cfg.mode === 'external' ? L('Zewnętrzna bramka', 'External gateway') : L('Symulowana (demo)', 'Simulated (demo)');
+    const cards = [
+      ['coin', L('Przychód', 'Revenue'), num(st.revenue).toFixed(2) + ' ' + (st.currency || cfg.currency || 'PLN')],
+      ['check', L('Opłacone zakupy', 'Paid purchases'), fmt(st.purchases)],
+      ['clock', L('Oczekujące zamówienia', 'Pending orders'), fmt(st.pending)],
+      ['trash', L('Zwroty', 'Refunds'), fmt(st.refunded)],
+      ['crown', L('Tryb płatności', 'Payment mode'), modeLabel]
+    ].map(c => `<div class="admin-stat"><span class="ico-tile sm">${icon(c[0])}</span><div><small>${esc(c[1])}</small><b>${esc(String(c[2] == null ? '—' : c[2]))}</b></div></div>`).join('');
+    const methods = (d.methods || Object.keys(methodLabels)).map(m => {
+      const lb = methodLabels[m] || [m, m];
+      return `<label class="pay-check"><input type="checkbox" id="payM_${esc(m)}" ${cfg.methods && cfg.methods[m] ? 'checked' : ''}><span>${esc(I18N.isEn ? lb[1] : lb[0])}</span></label>`;
+    }).join('');
+    const currencyOpts = currencies.map(c => `<option value="${esc(c)}" ${cfg.currency === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    const packRows = PREMIUM_PACK_IDS.map(id => {
+      const p = (cfg.packs && cfg.packs[id]) || { enabled: true, crystals: 0, price: 0 };
+      const nm = PACK_NAMES[id] || [id, id];
+      return `<tr>
+        <td><label class="pay-check"><input type="checkbox" id="payPackEnabled_${esc(id)}" ${p.enabled ? 'checked' : ''}><span><b>${esc(I18N.isEn ? nm[1] : nm[0])}</b> <small>${esc(id)}</small></span></label></td>
+        <td><input class="text-input short" type="number" min="1" step="1" id="payPackCrystals_${esc(id)}" value="${Math.round(num(p.crystals))}" data-no-i18n></td>
+        <td><input class="text-input short" type="number" min="0.01" step="0.01" id="payPackPrice_${esc(id)}" value="${num(p.price).toFixed(2)}" data-no-i18n></td>
+      </tr>`;
+    }).join('');
+    const goodRows = Object.keys(GOODS_PRICES).map(id => `<tr>
+      <td><b>${esc(itemName(id))}</b> <small>${esc(id)}</small></td>
+      <td><input class="text-input short" type="number" min="1" step="1" id="payGoodCrystals_${esc(id)}" value="${Math.round(num((cfg.goods && cfg.goods[id]) || GOODS_PRICES[id]))}" data-no-i18n></td>
+    </tr>`).join('');
+    const orderStatus = s => s === 'pending' ? L('Oczekuje', 'Pending') : s === 'paid' ? L('Opłacone', 'Paid') : s === 'cancelled' ? L('Anulowane', 'Cancelled') : s;
+    const orders = (d.orders || []).slice(0, 40).map(o => `<div class="admin-mod-row pay-order-row">
+      <span class="chip">${esc(o.id)}</span><b>${esc(o.userName || '')}</b><span class="chip">${esc(o.packId)}</span>
+      <span>${fmt(o.crystals)} ${esc(L('kr.', 'cr.'))} · ${num(o.price).toFixed(2)} ${esc(o.currency || '')} · ${esc(o.method || '')}</span>
+      <span class="chip ${o.status === 'pending' ? 'gold' : o.status === 'paid' ? 'good' : ''}">${esc(orderStatus(o.status))}</span>
+      <time>${esc(dateStr(o.createdAt))} ${clock(o.createdAt)}</time>
+      ${o.status === 'pending' ? `<button class="btn tiny primary" data-act="on-admin-pay-confirm" data-id="${esc(o.id)}">${icon('check')} ${esc(L('Potwierdź wpłatę', 'Confirm payment'))}</button><button class="btn tiny ghost danger" data-act="on-admin-pay-cancel" data-id="${esc(o.id)}">${icon('close')} ${esc(L('Anuluj', 'Cancel'))}</button>` : ''}
+    </div>`).join('') || `<div class="empty-state">${esc(L('Brak zamówień z zewnętrznej bramki.', 'No external gateway orders.'))}</div>`;
+    const purchases = (d.purchases || []).slice(0, 40).map(p => `<div class="admin-mod-row pay-order-row">
+      <span class="chip">${esc(p.id)}</span><b>${esc(p.userName || '')}</b><span class="chip">${esc(p.packId)}</span>
+      <span>${fmt(p.crystals)} ${esc(L('kr.', 'cr.'))} · ${num(p.price).toFixed(2)} ${esc(p.currency || '')} · ${esc(p.method || '')}</span>
+      <span class="chip ${p.status === 'refunded' ? 'bad' : 'good'}">${esc(p.status === 'refunded' ? L('Zwrócone', 'Refunded') : p.simulated ? L('Demo', 'Demo') : L('Opłacone', 'Paid'))}</span>
+      <time>${esc(dateStr(p.at))} ${clock(p.at)}</time>
+      ${p.status !== 'refunded' ? `<button class="btn tiny danger" data-act="on-admin-pay-refund" data-id="${esc(p.id)}">${icon('trash')} ${esc(L('Zwróć', 'Refund'))}</button>` : ''}
+    </div>`).join('') || `<div class="empty-state">${esc(L('Brak zakupów.', 'No purchases.'))}</div>`;
+    return `<div class="admin-stats">${cards}</div>
+      <div class="admin-pay-grid">
+        <div class="admin-form pay-card"><b>${esc(L('Konfiguracja płatności', 'Payment configuration'))}</b>
+          <label class="admin-field"><span>${esc(L('Płatności włączone', 'Payments enabled'))}</span><input type="checkbox" id="payEnabled" ${cfg.enabled ? 'checked' : ''}></label>
+          <div class="inline-form">
+            <label class="admin-field"><span>${esc(L('Tryb', 'Mode'))}</span><select class="text-input" id="payMode" data-no-i18n><option value="simulated" ${cfg.mode !== 'external' ? 'selected' : ''}>${esc(L('Symulowana (demo)', 'Simulated (demo)'))}</option><option value="external" ${cfg.mode === 'external' ? 'selected' : ''}>${esc(L('Zewnętrzna bramka', 'External gateway'))}</option></select></label>
+            <label class="admin-field"><span>${esc(L('Waluta', 'Currency'))}</span><select class="text-input" id="payCurrency" data-no-i18n>${currencyOpts}</select></label>
+          </div>
+          <div class="inline-form">
+            <label class="admin-field"><span>${esc(L('Dostawca', 'Provider'))}</span><input class="text-input" id="payProvider" maxlength="40" value="${esc(cfg.provider || 'demo')}" placeholder="payu / przelewy24 / stripe / paypal" data-no-i18n></label>
+            <label class="admin-field"><span>${esc(L('Merchant ID', 'Merchant ID'))}</span><input class="text-input" id="payMerchant" maxlength="120" value="${esc(cfg.merchantId || '')}" data-no-i18n></label>
+          </div>
+          <label class="admin-field"><span>${esc(L('Adres bramki płatności (URL)', 'Payment gateway URL'))} <small>${esc(L('Placeholdery: {order} {pack} {price} {currency} {user} {userId}', 'Placeholders: {order} {pack} {price} {currency} {user} {userId}'))}</small></span><input class="text-input" id="payGateway" type="url" maxlength="400" value="${esc(cfg.gatewayUrl || '')}" placeholder="https://bramka.pl/checkout?order={order}&amount={price}" data-no-i18n></label>
+          <label class="admin-field"><span>${esc(L('Informacja dla graczy (PL)', 'Player note (PL)'))}</span><input class="text-input" id="payInstr" maxlength="300" value="${esc(cfg.instructions || '')}" data-no-i18n></label>
+          <label class="admin-field"><span>${esc(L('Informacja dla graczy (EN)', 'Player note (EN)'))}</span><input class="text-input" id="payInstrEn" maxlength="300" value="${esc(cfg.instructionsEn || '')}" data-no-i18n></label>
+          <p class="pay-help">${esc(L('Tryb demo dodaje kryształy od razu. Tryb zewnętrzny tworzy zamówienie „oczekuje” i przekierowuje gracza pod adres bramki — kryształy dodasz po potwierdzeniu wpłaty na liście poniżej. Adres bramki możesz zostawić pusty, jeśli potwierdzasz płatności ręcznie.', 'Demo mode adds crystals immediately. External mode creates a pending order and redirects the player to the gateway — you credit crystals after confirming payment in the list below. Leave the gateway URL empty for manual confirmation.'))}</p>
+        </div>
+        <div class="admin-form pay-card"><b>${esc(L('Metody płatności', 'Payment methods'))}</b>
+          <div class="pay-method-grid">${methods}</div>
+          <p class="pay-help">${esc(L('Zaznaczone metody pojawią się w sklepie premium. Metoda wybrana przez gracza jest zapisywana w zamówieniu i historii zakupów.', 'Checked methods appear in the premium shop. The method selected by the player is stored in the order and purchase history.'))}</p>
+        </div>
+      </div>
+      <div class="admin-pay-grid">
+        <div class="admin-form pay-card"><b>${esc(L('Pakiety kryształów', 'Crystal packs'))}</b>
+          <div class="admin-table-wrap"><table class="admin-table pay-table"><thead><tr><th>${esc(L('Pakiet', 'Pack'))}</th><th>${esc(L('Kryształy', 'Crystals'))}</th><th>${esc(L('Cena', 'Price'))}</th></tr></thead><tbody>${packRows}</tbody></table></div>
+        </div>
+        <div class="admin-form pay-card"><b>${esc(L('Ceny przedmiotów premium (w kryształach)', 'Premium item prices (in crystals)'))}</b>
+          <div class="admin-table-wrap"><table class="admin-table pay-table"><thead><tr><th>${esc(L('Przedmiot', 'Item'))}</th><th>${esc(L('Kryształy', 'Crystals'))}</th></tr></thead><tbody>${goodRows}</tbody></table></div>
+        </div>
+      </div>
+      <div class="chip-row" style="margin-top:10px"><button class="btn primary" data-act="on-admin-pay-save">${icon('check')} ${esc(L('Zapisz konfigurację płatności', 'Save payment configuration'))}</button></div>
+      <div class="section-label" style="margin-top:16px">${esc(L('Zamówienia z bramki', 'Gateway orders'))} <b>${fmt(st.pending || 0)} ${esc(L('oczekuje', 'pending'))}</b></div>
+      <div class="admin-mod-list">${orders}</div>
+      <div class="section-label" style="margin-top:14px">${esc(L('Zakupy i zwroty', 'Purchases and refunds'))}</div>
+      <div class="admin-mod-list">${purchases}</div>`;
+  }
   function adminModerationHtml() {
     const m = adminData.moderation; if (!m) return loadingHtml();
     const titans = (m.overview && m.overview.titans) || [];
@@ -1170,7 +1377,7 @@
     const d = adminData.logs; if (!d) return loadingHtml();
     const logs = (d.logs || []).map(l => `<div class="admin-log-row"><time>${esc(dateStr(l.at))} ${clock(l.at)}</time><b>${esc(l.actor)}</b><span class="chip">${esc(l.action)}</span><span>${esc(l.detail)}</span></div>`).join('') || `<div class="empty-state">${esc(L('Brak danych.', 'No data.'))}</div>`;
     const purchases = (d.purchases || []).map(p => `<div class="admin-log-row"><time>${esc(dateStr(p.at))} ${clock(p.at)}</time><b>${esc(p.userName || '')}</b><span class="chip gold">${esc(p.packId)}</span><span>${num(p.crystals)} kr. · ${num(p.price).toFixed(2)} ${esc(p.currency || 'PLN')} · ${esc(p.method || '')}${p.simulated ? ' · symulowana' : ''}</span></div>`).join('') || `<div class="empty-state">${esc(L('Brak danych.', 'No data.'))}</div>`;
-    return `<div class="section-label">${esc(L('Logi', 'Logs'))}</div><div class="admin-logs">${logs}</div>
+    return `<div class="section-label">${esc(L('Logi', 'Logs'))} <b><button class="btn tiny danger" data-act="on-admin-logs-clear">${icon('trash')} ${esc(L('Wyczyść logi', 'Clear logs'))}</button></b></div><div class="admin-logs">${logs}</div>
       <div class="section-label" style="margin-top:14px">${esc(L('Zakupy premium', 'Premium purchases'))}</div><div class="admin-logs">${purchases}</div>`;
   }
   async function loadAdminTab(silent) {
@@ -1178,26 +1385,30 @@
     try {
       if (adminTab === 'overview') { adminData.overview = await api('GET', '/api/admin/overview'); }
       else if (adminTab === 'users') { const r = await api('GET', '/api/admin/users?q=' + encodeURIComponent(adminSearch)); adminData.users = r.users || []; adminData.userIps = r.ips || []; }
+      else if (adminTab === 'payments') { adminData.payments = await api('GET', '/api/admin/payments'); }
       else if (adminTab === 'events' || adminTab === 'settings') { adminData.overview = await api('GET', '/api/admin/overview'); if (adminTab === 'events') adminData.overview.events = adminData.overview.events || []; }
       else if (adminTab === 'moderation') {
         const [ov, chats, guilds] = await Promise.all([api('GET', '/api/admin/overview'), api('GET', '/api/admin/chats'), api('GET', '/api/admin/guilds')]);
         adminData.moderation = { overview: ov, chats, guilds: guilds.guilds || [] };
       } else if (adminTab === 'logs') { adminData.logs = await api('GET', '/api/admin/logs'); }
-      if (adminOpen) renderAdmin();
+      if (adminOpen && !adminDirty) renderAdmin();
     } catch (err) { toast(errText(err), 'warn', 'info'); if (err.code === 'BRAK_UPRAWNIEN') closeAdmin(); }
   }
   async function adminPost(path, body, okMsg, reloadTab) {
     try {
-      await api('POST', path, body || {});
+      const r = await api('POST', path, body || {});
       if (okMsg) toast(okMsg, 'good', 'check');
       sound('click');
+      adminDirty = false;
+      if (r && r.crystals != null) { crystals = num(r.crystals); applyCrystalsToState(crystals); }
       await loadAdminTab();
       refreshWorld();
+      if (isLoggedIn()) await refreshMe();
     } catch (err) { toast(errText(err), 'warn', 'info'); if (reloadTab) loadAdminTab(); }
   }
   function handleAdminAction(act, el, ds) {
     switch (act) {
-      case 'on-admin-refresh': adminData[adminTab] = null; adminData.overview = null; renderAdmin(); loadAdminTab(); break;
+      case 'on-admin-refresh': adminData[adminTab] = null; adminData.overview = null; adminDirty = false; renderAdmin(); loadAdminTab(); break;
       case 'on-admin-search': adminSearch = readVal('adminUserSearch'); adminData.users = null; loadAdminTab(); break;
       case 'on-admin-select-user': adminSelected = adminSelected === ds.id ? '' : ds.id; renderAdmin(); break;
       case 'on-admin-block': adminPost('/api/admin/users/' + encodeURIComponent(ds.id) + '/block', { blocked: ds.blocked === '1' }, L('Zapisano blokadę konta.', 'Account block saved.')); break;
@@ -1212,6 +1423,26 @@
         break;
       }
       case 'on-admin-password': adminPost('/api/admin/users/' + encodeURIComponent(ds.id) + '/password', { password: readVal('adminNewPass') }, L('Zmieniono hasło gracza.', 'Player password changed.')); break;
+      case 'on-admin-role': adminPost('/api/admin/users/' + encodeURIComponent(ds.id) + '/admin', { admin: ds.admin === '1' }, ds.admin === '1' ? L('Nadano uprawnienia administratora.', 'Admin permissions granted.') : L('Odebrano uprawnienia administratora.', 'Admin permissions revoked.')); break;
+      case 'on-admin-pay-save': {
+        const g = id => { const e = $(id); return e ? e.value : ''; };
+        const cb = id => { const e = $(id); return e ? !!e.checked : false; };
+        const packs = {}, goods = {}, methods = {};
+        PREMIUM_PACK_IDS.forEach(id => { packs[id] = { enabled: cb('payPackEnabled_' + id), crystals: Math.floor(Number(g('payPackCrystals_' + id)) || 0), price: Number(String(g('payPackPrice_' + id)).replace(',', '.')) || 0 }; });
+        Object.keys(GOODS_PRICES).forEach(id => { goods[id] = Math.floor(Number(g('payGoodCrystals_' + id)) || 0); });
+        ['card', 'blik', 'transfer', 'paypal'].forEach(m => { methods[m] = cb('payM_' + m); });
+        adminPost('/api/admin/payments', { payments: {
+          enabled: cb('payEnabled'), mode: g('payMode') === 'external' ? 'external' : 'simulated',
+          provider: g('payProvider') || 'demo', merchantId: g('payMerchant'), gatewayUrl: g('payGateway'),
+          currency: g('payCurrency') || 'PLN', instructions: g('payInstr'), instructionsEn: g('payInstrEn'),
+          methods, packs, goods
+        } }, L('Zapisano konfigurację płatności.', 'Payment configuration saved.'));
+        break;
+      }
+      case 'on-admin-pay-confirm': adminPost('/api/admin/payments/orders/' + encodeURIComponent(ds.id) + '/confirm', {}, L('Potwierdzono płatność i dodano kryształy.', 'Payment confirmed and crystals added.')); break;
+      case 'on-admin-pay-cancel': adminPost('/api/admin/payments/orders/' + encodeURIComponent(ds.id) + '/cancel', {}, L('Anulowano zamówienie.', 'Order cancelled.')); break;
+      case 'on-admin-pay-refund': if (window.confirm(L('Zwrócić ten zakup? Kryształy zostaną odjęte z konta gracza.', 'Refund this purchase? Crystals will be deducted from the player account.'))) adminPost('/api/admin/purchases/' + encodeURIComponent(ds.id) + '/refund', {}, L('Zakup zwrócony.', 'Purchase refunded.')); break;
+      case 'on-admin-logs-clear': if (window.confirm(L('Wyczyścić wszystkie logi administratora?', 'Clear all admin logs?'))) adminPost('/api/admin/logs/clear', {}, L('Wyczyszczono logi.', 'Logs cleared.')); break;
       case 'on-admin-ip-block': adminPost('/api/admin/ips/block', { ip: readVal('adminBanIp'), reason: readVal('adminBanReason') || 'Blokada administratora', minutes: Number(readVal('adminBanMin')) || 0 }, L('Zablokowano adres IP.', 'IP address banned.'), true); break;
       case 'on-admin-ip-unblock': adminPost('/api/admin/ips/unblock', { ip: ds.ip }, L('Odblokowano adres IP.', 'IP address unbanned.')); break;
       case 'on-admin-event-toggle': adminPost('/api/admin/events/' + encodeURIComponent(ds.id) + '/toggle', { active: ds.active === '1', hours: 0 }, L('Zapisano event.', 'Event saved.')); break;
@@ -1267,8 +1498,16 @@
         if (!inAuth) { e.stopImmediatePropagation(); if (e.key === 'Escape' && !isLoggedIn()) e.preventDefault(); }
       }
     }, true);
+    document.addEventListener('input', function (e) {
+      const t = e.target;
+      if (t && t.closest && t.closest('#panelBody')) lastPanelInputAt = Date.now();
+      if (t && t.closest && t.closest('#adminBody')) adminDirty = true;
+    }, true);
     document.addEventListener('change', function (e) {
-      const el = e.target && e.target.closest ? e.target.closest('select[data-act], input[data-act]') : null;
+      const t = e.target;
+      if (t && t.closest && t.closest('#panelBody')) lastPanelInputAt = Date.now();
+      if (t && t.closest && t.closest('#adminBody')) adminDirty = true;
+      const el = t && t.closest ? t.closest('select[data-act], input[data-act]') : null;
       if (el && el.getAttribute('data-act') === 'on-titan-auto') { titanAuto = !!el.checked; if (titanAuto) tickTitans(); }
     }, true);
     document.addEventListener('visibilitychange', function () {
@@ -1290,7 +1529,6 @@
     } catch (err) { /* ignore */ }
     enforceStartScreen();
     if (I18N.onChange) I18N.onChange(function () { if (authGateOpen) renderAuthGate(); if (adminOpen) renderAdmin(); if (titanAuto) tickTitans(); });
-    setInterval(() => { if (isLoggedIn() && !document.hidden) refreshWorld(); }, 15000);
   }
   window.Online = {
     renderPanel, renderPremiumShop, mult, onLocalSave, onReset,

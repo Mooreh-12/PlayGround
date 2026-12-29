@@ -643,6 +643,44 @@
     { id: 'fortune', name: 'Błogosławieństwo fortuny', icon: 'clover', max: 10, costs: [2, 3, 5, 6, 8, 9, 10, 11, 12, 14], desc: '+12% zdobywanego złota i +4% szczęścia za każdy poziom.', fx: l => `+${l * 12}% złota, +${l * 4}% szczęścia` }
   ];
 
+  /* ---------- Osiągnięcia (kronika wyprawy) ---------- */
+  const ACHIEVEMENTS = [
+    { id: 'a_first_harvest', name: 'Pierwszy plon', icon: 'sprout', desc: 'Zbierz pierwszy plon z pola uprawnego.', goal: { type: 'harvests', target: 1, label: 'Zebrane plony' }, reward: { gold: 30, sparks: 1 } },
+    { id: 'a_wood_25', name: 'Zbieracz surowców', icon: 'axe', desc: 'Zbierz łącznie 25 surowców.', goal: { type: 'obtainedTotal', target: 25, label: 'Zebrane surowce' }, reward: { gold: 50, sparks: 1, items: { wheat_seed: 2 } } },
+    { id: 'a_copper_15', name: 'Miedziany zagon', icon: 'pick', desc: 'Wydobądź 15 bryłek miedzi.', goal: { type: 'obtained', key: 'copper_ore', target: 15, label: 'Bryłka miedzi' }, reward: { gold: 80, sparks: 1, items: { coal: 4 } } },
+    { id: 'a_fish_15', name: 'Cierpliwy wędkarz', icon: 'fish', desc: 'Złów 15 krewetek.', goal: { type: 'obtained', key: 'raw_shrimp', target: 15, label: 'Krewetka' }, reward: { gold: 80, sparks: 1, items: { herb_seed: 2 } } },
+    { id: 'a_cook_5', name: 'Kuchnia polowa', icon: 'pot', desc: 'Upiecz 5 porcji grillowanych krewetek.', goal: { type: 'crafted', key: 'grilled_shrimp', target: 5, label: 'Grillowane krewetki' }, reward: { gold: 90, sparks: 2 } },
+    { id: 'a_smith_10', name: 'Ręka kowala', icon: 'anvil', desc: 'Wytop 10 sztab miedzi.', goal: { type: 'crafted', key: 'copper_bar', target: 10, label: 'Sztaba miedzi' }, reward: { gold: 120, sparks: 2, items: { iron_ore: 3 } } },
+    { id: 'a_brew_3', name: 'Aptekarz w drodze', icon: 'flask', desc: 'Uwarz 3 eliksiry pośpiechu.', goal: { type: 'crafted', key: 'swift_tonic', target: 3, label: 'Eliksir pośpiechu' }, reward: { gold: 140, sparks: 2, items: { moon_elixir: 1 } } },
+    { id: 'a_farm_50', name: 'Złote łany', icon: 'sprout', desc: 'Zbierz łącznie 50 plonów.', goal: { type: 'harvests', target: 50, label: 'Zebrane plony' }, reward: { gold: 260, sparks: 2, items: { moonflower_seed: 2 } } },
+    { id: 'a_breed_50', name: 'Gospodarz zagrody', icon: 'paw', desc: 'Odbierz łącznie 50 płodów od zwierząt.', goal: { type: 'breedCollected', target: 50, label: 'Odebrane płody' }, reward: { gold: 280, sparks: 2, items: { wheat: 15 } } },
+    { id: 'a_kills_50', name: 'Pogromca stworzeń', icon: 'swords', desc: 'Pokonaj łącznie 50 potworów.', goal: { type: 'kills', target: 50, label: 'Pokonane potwory' }, reward: { gold: 300, sparks: 2 } },
+    { id: 'a_golem_king', name: 'Korona Kopalni', icon: 'trophy', desc: 'Pokonaj Króla Kopalni.', goal: { type: 'killEnemy', key: 'golem_king', target: 1, label: 'Król Kopalni' }, reward: { gold: 500, sparks: 4, items: { iron_bar: 2 } } },
+    { id: 'a_combat_50', name: 'Wojownik Krain', icon: 'swords', desc: 'Osiągnij poziom 50 walki.', goal: { type: 'skill', key: 'combat', target: 50, label: 'Poziom walki' }, reward: { gold: 600, sparks: 3, items: { swift_tonic: 2 } } },
+    { id: 'a_smith_50', name: 'Mistrz młota', icon: 'anvil', desc: 'Osiągnij poziom 50 kowalstwa.', goal: { type: 'skill', key: 'smithing', target: 50, label: 'Poziom kowalstwa' }, reward: { gold: 600, sparks: 3, items: { obsidian_bar: 1 } } },
+    { id: 'a_total_400', name: 'Wszechstronny', icon: 'book', desc: 'Osiągnij łączny poziom umiejętności 400.', goal: { type: 'totalLevel', target: 400, label: 'Suma poziomów' }, reward: { gold: 700, sparks: 3, items: { moon_elixir: 1 } } },
+    { id: 'a_collect_80', name: 'Kolekcjoner', icon: 'book', desc: 'Odkryj 80 różnych przedmiotów.', goal: { type: 'collection', target: 80, label: 'Odkryte przedmioty' }, reward: { gold: 800, sparks: 4, items: { moonflower_seed: 4 } } },
+    { id: 'a_gold_100k', name: 'Skarbnik', icon: 'coin', desc: 'Zarób łącznie 100 000 złota.', goal: { type: 'goldTotal', target: 100000, label: 'Zarobione złoto' }, reward: { gold: 500, sparks: 4, items: { scholar_elixir: 1 } } },
+    { id: 'a_play_1h', name: 'Godzina w Krainach', icon: 'clock', desc: 'Spędź w grze łącznie 1 godzinę.', goal: { type: 'playSec', target: 3600, label: 'Czas gry' }, reward: { gold: 400, sparks: 2, items: { moon_elixir: 1 } } },
+    { id: 'a_kills_500', name: 'Postrach krain', icon: 'swords', desc: 'Pokonaj łącznie 500 potworów.', goal: { type: 'kills', target: 500, label: 'Pokonane potwory' }, reward: { gold: 1800, sparks: 5, items: { frost_tonic: 1 } } },
+    { id: 'a_mining_150', name: 'Głęboki szyb', icon: 'pick', desc: 'Osiągnij poziom 150 górnictwa.', goal: { type: 'skill', key: 'mining', target: 150, label: 'Poziom górnictwa' }, reward: { gold: 2500, sparks: 6, items: { starmetal_ore: 3 } } },
+    { id: 'a_cooking_150', name: 'Uczta królów', icon: 'pot', desc: 'Osiągnij poziom 150 gotowania.', goal: { type: 'skill', key: 'cooking', target: 150, label: 'Poziom gotowania' }, reward: { gold: 2500, sparks: 6, items: { starfire_tonic: 1 } } },
+    { id: 'a_farming_150', name: 'Ogród obfitości', icon: 'sprout', desc: 'Osiągnij poziom 150 rolnictwa.', goal: { type: 'skill', key: 'farming', target: 150, label: 'Poziom rolnictwa' }, reward: { gold: 2500, sparks: 6, items: { starfruit_seed: 3 } } },
+    { id: 'a_breeding_150', name: 'Wielka zagroda', icon: 'paw', desc: 'Osiągnij poziom 150 hodowli.', goal: { type: 'skill', key: 'breeding', target: 150, label: 'Poziom hodowli' }, reward: { gold: 2500, sparks: 6, items: { frostberry_seed: 3 } } },
+    { id: 'a_brewing_150', name: 'Alchemik', icon: 'flask', desc: 'Osiągnij poziom 150 warzenia.', goal: { type: 'skill', key: 'brewing', target: 150, label: 'Poziom warzenia' }, reward: { gold: 2500, sparks: 6, items: { void_elixir: 1 } } },
+    { id: 'a_wood_150', name: 'Pan Puszczy', icon: 'axe', desc: 'Osiągnij poziom 150 zbieractwa drewna.', goal: { type: 'skill', key: 'wood', target: 150, label: 'Poziom zbieractwa' }, reward: { gold: 2500, sparks: 6, items: { moon_elixir: 2 } } },
+    { id: 'a_fishing_150', name: 'Władca jezior', icon: 'fish', desc: 'Osiągnij poziom 150 wędkarstwa.', goal: { type: 'skill', key: 'fishing', target: 150, label: 'Poziom wędkarstwa' }, reward: { gold: 2500, sparks: 6, items: { scholar_elixir: 2 } } },
+    { id: 'a_smith_200', name: 'Arcymistrz stali', icon: 'anvil', desc: 'Osiągnij poziom 200 kowalstwa.', goal: { type: 'skill', key: 'smithing', target: 200, label: 'Poziom kowalstwa' }, reward: { gold: 6000, sparks: 8, items: { void_bar: 2 } } },
+    { id: 'a_combat_200', name: 'Pogromca Pustki', icon: 'swords', desc: 'Osiągnij poziom 200 walki.', goal: { type: 'skill', key: 'combat', target: 200, label: 'Poziom walki' }, reward: { gold: 6000, sparks: 8, items: { void_elixir: 1 } } },
+    { id: 'a_total_1200', name: 'Legenda Krain', icon: 'trophy', desc: 'Osiągnij łączny poziom umiejętności 1200.', goal: { type: 'totalLevel', target: 1200, label: 'Suma poziomów' }, reward: { gold: 8000, sparks: 9, items: { celestial_draught: 1 } } },
+    { id: 'a_collect_160', name: 'Skarbiec wiedzy', icon: 'book', desc: 'Odkryj 160 różnych przedmiotów.', goal: { type: 'collection', target: 160, label: 'Odkryte przedmioty' }, reward: { gold: 8000, sparks: 9, items: { moon_elixir: 3 } } },
+    { id: 'a_kills_2000', name: 'Nieugięty', icon: 'swords', desc: 'Pokonaj łącznie 2000 potworów.', goal: { type: 'kills', target: 2000, label: 'Pokonane potwory' }, reward: { gold: 12000, sparks: 10, items: { celestial_draught: 1 } } },
+    { id: 'a_hydra', name: 'Pogromca Hydry', icon: 'trophy', desc: 'Pokonaj Hydrę Cytadeli.', goal: { type: 'killEnemy', key: 'citadel_hydra', target: 1, label: 'Hydra Cytadeli' }, reward: { gold: 25000, sparks: 12, items: { legendary_shard: 1 } } },
+    { id: 'a_eternal_guardian', name: 'Pogromca Wiecznego Strażnika', icon: 'trophy', desc: 'Pokonaj Wiecznego Strażnika.', goal: { type: 'killEnemy', key: 'eternal_guardian', target: 1, label: 'Wieczny Strażnik' }, reward: { gold: 40000, sparks: 14, items: { celestial_essence: 2 } } },
+    { id: 'a_eternal_titan', name: 'Pogromca Tytana', icon: 'trophy', desc: 'Pokonaj Wiecznego Tytana.', goal: { type: 'killEnemy', key: 'eternal_titan', target: 1, label: 'Wieczny Tytan' }, reward: { gold: 60000, sparks: 16, items: { titan_heart: 2 } } },
+    { id: 'a_all_skills_300', name: 'Mistrz wszystkich rzemiosł', icon: 'crown', desc: 'Osiągnij poziom 300 we wszystkich ośmiu umiejętnościach.', goal: { type: 'totalLevel', target: MAX_LEVEL * 9, label: 'Suma poziomów' }, reward: { gold: 250000, sparks: 50, items: { eternal_aegis: 1 } } }
+  ];
+
   /* ---------- Navigation ---------- */
   const NAV = [
     { id: 'gather', name: 'Zbieractwo', short: 'Zbieranie', icon: 'axe', sub: 'Drewno · Górnictwo · Połów', desc: 'Surowce rosną tu same. Wybierz zajęcie i pozwól, by wyprawa toczyła się dalej.' },
@@ -657,12 +695,12 @@
     craft: [ { id: 'cooking', name: 'Gotowanie', icon: 'pot' }, { id: 'smithing', name: 'Kowalstwo', icon: 'anvil' }, { id: 'brewing', name: 'Warzenie', icon: 'flask' } ],
     farm: [ { id: 'farming', name: 'Pola uprawne', icon: 'sprout' }, { id: 'breeding', name: 'Hodowla', icon: 'paw' } ],
     combat: [ { id: 'hunt', name: 'Polowanie', icon: 'swords' }, { id: 'gear', name: 'Ekwipunek', icon: 'shield' } ],
-    journey: [ { id: 'quests', name: 'Zadania', icon: 'scroll' }, { id: 'collection', name: 'Kolekcja', icon: 'book' }, { id: 'shop', name: 'Sklep', icon: 'cart' } ],
+    journey: [ { id: 'quests', name: 'Zadania', icon: 'scroll' }, { id: 'achievements', name: 'Osiągnięcia', icon: 'trophy' }, { id: 'collection', name: 'Kolekcja', icon: 'book' }, { id: 'shop', name: 'Sklep', icon: 'cart' } ],
     online: [ { id: 'guilds', name: 'Gildie', icon: 'users' }, { id: 'chat', name: 'Czat', icon: 'chat' }, { id: 'titans', name: 'Tytani', icon: 'trophy' }, { id: 'ranking', name: 'Ranking', icon: 'trophy' } ]
   };
 
   const CAT_NAMES = { raw: 'Surowce', rare: 'Rzadkie okazy', food: 'Potrawy', potion: 'Mikstury', gear: 'Ekwipunek', loot: 'Łupy z potworów', card: 'Karty potworów' };
   const RARITY_NAMES = { common: 'Zwykły', uncommon: 'Unikatowy', rare: 'Elitarny', epic: 'Elitarny', legendary: 'Legendarny' };
 
-  window.DATA = { MAX_LEVEL, xpForLevel, ITEMS, ORDER, SKILLS, SKILL_ORDER, NODES, RECIPES, COOKING, SMITHING, BREWING, SEEDS, SEED_BY_ID, PLOT_UNLOCK, BREED, BREED_BY_ID, ZONES, ENEMY_BY_ID, ZONE_BY_ENEMY, QUESTS, BLESSINGS, NAV, TABS, CAT_NAMES, RARITY_NAMES };
+  window.DATA = { MAX_LEVEL, xpForLevel, ITEMS, ORDER, SKILLS, SKILL_ORDER, NODES, RECIPES, COOKING, SMITHING, BREWING, SEEDS, SEED_BY_ID, PLOT_UNLOCK, BREED, BREED_BY_ID, ZONES, ENEMY_BY_ID, ZONE_BY_ENEMY, QUESTS, BLESSINGS, ACHIEVEMENTS, NAV, TABS, CAT_NAMES, RARITY_NAMES };
 })();

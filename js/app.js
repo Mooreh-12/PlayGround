@@ -3,7 +3,7 @@
   'use strict';
   const D = window.DATA, PX = window.PX, Scenes = window.Scenes, Icons = window.Icons;
   if (!D || !PX || !Scenes || !Icons) { console.error('Brak modułów gry.'); return; }
-  const { ITEMS, ORDER, SKILLS, SKILL_ORDER, NODES, RECIPES, SEEDS, SEED_BY_ID, PLOT_UNLOCK, BREED, BREED_BY_ID, ZONES, ENEMY_BY_ID, QUESTS, BLESSINGS, NAV, TABS, CAT_NAMES, RARITY_NAMES } = D;
+  const { ITEMS, ORDER, SKILLS, SKILL_ORDER, NODES, RECIPES, SEEDS, SEED_BY_ID, PLOT_UNLOCK, BREED, BREED_BY_ID, ZONES, ENEMY_BY_ID, QUESTS, BLESSINGS, ACHIEVEMENTS, NAV, TABS, CAT_NAMES, RARITY_NAMES } = D;
 
   const SAVE_KEY = 'pikselowe-krainy-save-v1';
   const MAX_LEVEL = D.MAX_LEVEL || 300;
@@ -63,6 +63,8 @@
       farm: { plots: [null, null, null, null, null, null] },
       breed: {},
       quests: { done: [] },
+      achievements: { claimed: [] },
+      daily: { lastClaim: '', streak: 0 },
       counters: { obtained: {}, crafted: {}, enemyKills: {}, kills: 0, harvests: 0, breedCollected: 0 },
       blessings: { wisdom: 0, haste: 0, fortune: 0 },
       stats: { xpTotal: 0, goldTotal: 0, kills: 0, playSec: 0, created: Date.now() },
@@ -151,6 +153,12 @@
       s.quests = Object.assign({ done: [] }, d.quests || {});
       if (!Array.isArray(s.quests.done)) s.quests.done = [];
       s.quests.done = Array.from(new Set(s.quests.done.filter(id => QUESTS.some(q => q.id === id))));
+      s.achievements = Object.assign({ claimed: [] }, d.achievements || {});
+      if (!Array.isArray(s.achievements.claimed)) s.achievements.claimed = [];
+      s.achievements.claimed = Array.from(new Set(s.achievements.claimed.filter(id => ACHIEVEMENTS.some(a => a.id === id))));
+      s.daily = Object.assign({ lastClaim: '', streak: 0 }, d.daily || {});
+      s.daily.lastClaim = /^\d{4}-\d{2}-\d{2}$/.test(String(s.daily.lastClaim || '')) ? s.daily.lastClaim : '';
+      s.daily.streak = clamp(Math.floor(Number(s.daily.streak) || 0), 0, 99999);
       const srcPlots = (d.farm && Array.isArray(d.farm.plots)) ? d.farm.plots.slice(0, 6) : [];
       while (srcPlots.length < 6) srcPlots.push(null);
       s.farm = { plots: srcPlots.map(p => (p && SEED_BY_ID[p.seedId] && typeof p.plantedAt === 'number' && typeof p.readyAt === 'number') ? { seedId: p.seedId, plantedAt: p.plantedAt, readyAt: Math.max(p.readyAt, p.plantedAt + 1000) } : null) };
@@ -437,6 +445,96 @@
     if (r.items) Object.keys(r.items).forEach(id => out.push(`<span class="chip">${icon(ITEMS[id].icon)} +${r.items[id]}× ${ITEMS[id].name}</span>`));
     if (r.title) out.push(`<span class="chip gold">${icon('trophy')} Tytuł: ${esc(r.title)}</span>`);
     return out.join('');
+  }
+
+  /* ---------- achievements & daily ritual ---------- */
+  function achievementProgress(a) {
+    const g = a.goal; let cur = 0;
+    switch (g.type) {
+      case 'obtained': cur = state.counters.obtained[g.key] || 0; break;
+      case 'obtainedTotal': cur = Object.keys(state.counters.obtained || {}).reduce((sum, id) => sum + (Number(state.counters.obtained[id]) || 0), 0); break;
+      case 'crafted': cur = state.counters.crafted[g.key] || 0; break;
+      case 'harvests': cur = state.counters.harvests || 0; break;
+      case 'kills': cur = state.counters.kills || 0; break;
+      case 'killEnemy': cur = (state.counters.enemyKills && state.counters.enemyKills[g.key]) || 0; break;
+      case 'breedCollected': cur = state.counters.breedCollected || 0; break;
+      case 'skill': cur = state.lvl[g.key] || 1; break;
+      case 'totalLevel': cur = totalLevel(); break;
+      case 'collection': cur = ORDER.filter(id => state.seen[id]).length; break;
+      case 'playSec': cur = state.stats.playSec || 0; break;
+      case 'goldTotal': cur = state.stats.goldTotal || 0; break;
+    }
+    const pct = clamp(cur / g.target, 0, 1);
+    return { cur, target: g.target, pct, done: cur >= g.target };
+  }
+  function isAchievementClaimed(id) {
+    return !!(state.achievements && Array.isArray(state.achievements.claimed) && state.achievements.claimed.includes(id));
+  }
+  function claimableAchievementsCount() {
+    return ACHIEVEMENTS.filter(a => !isAchievementClaimed(a.id) && achievementProgress(a).done).length;
+  }
+  function achievementRewardChips(r) {
+    r = r || {}; const out = [];
+    if (r.gold) out.push(`<span class="chip gold">${icon('coin')} +${fmt(r.gold)} zł</span>`);
+    if (r.sparks) out.push(`<span class="chip violet">${icon('spark')} +${r.sparks} iskier</span>`);
+    if (r.items) Object.keys(r.items).forEach(id => { if (ITEMS[id]) out.push(`<span class="chip">${icon(id)} +${r.items[id]}× ${esc(ITEMS[id].name)}</span>`); });
+    return out.join('');
+  }
+  function claimAchievement(id) {
+    const a = ACHIEVEMENTS.find(x => x.id === id);
+    if (!a) return;
+    if (isAchievementClaimed(id)) return;
+    const pr = achievementProgress(a);
+    if (!pr.done) { addToast('Osiągnięcie nie jest jeszcze odblokowane.', { type: 'warn', icon: 'trophy' }); sound('error'); return; }
+    const r = a.reward || {};
+    if (r.gold) addGold(r.gold);
+    if (r.sparks) state.sparks = (state.sparks || 0) + r.sparks;
+    if (r.items) Object.keys(r.items).forEach(iid => addItem(iid, r.items[iid]));
+    if (!Array.isArray(state.achievements.claimed)) state.achievements.claimed = [];
+    state.achievements.claimed.push(id);
+    sound('level');
+    addToast(`Osiągnięcie zdobyte: ${a.name}!`, { type: 'level', icon: 'trophy', ms: 3600 });
+    addLog(`Odebrano osiągnięcie „${a.name}”.`, 'gold');
+    markDirty({ panel: true, right: true, top: true, mobile: true, nav: true, hero: true, profile: true });
+  }
+
+  const DAILY_REWARDS = [
+    { gold: 150, sparks: 1 },
+    { gold: 250, sparks: 1, items: { herb_seed: 2 } },
+    { gold: 400, sparks: 2, items: { swift_tonic: 1 } },
+    { gold: 650, sparks: 2, items: { moon_elixir: 1 } },
+    { gold: 1000, sparks: 3, items: { moonflower_seed: 4 } },
+    { gold: 1500, sparks: 4, items: { moon_elixir: 1 } },
+    { gold: 2500, sparks: 6, items: { moon_elixir: 2, scholar_elixir: 1 } }
+  ];
+  function localDateKey(d) {
+    const x = d instanceof Date ? d : new Date(d || Date.now());
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  }
+  function dailyInfo() {
+    const today = localDateKey();
+    const yestDate = new Date(); yestDate.setDate(yestDate.getDate() - 1);
+    const yesterday = localDateKey(yestDate);
+    const d = state.daily || { lastClaim: '', streak: 0 };
+    const claimedToday = d.lastClaim === today;
+    let nextStreak = 1;
+    if (claimedToday) nextStreak = Math.max(1, d.streak || 1);
+    else if (d.lastClaim === yesterday) nextStreak = Math.max(1, d.streak || 0) + 1;
+    const dayIndex = ((nextStreak - 1) % 7) + 1;
+    return { today, claimedToday, nextStreak, dayIndex, reward: DAILY_REWARDS[dayIndex - 1] };
+  }
+  function claimDaily() {
+    const info = dailyInfo();
+    if (info.claimedToday) { addToast('Dzisiejsza nagroda została już odebrana. Wróć jutro!', { type: 'info', icon: 'clock' }); return; }
+    const r = info.reward;
+    if (r.gold) addGold(r.gold);
+    if (r.sparks) state.sparks = (state.sparks || 0) + r.sparks;
+    if (r.items) Object.keys(r.items).forEach(id => addItem(id, r.items[id]));
+    state.daily = { lastClaim: info.today, streak: info.nextStreak };
+    sound('level');
+    addToast(`Dzienny rytuał — dzień ${info.dayIndex}: +${fmt(r.gold)} zł!`, { type: 'level', icon: 'spark', ms: 3600 });
+    addLog(`Odebrano dzienny rytuał (dzień ${info.dayIndex}, seria ${info.nextStreak}).`, 'gold');
+    markDirty({ panel: true, right: true, top: true, mobile: true, nav: true, hero: true, profile: true });
   }
 
   let markDirty = () => {};
@@ -1327,6 +1425,7 @@
     if (r.xp) Object.keys(r.xp).forEach(sk => addXp(sk, r.xp[sk]));
     state.quests.done.push(q.id);
     sound('level');
+    // Quest and achievement trackers share counters, so newly unlocked achievements appear immediately.
     addToast(`Ukończono zadanie: ${q.title}!`, { type: 'level', icon: 'scroll', ms: 3600 });
     addLog(`Odebrano nagrodę za zadanie „${q.title}”.`, 'gold');
     markDirty({ panel: true, right: true, top: true, mobile: true, nav: true, hero: true, profile: true });
@@ -1523,7 +1622,7 @@
     }
   }
   function renderNav() {
-    const cnt = claimableQuestCount();
+    const cnt = claimableQuestCount() + claimableAchievementsCount() + (dailyInfo().claimedToday ? 0 : 1);
     const el = $('nav'); if (!el) return;
     el.innerHTML = NAV.map(n => `<button class="nav-btn ${state.ui.view === n.id ? 'active' : ''} ${n.id === 'journey' && cnt ? 'has-dot' : ''}" data-act="nav" data-view="${n.id}" ${state.ui.view === n.id ? 'aria-current="page"' : ''}>
       <span class="nav-ico">${icon(n.icon)}</span><span class="nav-txt"><b>${esc(n.name)}</b><small>${esc(n.sub)}</small></span>${n.id === 'journey' && cnt ? `<span class="nav-dot">${cnt}</span>` : ''}</button>`).join('');
@@ -1556,7 +1655,7 @@
   }
   function renderBottomNav() {
     const el = $('bottomNav'); if (!el) return;
-    const cnt = claimableQuestCount();
+    const cnt = claimableQuestCount() + claimableAchievementsCount() + (dailyInfo().claimedToday ? 0 : 1);
     el.innerHTML = NAV.map(n => `<button class="bn-btn ${state.ui.view === n.id ? 'active' : ''} ${n.id === 'journey' && cnt ? 'has-dot' : ''}" data-act="nav" data-view="${n.id}" ${state.ui.view === n.id ? 'aria-current="page"' : ''}>${icon(n.icon)}<span>${esc(n.short)}</span>${n.id === 'journey' && cnt ? `<span class="nav-dot">${cnt}</span>` : ''}</button>`).join('');
   }
   function renderSidebar() {
@@ -1715,10 +1814,10 @@
   }
   function renderSubtabs() {
     const el = $('subtabs'); if (!el) return;
-    const view = state.ui.view, activeTab = state.ui.tabs[view], claim = claimableQuestCount();
+    const view = state.ui.view, activeTab = state.ui.tabs[view], claim = claimableQuestCount(), achClaim = claimableAchievementsCount();
     el.innerHTML = (TABS[view] || []).map(t => {
       const active = t.id === activeTab;
-      const dot = view === 'journey' && t.id === 'quests' && claim ? '<span class="dot"></span>' : '';
+      const dot = view === 'journey' && ((t.id === 'quests' && claim) || (t.id === 'achievements' && (achClaim || !dailyInfo().claimedToday))) ? '<span class="dot"></span>' : '';
       return `<button class="subtab ${active ? 'active' : ''}" role="tab" aria-selected="${active}" data-act="tab" data-view="${view}" data-tab="${t.id}">${icon(t.icon)}<span>${esc(t.name)}</span>${dot}</button>`;
     }).join('');
   }
@@ -1977,6 +2076,47 @@
     $('panelBody').innerHTML = currentHtml + doneHtml;
   }
 
+  function renderAchievementsPanel() {
+    const info = dailyInfo();
+    const claimedCount = ACHIEVEMENTS.filter(a => isAchievementClaimed(a.id)).length;
+    const dailyDays = DAILY_REWARDS.map((r, i) => {
+      const day = i + 1;
+      const active = day === info.dayIndex && !info.claimedToday;
+      const done = day < info.dayIndex || (day === info.dayIndex && info.claimedToday);
+      return `<div class="daily-day ${active ? 'active' : ''} ${done ? 'done' : ''}">
+        <small>Dzień ${day}</small><span class="ico-tile sm">${icon(day === 7 ? 'crown' : day % 2 ? 'coin' : 'spark')}</span>
+        <b>${fmt(r.gold)} zł</b><em>+${r.sparks} isk.</em>
+      </div>`;
+    }).join('');
+    const dailyCard = `<div class="daily-card">
+      <div class="daily-head"><div><b>${icon('spark')} Codzienny rytuał</b><small>Seria: ${fmt((state.daily && state.daily.streak) || 0)} ${plural((state.daily && state.daily.streak) || 0, 'dzień', 'dni', 'dni')} · cykl 7-dniowy</small></div>
+      <button class="btn ${info.claimedToday ? '' : 'primary'}" data-act="claim-daily" ${info.claimedToday ? 'disabled' : ''}>${info.claimedToday ? `${icon('check')} Odebrano dzisiaj` : `${icon('spark')} Odbierz dzień ${info.dayIndex}`}</button></div>
+      <div class="daily-days">${dailyDays}</div>
+    </div>`;
+    const cards = ACHIEVEMENTS.map(a => {
+      const claimed = isAchievementClaimed(a.id), pr = achievementProgress(a), done = pr.done;
+      const meta = a.goal.type === 'playSec'
+        ? `${fmtDuration(Math.min(pr.cur, pr.target))} / ${fmtDuration(pr.target)}`
+        : `${fmt(Math.min(pr.cur, pr.target))} / ${fmt(pr.target)}`;
+      const btn = claimed
+        ? `<span class="chip good">${icon('check')} Zdobyte</span>`
+        : done
+          ? `<button class="btn small primary" data-act="claim-achievement" data-id="${esc(a.id)}">${icon('trophy')} Odbierz nagrodę</button>`
+          : `<span class="chip">${icon('lock')} W trakcie</span>`;
+      return `<div class="ach-card ${claimed ? 'claimed' : ''} ${done && !claimed ? 'ready' : ''}">
+        <span class="ico-tile lg">${icon(a.icon || 'trophy')}</span>
+        <div class="ach-info"><b>${esc(a.name)}</b><p>${esc(a.desc)}</p>
+          <div class="ach-progress"><div class="bar ${done ? 'gold' : ''}"><i style="width:${(pr.pct * 100).toFixed(1)}%"></i></div><small>${esc(a.goal.label)}: ${meta}</small></div>
+          <div class="chip-row">${achievementRewardChips(a.reward)}</div>
+        </div>
+        <div class="ach-action">${btn}</div>
+      </div>`;
+    }).join('');
+    $('panelBody').innerHTML = `${dailyCard}
+      <div class="section-label" style="margin-top:14px">Osiągnięcia wyprawy <b>${icon('trophy')} ${claimedCount} / ${ACHIEVEMENTS.length} zdobytych</b></div>
+      <div class="ach-grid">${cards}</div>`;
+  }
+
   function renderCollectionPanel() {
     const seenCount = ORDER.filter(id => state.seen[id]).length;
     const filter = state.ui.colFilter || 'all';
@@ -2070,7 +2210,8 @@
     else if (view === 'farm') { if (tab === 'breeding') renderBreedPanel(); else renderFarmPanel(); }
     else if (view === 'combat') { if (tab === 'gear') renderGearPanel(); else renderHuntPanel(); }
     else if (view === 'journey') {
-      if (tab === 'collection') renderCollectionPanel();
+      if (tab === 'achievements') renderAchievementsPanel();
+      else if (tab === 'collection') renderCollectionPanel();
       else if (tab === 'shop') renderShopPanel();
       else renderQuestsPanel();
     }
@@ -2482,6 +2623,8 @@
         break;
       }
       case 'claim-quest': claimQuest(); break;
+      case 'claim-achievement': claimAchievement(ds.id); break;
+      case 'claim-daily': claimDaily(); break;
       case 'col-filter': {
         state.ui.colFilter = ds.filter; sound('click'); markDirty({ panel: true }); break;
       }

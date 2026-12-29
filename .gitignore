@@ -20,3 +20,5 @@ dist/
 
 # runtime data
 server/data.json
+android/build/
+android/keystore/
