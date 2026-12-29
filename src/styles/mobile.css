@@ -3,7 +3,7 @@
    ========================================================================== */
 
 body.mobile-ui #action-bar { display: none; }
-body.mobile-ui #mobile-controls { display: block; position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+body.mobile-ui #mobile-controls { display: block; position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; pointer-events: none; }
 body.mobile-ui #mobile-controls > * { pointer-events: auto; }
 body.mobile-ui .quest-tracker { display: none; }
 body.mobile-ui .world-strip .zone-chip, body.mobile-ui .world-strip .world-meta { display: none; }
@@ -69,7 +69,7 @@ body.mobile-ui .chat-messages { font-size: 12px; }
   border: 1.5px solid rgba(230, 195, 117, 0.35); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 0 24px rgba(0, 0, 0, 0.45);
   touch-action: none; backdrop-filter: blur(4px);
 }
-#joy-ring { position: absolute; inset: 16px; border-radius: 50%; border: 1px dashed rgba(230, 195, 117, 0.22); pointer-events: none; }
+#joy-ring { position: absolute; inset: 16px; top: 16px; right: 16px; bottom: 16px; left: 16px; border-radius: 50%; border: 1px dashed rgba(230, 195, 117, 0.22); pointer-events: none; }
 #joy-knob {
   position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
   background: radial-gradient(circle at 36% 30%, rgba(255, 238, 196, 0.95), rgba(214, 168, 79, 0.9) 55%, rgba(122, 86, 33, 0.95));
@@ -188,7 +188,7 @@ body:not(.mobile-ui) #btn-target-mobile { display: none; }
    Obrót telefonu — podpowiedź trybu poziomego
    ========================================================================== */
 #rotate-hint {
-  position: absolute; inset: 0; z-index: 260; display: flex; align-items: center; justify-content: center;
+  position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; z-index: 260; display: flex; align-items: center; justify-content: center;
   padding: calc(18px + var(--safe-t)) calc(18px + var(--safe-r)) calc(18px + var(--safe-b)) calc(18px + var(--safe-l));
   background: radial-gradient(ellipse at center, rgba(16, 21, 32, 0.95), rgba(4, 6, 10, 0.98));
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -339,7 +339,7 @@ body.in-app .apk-link { display: none !important; }
   body.mobile-ui .icon-btn { width: 28px; height: 28px; font-size: 14px; border-radius: 8px; }
 
   body.mobile-ui #joystick { left: calc(10px + var(--safe-l)); bottom: calc(10px + var(--safe-b)); width: 104px; height: 104px; }
-  body.mobile-ui #joy-ring { inset: 13px; }
+  body.mobile-ui #joy-ring { inset: 13px; top: 13px; right: 13px; bottom: 13px; left: 13px; }
   body.mobile-ui #joy-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
   body.mobile-ui #btn-chat-mobile { left: calc(10px + var(--safe-l)); bottom: calc(122px + var(--safe-b)); }
   body.mobile-ui #btn-target-mobile { right: calc(8px + var(--safe-r)); bottom: calc(106px + var(--safe-b)); }

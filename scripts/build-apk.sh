@@ -21,7 +21,7 @@ BUILD="$ROOT/build/apk"
 rm -rf "$BUILD"
 mkdir -p "$BUILD/assets/www" "$BUILD/gen" "$BUILD/classes" "$BUILD/dex"
 cp -R dist/. "$BUILD/assets/www/"
-find "$BUILD/assets/www" -maxdepth 1 -name '*.apk' -delete
+find "$BUILD/assets/www" -maxdepth 1 \( -name '*.apk' -o -name 'pobierz.html' \) -delete
 
 KEYSTORE="$ROOT/android/aetheria-release.keystore"
 KS_PASS="${AETHERIA_KEYSTORE_PASS:-aetheria2026}"
@@ -44,8 +44,8 @@ echo "[2/6] aapt2 link"
   --java "$BUILD/gen" \
   --min-sdk-version 26 \
   --target-sdk-version 35 \
-  --version-code 2 \
-  --version-name 1.1.0 \
+  --version-code 3 \
+  --version-name 1.3.0 \
   --auto-add-overlay \
   -A "$BUILD/assets" \
   "$BUILD/res.zip"
@@ -77,7 +77,7 @@ cp "$ROOT/Kroniki-Aetherii.apk" "$ROOT/dist/Kroniki-Aetherii.apk"
 SHA="$(sha256sum "$ROOT/Kroniki-Aetherii.apk" | awk '{print $1}')"
 for page in "$ROOT/public/pobierz.html" "$ROOT/dist/pobierz.html"; do
   if [ -f "$page" ]; then
-    sed -i -E "s#<code>[0-9a-fA-F]{64}</code>#<code>${SHA}</code>#g" "$page"
+    sed -i -E "s#<code>([0-9a-fA-F]{64}|SHA256_PLACEHOLDER)</code>#<code>${SHA}</code>#g" "$page"
   fi
 done
 echo "SHA-256: $SHA"

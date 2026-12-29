@@ -2,7 +2,7 @@
    HUD — ramka postaci, cel, minimapa, czat, pasek akcji, łowienie
    ========================================================================== */
 
-#hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+#hud { position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; pointer-events: none; }
 #hud > * { pointer-events: auto; }
 #hud #world-labels, #hud #float-layer, #hud .announce-banner, #hud .world-strip, #hud .mode-badge { pointer-events: none; }
 #hud #world-labels { z-index: 1; }
@@ -173,12 +173,12 @@
 .slot-cost { position: absolute; top: 3px; right: 4px; font-size: 8.5px; font-weight: 700; color: #9ec8ff; text-shadow: 0 1px 2px #000; }
 .slot-count { position: absolute; right: 4px; bottom: 19px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(0, 0, 0, 0.62); border-radius: 5px; padding: 0 4px; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .slot-count.zero { color: #ff9a91; }
-.slot-cd { position: absolute; inset: 0; border-radius: 10px; display: none; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px #000; background: rgba(3, 5, 9, 0.56); font-variant-numeric: tabular-nums; }
+.slot-cd { position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; border-radius: 10px; display: none; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px #000; background: rgba(3, 5, 9, 0.56); font-variant-numeric: tabular-nums; }
 .slot.cooling .slot-cd { display: flex; }
 .slot.unaffordable .slot-cost { color: #ff9a8f; }
 .slot.locked { filter: grayscale(0.72); opacity: 0.65; }
 .slot.locked .slot-icon { color: #918d86; filter: none; }
-.slot-lock { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 18px; color: #d8d0c2; background: rgba(5, 7, 11, 0.62); border-radius: 10px; }
+.slot-lock { position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; display: none; align-items: center; justify-content: center; font-size: 18px; color: #d8d0c2; background: rgba(5, 7, 11, 0.62); border-radius: 10px; }
 .slot.locked .slot-lock { display: flex; }
 .slot.active { border-color: var(--sc, var(--gold)); box-shadow: 0 0 0 1px var(--sc, var(--gold)), 0 0 18px color-mix(in srgb, var(--sc, #e6c375) 45%, transparent); }
 .slot.attack { border-color: rgba(230, 195, 117, 0.5); }
@@ -231,10 +231,10 @@
 .fishing-zone { position: absolute; top: 0; bottom: 0; background: linear-gradient(180deg, rgba(126, 211, 108, 0.4), rgba(126, 211, 108, 0.22)); border-left: 1px solid rgba(168, 240, 149, 0.85); border-right: 1px solid rgba(168, 240, 149, 0.85); }
 .fishing-tension-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0%; background: linear-gradient(90deg, #3b7bd4, #67c6ff); opacity: 0.6; }
 .fishing-tension.danger .fishing-tension-fill { background: linear-gradient(90deg, #c0572e, #ff9d52); }
-.fishing-tension-label { position: absolute; inset: 0; display: grid; place-items: center; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 800; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 2px #000; }
+.fishing-tension-label { position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 800; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 2px #000; }
 .fishing-progress { position: relative; height: 16px; border-radius: 7px; background: rgba(3, 5, 9, 0.78); border: 1px solid rgba(255, 255, 255, 0.08); overflow: hidden; }
 .fishing-progress i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #378f50, #8fe07f); border-radius: 5px; }
-.fishing-progress span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+.fishing-progress span { position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
 .fishing-hint { font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.45; }
 .fishing-hint kbd { font-family: var(--font-body); font-size: 10px; font-weight: 800; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 4px; padding: 0 5px; color: #fff1d4; }
 .fishing-hold { width: 100%; padding: 9px 14px; font-size: 13.5px; touch-action: none; user-select: none; -webkit-user-select: none; }

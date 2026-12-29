@@ -26,7 +26,7 @@
     </script>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1017'/%3E%3Cpath d='M32 7l17 11v14c0 12-8 20-17 26-9-6-17-14-17-26V18z' fill='%23e6c375'/%3E%3Cpath d='M32 20l8 6v8c0 5-3 9-8 12-5-3-8-7-8-12v-8z' fill='%23101622'/%3E%3C/svg%3E" />
   </head>
-  <body>
+  <body class="auth-locked">
     <div id="app">
       <canvas id="game-canvas" aria-label="Świat gry Kroniki Aetherii"></canvas>
       <div id="damage-vignette"></div>
@@ -192,6 +192,94 @@
       <!-- ============================== TOASTY ============================== -->
       <div id="toast-layer" aria-live="polite"></div>
 
+      <!-- ============================== LOGOWANIE / REJESTRACJA ============================== -->
+      <div id="auth-screen" class="auth-screen" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <div class="auth-vignette"></div>
+        <div class="auth-content">
+          <header class="auth-hero">
+            <div class="auth-brand">
+              <div class="start-sigil auth-sigil"><i data-lucide="crown"></i></div>
+              <div class="auth-brand-text">
+                <p class="start-kicker">OTWARTY ŚWIAT · MMORPG FANTASY</p>
+                <h1>KRONIKI <span>AETHERII</span></h1>
+              </div>
+            </div>
+            <p class="auth-tagline">Stań w obronie Wilczej Polany, pokonaj kamienie Metin, przemierz Bagno Milczenia i zmierz się z cieniem Vorthraxa.</p>
+            <div class="auth-server">
+              <span class="auth-server-dot"></span>
+              <div class="auth-server-copy">
+                <strong>Serwer Aetheria</strong>
+                <span>Online · świat aktywny · gra offline</span>
+              </div>
+              <span class="auth-ping"><i data-lucide="activity"></i> 28 ms</span>
+            </div>
+            <div class="auth-features">
+              <span><i data-lucide="swords"></i> 4 klasy bohaterów</span>
+              <span><i data-lucide="map"></i> 8 krain świata</span>
+              <span><i data-lucide="scroll-text"></i> 15 zadań fabularnych</span>
+              <span><i data-lucide="fish"></i> Rybołówstwo i rzemiosło</span>
+            </div>
+            <p class="auth-version">Kroniki Aetherii <b>v1.3.0</b> · pełna gra zapisana na urządzeniu</p>
+          </header>
+
+          <section class="auth-panel panel ornate">
+            <div class="auth-panel-head">
+              <span class="auth-seal"><i data-lucide="shield-check"></i></span>
+              <div class="auth-panel-titles">
+                <strong id="auth-title">Logowanie do świata</strong>
+                <span id="auth-subtitle">Zaloguj się na swoje konto gracza</span>
+              </div>
+            </div>
+
+            <div class="auth-tabs" role="tablist" aria-label="Logowanie lub rejestracja">
+              <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">Logowanie</button>
+              <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">Rejestracja</button>
+            </div>
+
+            <form id="auth-form" autocomplete="off" novalidate>
+              <div class="auth-field">
+                <label for="auth-nick">Nazwa konta / bohatera</label>
+                <div class="auth-input-wrap">
+                  <i data-lucide="user-round"></i>
+                  <input id="auth-nick" type="text" maxlength="16" spellcheck="false" autocapitalize="off" placeholder="np. Kuba" aria-label="Nazwa konta" />
+                </div>
+              </div>
+              <div class="auth-field">
+                <label for="auth-password">Hasło</label>
+                <div class="auth-input-wrap">
+                  <i data-lucide="lock"></i>
+                  <input id="auth-password" type="password" maxlength="64" autocomplete="off" placeholder="Minimum 4 znaki" aria-label="Hasło" />
+                  <button type="button" class="auth-eye" id="auth-eye" aria-label="Pokaż hasło"><i data-lucide="eye"></i></button>
+                </div>
+              </div>
+              <div class="auth-field auth-confirm hidden" id="auth-confirm-field">
+                <label for="auth-confirm">Powtórz hasło</label>
+                <div class="auth-input-wrap">
+                  <i data-lucide="lock"></i>
+                  <input id="auth-confirm" type="password" maxlength="64" autocomplete="off" placeholder="Powtórz hasło" aria-label="Powtórz hasło" />
+                </div>
+              </div>
+              <div class="auth-msg hidden" id="auth-msg" role="alert"></div>
+              <button type="submit" class="btn gold big auth-submit" id="auth-submit">
+                <i data-lucide="shield-check"></i><span id="auth-submit-label">Zaloguj się</span>
+              </button>
+            </form>
+
+            <div class="auth-accounts" id="auth-accounts">
+              <span class="auth-accounts-label">Ostatnie konta:</span>
+              <div class="auth-account-chips" id="auth-account-chips"></div>
+            </div>
+
+            <div class="auth-divider"><span>lub</span></div>
+            <button type="button" class="btn ghost small auth-guest" id="auth-guest">
+              <i data-lucide="user-round"></i>
+              <span>Wejdź jako gość<small>bez konta · osobny zapis lokalny</small></span>
+            </button>
+            <p class="auth-note">Konta i postępy zapisują się wyłącznie na tym urządzeniu. Konto o nazwie <b>Kuba</b> odblokowuje panel administratora.</p>
+          </section>
+        </div>
+      </div>
+
       <!-- ============================== EKRAN STARTOWY ============================== -->
       <div id="start-screen">
         <div class="start-vignette"></div>
@@ -203,13 +291,21 @@
               <h1>KRONIKI <span>AETHERII</span></h1>
               <p class="start-tagline">Stań w obronie Wilczej Polany, pokonaj kamienie Metin, przemierz Bagno Milczenia i zmierz się z cieniem Vorthraxa.</p>
             </div>
+            <div class="start-account" id="start-account">
+              <span class="start-account-avatar"><i data-lucide="user-round"></i></span>
+              <div class="start-account-copy">
+                <span>Zalogowane konto</span>
+                <strong id="start-account-nick">—</strong>
+              </div>
+              <button type="button" class="btn ghost small" id="btn-account-logout" title="Wyloguj konto i wróć do logowania"><i data-lucide="log-out"></i> Wyloguj</button>
+            </div>
           </header>
 
           <div class="start-grid">
             <section class="panel ornate start-creation">
               <div class="field-row">
                 <label for="nick-input">Imię bohatera</label>
-                <input id="nick-input" type="text" maxlength="16" value="Kuba" spellcheck="false" autocomplete="off" placeholder="Twój nick…" />
+                <input id="nick-input" type="text" maxlength="16" value="" spellcheck="false" autocomplete="off" placeholder="Nazwa bohatera…" />
                 <span class="field-hint" id="admin-hint"><i data-lucide="shield-check"></i> Nick <b>Kuba</b> odblokowuje panel administratora (F8).</span>
               </div>
               <div class="section-label"><span>Wybierz klasę</span></div>
@@ -222,8 +318,8 @@
               <div id="start-summary"></div>
               <button id="btn-start" class="btn gold big" aria-label="Start" type="button"><i data-lucide="swords"></i><span id="btn-start-label">Rozpocznij przygodę</span></button>
               <button id="btn-delete-save" class="btn ghost small hidden" type="button"><i data-lucide="trash-2"></i> Usuń zapis i zacznij od nowa</button>
-              <a id="link-apk" class="btn ghost small apk-link" href="./Kroniki-Aetherii.apk?v=2" download="Kroniki-Aetherii.apk"><i data-lucide="download"></i> Pobierz aplikację na Androida (APK)</a>
-              <p class="start-note">Gra działa w przeglądarce — postęp zapisuje się automatycznie na tym urządzeniu.</p>
+              <a id="link-apk" class="btn ghost small apk-link" href="./Kroniki-Aetherii.apk?v=3" download="Kroniki-Aetherii.apk"><i data-lucide="download"></i> Pobierz aplikację na Androida (APK)</a>
+              <p class="start-note" id="start-note">Konto i postęp zapisują się automatycznie na tym urządzeniu.</p>
               <div class="start-chips">
                 <span><i data-lucide="map"></i> Otwarty świat</span>
                 <span><i data-lucide="scroll-text"></i> 15 zadań</span>

@@ -31,6 +31,10 @@ import { createCombat } from './game/combat.js';
 import { createFishing } from './game/fishing.js';
 import { sound } from './audio.js';
 import { $, esc, icon, refresh, toast, announce } from './game/dom.js';
+import {
+  accountSaveKey, createGuestProfile, GUEST_SAVE_KEY, isValidNick, listAccounts,
+  loginAccount, readLastNick, registerAccount, rememberNick,
+} from './game/accounts.js';
 
 const WORLD_SETTINGS_KEY = 'kroniki-aetherii-world-v1';
 const TAU = Math.PI * 2;
@@ -51,6 +55,24 @@ const btnStartLabel = $('#btn-start-label');
 const btnDeleteSave = $('#btn-delete-save');
 const adminHint = $('#admin-hint');
 const btnSound = $('#btn-sound');
+const authScreen = $('#auth-screen');
+const authForm = $('#auth-form');
+const authNick = $('#auth-nick');
+const authPassword = $('#auth-password');
+const authConfirm = $('#auth-confirm');
+const authConfirmField = $('#auth-confirm-field');
+const authMsg = $('#auth-msg');
+const authTitle = $('#auth-title');
+const authSubtitle = $('#auth-subtitle');
+const authSubmitLabel = $('#auth-submit-label');
+const authEye = $('#auth-eye');
+const authGuest = $('#auth-guest');
+const authAccounts = $('#auth-accounts');
+const authAccountChips = $('#auth-account-chips');
+const startAccountEl = $('#start-account');
+const startAccountNick = $('#start-account-nick');
+const btnAccountLogout = $('#btn-account-logout');
+const startNote = $('#start-note');
 
 const game = {
   active: false,
@@ -100,9 +122,16 @@ function safeStorage(fn, fallback = null) {
   try { return fn(); } catch { return fallback; }
 }
 
+let currentAccount = null;
+
+function activeSaveKey() {
+  if (!currentAccount) return SAVE_KEY;
+  return currentAccount.guest ? GUEST_SAVE_KEY : accountSaveKey(currentAccount.nick);
+}
+
 function loadSave() {
   return safeStorage(() => {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(activeSaveKey());
     if (!raw) return null;
     return normalizeState(JSON.parse(raw));
   }, null);
@@ -135,14 +164,14 @@ function saveGame(silent = false) {
     s.pos = { x: game.player.x, z: game.player.z, facing: game.player.facing };
   }
   s.savedAt = Date.now();
-  safeStorage(() => localStorage.setItem(SAVE_KEY, JSON.stringify(s)));
+  safeStorage(() => localStorage.setItem(activeSaveKey(), JSON.stringify(s)));
   lastSaveAt = performance.now();
   savedState = normalizeState(JSON.parse(JSON.stringify(s)));
   if (!silent) { /* cichy autozapis */ }
 }
 
 function deleteSave() {
-  safeStorage(() => localStorage.removeItem(SAVE_KEY));
+  safeStorage(() => localStorage.removeItem(activeSaveKey()));
   savedState = null;
   toast({ title: 'Zapis usunięty', sub: 'Możesz rozpocząć nową przygodę.', type: 'info', icon: 'trash-2' });
 }
@@ -279,14 +308,14 @@ function syncCameraMatrices() {
 // ===========================================================================
 let selectedCls = 'warrior';
 let useSaved = false;
-let lastNick = 'Kuba';
+let lastNick = readLastNick() || '';
 
 function effectiveClass() {
   return useSaved && savedState ? savedState.cls : selectedCls;
 }
 
 function validNick(nick) {
-  return /^[\p{L}\p{N} _-]{2,16}$/u.test(nick);
+  return isValidNick(nick);
 }
 
 function bindStartScreen() {
@@ -334,9 +363,199 @@ function bindStartScreen() {
   });
 }
 
+// ===========================================================================
+// Logowanie i rejestracja (lokalne konta offline)
+// ===========================================================================
+let authMode = 'login';
+
+function setAuthMessage(text = '', ok = false) {
+  if (!authMsg) return;
+  if (!text) {
+    authMsg.className = 'auth-msg hidden';
+    authMsg.textContent = '';
+    return;
+  }
+  authMsg.className = `auth-msg${ok ? ' ok' : ''}`;
+  authMsg.textContent = text;
+}
+
+function renderAuthAccounts() {
+  const accounts = listAccounts();
+  if (!authAccounts || !authAccountChips) return;
+  if (!accounts.length) {
+    authAccounts.classList.add('hidden');
+    authAccountChips.innerHTML = '';
+    return;
+  }
+  authAccounts.classList.remove('hidden');
+  authAccountChips.innerHTML = accounts.slice(0, 5).map((a) =>
+    `<button type="button" class="auth-account-chip" data-account-nick="${esc(a.nick)}">${icon('user-round')} ${esc(a.nick)}</button>`).join('');
+  refreshIconsSafe(authAccountChips);
+}
+
+function setAuthMode(mode, opts = {}) {
+  authMode = mode === 'register' ? 'register' : 'login';
+  const isRegister = authMode === 'register';
+  authScreen?.querySelectorAll('[data-auth-tab]').forEach((tab) => {
+    const active = tab.dataset.authTab === authMode;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  authConfirmField?.classList.toggle('hidden', !isRegister);
+  if (authTitle) authTitle.textContent = isRegister ? 'Utwórz konto gracza' : 'Logowanie do świata';
+  if (authSubtitle) authSubtitle.textContent = isRegister ? 'Zarejestruj się i stwórz swojego bohatera' : 'Zaloguj się na swoje konto gracza';
+  if (authSubmitLabel) authSubmitLabel.textContent = isRegister ? 'Utwórz konto i kontynuuj' : 'Zaloguj się do gry';
+  setAuthMessage('');
+  if (authPassword) authPassword.type = 'password';
+  if (authEye) {
+    authEye.innerHTML = icon('eye');
+    authEye.setAttribute('aria-label', 'Pokaż hasło');
+    refreshIconsSafe(authEye);
+  }
+  if (opts.nick !== undefined && authNick) authNick.value = opts.nick;
+  renderAuthAccounts();
+}
+
+function showAuthScreen(prefillNick = '') {
+  currentAccount = null;
+  savedState = null;
+  useSaved = false;
+  if (nickInput) {
+    nickInput.readOnly = false;
+    nickInput.value = '';
+  }
+  document.body.classList.add('auth-locked');
+  startScreen?.classList.add('hidden');
+  authScreen?.classList.remove('hidden');
+  const accounts = listAccounts();
+  const last = prefillNick || readLastNick() || accounts[0]?.nick || '';
+  setAuthMode(accounts.length ? 'login' : 'register', { nick: last });
+  refreshIconsSafe(authScreen);
+  updateOrientationHint();
+}
+
+function migrateLegacySave(account) {
+  if (!account || account.guest) return;
+  try {
+    const key = accountSaveKey(account.nick);
+    if (localStorage.getItem(key)) return;
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const legacy = normalizeState(JSON.parse(raw));
+    if (legacy && legacy.nick && legacy.nick.toLowerCase() === account.nick.toLowerCase()) {
+      localStorage.setItem(key, raw);
+    }
+  } catch { /* brak dostępu do localStorage */ }
+}
+
+function enterAccount(account) {
+  if (!account) return;
+  currentAccount = account;
+  rememberNick(account.nick);
+  lastNick = account.nick;
+  migrateLegacySave(account);
+  authScreen?.classList.add('hidden');
+  document.body.classList.remove('auth-locked');
+  startScreen?.classList.remove('hidden', 'closing');
+  if (nickInput) {
+    nickInput.readOnly = true;
+    nickInput.value = account.nick;
+  }
+  sound.unlock();
+  sound.ui();
+  renderStart();
+  refreshIconsSafe(startScreen);
+  updateOrientationHint();
+  toast({
+    title: account.guest ? 'Wejście jako gość' : `Witaj, ${account.nick}!`,
+    sub: account.guest ? 'Grasz na osobnym profilu gościa — zapis działa lokalnie.' : 'Wybierz klasę bohatera i rozpocznij przygodę w Aetherii.',
+    type: 'info', icon: account.admin ? 'shield-check' : 'user-check', duration: 2800,
+  });
+}
+
+function handleAuthSubmit(ev) {
+  ev.preventDefault();
+  const nick = (authNick?.value || '').trim();
+  const pass = authPassword?.value || '';
+  if (authMode === 'register') {
+    const confirm = authConfirm?.value || '';
+    if (pass !== confirm) {
+      setAuthMessage('Hasła nie są identyczne. Wpisz to samo hasło ponownie.');
+      sound.error();
+      authConfirm?.focus();
+      return;
+    }
+    const res = registerAccount(nick, pass);
+    if (!res.ok) {
+      setAuthMessage(res.error);
+      sound.error();
+      return;
+    }
+    enterAccount(res.account);
+    return;
+  }
+  const res = loginAccount(nick, pass);
+  if (!res.ok) {
+    setAuthMessage(res.error);
+    sound.error();
+    if (!(authNick?.value || '').trim()) authNick?.focus(); else authPassword?.focus();
+    return;
+  }
+  enterAccount(res.account);
+}
+
+function bindAuthScreen() {
+  authScreen?.querySelectorAll('[data-auth-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const mode = tab.dataset.authTab;
+      if (mode === authMode) return;
+      sound.ui();
+      setAuthMode(mode);
+      authPassword?.focus();
+    });
+  });
+  authForm?.addEventListener('submit', handleAuthSubmit);
+  [authNick, authPassword, authConfirm].forEach((inp) => {
+    inp?.addEventListener('input', () => { if (authMsg && !authMsg.classList.contains('hidden')) setAuthMessage(''); });
+  });
+  authEye?.addEventListener('click', () => {
+    if (!authPassword) return;
+    const show = authPassword.type === 'password';
+    authPassword.type = show ? 'text' : 'password';
+    authEye.innerHTML = icon(show ? 'eye-off' : 'eye');
+    authEye.setAttribute('aria-label', show ? 'Ukryj hasło' : 'Pokaż hasło');
+    refreshIconsSafe(authEye);
+  });
+  authAccountChips?.addEventListener('click', (ev) => {
+    const chip = ev.target.closest('[data-account-nick]');
+    if (!chip || !authNick) return;
+    authNick.value = chip.dataset.accountNick || '';
+    setAuthMessage('');
+    authPassword?.focus();
+  });
+  authGuest?.addEventListener('click', () => {
+    enterAccount(createGuestProfile());
+  });
+  btnAccountLogout?.addEventListener('click', () => {
+    if (game.active) return;
+    const nick = currentAccount?.nick || '';
+    showAuthScreen(nick);
+  });
+}
+
 function renderStart() {
   savedState = loadSave();
   useSaved = false;
+  if (currentAccount) {
+    lastNick = currentAccount.nick;
+    if (nickInput) {
+      nickInput.value = currentAccount.nick;
+      nickInput.readOnly = true;
+    }
+  } else if (nickInput) {
+    nickInput.readOnly = false;
+    if (!nickInput.value) nickInput.value = lastNick || '';
+  }
   if (savedState) {
     selectedCls = savedState.cls;
     lastNick = savedState.nick;
@@ -344,11 +563,13 @@ function renderStart() {
   } else if (!CLASSES[selectedCls]) {
     selectedCls = 'warrior';
   }
-  if (nickInput) nickInput.value = lastNick || 'Kuba';
-  if (savedState) {
+  if (nickInput && !nickInput.value) nickInput.value = lastNick || '';
+  if (savedState && !currentAccount) {
     // jeśli zapisany nick jest inny niż wpisany, nie kontynuuj automatycznie
-    useSaved = (nickInput.value || '').trim().toLowerCase() === savedState.nick.toLowerCase();
+    useSaved = (nickInput?.value || '').trim().toLowerCase() === savedState.nick.toLowerCase();
   }
+  if (startAccountEl) startAccountEl.classList.toggle('hidden', !currentAccount);
+  if (startAccountNick) startAccountNick.textContent = currentAccount ? `${currentAccount.nick}${currentAccount.guest ? ' (gość)' : ''}` : '—';
   updateStartUI();
 }
 
@@ -1935,6 +2156,7 @@ function boot() {
   if (isApp) {
     document.body.classList.add('in-app');
     $('#link-apk')?.classList.add('hidden');
+    if (startNote) startNote.textContent = 'Aplikacja offline — wszystkie pliki gry są zapisane na tym urządzeniu.';
   }
   $('#btn-rotate-dismiss')?.addEventListener('click', () => {
     rotateHintDismissed = true;
@@ -1948,6 +2170,8 @@ function boot() {
     if (txt) txt.textContent = 'Nie udało się uruchomić grafiki 3D (WebGL). Spróbuj włączyć akcelerację sprzętową lub odświeżyć stronę.';
     return;
   }
+  bindAuthScreen();
+  showAuthScreen();
   renderStart();
   applyAudioSettings();
   refreshIconsSafe();

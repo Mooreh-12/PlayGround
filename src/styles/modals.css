@@ -2,9 +2,9 @@
    Modale — postać, ekwipunek, zadania, mapa, sklep, kuźnia, dialog, admin, menu
    ========================================================================== */
 
-#modal-layer { position: absolute; inset: 0; z-index: 80; }
+#modal-layer { position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; z-index: 80; }
 .modal-backdrop {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 18px;
+  position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; padding: 18px;
   background: rgba(4, 6, 10, 0.62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   animation: backdrop-in 0.18s ease both;
 }
