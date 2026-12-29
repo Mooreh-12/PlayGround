@@ -137,6 +137,295 @@ const DEFAULT_SETTINGS = {
   payment: null
 };
 
+/* ---------------- avatars ---------------- */
+const AVATAR_IDS = ['wanderer', 'ranger', 'knight', 'mage', 'rogue', 'merchant', 'frost', 'ember', 'royal', 'shadow'];
+const AVATAR_DEFAULT = 'wanderer';
+function normalizeAvatar(v) {
+  const id = String(v == null ? '' : v).trim();
+  return AVATAR_IDS.includes(id) ? id : AVATAR_DEFAULT;
+}
+
+/* ---------------- shared item catalogue (single source: js/data.js) ---------------- */
+function loadItemCatalog() {
+  try {
+    const code = fs.readFileSync(path.join(ROOT, 'js', 'data.js'), 'utf8');
+    const sandbox = {};
+    const fn = new Function('window', 'Icons', code + '\nreturn window.DATA;');
+    const data = fn(sandbox, { register() {}, registerUI() {} }) || {};
+    const out = {};
+    for (const id of data.ORDER || []) {
+      const it = (data.ITEMS && data.ITEMS[id]) || {};
+      out[id] = {
+        id, name: String(it.name || id), cat: String(it.cat || 'misc'),
+        sell: Math.max(0, Math.floor(Number(it.sell) || 0)),
+        gear: !!it.gear, rarity: String(it.rarity || '')
+      };
+    }
+    return out;
+  } catch (err) {
+    console.error('Nie udało się wczytać katalogu przedmiotów:', err.message);
+    return {};
+  }
+}
+const ITEM_CATALOG = loadItemCatalog();
+
+/* ---------------- social systems: arena, mail, market ---------------- */
+const GEAR_STATS = {
+  rusty_sword: { slot: 'weapon', atk: 2 },
+  cloth_tunic: { slot: 'armor', def: 1, hp: 8 },
+  wood_club: { slot: 'weapon', atk: 4 },
+  copper_sword: { slot: 'weapon', atk: 8 },
+  copper_armor: { slot: 'armor', def: 4, hp: 16 },
+  iron_sword: { slot: 'weapon', atk: 14 },
+  iron_armor: { slot: 'armor', def: 8, hp: 36 },
+  silver_ring: { slot: 'trinket', atk: 3, crit: 0.06 },
+  silver_sword: { slot: 'weapon', atk: 21, crit: 0.04 },
+  silver_armor: { slot: 'armor', def: 13, hp: 62 },
+  runic_amulet: { slot: 'trinket', atk: 6, hp: 30, crit: 0.05 },
+  mithril_sword: { slot: 'weapon', atk: 32, crit: 0.07 },
+  mithril_armor: { slot: 'armor', def: 20, hp: 105 },
+  obsidian_sword: { slot: 'weapon', atk: 70, crit: 0.08 },
+  obsidian_armor: { slot: 'armor', def: 32, hp: 200 },
+  obsidian_ring: { slot: 'trinket', atk: 14, hp: 60, crit: 0.07 },
+  adamant_sword: { slot: 'weapon', atk: 125, crit: 0.09 },
+  adamant_armor: { slot: 'armor', def: 60, hp: 430 },
+  frost_sword: { slot: 'weapon', atk: 205, crit: 0.1 },
+  frost_armor: { slot: 'armor', def: 105, hp: 760 },
+  frost_pendant: { slot: 'trinket', atk: 65, hp: 320, crit: 0.08 },
+  ember_sword: { slot: 'weapon', atk: 330, crit: 0.11 },
+  ember_armor: { slot: 'armor', def: 170, hp: 1300 },
+  ember_heart: { slot: 'trinket', atk: 120, hp: 600, crit: 0.09 },
+  starmetal_sword: { slot: 'weapon', atk: 500, crit: 0.12 },
+  starmetal_armor: { slot: 'armor', def: 255, hp: 2100 },
+  starmetal_amulet: { slot: 'trinket', atk: 210, hp: 1100, crit: 0.1 },
+  void_blade: { slot: 'weapon', atk: 740, crit: 0.13 },
+  void_armor: { slot: 'armor', def: 370, hp: 3300 },
+  void_ring: { slot: 'trinket', atk: 340, hp: 1900, crit: 0.11 },
+  celestial_sword: { slot: 'weapon', atk: 1040, crit: 0.14 },
+  celestial_armor: { slot: 'armor', def: 520, hp: 5000 },
+  celestial_amulet: { slot: 'trinket', atk: 520, hp: 3200, crit: 0.12 },
+  world_sword: { slot: 'weapon', atk: 1400, crit: 0.15 },
+  world_armor: { slot: 'armor', def: 680, hp: 7200 },
+  titan_slayer: { slot: 'weapon', atk: 1900, crit: 0.16 },
+  titan_plate: { slot: 'armor', def: 820, hp: 9000 },
+  titan_amulet: { slot: 'trinket', atk: 950, hp: 5200, crit: 0.14 },
+  eternal_edge: { slot: 'weapon', atk: 2500, crit: 0.18 },
+  eternal_aegis: { slot: 'armor', def: 1050, hp: 12000 },
+  eternal_ring: { slot: 'trinket', atk: 1150, hp: 7000, crit: 0.16 },
+  world_sigil: { slot: 'trinket', atk: 720, hp: 4200, crit: 0.13 }
+};
+const ARENA_START_RATING = 1000;
+const ARENA_DAILY_LIMIT = 25;
+const ARENA_SAME_TARGET_LIMIT = 3;
+const ARENA_COOLDOWN_MS = 6000;
+const ARENA_HISTORY_LIMIT = 20;
+const ARENA_LEAGUES = [
+  { id: 'bronze', min: 100, max: 1099, pl: 'Liga Brązu', en: 'Bronze League' },
+  { id: 'silver', min: 1100, max: 1299, pl: 'Liga Srebra', en: 'Silver League' },
+  { id: 'gold', min: 1300, max: 1549, pl: 'Liga Złota', en: 'Gold League' },
+  { id: 'platinum', min: 1550, max: 1849, pl: 'Liga Platyny', en: 'Platinum League' },
+  { id: 'diamond', min: 1850, max: 2199, pl: 'Liga Diamentu', en: 'Diamond League' },
+  { id: 'legend', min: 2200, max: 5000, pl: 'Liga Legend', en: 'Legend League' }
+];
+const ARENA_NPCS = [
+  { id: 'npc_squire', pl: 'Giermek Areny', en: 'Arena Squire', avatar: 'ranger', diff: -3, mult: 0.76, ratingDelta: -70 },
+  { id: 'npc_veteran', pl: 'Weteran Arenowy', en: 'Arena Veteran', avatar: 'knight', diff: 0, mult: 0.94, ratingDelta: 0 },
+  { id: 'npc_champion', pl: 'Mistrz Cyrku', en: 'Circus Champion', avatar: 'royal', diff: 3, mult: 1.12, ratingDelta: 80 }
+];
+const ARENA_LOOT_POOLS = {
+  bronze: [['herbal_tea', 38], ['swift_tonic', 28], ['ember_brew', 22], ['moon_elixir', 12]],
+  silver: [['swift_tonic', 28], ['ember_brew', 27], ['moon_elixir', 25], ['sunsip', 15], ['battle_brew', 5]],
+  gold: [['moon_elixir', 28], ['sunsip', 24], ['battle_brew', 22], ['scholar_elixir', 16], ['titan_brew', 10]],
+  platinum: [['scholar_elixir', 30], ['battle_brew', 22], ['titan_brew', 24], ['starfire_tonic', 16], ['void_elixir', 8]],
+  diamond: [['titan_brew', 24], ['starfire_tonic', 28], ['void_elixir', 26], ['celestial_draught', 16], ['world_elixir', 6]],
+  legend: [['void_elixir', 30], ['celestial_draught', 34], ['world_elixir', 26], ['starfire_tonic', 10]]
+};
+const MAIL_MAX_ACTIVE = 100;
+const MAIL_MAX_LENGTH = 600;
+const MAIL_SUBJECT_MAX = 80;
+const MAIL_RATE_MS = 1200;
+const MAIL_GLOBAL_LIMIT = 5000;
+const MAIL_SYSTEM_ID = 'system';
+const MARKET_FEE = 0.05;
+const MARKET_TTL_MS = 1000 * 60 * 60 * 24 * 7;
+const MARKET_MAX_ACTIVE = 10;
+const MARKET_MAX_PRICE = 1000000000;
+const MARKET_LISTING_LIMIT = 200;
+
+function dayKey(ms) { return new Date(ms || Date.now()).toISOString().slice(0, 10); }
+function clampInt(v, d, min, max) { const n = Number(v); return isFinite(n) ? Math.max(min, Math.min(max, Math.floor(n))) : d; }
+function arenaLeague(rating) {
+  const r = Number(rating) || ARENA_START_RATING;
+  const l = ARENA_LEAGUES.find(x => r >= x.min && r <= x.max) || ARENA_LEAGUES[0];
+  return { id: l.id, pl: l.pl, en: l.en, index: ARENA_LEAGUES.indexOf(l) };
+}
+function guildTagOf(u) { const g = u && u.guildId ? db.guilds.find(x => x.id === u.guildId) : null; return g ? g.tag : ''; }
+function normalizeArena(u) {
+  const a = u.arena && typeof u.arena === 'object' ? u.arena : {};
+  const fought = {};
+  if (a.fought && typeof a.fought === 'object') {
+    for (const k of Object.keys(a.fought)) {
+      const n = Math.floor(Number(a.fought[k]) || 0);
+      if (n > 0) fought[k] = n;
+    }
+  }
+  u.arena = {
+    rating: clampInt(a.rating, ARENA_START_RATING, 100, 5000),
+    wins: clampInt(a.wins, 0, 0, 1e9), losses: clampInt(a.losses, 0, 0, 1e9),
+    streak: clampInt(a.streak, 0, 0, 1e9), bestStreak: clampInt(a.bestStreak, 0, 0, 1e9),
+    battles: clampInt(a.battles, 0, 0, 1e9),
+    day: typeof a.day === 'string' ? a.day : '',
+    dailyFights: clampInt(a.dailyFights, 0, 0, 1e6),
+    fought,
+    lastFightAt: Math.max(0, Number(a.lastFightAt) || 0),
+    history: Array.isArray(a.history) ? a.history.filter(h => h && typeof h === 'object').slice(0, 20) : []
+  };
+  return u.arena;
+}
+function refreshArenaDay(u) {
+  const a = normalizeArena(u);
+  const d = dayKey();
+  if (a.day !== d) { a.day = d; a.dailyFights = 0; a.fought = {}; }
+  return a;
+}
+function arenaPublic(u) {
+  const a = refreshArenaDay(u);
+  return {
+    rating: a.rating, wins: a.wins, losses: a.losses, streak: a.streak, bestStreak: a.bestStreak,
+    battles: a.battles, dailyFights: a.dailyFights, dailyLimit: ARENA_DAILY_LIMIT,
+    cooldownMs: ARENA_COOLDOWN_MS, sameTargetLimit: ARENA_SAME_TARGET_LIMIT,
+    lastFightAt: a.lastFightAt, seasonDay: a.day,
+    league: arenaLeague(a.rating), history: a.history
+  };
+}
+function heroPower(save) {
+  const lvl = Math.max(1, Math.min(300, Number(save && save.lvl && save.lvl.combat) || 1));
+  const eq = (save && save.equipped) || {};
+  const inv = (save && save.inv) || {};
+  let atkGear = 0, defGear = 0, hpGear = 0, critGear = 0;
+  for (const slot of ['weapon', 'armor', 'trinket']) {
+    const id = eq[slot];
+    if (!id || !(Number(inv[id]) > 0)) continue;
+    const g = GEAR_STATS[id];
+    if (!g || g.slot !== slot) continue;
+    atkGear += g.atk || 0; defGear += g.def || 0; hpGear += g.hp || 0; critGear += g.crit || 0;
+  }
+  const maxHp = Math.round(70 + (lvl - 1) * 12 + hpGear);
+  const atk = Math.round(6 + (lvl - 1) * 2 + atkGear);
+  const def = Math.round((lvl - 1) * 0.8 + defGear);
+  const crit = Math.min(0.6, 0.05 + critGear);
+  return { combat: lvl, maxHp, atk, def, crit };
+}
+function powerScore(p) { return Math.round(p.maxHp * 0.18 + p.atk * 3 + p.def * 2); }
+function simulatePvp(A, B) {
+  let hpA = A.maxHp, hpB = B.maxHp, round = 0;
+  const log = [];
+  const hit = (atk, def, crit) => {
+    let d = atk * (0.88 + Math.random() * 0.24) * (100 / (100 + def * 0.65));
+    const isCrit = Math.random() < crit;
+    if (isCrit) d *= 1.7;
+    return { d: Math.max(1, Math.round(d)), crit: isCrit };
+  };
+  while (hpA > 0 && hpB > 0 && round < 28) {
+    round++;
+    let h = hit(A.atk, B.def, A.crit);
+    hpB = Math.max(0, hpB - h.d);
+    log.push({ side: 'a', d: h.d, crit: h.crit, hpA, hpB, r: round });
+    if (hpB <= 0) break;
+    h = hit(B.atk, A.def, B.crit);
+    hpA = Math.max(0, hpA - h.d);
+    log.push({ side: 'b', d: h.d, crit: h.crit, hpA, hpB, r: round });
+  }
+  let winner;
+  if (hpA <= 0 && hpB > 0) winner = 'b';
+  else if (hpB <= 0 && hpA > 0) winner = 'a';
+  else if (hpA <= 0 && hpB <= 0) winner = 'a';
+  else winner = (hpA / A.maxHp >= hpB / B.maxHp) ? 'a' : 'b';
+  return { winner, rounds: round, hpA, hpB, maxHpA: A.maxHp, maxHpB: B.maxHp, log: log.slice(-16) };
+}
+function grantCombatXp(save, xp) {
+  xp = Math.max(0, Math.floor(Number(xp) || 0));
+  if (!xp) return 0;
+  save.lvl = save.lvl || {}; save.xp = save.xp || {};
+  const before = Number(save.lvl.combat) || 1;
+  save.xp.combat = Math.max(0, Math.floor((Number(save.xp.combat) || 0) + xp));
+  let lv = Math.max(1, Math.min(300, before));
+  while (lv < 300) {
+    const need = Math.round(24 * Math.pow(lv, 1.6));
+    if (save.xp.combat < need) break;
+    save.xp.combat -= need; lv++;
+  }
+  if (lv >= 300) save.xp.combat = Math.min(save.xp.combat, Math.round(24 * Math.pow(300, 1.6)) - 1);
+  save.lvl.combat = lv;
+  save.stats = save.stats && typeof save.stats === 'object' ? save.stats : {};
+  save.stats.xpTotal = (Number(save.stats.xpTotal) || 0) + xp;
+  return lv - before;
+}
+function bumpSocial(save, key, add) {
+  save.social = save.social && typeof save.social === 'object' ? save.social : {};
+  save.social[key] = Math.max(0, Math.floor((Number(save.social[key]) || 0) + (Number(add) || 0)));
+}
+function saveOut(u) {
+  return u && u.save && typeof u.save === 'object' ? Object.assign({}, u.save, { avatar: userAvatar(u) }) : null;
+}
+function mailVisible(m, u) { return !(Array.isArray(m.deletedBy) && m.deletedBy.includes(u.id)); }
+function unreadMail(u) { return u ? db.mail.filter(m => m.toId === u.id && !m.readAt && mailVisible(m, u)).length : 0; }
+function mailPublic(m, viewer) {
+  const fromU = findUser(m.fromId), toU = findUser(m.toId);
+  return {
+    id: m.id, fromId: m.fromId, fromName: fromU ? fromU.name : (m.fromName || '?'),
+    fromAvatar: fromU ? userAvatar(fromU) : (m.fromAvatar || AVATAR_DEFAULT),
+    toId: m.toId, toName: toU ? toU.name : (m.toName || '?'),
+    toAvatar: toU ? userAvatar(toU) : (m.toAvatar || AVATAR_DEFAULT),
+    subject: m.subject || '', text: m.text || '', at: m.at || 0,
+    read: !!m.readAt, readAt: m.readAt || 0,
+    box: viewer && m.fromId === viewer.id ? 'outbox' : 'inbox'
+  };
+}
+function normalizeListing(l) {
+  if (!l || typeof l !== 'object') return null;
+  const itemId = String(l.itemId || '');
+  if (!/^[a-z0-9_]{2,40}$/.test(itemId)) return null;
+  const qty = clampInt(l.qty, 1, 1, 999);
+  const price = clampInt(l.price, 1, 1, MARKET_MAX_PRICE);
+  if (!l.id || !l.sellerId) return null;
+  return {
+    id: String(l.id), sellerId: String(l.sellerId), sellerName: String(l.sellerName || '?'),
+    itemId, qty, price, at: Number(l.at) || Date.now()
+  };
+}
+function listingPublic(l, viewer) {
+  const seller = findUser(l.sellerId);
+  return {
+    id: l.id, sellerId: l.sellerId, sellerName: seller ? seller.name : l.sellerName,
+    sellerAvatar: seller ? userAvatar(seller) : AVATAR_DEFAULT,
+    sellerOnline: !!(seller && nowMs() - (seller.lastSeen || 0) < ONLINE_MS),
+    itemId: l.itemId, qty: l.qty, price: l.price, total: l.price * l.qty, at: l.at,
+    mine: !!(viewer && viewer.id === l.sellerId)
+  };
+}
+function pruneListings() {
+  const now = nowMs();
+  const keep = [];
+  let changed = false;
+  for (const raw of db.listings) {
+    const l = normalizeListing(raw);
+    if (!l) { changed = true; continue; }
+    if (now - l.at > MARKET_TTL_MS) {
+      const seller = findUser(l.sellerId);
+      if (seller && seller.save && typeof seller.save === 'object') {
+        applyDeltaSave(seller, (save) => { addItemToSave(save, l.itemId, l.qty); });
+      }
+      changed = true; continue;
+    }
+    keep.push(l);
+  }
+  if (keep.length !== db.listings.length) changed = true;
+  db.listings = keep;
+  if (changed) persist();
+  return changed;
+}
+
 /* ---------------- persistence ---------------- */
 function loadDb() {
   let db = null;
@@ -215,12 +504,6 @@ function isIpBanned(ip) {
   if (!b) return null;
   if (b.until && b.until < nowMs()) { db.bans.ips = db.bans.ips.filter(x => x !== b); return null; }
   return b;
-}
-const AVATAR_IDS = ['wanderer', 'ranger', 'knight', 'mage', 'rogue', 'merchant', 'frost', 'ember', 'royal', 'shadow'];
-const AVATAR_DEFAULT = 'wanderer';
-function normalizeAvatar(v) {
-  const id = String(v == null ? '' : v).trim();
-  return AVATAR_IDS.includes(id) ? id : AVATAR_DEFAULT;
 }
 function userAvatar(u) {
   if (!u) return AVATAR_DEFAULT;
