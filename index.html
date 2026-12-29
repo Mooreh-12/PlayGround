@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070a12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="APEX RUSH">
+  <meta name="description" content="APEX RUSH: Legendy Ulic – trójwymiarowa gra wyścigowa z fabułą, tuningiem i kolekcją samochodów.">
+  <title>APEX RUSH — Legendy Ulic</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/fonts.css">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="gl" aria-label="Scena 3D gry APEX RUSH"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+
+    <!-- BOOT / START SCREEN -->
+    <section id="boot" class="boot">
+      <div class="boot-bg" aria-hidden="true"></div>
+      <div class="boot-lines" aria-hidden="true"></div>
+      <div class="boot-content">
+        <div class="boot-badge">URY-07 &nbsp;•&nbsp; NIELEGALNE WYŚCIGI &nbsp;•&nbsp; MIASTO NOVA</div>
+        <h1 class="logo">
+          <span class="logo-apex">APEX</span><span class="logo-rush">RUSH</span>
+          <span class="logo-sub">LEGENDY ULIC</span>
+        </h1>
+        <p class="boot-tagline">Przejmij garaż ojca. Zbuduj maszynę. Odbierz miasto.</p>
+        <div class="boot-chips">
+          <span><b>14</b> samochodów</span>
+          <span><b>6</b> tras</span>
+          <span><b>26</b> akcesoriów</span>
+          <span><b>7</b> rozdziałów fabuły</span>
+        </div>
+        <button id="boot-start" class="btn btn-primary btn-hero" type="button">
+          <span class="btn-hero-main">URUCHOM GRĘ</span>
+          <span class="btn-hero-sub">PEŁNY EKRAN &nbsp;•&nbsp; TRYB POZIOMY</span>
+        </button>
+        <div id="boot-progress" class="boot-progress">
+          <div class="boot-bar"><i id="boot-bar-fill"></i></div>
+          <span id="boot-status">Przygotowuję silnik…</span>
+        </div>
+        <div class="boot-foot">
+          <span>Dotyk • Klawiatura • Pad</span>
+          <span>Wersja 1.0 &nbsp;•&nbsp; Działa również offline</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN MENU -->
+    <section id="main" class="main hidden">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <span class="tb-apex">APEX</span><span class="tb-rush">RUSH</span>
+        </div>
+        <div class="topbar-profile">
+          <div class="profile-badge" id="profile-level">1</div>
+          <div class="profile-text">
+            <strong id="profile-name">Kuba Nowak</strong>
+            <span id="profile-xp">Nowicjusz • 0 PD</span>
+          </div>
+        </div>
+        <div class="topbar-spacer"></div>
+        <div class="money-chip" title="Twoje środki">
+          <span class="money-icon">zł</span>
+          <strong id="money-value">0</strong>
+        </div>
+        <button class="icon-btn" id="btn-fs" type="button" title="Pełny ekran" aria-label="Pełny ekran">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+
+      <nav class="rail" id="rail" aria-label="Menu główne">
+        <button class="rail-btn" data-tab="career" type="button"><span class="rail-ic">◆</span><span>Kariera</span></button>
+        <button class="rail-btn" data-tab="quick" type="button"><span class="rail-ic">⚑</span><span>Szybki wyścig</span></button>
+        <button class="rail-btn" data-tab="garage" type="button"><span class="rail-ic">⬢</span><span>Garaż</span></button>
+        <button class="rail-btn" data-tab="dealer" type="button"><span class="rail-ic">✦</span><span>Salon</span></button>
+        <button class="rail-btn" data-tab="tuning" type="button"><span class="rail-ic">⚙</span><span>Tuning</span></button>
+        <button class="rail-btn" data-tab="settings" type="button"><span class="rail-ic">☰</span><span>Ustawienia</span></button>
+        <div class="rail-bottom">
+          <div class="rail-car" id="rail-car">
+            <span class="rail-car-label">AKTYWNY POJAZD</span>
+            <strong id="rail-car-name">—</strong>
+            <span id="rail-car-class">—</span>
+          </div>
+        </div>
+      </nav>
+
+      <main id="content" class="content" aria-live="polite"></main>
+    </section>
+
+    <!-- RACE HUD -->
+    <section id="race-ui" class="race-ui hidden">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="hud-pos"><span id="hud-pos">6</span><small>/<span id="hud-total">6</span></small><em>POZYCJA</em></div>
+          <div class="hud-lap"><span id="hud-lap">1/3</span><em>OKRĄŻENIE</em></div>
+        </div>
+        <div class="hud-center">
+          <div class="hud-track-name" id="hud-track-name">NEONOWE WYBRZEŻE</div>
+          <div class="hud-timer" id="hud-timer">00:00.00</div>
+          <div class="hud-lap-time"><span id="hud-lap-time">OKR. 00:00.00</span><span class="sep">•</span><span id="hud-best">REKORD --:--.--</span></div>
+        </div>
+        <div class="hud-right">
+          <div class="hud-mini"><canvas id="minimap" width="168" height="120"></canvas></div>
+          <button id="hud-pause" class="hud-pause" type="button" aria-label="Pauza">II</button>
+        </div>
+      </div>
+
+      <div id="hud-wrong" class="hud-wrong hidden">ZŁY KIERUNEK!</div>
+      <div id="hud-countdown" class="hud-countdown"></div>
+      <div id="hud-message" class="hud-message"></div>
+      <div id="hud-nitro-tip" class="hud-tip hidden">PRZYTRZYMAJ <b>NITRO</b> NA PROSTEJ</div>
+
+      <div class="hud-bottom">
+        <div class="speedo">
+          <div class="speedo-gear" id="hud-gear">1</div>
+          <div class="speedo-main"><span id="hud-speed">0</span><small>KM/H</small></div>
+          <div class="speedo-bar"><i id="hud-rpm"></i></div>
+          <div class="nitro-meter">
+            <span class="nitro-label">NITRO</span>
+            <div class="nitro-track"><i id="hud-nitro"></i></div>
+            <span class="nitro-pct" id="hud-nitro-pct">100%</span>
+          </div>
+          <div class="drift-chip" id="hud-drift">DRIFT <b>0</b></div>
+        </div>
+
+        <div class="controls" id="controls">
+          <div class="ctrl-left">
+            <button class="ctrl-btn ctrl-steer" data-ctrl="left" type="button" aria-label="Skręć w lewo">
+              <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="ctrl-btn ctrl-steer" data-ctrl="right" type="button" aria-label="Skręć w prawo">
+              <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <div class="ctrl-right">
+            <button class="ctrl-btn ctrl-small ctrl-drift" data-ctrl="drift" type="button" aria-label="Drift / hamulec ręczny">DRIFT</button>
+            <button class="ctrl-btn ctrl-small ctrl-nitro" data-ctrl="nitro" type="button" aria-label="Nitro">NITRO</button>
+            <button class="ctrl-btn ctrl-pedal ctrl-brake" data-ctrl="brake" type="button" aria-label="Hamulec">HAMULEC</button>
+            <button class="ctrl-btn ctrl-pedal ctrl-gas" data-ctrl="gas" type="button" aria-label="Gaz">GAZ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+    <div id="toast-root" class="toast-root"></div>
+
+    <!-- PORTRAIT / ROTATE BLOCKER -->
+    <div id="rotate" class="rotate">
+      <div class="rotate-card">
+        <div class="rotate-phone">
+          <svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="52" r="1.8" fill="currentColor"/><path d="M44 20c8 5 8 19 0 24" fill="none" stroke="#ff7a2f" stroke-width="3" stroke-linecap="round" transform="rotate(-30 44 32)"/></svg>
+        </div>
+        <h2>OBRÓĆ TELEFON</h2>
+        <p>APEX RUSH gra się w poziomie. Obróć urządzenie, aby wrócić do wyścigu.</p>
+        <span class="rotate-note">Pełny ekran i blokada orientacji włączają się automatycznie.</span>
+      </div>
+    </div>
+  </div>
+
+  <noscript>Ta gra wymaga włączonego JavaScriptu.</noscript>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
