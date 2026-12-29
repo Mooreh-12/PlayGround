@@ -78,7 +78,7 @@
     ZA_NISKI_POZIOM: 'Wymagany poziom walki: 100.', TYTAN_MARTWY: 'Tytan został pokonany i czeka na odrodzenie.',
     BRAK_TYTANA: 'Nie znaleziono Tytana.', NIE_SIEBIE: 'Nie możesz wykonać tej akcji na sobie.',
     PUSTA_WIADOMOSC: 'Wiadomość nie może być pusta.', BRAK_ENDPOINTU: 'Funkcja niedostępna.',
-    ZAPIS_ZBYT_DUZY: 'Zapis jest zbyt duży.', BRAK_ZAPISU: 'Brak zapisu.'
+    ZAPIS_ZBYT_DUZY: 'Zapis jest zbyt duży.', BRAK_ZAPISU: 'Brak zapisu.', BLAD_SERWERA: 'Serwer jest chwilowo niedostępny. Spróbuj ponownie.'
   };
   const ERRORS_EN = {
     NIEPRAWIDLOWY_NICK: 'Nickname must be 3–18 characters long.', NIEPRAWIDLOWE_HASLO: 'Password must be at least 4 characters long.',
@@ -95,7 +95,7 @@
     ZA_NISKI_POZIOM: 'Required combat level: 100.', TYTAN_MARTWY: 'Titan is defeated and waiting to respawn.',
     BRAK_TYTANA: 'Titan not found.', NIE_SIEBIE: 'You cannot perform this action on yourself.',
     PUSTA_WIADOMOSC: 'Message cannot be empty.', BRAK_ENDPOINTU: 'Feature unavailable.',
-    ZAPIS_ZBYT_DUZY: 'Save is too large.', BRAK_ZAPISU: 'Missing save.'
+    ZAPIS_ZBYT_DUZY: 'Save is too large.', BRAK_ZAPISU: 'Missing save.', BLAD_SERWERA: 'Server is temporarily unavailable. Please try again.'
   };
   function errText(err) {
     if (!err) return L('Nieznany błąd.', 'Unknown error.');
@@ -123,8 +123,9 @@
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
     if (!res.ok || (data && data.ok === false)) {
-      const err = new Error((data && data.error) || ('HTTP ' + res.status));
-      err.status = res.status; err.code = (data && data.error) || ''; err.data = data || {};
+      const code = (data && data.error) || (res.status === 404 ? 'BRAK_ENDPOINTU' : 'BLAD_SERWERA');
+      const err = new Error(code);
+      err.status = res.status; err.code = code; err.data = data || {};
       if ((res.status === 401 || (err.code === 'KONTO_ZABLOKANE') || err.code === 'IP_BLOKADA')) {
         if (token && !opts.noAuthReset) handleSessionLost(err);
       }
@@ -331,7 +332,7 @@
         <p>${esc(L('Zaloguj się lub załóż darmowe konto i dołącz do graczy z całego świata. Twoja wyprawa toczy się dalej także wtedy, gdy Cię nie ma.', 'Log in or create a free account and join players from all over the world. Your adventure continues even while you are away.'))}</p>
         <div class="auth-features">${feats}</div>
         <div class="auth-stats"><span>${icon('users')} ${fmt(world.online || 0)} ${esc(L('online', 'online'))}</span><span>${icon('globe')} ${fmt(world.players || 0)} ${esc(L('graczy', 'players'))}</span><span>${icon('chat')} ${fmt(world.guilds || 0)} ${esc(L('gildii', 'guilds'))}</span></div>
-        <div class="auth-lang"><button class="btn small ${!I18N.isEn ? 'primary' : ''}" data-act="on-lang" data-lang="pl">Polski</button><button class="btn small ${I18N.isEn ? 'primary' : ''}" data-act="on-lang" data-lang="en">English</button></div>
+        <div class="auth-lang"><button class="btn small ${!I18N.isEn ? 'primary' : ''}" data-act="on-lang" data-lang="pl">Polski</button><button class="btn small ${I18N.isEn ? 'primary' : ''}" data-act="on-lang" data-lang="en">English</button><button class="btn small" data-act="on-fullscreen" title="${esc(L('Przełącz tryb pełnoekranowy', 'Toggle fullscreen mode'))}">${icon('expand')} ${esc(L('Pełny ekran', 'Fullscreen'))}</button></div>
       </div>
       <div class="auth-panel">
         <div class="auth-tabs">
@@ -341,9 +342,9 @@
         <h2>${esc(isReg ? L('Dołącz do świata graczy', 'Join the world of players') : L('Witaj ponownie!', 'Welcome back!'))}</h2>
         <p class="auth-sub">${esc(isReg ? L('Załóż darmowe konto i dołącz do świata.', 'Create a free account and join the world.') : L('Zaloguj się na swoje konto, aby kontynuować wyprawę.', 'Log in to your account to continue your adventure.'))}</p>
         <form id="authForm" class="auth-form" data-no-i18n>
-          <label><span>${esc(L('Nazwa konta (nick)', 'Account name (nickname)'))}</span><input id="authName" class="text-input" type="text" maxlength="18" autocomplete="username" placeholder="${esc(L('np. Wędrowiec', 'e.g. Wanderer'))}" value="${esc(msgCache.__authName || '')}"></label>
-          <label><span>${esc(L('Hasło', 'Password'))}</span><input id="authPass" class="text-input" type="password" maxlength="100" autocomplete="${isReg ? 'new-password' : 'current-password'}" placeholder="••••••••"></label>
-          ${isReg ? `<label><span>${esc(L('Powtórz hasło', 'Repeat password'))}</span><input id="authPass2" class="text-input" type="password" maxlength="100" autocomplete="new-password" placeholder="••••••••"></label>` : ''}
+          <label><span>${esc(L('Nazwa konta (nick)', 'Account name (nickname)'))}</span><input id="authName" class="text-input" type="text" maxlength="18" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="${esc(L('np. Wędrowiec', 'e.g. Wanderer'))}" value="${esc(msgCache.__authName || '')}"></label>
+          <label><span>${esc(L('Hasło', 'Password'))}</span><input id="authPass" class="text-input" type="password" maxlength="100" autocomplete="${isReg ? 'new-password' : 'current-password'}" autocapitalize="none" enterkeyhint="${isReg ? 'next' : 'go'}" placeholder="••••••••"></label>
+          ${isReg ? `<label><span>${esc(L('Powtórz hasło', 'Repeat password'))}</span><input id="authPass2" class="text-input" type="password" maxlength="100" autocomplete="new-password" autocapitalize="none" enterkeyhint="go" placeholder="••••••••"></label>` : ''}
           <div class="auth-error" id="authError">${authError ? esc(authError) : ''}</div>
           <button class="btn primary wide" id="authSubmit" type="submit" ${authBusy ? 'disabled' : ''}>${icon(isReg ? 'spark' : 'lock')} ${esc(authBusy ? L('Łączenie…', 'Connecting…') : isReg ? L('Załóż konto', 'Create account') : L('Zaloguj się', 'Log in'))}</button>
         </form>
@@ -354,7 +355,13 @@
     </div>`;
     const form = $('authForm');
     if (form) form.addEventListener('submit', function (e) { e.preventDefault(); submitAuth(); });
+    root.querySelectorAll('.auth-form input').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { try { inp.scrollIntoView(); } catch (e2) {} } }, 220);
+      });
+    });
     if (I18N.isEn) I18N.translateTree(root);
+    if (authError) { const errEl = $('authError'); if (errEl) { try { errEl.scrollIntoView({ block: 'center' }); } catch (err) {} } }
   }
   async function submitAuth() {
     if (authBusy) return;
@@ -950,11 +957,21 @@
   }
 
   /* ---------- online actions ---------- */
+  function toggleFullscreen() {
+    try {
+      const doc = document, root = document.documentElement;
+      const active = doc.fullscreenElement || doc.webkitFullscreenElement;
+      if (active) { const exit = doc.exitFullscreen || doc.webkitExitFullscreen; if (exit) exit.call(doc); return; }
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) { const p = req.call(root); if (p && p.catch) p.catch(() => {}); }
+    } catch (err) { /* ignore */ }
+  }
   function readVal(id) { const el = $(id); return el ? String(el.value || '').trim() : ''; }
   async function handleOnlineAction(act, el) {
     const ds = el.dataset || {};
     switch (act) {
       case 'on-lang': setLanguage(ds.lang); break;
+      case 'on-fullscreen': toggleFullscreen(); break;
       case 'on-play-offline': hideAuthGate(); toast(L('Tryb offline: postęp zapisuje się tylko w tej przeglądarce.', 'Offline mode: progress is saved in this browser only.'), 'info', 'logo'); break;
       case 'on-open-auth': authMode = 'login'; authError = ''; authGateOpen = true; renderAuthGate(); break;
       case 'on-auth-mode': authMode = ds.mode === 'register' ? 'register' : 'login'; authError = ''; authBusy = false; renderAuthGate(); break;

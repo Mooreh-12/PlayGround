@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-/usr/bin/time -p node "${RUNTIME_DIR:?}/scripts/default-start.mjs"
+export PORT="${PORT:-3002}"
+export HOST="${HOST:-0.0.0.0}"
+exec node server/server.js

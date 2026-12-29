@@ -136,6 +136,7 @@
   registerUI('users', ["..kk..kk..", ".kcckkcck.", ".kcckkcck.", "..kk..kk..", ".kkkkkkkk.", "kcccccccck", "kcckkkkcck", "kcck..kcck", "kbbk..kbbk", ".kk....kk."]);
   registerUI('chat', ["kkkkkkkkkk", "kcccccccck", "kckkkkkkck", "kcccccccck", "kckkkkkkck", "kcccccccck", ".kkkkkkkk.", "..kcck....", "..kck.....", "..kk......"]);
   registerUI('crown', ["..........", "k..k..k..k", "kk.k..k.kk", "kcckcckcck", "kcccccccck", "kcdcccdcck", "kcccccccck", "kkkkkkkkkk", "kbbbbbbbbk", "kkkkkkkkkk"]);
+  registerUI('expand', ["kk......kk", "kck....kck", "kcc....cck", "kc......ck", "..........", "..........", "kc......ck", "kcc....cck", "kck....kck", "kk......kk"]);
 
   window.Icons = {
     register,
