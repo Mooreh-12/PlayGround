@@ -1,7 +1,7 @@
 {
   "name": "kroniki-aetherii",
-  "version": "1.3.0",
-  "description": "Kroniki Aetherii — trójwymiarowe MMORPG fantasy w przeglądarce",
+  "version": "2.0.0",
+  "description": "Kroniki Aetherii — trójwymiarowe MMORPG fantasy w przeglądarce oraz natywna aplikacja Android offline",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3002",
     "build": "vite build --base ./",
