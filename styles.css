@@ -846,6 +846,27 @@ body.admin-open{overflow:hidden}
 .admin-mod-list{display:grid;gap:5px;margin-bottom:12px}
 .admin-mod-row,.admin-msg-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid var(--line);font-size:11.5px}
 .admin-msg-text{flex:1;min-width:140px;color:#e5dcf5}
+.admin-pay-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px;margin-bottom:8px;align-items:start}
+.pay-card{display:flex;flex-direction:column;gap:8px}
+.pay-card .inline-form{margin:0}
+.pay-check{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;color:#e8e0f4;cursor:pointer}
+.pay-check input{width:17px;height:17px;accent-color:#f6b94a;flex:none}
+.pay-check small{color:var(--faint);font-weight:600}
+.pay-method-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
+.pay-help{margin:0;font-size:10.5px;line-height:1.55;color:var(--muted)}
+.pay-table{min-width:0;width:100%}
+.pay-table .text-input{min-height:28px;font-size:11px;max-width:120px}
+.pay-order-row time{color:var(--faint);font-size:10px;font-variant-numeric:tabular-nums}
+.pay-order-row .btn{margin-left:auto}
+.apk-server{display:flex;flex-direction:column;gap:5px;padding:9px 11px;border-radius:11px;border:1px dashed rgba(246,185,74,.4);background:rgba(246,185,74,.06)}
+.apk-server label{display:flex;flex-direction:column;gap:2px;font-size:11px;font-weight:800;color:#ffe0a0}
+.apk-server label small{font-weight:600;color:var(--faint);font-size:10px;line-height:1.45}
+.apk-server .inline-form{margin:0}
+.apk-server .text-input{min-height:34px;font-size:12px}
+.apk-server-state{font-size:10px;color:var(--muted);word-break:break-all}
+.prem-orders{display:grid;gap:5px}
+.prem-order{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:11px;color:#e8e0f4}
+.prem-order .btn{margin-left:auto}
 
 @media (max-width:860px){
   .auth-card{grid-template-columns:minmax(0,1fr);min-height:100dvh}
@@ -878,3 +899,32 @@ body.admin-open{overflow:hidden}
 .auth-form .text-input{flex:0 0 auto;width:100%;height:auto;min-height:42px}
 .admin-field .text-input{flex:0 0 auto}
 .setting-row .text-input{flex:1 1 180px;min-height:34px}
+
+/* daily ritual & achievements */
+.daily-card{border:1px solid rgba(246,185,74,.38);border-radius:14px;background:linear-gradient(135deg,rgba(246,185,74,.12),rgba(120,88,220,.08));padding:12px 13px;display:flex;flex-direction:column;gap:10px}
+.daily-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.daily-head>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.daily-head b{display:flex;align-items:center;gap:6px;font-size:14px;color:#fff2d6}
+.daily-head small{font-size:10.5px;color:var(--muted)}
+.daily-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.daily-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);text-align:center;min-width:0}
+.daily-day small{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);font-weight:800}
+.daily-day b{font-size:10.5px;color:#f4e9ce;white-space:nowrap}
+.daily-day em{font-size:9px;font-style:normal;color:var(--muted)}
+.daily-day.active{border-color:rgba(246,185,74,.75);background:rgba(246,185,74,.14);box-shadow:0 0 0 1px rgba(246,185,74,.25) inset}
+.daily-day.done{opacity:.55}
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:8px}
+.ach-card{display:flex;align-items:flex-start;gap:10px;padding:10px 11px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);flex-wrap:wrap}
+.ach-card.ready{border-color:rgba(246,185,74,.55);background:rgba(246,185,74,.07)}
+.ach-card.claimed{opacity:.72}
+.ach-info{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ach-info b{font-size:12.5px;color:#fff5e2}
+.ach-info p{margin:0;font-size:10.5px;line-height:1.45;color:var(--muted)}
+.ach-progress{display:flex;flex-direction:column;gap:3px}
+.ach-progress small{font-size:9.5px;color:var(--faint)}
+.ach-action{flex:0 0 auto;display:flex;align-items:center}
+.ach-card .chip{font-size:9.5px;padding:3px 6px}
+@media (max-width:640px){
+  .daily-days{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ach-grid{grid-template-columns:minmax(0,1fr)}
+}
