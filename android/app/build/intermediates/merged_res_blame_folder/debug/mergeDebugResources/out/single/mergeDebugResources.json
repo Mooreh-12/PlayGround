@@ -1,5 +1,9 @@
 [
     {
+        "merged": "pl.chemiomistrz.app-debug-6:/drawable_ic_stat_notify.xml.flat",
+        "source": "pl.chemiomistrz.app-main-8:/drawable/ic_stat_notify.xml"
+    },
+    {
         "merged": "pl.chemiomistrz.app-debug-6:/mipmap-anydpi_ic_launcher.xml.flat",
         "source": "pl.chemiomistrz.app-main-8:/mipmap-anydpi/ic_launcher.xml"
     },

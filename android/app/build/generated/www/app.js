@@ -159,6 +159,9 @@
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7h.01"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 14.5 18 8.5z"/><path d="M9.7 19.5a2.5 2.5 0 0 0 4.6 0"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="m3.8 7.2 8.2 6 8.2-6"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="4" rx="1.2"/><path d="M5 12v7.5a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19.5V12"/><path d="M12 8v13"/><path d="M12 8C10.8 4.8 8.8 3.5 7.2 4.6 5.5 5.8 6.8 8 12 8z"/><path d="M12 8c1.2-3.2 3.2-4.5 4.8-3.4C18.5 5.8 17.2 8 12 8z"/></symbol>
   </svg>`;
   function injectSprite() {
     const root = $('#sprite-root');
@@ -184,11 +187,14 @@
       challengeCorrect: 0, formulaCorrect: 0, pairsCompleted: 0,
       discoverersViewed: [], factsSeen: [], discoveryQuizCorrect: 0,
       discoveryQuizBest: 0, discoveryQuizRuns: 0,
-      inventory: {}, atoms: {}, idle: freshIdle()
+      inventory: {}, atoms: {}, idle: freshIdle(), notifications: freshNotifications()
     };
   }
   function freshIdle(now = Date.now()) {
     return { energy: 0, progressMs: 0, pending: [], totalGenerated: 0, totalCollected: 0, lastUpdate: now };
+  }
+  function freshNotifications() {
+    return { items: [], welcomeShown: false, giftClaimed: false, lastRead: 0 };
   }
   function nonNegInt(value, fallback = 0) {
     return Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : fallback;
@@ -297,6 +303,34 @@
       const now = Date.now();
       base.idle.lastUpdate = Number.isFinite(last) && last > 0 ? Math.min(last, now) : now;
     }
+    if (raw.notifications && typeof raw.notifications === 'object') {
+      const src = raw.notifications;
+      const items = [];
+      const seen = new Set();
+      if (Array.isArray(src.items)) {
+        src.items.forEach(it => {
+          if (!it || typeof it !== 'object') return;
+          const id = typeof it.id === 'string' ? it.id.slice(0, 80) : '';
+          if (!id || seen.has(id)) return;
+          seen.add(id);
+          items.push({
+            id,
+            title: typeof it.title === 'string' ? it.title.slice(0, 120) : 'Powiadomienie',
+            text: typeof it.text === 'string' ? it.text.slice(0, 500) : '',
+            icon: typeof it.icon === 'string' ? it.icon.slice(0, 24) : 'bell',
+            tone: typeof it.tone === 'string' ? it.tone.slice(0, 24) : 'info',
+            at: Number.isFinite(Number(it.at)) && Number(it.at) > 0 ? Number(it.at) : Date.now(),
+            read: !!it.read,
+            action: typeof it.action === 'string' ? it.action.slice(0, 24) : '',
+            actionLabel: typeof it.actionLabel === 'string' ? it.actionLabel.slice(0, 48) : ''
+          });
+        });
+      }
+      base.notifications.items = items.slice(0, 30);
+      base.notifications.welcomeShown = !!src.welcomeShown;
+      base.notifications.giftClaimed = !!src.giftClaimed;
+      base.notifications.lastRead = Number.isFinite(Number(src.lastRead)) ? Number(src.lastRead) : 0;
+    }
     return base;
   }
   function loadState() {
@@ -354,6 +388,11 @@
         title: 'Nowy poziom!', name: `Poziom ${after} — ${titleForLevel(after)}`,
         desc: 'Awansowałeś wyżej! Kolejne tryby i osiągnięcia czekają.', icon: 'bolt', type: 'ach'
       });
+      pushNotification({
+        title: 'Nowy poziom!',
+        text: `Poziom ${after} — ${titleForLevel(after)}. Kolejne tryby i osiągnięcia czekają.`,
+        icon: 'bolt', tone: 'level', action: 'progress', actionLabel: 'Zobacz postęp'
+      }, { save: false });
     }
     return amount;
   }
@@ -368,6 +407,9 @@
   let lastFocused = null;
   let modalPausesGame = false;
   let toastQuietUntil = 0;
+  let notificationSeq = 0;
+  let reopenNickAfterModal = false;
+  let pendingWelcomeNotice = false;
 
   /* ============================================================
      Toasty, dźwięk, pasek górny
@@ -388,6 +430,294 @@
       window.setTimeout(() => el.remove(), 320);
     }, duration);
   }
+
+  /* ============================================================
+     Powiadomienia i darmowa skrzynka
+     ============================================================ */
+  function ensureNotifications() {
+    if (!state.notifications || typeof state.notifications !== 'object') state.notifications = freshNotifications();
+    const n = state.notifications;
+    if (!Array.isArray(n.items)) n.items = [];
+    if (typeof n.welcomeShown !== 'boolean') n.welcomeShown = false;
+    if (typeof n.giftClaimed !== 'boolean') n.giftClaimed = false;
+    if (!Number.isFinite(Number(n.lastRead))) n.lastRead = 0;
+    return n;
+  }
+  function unreadNotificationCount() {
+    const n = ensureNotifications();
+    return n.items.reduce((sum, it) => sum + (it && !it.read ? 1 : 0), 0);
+  }
+  function notificationTimeLabel(ts) {
+    const at = Number(ts) || 0;
+    const diff = Math.max(0, Date.now() - at);
+    if (diff < 60000) return 'teraz';
+    const mins = Math.floor(diff / 60000);
+    if (mins < 60) return `${mins} min temu`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} ${plural(hours, 'godz. temu', 'godz. temu', 'godz. temu')}`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days} ${plural(days, 'dzień temu', 'dni temu', 'dni temu')}`;
+    try {
+      return new Date(at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+    } catch (err) { return 'dawniej'; }
+  }
+  function hasNativeBridge() {
+    return !!(window.ChemioAndroid && typeof window.ChemioAndroid.postNotification === 'function');
+  }
+  function nativeNotificationsEnabled() {
+    if (!hasNativeBridge()) return false;
+    try {
+      if (typeof window.ChemioAndroid.notificationsEnabled === 'function') {
+        return !!window.ChemioAndroid.notificationsEnabled();
+      }
+      return true;
+    } catch (err) { return false; }
+  }
+  function sendNativeNotification(title, text, tag) {
+    if (!nativeNotificationsEnabled()) return false;
+    try {
+      return !!window.ChemioAndroid.postNotification(String(title || ''), String(text || ''), String(tag || ('chemiomistrz-' + Date.now())));
+    } catch (err) { return false; }
+  }
+  function requestNativePermission() {
+    if (!hasNativeBridge()) return;
+    try {
+      if (typeof window.ChemioAndroid.requestNotificationPermission === 'function') {
+        window.ChemioAndroid.requestNotificationPermission();
+      }
+    } catch (err) { /* brak dostępu do powiadomień systemowych */ }
+  }
+  function updateInboxUi() {
+    const unread = unreadNotificationCount();
+    const badge = $('#inbox-badge');
+    if (badge) {
+      badge.hidden = unread <= 0;
+      badge.textContent = unread > 9 ? '9+' : String(unread);
+    }
+    const btn = $('#inbox-btn');
+    if (btn) {
+      btn.classList.toggle('has-unread', unread > 0);
+      btn.setAttribute('aria-label', unread
+        ? `Skrzynka powiadomień — ${unread} ${plural(unread, 'nieprzeczytane', 'nieprzeczytane', 'nieprzeczytanych')}`
+        : 'Skrzynka powiadomień');
+      btn.title = unread ? `Darmowa skrzynka (${unread} nowe)` : 'Darmowa skrzynka';
+    }
+    $$('[data-inbox-unread]').forEach(el => {
+      el.textContent = unread > 9 ? '9+' : String(unread);
+      el.hidden = unread <= 0;
+    });
+    const profileCount = $('#profile-inbox-count');
+    if (profileCount) {
+      profileCount.textContent = unread
+        ? `${unread} ${plural(unread, 'nowe', 'nowe', 'nowych')}`
+        : 'Brak nowych';
+    }
+  }
+  function pushNotification(data, opts = {}) {
+    const n = ensureNotifications();
+    const id = data.id || ('n-' + Date.now() + '-' + (++notificationSeq));
+    if (n.items.some(it => it.id === id)) return null;
+    const item = {
+      id,
+      title: String(data.title || 'Powiadomienie').slice(0, 120),
+      text: String(data.text || '').slice(0, 500),
+      icon: data.icon || 'bell',
+      tone: data.tone || 'info',
+      at: Number(data.at) || Date.now(),
+      read: opts.read !== undefined ? !!opts.read : !!data.read,
+      action: data.action || '',
+      actionLabel: data.actionLabel || ''
+    };
+    n.items.unshift(item);
+    if (n.items.length > 30) n.items.length = 30;
+    if (opts.save !== false) saveState();
+    updateInboxUi();
+    const sendNative = opts.native !== undefined ? !!opts.native : !!document.hidden;
+    if (sendNative) sendNativeNotification(item.title, item.text, item.id);
+    return item;
+  }
+  function ensureWelcomeNotification() {
+    const n = ensureNotifications();
+    if (!n.items.some(it => it.id === 'welcome')) {
+      pushNotification({
+        id: 'welcome',
+        title: 'Witaj w ChemioMistrzu!',
+        text: 'Miło Cię widzieć! To Twoje pierwsze uruchomienie. Otwórz darmową skrzynkę powiadomień i odbierz prezent powitalny — 2 unikatowe próbki (wodór H i tlen O) na start w laboratorium atomów.',
+        icon: 'bell', tone: 'welcome', action: 'inbox', actionLabel: 'Otwórz darmową skrzynkę'
+      }, { save: false });
+    }
+    return n.items.find(it => it.id === 'welcome') || null;
+  }
+  function showWelcomeNotice() {
+    const root = $('#welcome-root');
+    if (!root) return;
+    root.innerHTML = `<div class="welcome-notice glass" role="alertdialog" aria-labelledby="welcome-notice-title" aria-describedby="welcome-notice-text">
+      <button class="wn-close" type="button" data-welcome-dismiss aria-label="Zamknij powiadomienie powitalne">${ic('close')}</button>
+      <span class="wn-ico">${ic('bell')}</span>
+      <div class="wn-body">
+        <span class="wn-kicker">Powiadomienie powitalne · Darmowa skrzynka</span>
+        <strong id="welcome-notice-title">Witaj w ChemioMistrzu!</strong>
+        <p id="welcome-notice-text">Miło Cię widzieć! Otwórz darmową skrzynkę powiadomień — czeka tam prezent powitalny oraz wszystkie informacje o nagrodach, osiągnięciach i automatycznej syntezie.</p>
+        <div class="wn-actions">
+          <button class="btn btn-primary btn-sm" type="button" data-welcome-inbox>${ic('mail')} Otwórz darmową skrzynkę</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-welcome-dismiss>Później</button>
+        </div>
+      </div>
+    </div>`;
+    root.classList.add('show');
+    const n = ensureNotifications();
+    if (!n.welcomeShown) { n.welcomeShown = true; saveState(); }
+  }
+  function hideWelcomeNotice() {
+    const root = $('#welcome-root');
+    if (!root) return;
+    root.classList.remove('show');
+    root.innerHTML = '';
+  }
+  function deliverWelcomeNotice() {
+    pendingWelcomeNotice = false;
+    showWelcomeNotice();
+    if (nativeNotificationsEnabled()) {
+      sendNativeNotification('Witaj w ChemioMistrzu!', 'Otwórz darmową skrzynkę powiadomień i odbierz prezent powitalny — 2 unikatowe próbki na start.', 'welcome');
+    }
+  }
+  function markAllNotificationsRead() {
+    const n = ensureNotifications();
+    let changed = false;
+    n.items.forEach(it => { if (it && !it.read) { it.read = true; changed = true; } });
+    n.lastRead = Date.now();
+    if (changed) saveState();
+    updateInboxUi();
+  }
+  function openInbox() {
+    const root = $('#modal-root');
+    if (!root) return;
+    hideWelcomeNotice();
+    if (root.querySelector('.nick-modal.first-run')) reopenNickAfterModal = true;
+    ensureNotifications();
+    markAllNotificationsRead();
+    renderInboxModal();
+    playSound('click');
+  }
+  function inboxGiftHtml() {
+    const n = ensureNotifications();
+    const claimed = !!n.giftClaimed;
+    return `<section class="inbox-gift${claimed ? ' claimed' : ''}">
+      <div class="inbox-gift-viz" aria-hidden="true">${moleculeVisualHtml('H2O', { name: 'woda', size: 60, compact: true, cap: 3, tc: '#38bdf8' })}</div>
+      <div class="inbox-gift-copy">
+        <span class="eyebrow plain">${ic('gift')} Prezent powitalny</span>
+        <strong>Darmowa skrzynka: 2 unikatowe próbki</strong>
+        <p>${claimed
+          ? 'Prezent odebrany — próbki wodoru (H) i tlenu (O) czekają w ekwipunku. Połącz je w laboratorium, aby zbudować model cząsteczki wody (H₂O).'
+          : 'Wodór (H) i tlen (O) — połącz je w Laboratorium atomów, aby zbudować swój pierwszy model cząsteczki wody (H₂O).'}</p>
+        <div class="inbox-gift-actions">
+          ${claimed
+            ? `<span class="inbox-gift-done">${ic('check')} Odebrano</span><button class="btn btn-ghost btn-sm" type="button" data-notif-action="atoms">${ic('atom')} Otwórz laboratorium</button>`
+            : `<button class="btn btn-primary btn-sm" type="button" data-inbox-claim>${ic('gift')} Odbierz prezent</button>`}
+        </div>
+      </div>
+    </section>`;
+  }
+  function inboxNativeHtml() {
+    if (!hasNativeBridge()) return '';
+    const enabled = nativeNotificationsEnabled();
+    return `<section class="inbox-native">
+      <span class="inbox-native-ico">${ic('bell')}</span>
+      <div class="inbox-native-copy">
+        <strong>Powiadomienia systemowe Androida</strong>
+        <small>${enabled
+          ? 'Włączone — powiadomimy Cię o gotowych próbkach z syntezy, nagrodach i osiągnięciach.'
+          : 'Zezwól na powiadomienia, aby otrzymywać przypomnienia o gotowych próbkach i nagrodach.'}</small>
+      </div>
+      ${enabled
+        ? `<span class="inbox-native-ok">${ic('check')} Włączone</span>`
+        : `<button class="btn btn-ghost btn-sm" type="button" data-enable-native>${ic('bell')} Włącz</button>`}
+    </section>`;
+  }
+  function renderInboxModal() {
+    const root = $('#modal-root');
+    if (!root) return;
+    const n = ensureNotifications();
+    const items = n.items.slice(0, 30);
+    const list = items.length
+      ? items.map(it => {
+          const showAction = it.action && it.action !== 'inbox';
+          return `<article class="inbox-item tone-${esc(it.tone || 'info')}${it.read ? '' : ' unread'}">
+            <span class="inbox-item-ico">${ic(it.icon || 'bell')}</span>
+            <div class="inbox-item-body">
+              <div class="inbox-item-top">
+                <strong>${esc(it.title)}</strong>
+                <time datetime="${new Date(it.at).toISOString()}">${esc(notificationTimeLabel(it.at))}</time>
+              </div>
+              <p>${esc(it.text)}</p>
+              ${showAction ? `<button class="btn btn-ghost btn-sm inbox-item-btn" type="button" data-notif-action="${esc(it.action)}">${esc(it.actionLabel || 'Otwórz')} ${ic('arrow-right')}</button>` : ''}
+            </div>
+          </article>`;
+        }).join('')
+      : `<p class="inbox-empty">${ic('mail')} Skrzynka jest pusta. Powiadomienia o nagrodach, osiągnięciach i syntezie pojawią się tutaj automatycznie.</p>`;
+    const html = `<div class="modal-backdrop" data-modal-backdrop>
+      <div class="modal inbox-modal" role="dialog" aria-modal="true" aria-labelledby="inbox-title">
+        <button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij darmową skrzynkę">${ic('close')}</button>
+        <div class="inbox-head">
+          <span class="inbox-ico">${ic('mail')}</span>
+          <div class="inbox-head-copy">
+            <span class="eyebrow plain">${ic('bell')} Skrzynka powiadomień</span>
+            <h2 id="inbox-title">Darmowa skrzynka</h2>
+            <p>Wszystkie powiadomienia, nagrody i przypomnienia w jednym miejscu — bezpłatnie i bez reklam.</p>
+          </div>
+        </div>
+        ${inboxGiftHtml()}
+        ${inboxNativeHtml()}
+        <div class="inbox-list-head">
+          <span>${items.length} ${plural(items.length, 'powiadomienie', 'powiadomienia', 'powiadomień')}</span>
+          <small>${ic('check')} Wiadomości oznaczone jako przeczytane</small>
+        </div>
+        <div class="inbox-list">${list}</div>
+        <div class="inbox-foot">
+          <span class="foot-hint">Naciśnij Esc, aby zamknąć</span>
+          <button class="btn btn-primary btn-sm" type="button" data-modal-close>${ic('check')} Zamknij skrzynkę</button>
+        </div>
+      </div>
+    </div>`;
+    mountModal(html, '[data-modal-close]');
+  }
+  function claimWelcomeGift() {
+    const n = ensureNotifications();
+    if (n.giftClaimed) return;
+    n.giftClaimed = true;
+    addElementToken(1, 'unique');
+    addElementToken(8, 'unique');
+    pushNotification({
+      id: 'gift-claimed',
+      title: 'Prezent powitalny odebrany!',
+      text: 'Do ekwipunku trafiły 2 unikatowe próbki: wodór (H) i tlen (O). W Laboratorium atomów połącz je w model cząsteczki wody (H₂O).',
+      icon: 'gift', tone: 'unique', action: 'atoms', actionLabel: 'Otwórz laboratorium atomów'
+    }, { read: true, save: false });
+    commit();
+    playSound('win');
+    if (currentView === 'home') renderHome();
+    if (currentView === 'atoms') renderAtoms();
+    if ($('#modal-root .inbox-modal')) renderInboxModal();
+    updateInboxUi();
+    showToast({
+      title: 'Prezent powitalny odebrany!',
+      name: '+2 unikatowe próbki: H i O',
+      desc: 'Połącz je w Laboratorium atomów, aby zbudować model wody (H₂O).',
+      icon: 'gift', type: 'ach', duration: 3600
+    });
+  }
+  window.ChemioNativePermission = function (granted) {
+    if (granted) {
+      sendNativeNotification('Powiadomienia włączone', 'ChemioMistrz będzie przypominać o gotowych próbkach z syntezy, nagrodach i osiągnięciach.', 'notif-enabled');
+      pushNotification({
+        title: 'Powiadomienia systemowe włączone',
+        text: 'Od teraz otrzymasz powiadomienia Androida o gotowych próbkach z automatycznej syntezy, nagrodach i osiągnięciach.',
+        icon: 'bell', tone: 'info'
+      }, { read: true });
+    }
+    if ($('#modal-root .inbox-modal')) renderInboxModal();
+    updateInboxUi();
+  };
 
   let audioCtx = null;
   function getAudio() {
@@ -451,6 +781,8 @@
     const root = $('#modal-root');
     if (!root) return;
     const had = root.childElementCount > 0;
+    const needNick = reopenNickAfterModal && !state.nickname;
+    reopenNickAfterModal = false;
     root.innerHTML = '';
     document.body.classList.remove('modal-open');
     if (had && modalPausesGame) {
@@ -461,6 +793,7 @@
       try { lastFocused.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
     }
     lastFocused = null;
+    if (needNick) renderNicknameModal({ firstRun: true });
   }
   function mountModal(html, focusSelector = '[data-modal-close]') {
     const root = $('#modal-root');
@@ -519,6 +852,14 @@
       }
     }
     if (unlocked.length) {
+      unlocked.forEach(a => {
+        pushNotification({
+          id: 'ach-' + a.id,
+          title: 'Nowe osiągnięcie!',
+          text: `${a.name} — ${a.desc} · +${ACHIEVEMENT_XP} XP`,
+          icon: a.icon || 'trophy', tone: 'ach', action: 'progress', actionLabel: 'Zobacz osiągnięcia'
+        }, { save: false });
+      });
       saveState();
       if (showToasts) {
         const inGame = !!game && !game.finished;
@@ -788,6 +1129,7 @@
     const cat = CATEGORIES[el.cat];
     const streak = state.masteryEl[el.z] || 0;
     const shells = electronShells(el.z);
+    const mol = moleculeForElement(el.z);
     const prop = (label, value) => `<div class="prop"><span>${esc(label)}</span><b>${value}</b></div>`;
     const yearText = el.year === null ? 'Znany od starożytności' : `Odkryty w ${el.year} r.`;
     const html = `<div class="modal-backdrop" data-modal-backdrop>
@@ -809,11 +1151,11 @@
             <h2 id="el-modal-title">${esc(el.name)} <span>(${esc(el.symbol)})</span></h2>
             <p class="el-sub">Pierwiastek nr ${el.z} · okres ${el.period} · grupa ${esc(el.groupDisplay)} · blok ${esc(el.block)}</p>
             <div class="el-model-card" style="--tc:${cat.color}">
-              <div class="el-model-viz">${atomVisualHtml(el.z, 'none', { size: 118 })}</div>
+              <div class="el-model-viz">${atomVisualHtml(el.z, 'none', { size: 118, cap: 8 })}</div>
               <div class="el-model-copy">
-                <span class="eyebrow plain">${ic('atom')} Model 3D atomu</span>
-                <strong>${shells.length} ${plural(shells.length, 'powłoka', 'powłoki', 'powłok')} elektronowe</strong>
-                <small>Elektrony na powłokach: ${shells.join(' · ')}</small>
+                <span class="eyebrow plain">${ic('atom')} Model 3D cząsteczki</span>
+                <strong>${esc(mol.n)} <span>(${formulaHtml(mol.f)})</span></strong>
+                <small>Atomy (kule) połączone wiązaniami (pałeczkami) — przykład cząsteczki z atomem ${esc(el.symbol)}.</small>
               </div>
             </div>
             <div class="props-grid">
@@ -1450,6 +1792,11 @@
           <div class="pstat"><span class="pstat-ico" style="--pc:#fb7185">${ic('flask')}</span><div><b>${countMasteredCp()}/${COMPOUNDS.length}</b><small>opanowane wzory</small></div></div>
           <div class="pstat"><span class="pstat-ico" style="--pc:#fbbf24">${ic('flame')}</span><div><b>${state.bestCombo}</b><small>najlepsza seria</small></div></div>
         </div>
+        <button class="profile-inbox-link" type="button" data-open-inbox>
+          <span class="pil-ico">${ic('mail')}</span>
+          <span class="pil-copy"><strong>Darmowa skrzynka</strong><small>Powiadomienia, nagrody i prezent powitalny</small></span>
+          <span class="pil-count" id="profile-inbox-count">${unreadNotificationCount() ? `${unreadNotificationCount()} ${plural(unreadNotificationCount(), 'nowe', 'nowe', 'nowych')}` : 'Brak nowych'}</span>
+        </button>
         <div class="daily-goal${done ? ' done' : ''}">
           <div class="daily-goal-top"><span>${done ? '✓ Cel dzienny osiągnięty!' : 'Cel dzienny: odpowiedz na 20 pytań'}</span><span>${Math.min(daily.answered, DAILY_GOAL)} / ${DAILY_GOAL}</span></div>
           <div class="xp-bar"><span style="width:${dailyPct}%"></span></div>
@@ -1546,10 +1893,17 @@
         const foot = streak >= 3
           ? `<span class="fc-mastered">✓ Opanowany</span><span>3/3</span>`
           : `<span>${masteryDotsHtml(streak)}</span><span>Postęp ${streak}/3</span>`;
+        const model = moleculeVisualHtml(c.f, { name: c.n, size: 84, compact: true, cap: 8, tc: cc });
         return `<article class="formula-card glass" style="--cc:${cc}">
-          <div class="fc-head"><span class="fc-formula">${formulaHtml(c.f)}</span><span class="fc-cat">${esc(COMPOUND_CATS[c.c].name)}</span></div>
-          <div class="fc-name">${esc(c.n)}</div>
-          ${c.alt ? `<div class="fc-alt">inaczej: ${esc(c.alt)}</div>` : ''}
+          <div class="fc-top">
+            <div class="fc-model">${model}</div>
+            <div class="fc-top-info">
+              <span class="fc-cat">${esc(COMPOUND_CATS[c.c].name)}</span>
+              <div class="fc-formula">${formulaHtml(c.f)}</div>
+              <div class="fc-name">${esc(c.n)}</div>
+              ${c.alt ? `<div class="fc-alt">inaczej: ${esc(c.alt)}</div>` : ''}
+            </div>
+          </div>
           <p class="fc-desc">${esc(c.d)}</p>
           <div class="fc-foot">${foot}</div>
         </article>`;
@@ -1587,47 +1941,454 @@
     while (shells.length > 1 && shells[shells.length - 1] === 0) shells.pop();
     return shells;
   }
-  const ATOM3D_TILTS = [
-    [68, 0, -18], [64, 30, 34], [74, -28, -46], [60, 22, 62],
-    [72, -16, -6], [66, 38, 26], [78, 12, -32]
-  ];
-  /* Zoptymalizowany model 3D atomu: lekkie CSS 3D zamiast ciężkiego WebGL,
-     dzięki czemu działa płynnie także w WebView i w wielu kartach naraz. */
+  /* ============================================================
+     Modele 3D cząsteczek — kule atomów połączone pałeczkami
+     Lekki CSS 3D (bez WebGL): działa płynnie w WebView i wielu kartach.
+     ============================================================ */
+  const BY_SYMBOL = {};
+  ELEMENTS.forEach(e => { BY_SYMBOL[e.symbol] = e; });
+  const MOL_BALL_COLORS = {
+    H: '#e8eefc', C: '#64748b', N: '#60a5fa', O: '#f87171', F: '#86efac', Cl: '#4ade80', Br: '#c2703d', I: '#c084fc',
+    S: '#facc15', P: '#fb923c', Na: '#c084fc', K: '#a78bfa', Li: '#f472b6', Mg: '#34d399', Ca: '#4ade80', Al: '#94a3b8',
+    Si: '#f0abfc', Fe: '#fb923c', Cu: '#f97316', Zn: '#a1a1aa', Ag: '#cbd5e1', Au: '#fbbf24', Ba: '#f59e0b',
+    Mn: '#e879f9', He: '#67e8f9', Ne: '#67e8f9', Ar: '#a5b4fc', Kr: '#a5b4fc', Xe: '#a5b4fc',
+    Be: '#fde047', B: '#fda4af', Se: '#fb7185', As: '#a78bfa', Pb: '#94a3b8', Hg: '#cbd5e1'
+  };
+  const MOL_NAMED = {
+    1: { f: 'H2O', n: 'woda' }, 2: { f: 'He', n: 'pojedynczy atom helu' }, 3: { f: 'Li2O', n: 'tlenek litu' },
+    4: { f: 'BeO', n: 'tlenek berylu' }, 5: { f: 'B2O3', n: 'tlenek boru' }, 6: { f: 'CH4', n: 'metan' },
+    7: { f: 'NH3', n: 'amoniak' }, 8: { f: 'H2O', n: 'woda' }, 9: { f: 'F2', n: 'fluor cząsteczkowy' },
+    10: { f: 'Ne', n: 'pojedynczy atom neonu' }, 11: { f: 'NaCl', n: 'chlorek sodu' }, 12: { f: 'MgO', n: 'tlenek magnezu' },
+    13: { f: 'Al2O3', n: 'tlenek glinu' }, 14: { f: 'SiO2', n: 'dwutlenek krzemu' }, 15: { f: 'P4', n: 'cząsteczka fosforu P₄' },
+    16: { f: 'SO2', n: 'dwutlenek siarki' }, 17: { f: 'NaCl', n: 'chlorek sodu' }, 18: { f: 'Ar', n: 'pojedynczy atom argonu' },
+    19: { f: 'KCl', n: 'chlorek potasu' }, 20: { f: 'CaCO3', n: 'węglan wapnia' }, 26: { f: 'Fe2O3', n: 'tlenek żelaza(III)' },
+    29: { f: 'CuO', n: 'tlenek miedzi(II)' }, 35: { f: 'Br2', n: 'brom cząsteczkowy' }, 36: { f: 'Kr', n: 'pojedynczy atom kryptonu' },
+    53: { f: 'I2', n: 'jod cząsteczkowy' }, 54: { f: 'Xe', n: 'pojedynczy atom ksenonu' }, 79: { f: 'Au', n: 'pojedynczy atom złota' },
+    86: { f: 'Rn', n: 'pojedynczy atom radonu' }, 118: { f: 'Og', n: 'pojedynczy atom oganesonu' }
+  };
+  const MOL_VALENCE = {
+    H: 1, Li: 1, Na: 1, K: 1, Rb: 1, Cs: 1, Fr: 1, Ag: 1, Au: 1,
+    Be: 2, Mg: 2, Ca: 2, Sr: 2, Ba: 2, Ra: 2, Zn: 2, Cd: 2, Hg: 2, Cu: 2, Ni: 2, Co: 2, Pb: 2, Sn: 2, O: 2,
+    B: 3, Al: 3, Ga: 3, In: 3, N: 5, P: 5, S: 6, F: 1, Cl: 1, Br: 1, I: 1,
+    C: 4, Si: 4, Ge: 4, Ti: 4, Fe: 3, Cr: 6, Mn: 7, Zr: 4, V: 5, Nb: 5, Ta: 5, Mo: 6, W: 6, U: 6,
+    He: 0, Ne: 0, Ar: 0, Kr: 0, Xe: 0, Rn: 0, Og: 0
+  };
+  function molValence(sym) {
+    if (sym in MOL_VALENCE) return MOL_VALENCE[sym];
+    const el = BY_SYMBOL[sym];
+    if (!el) return 2;
+    if (el.cat === 'noble') return 0;
+    if (el.cat === 'alkali' || el.cat === 'halogen') return 1;
+    if (el.cat === 'alkaline') return 2;
+    if (el.group === 13) return 3;
+    if (el.group === 14) return 4;
+    if (el.group === 15) return 3;
+    if (el.group === 16) return 2;
+    return 3;
+  }
+  function molIsMetal(sym) {
+    const el = BY_SYMBOL[sym];
+    return !!el && ['alkali', 'alkaline', 'transition', 'post', 'lanthanide', 'actinide'].includes(el.cat);
+  }
+  function molParseCache() { return molParseCache.map || (molParseCache.map = new Map()); }
+  function parseMoleculeFormula(formula) {
+    const key = String(formula || '').trim();
+    const cache = molParseCache();
+    if (cache.has(key)) return cache.get(key);
+    let i = 0;
+    function group() {
+      const order = [], counts = {};
+      const add = (sym, n) => { if (!counts[sym]) { counts[sym] = 0; order.push(sym); } counts[sym] += n; };
+      while (i < key.length) {
+        const ch = key[i];
+        if (ch === '(') {
+          i++;
+          const sub = group();
+          let num = '';
+          while (i < key.length && /\d/.test(key[i])) num += key[i++];
+          const mult = num ? parseInt(num, 10) : 1;
+          sub.order.forEach(s => add(s, sub.counts[s] * mult));
+        } else if (ch === ')') { i++; break; }
+        else if (/[A-Z]/.test(ch)) {
+          let sym = ch; i++;
+          while (i < key.length && /[a-z]/.test(key[i])) sym += key[i++];
+          let num = '';
+          while (i < key.length && /\d/.test(key[i])) num += key[i++];
+          add(sym, num ? parseInt(num, 10) : 1);
+        } else { i++; }
+      }
+      return { order, counts };
+    }
+    const res = group();
+    cache.set(key, res);
+    return res;
+  }
+  function moleculeGraph(formula) {
+    const parsed = parseMoleculeFormula(formula);
+    const atoms = [];
+    parsed.order.forEach(sym => {
+      if (!BY_SYMBOL[sym]) return;
+      for (let k = 0; k < parsed.counts[sym]; k++) atoms.push({ sym });
+    });
+    const total = atoms.length;
+    if (!total) return { atoms: [], bonds: [], total: 0, formula };
+    if (total === 1) return { atoms, bonds: [], total, formula };
+    const rem = atoms.map(a => molValence(a.sym));
+    const bonds = [];
+    const paired = new Set();
+    const keyPair = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+    if (formula === 'C6H6' && total === 12) {
+      const cs = [], hs = [];
+      atoms.forEach((a, idx) => { (a.sym === 'C' ? cs : hs).push(idx); });
+      for (let k = 0; k < cs.length; k++) bonds.push([cs[k], cs[(k + 1) % cs.length], 1]);
+      hs.forEach((h, k) => { if (cs[k % cs.length] !== undefined) bonds.push([h, cs[k % cs.length], 1]); });
+      return { atoms, bonds, total, formula };
+    }
+    if (formula === 'P4' && total === 4 && atoms.every(a => a.sym === 'P')) {
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) bonds.push([i, j, 1]);
+      return { atoms, bonds, total, formula };
+    }
+    const enScore = sym => {
+      if (sym === 'O') return 100;
+      if (sym === 'F' || sym === 'Cl' || sym === 'Br' || sym === 'I') return 90;
+      if (sym === 'N') return 85;
+      if (sym === 'S') return 60;
+      if (sym === 'C') return 50;
+      if (sym === 'P') return 40;
+      return 20;
+    };
+    /* Najpierw szkielet atomów ciężkich (bez wodoru) — drzewo wiązań bez zbędnych cykli. */
+    const heavy = atoms.map((a, i) => a.sym !== 'H' ? i : -1).filter(i => i >= 0);
+    const parent = new Map(heavy.map(i => [i, i]));
+    const findRoot = x => {
+      while (parent.get(x) !== x) {
+        parent.set(x, parent.get(parent.get(x)));
+        x = parent.get(x);
+      }
+      return x;
+    };
+    const unionRoot = (a, b) => {
+      const ra = findRoot(a), rb = findRoot(b);
+      if (ra === rb) return false;
+      parent.set(ra, rb);
+      return true;
+    };
+    let heavyBonds = 0;
+    const heavyTarget = Math.max(0, heavy.length - 1);
+    while (heavyBonds < heavyTarget) {
+      let best = null, bestScore = -Infinity;
+      for (let a = 0; a < total; a++) {
+        if (atoms[a].sym === 'H' || rem[a] <= 0) continue;
+        for (let b = a + 1; b < total; b++) {
+          if (atoms[b].sym === 'H' || rem[b] <= 0) continue;
+          if (paired.has(keyPair(a, b))) continue;
+          if (findRoot(a) === findRoot(b)) continue;
+          const sa = atoms[a].sym, sb = atoms[b].sym;
+          const ma = molIsMetal(sa), mb = molIsMetal(sb);
+          let score = rem[a] + rem[b];
+          if (sa !== sb) score += 6;
+          if (sa === 'O' && sb === 'O') score -= 100;
+          if (ma && mb) score -= 30;
+          if (ma !== mb) {
+            const non = ma ? sb : sa;
+            score += ['O', 'F', 'Cl', 'Br', 'I', 'N'].includes(non) ? 12 : -10;
+          } else if (!ma) {
+            score += 2;
+            if (sa === 'C' && sb === 'C') score += 28;
+            else if (sa === 'O' || sb === 'O') score += 6;
+          }
+          if (score > bestScore) { bestScore = score; best = [a, b]; }
+        }
+      }
+      if (!best || bestScore < -20) break;
+      const [a, b] = best;
+      bonds.push([a, b, 1]);
+      paired.add(keyPair(a, b));
+      unionRoot(a, b);
+      rem[a]--; rem[b]--;
+      heavyBonds++;
+    }
+    /* Połącz odrębne fragmenty szkieletu, żeby model był jedną cząsteczką. */
+    const componentLabels = () => {
+      const adj = new Map(atoms.map((_, i) => [i, []]));
+      bonds.forEach(([a, b]) => { adj.get(a).push(b); adj.get(b).push(a); });
+      const comp = new Array(total).fill(-1);
+      let cid = 0;
+      heavy.forEach(h => {
+        if (comp[h] !== -1) return;
+        const stack = [h]; comp[h] = cid;
+        while (stack.length) {
+          const cur = stack.pop();
+          adj.get(cur).forEach(nx => { if (comp[nx] === -1) { comp[nx] = cid; stack.push(nx); } });
+        }
+        cid++;
+      });
+      return { comp, cid };
+    };
+    let guard = 0;
+    while (heavy.length > 1 && guard++ < total) {
+      const { comp, cid } = componentLabels();
+      if (cid <= 1) break;
+      let best = null, bestScore = -Infinity;
+      for (let i = 0; i < heavy.length; i++) for (let j = i + 1; j < heavy.length; j++) {
+        const a = heavy[i], b = heavy[j];
+        if (comp[a] === comp[b] || paired.has(keyPair(a, b))) continue;
+        const score = (rem[a] > 0 ? rem[a] : 0) + (rem[b] > 0 ? rem[b] : 0) - (atoms[a].sym === 'O' && atoms[b].sym === 'O' ? 30 : 0);
+        if (score > bestScore) { bestScore = score; best = [a, b]; }
+      }
+      if (!best) break;
+      const [a, b] = best;
+      bonds.push([a, b, 1]);
+      paired.add(keyPair(a, b));
+      if (rem[a] > 0) rem[a]--;
+      if (rem[b] > 0) rem[b]--;
+    }
+    /* Wodór łączymy z najbardziej elektroujemnym dostępnym atomem. */
+    atoms.forEach((a, h) => {
+      if (a.sym !== 'H') return;
+      let best = -1, bestScore = -Infinity;
+      for (let x = 0; x < total; x++) {
+        if (atoms[x].sym === 'H' || paired.has(keyPair(h, x)) || rem[x] <= 0) continue;
+        const sc = enScore(atoms[x].sym) + rem[x];
+        if (sc > bestScore) { bestScore = sc; best = x; }
+      }
+      if (best < 0) {
+        for (let x = 0; x < total; x++) {
+          if (atoms[x].sym === 'H' || paired.has(keyPair(h, x)) || molValence(atoms[x].sym) === 0) continue;
+          const sc = enScore(atoms[x].sym);
+          if (sc > bestScore) { bestScore = sc; best = x; }
+        }
+      }
+      if (best >= 0) {
+        bonds.push([h, best, 1]);
+        paired.add(keyPair(h, best));
+        if (rem[best] > 0) rem[best]--;
+        rem[h] = 0;
+      }
+    });
+    return { atoms, bonds, total, formula };
+  }
+  function layoutMolecule(graph, opts = {}) {
+    const atoms = graph.atoms || [], bonds = graph.bonds || [];
+    const total = atoms.length;
+    if (!total) return { atoms: [], bonds: [], total: 0, shown: 0, truncated: false };
+    if (total === 1) return { atoms: [{ sym: atoms[0].sym, x: 0, y: 0, z: 0 }], bonds: [], total, shown: 1, truncated: false };
+    const cap = Math.max(2, opts.cap || 10);
+    let selected = atoms.map((_, i) => i);
+    let truncated = false;
+    if (total > cap) {
+      truncated = true;
+      const adj = new Map(atoms.map((_, i) => [i, []]));
+      bonds.forEach(([a, b]) => { adj.get(a).push(b); adj.get(b).push(a); });
+      const heavy = atoms.map((a, i) => a.sym !== 'H' ? i : -1).filter(i => i >= 0);
+      let center = heavy[0] !== undefined ? heavy[0] : 0, centerScore = -1;
+      (heavy.length ? heavy : atoms.map((_, i) => i)).forEach(i => {
+        const sc = adj.get(i).length * 10 + (atoms[i].sym === 'C' ? 5 : 0);
+        if (sc > centerScore) { centerScore = sc; center = i; }
+      });
+      const chosen = [center];
+      const chosenSet = new Set(chosen);
+      const heavyCap = Math.min(cap, heavy.length || cap);
+      const queue = [center];
+      while (queue.length && chosen.length < heavyCap) {
+        const cur = queue.shift();
+        const nbrs = adj.get(cur).slice().sort((a, b) => {
+          const ha = atoms[a].sym === 'H' ? 0 : 1, hb = atoms[b].sym === 'H' ? 0 : 1;
+          if (ha !== hb) return hb - ha;
+          return (adj.get(b).length - adj.get(a).length) || (a - b);
+        });
+        for (const nb of nbrs) {
+          if (chosen.length >= heavyCap) break;
+          if (atoms[nb].sym === 'H') continue;
+          if (chosenSet.has(nb)) continue;
+          chosen.push(nb); chosenSet.add(nb); queue.push(nb);
+        }
+      }
+      /* Jeśli wszystkie atomy ciężkie się mieszczą, dołączamy też wodory przy wybranym szkielecie. */
+      if (heavy.length <= cap && chosen.length < cap) {
+        const hydrogen = [];
+        atoms.forEach((a, i) => {
+          if (a.sym !== 'H') return;
+          const attached = (adj.get(i) || []).filter(nb => chosenSet.has(nb)).length;
+          hydrogen.push({ i, attached });
+        });
+        hydrogen.sort((a, b) => (b.attached - a.attached) || (a.i - b.i));
+        hydrogen.forEach(({ i }) => {
+          if (chosen.length >= cap) return;
+          if (!chosenSet.has(i)) { chosen.push(i); chosenSet.add(i); }
+        });
+      }
+      for (let i = 0; i < total && chosen.length < cap; i++) {
+        if (!chosenSet.has(i)) { chosen.push(i); chosenSet.add(i); }
+      }
+      selected = chosen;
+    }
+    const indexMap = new Map();
+    selected.forEach((orig, k) => indexMap.set(orig, k));
+    const list = selected.map(orig => atoms[orig]);
+    const localBonds = bonds
+      .filter(([a, b]) => indexMap.has(a) && indexMap.has(b))
+      .map(([a, b]) => [indexMap.get(a), indexMap.get(b)]);
+    const n = list.length;
+    const deg = new Array(n).fill(0);
+    localBonds.forEach(([a, b]) => { deg[a]++; deg[b]++; });
+    let centerIdx = 0;
+    for (let i = 1; i < n; i++) {
+      const better = deg[i] > deg[centerIdx] ||
+        (deg[i] === deg[centerIdx] && list[i].sym !== 'H' && list[centerIdx].sym === 'H');
+      if (better) centerIdx = i;
+    }
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const pos = list.map((a, i) => {
+      if (i === centerIdx) return { x: 0, y: 0, z: 0 };
+      const phi = Math.acos(1 - 2 * ((i + 0.5) / n));
+      const theta = golden * (i + 0.7);
+      const rad = 1.15;
+      return { x: Math.sin(phi) * Math.cos(theta) * rad, y: Math.sin(phi) * Math.sin(theta) * rad, z: Math.cos(phi) * rad };
+    });
+    const iterations = n > 8 ? 60 : 80;
+    for (let step = 0; step < iterations; step++) {
+      const force = pos.map(() => ({ x: 0, y: 0, z: 0 }));
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        let dx = pos[i].x - pos[j].x, dy = pos[i].y - pos[j].y, dz = pos[i].z - pos[j].z;
+        let d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < 0.0001) {
+          dx = ((i * 13 + j * 7) % 11 - 5) * 0.01;
+          dy = ((i * 7 + j * 11) % 11 - 5) * 0.01;
+          dz = ((i * 5 + j * 13) % 11 - 5) * 0.01;
+          d2 = dx * dx + dy * dy + dz * dz + 0.0001;
+        }
+        const d = Math.sqrt(d2);
+        const repel = 0.2 / (d2 + 0.06);
+        const fx = (dx / d) * repel, fy = (dy / d) * repel, fz = (dz / d) * repel;
+        force[i].x += fx; force[i].y += fy; force[i].z += fz;
+        force[j].x -= fx; force[j].y -= fy; force[j].z -= fz;
+      }
+      localBonds.forEach(([a, b]) => {
+        const dx = pos[b].x - pos[a].x, dy = pos[b].y - pos[a].y, dz = pos[b].z - pos[a].z;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+        const spring = (d - 1) * 0.14;
+        const fx = (dx / d) * spring, fy = (dy / d) * spring, fz = (dz / d) * spring;
+        force[a].x += fx; force[a].y += fy; force[a].z += fz;
+        force[b].x -= fx; force[b].y -= fy; force[b].z -= fz;
+      });
+      for (let i = 0; i < n; i++) {
+        force[i].x -= pos[i].x * 0.02;
+        force[i].y -= pos[i].y * 0.02;
+        force[i].z -= pos[i].z * 0.02;
+        pos[i].x += Math.max(-0.22, Math.min(0.22, force[i].x));
+        pos[i].y += Math.max(-0.22, Math.min(0.22, force[i].y));
+        pos[i].z += Math.max(-0.22, Math.min(0.22, force[i].z));
+      }
+      let cx = 0, cy = 0, cz = 0;
+      pos.forEach(p => { cx += p.x; cy += p.y; cz += p.z; });
+      cx /= n; cy /= n; cz /= n;
+      pos.forEach(p => { p.x -= cx; p.y -= cy; p.z -= cz; });
+    }
+    let maxR = 0;
+    pos.forEach(p => { const r = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z); if (r > maxR) maxR = r; });
+    if (maxR < 0.0001) maxR = 1;
+    const outAtoms = list.map((a, i) => ({ sym: a.sym, x: pos[i].x / maxR, y: pos[i].y / maxR, z: pos[i].z / maxR }));
+    return { atoms: outAtoms, bonds: localBonds, total, shown: n, truncated };
+  }
+  function molColor(sym) {
+    if (MOL_BALL_COLORS[sym]) return MOL_BALL_COLORS[sym];
+    const el = BY_SYMBOL[sym];
+    if (!el) return '#94a3b8';
+    return (CATEGORIES[el.cat] && CATEGORIES[el.cat].color) || '#94a3b8';
+  }
+  function molTextColor(hex) {
+    const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return '#f8fafc';
+    const n = parseInt(m[1], 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    return lum > 0.58 ? '#0b1220' : '#f8fafc';
+  }
+  function molLayoutCached(formula, cap) {
+    const key = String(formula || '') + '|' + cap;
+    if (!layoutMolecule.map) layoutMolecule.map = new Map();
+    if (layoutMolecule.map.has(key)) return layoutMolecule.map.get(key);
+    const layout = layoutMolecule(moleculeGraph(formula), { cap });
+    layoutMolecule.map.set(key, layout);
+    return layout;
+  }
+  const MOL_ELEMENT_CACHE = {};
+  function moleculeForElement(z) {
+    z = Number(z);
+    if (MOL_ELEMENT_CACHE[z]) return MOL_ELEMENT_CACHE[z];
+    const el = BY_Z[z];
+    if (!el) return { f: '', n: '' };
+    let res = MOL_NAMED[z] || null;
+    if (!res && el.cat === 'noble') res = { f: el.symbol, n: 'pojedynczy atom ' + el.symbol };
+    if (!res) {
+      let best = null, bestTotal = Infinity;
+      COMPOUNDS.forEach(c => {
+        const p = parseMoleculeFormula(c.f);
+        if (!p.counts[el.symbol]) return;
+        const total = p.order.reduce((sum, sym) => sum + p.counts[sym], 0);
+        if (total >= 2 && total <= 8 && total < bestTotal) { best = { f: c.f, n: c.n }; bestTotal = total; }
+      });
+      res = best || { f: el.symbol, n: 'pojedynczy atom ' + el.symbol };
+    }
+    MOL_ELEMENT_CACHE[z] = res;
+    return res;
+  }
+  function moleculeVisualHtml(formula, opts = {}) {
+    const key = String(formula || '').trim();
+    if (!key) return '';
+    const size = Number(opts.size) || 150;
+    const compact = !!opts.compact;
+    const cap = opts.cap || (compact ? 7 : 11);
+    const layout = molLayoutCached(key, cap);
+    if (!layout || !layout.atoms.length) return '';
+    const tc = opts.tc || opts.color || '#38bdf8';
+    const rarityId = opts.rarityId || 'none';
+    const name = opts.name ? String(opts.name) : key;
+    const animate = opts.animate !== undefined ? !!opts.animate : !compact;
+    const shown = layout.atoms.length;
+    const ballPx = Math.max(compact ? 7 : 11, Math.min(size * 0.3, size * 0.64 / Math.sqrt(Math.max(2, shown))));
+    const radiusPx = size * 0.34;
+    const bondPx = Math.max(1.6, ballPx * 0.15);
+    const fontPx = Math.max(5.5, ballPx * 0.44);
+    const tiltX = opts.tiltX != null ? Number(opts.tiltX) : -13;
+    const tiltY = opts.tiltY != null ? Number(opts.tiltY) : -24;
+    const seedY = ((parseInt(key.replace(/\D/g, ''), 10) || 11) % 7) * 3;
+    const stageStyle = `transform:rotateX(${tiltX}deg) rotateY(${(tiltY + seedY - 9).toFixed(1)}deg)`;
+    const pts = layout.atoms.map(a => ({ x: a.x * radiusPx, y: a.y * radiusPx, z: a.z * radiusPx }));
+    const bondsHtml = layout.bonds.map(([a, b]) => {
+      const pa = pts[a], pb = pts[b];
+      if (!pa || !pb) return '';
+      const dx = pb.x - pa.x, dy = pb.y - pa.y, dz = pb.z - pa.z;
+      const len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+      const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2, mz = (pa.z + pb.z) / 2;
+      const az = Math.atan2(dy, dx) * 180 / Math.PI;
+      const ay = -Math.asin(Math.max(-1, Math.min(1, dz / len))) * 180 / Math.PI;
+      return `<span class="mol-bond" style="--len:${len.toFixed(1)}px;--bw:${bondPx.toFixed(2)}px;--mx:${mx.toFixed(1)}px;--my:${my.toFixed(1)}px;--mz:${mz.toFixed(1)}px;--az:${az.toFixed(1)}deg;--ay:${ay.toFixed(1)}deg"></span>`;
+    }).join('');
+    const atomsHtml = layout.atoms.map((a, i) => {
+      const p = pts[i];
+      const col = molColor(a.sym);
+      const fg = molTextColor(col);
+      return `<span class="mol-atom" style="--x:${p.x.toFixed(1)}px;--y:${p.y.toFixed(1)}px;--z:${p.z.toFixed(1)}px;--as:${ballPx.toFixed(1)}px;--fs:${fontPx.toFixed(1)}px;--bc:${col};--fg:${fg}"><b>${esc(a.sym)}</b></span>`;
+    }).join('');
+    const aria = `Model 3D cząsteczki ${name} (${key}) z atomów połączonych pałeczkami${layout.truncated ? ' — model poglądowy' : ''}`;
+    return `<div class="atom-viz mol-viz rarity-${esc(rarityId)}${compact ? ' compact' : ''}${animate ? ' is-anim' : ''}${size <= 60 ? ' tiny' : ''}" style="--av-size:${size}px;--tc:${esc(tc)}" role="img" aria-label="${esc(aria)}">
+      <div class="mol-stage"${animate ? '' : ` style="${stageStyle}"`}>
+        <span class="mol-glow" aria-hidden="true"></span>
+        <span class="mol-bonds" aria-hidden="true">${bondsHtml}</span>
+        <span class="mol-atoms" aria-hidden="true">${atomsHtml}</span>
+      </div>
+    </div>`;
+  }
   function atomVisualHtml(z, rarityId, opts = {}) {
     const el = BY_Z[z];
     if (!el) return '';
     const cat = CATEGORIES[el.cat];
-    const shells = electronShells(z);
-    const size = opts.size || 170;
-    const compact = !!opts.compact;
-    const shellCount = Math.max(1, shells.length);
-    const baseR = 27, maxR = 47;
-    const step = shellCount > 1 ? (maxR - baseR) / (shellCount - 1) : 0;
-    let rings = '';
-    shells.forEach((electrons, i) => {
-      const d = (baseR + step * i) * 2;
-      const tilt = ATOM3D_TILTS[i % ATOM3D_TILTS.length];
-      const shown = compact ? Math.min(electrons, electrons > 10 ? 10 : electrons) : electrons;
-      const dur = (compact ? 20 : 14) + i * 2.7;
-      const es = compact ? (electrons > 8 ? 1.9 : 2.5) : (electrons > 18 ? 2.4 : electrons > 10 ? 3.1 : 4);
-      const angleStart = ((z * 29 + i * 47) % 360) * Math.PI / 180;
-      let dots = '';
-      for (let e = 0; e < shown; e++) {
-        const ang = (Math.PI * 2 * e) / shown + angleStart;
-        const ex = 50 + Math.cos(ang) * 50;
-        const ey = 50 + Math.sin(ang) * 50;
-        dots += `<i class="atom3d-e" style="--ex:${ex.toFixed(2)}%;--ey:${ey.toFixed(2)}%"></i>`;
-      }
-      rings += `<span class="atom3d-ring" style="--d:${d.toFixed(1)}%;--tx:${tilt[0]}deg;--ty:${tilt[1]}deg;--tz:${tilt[2]}deg;--dur:${dur}s;--delay:${(-i * 1.9).toFixed(1)}s;--es:${es.toFixed(1)}px">${dots}</span>`;
-    });
-    const aria = `Model 3D atomu ${el.name}: jądro i ${shells.length} ${plural(shells.length, 'powłoka', 'powłoki', 'powłok')} elektronowe`;
-    return `<div class="atom-viz atom3d rarity-${rarityId || 'none'}${compact ? ' compact' : ''}" style="--av-size:${size}px;--tc:${cat.color}" role="img" aria-label="${esc(aria)}">
-      <div class="atom3d-stage" aria-hidden="true">
-        <span class="atom3d-aura"></span>
-        ${rings}
-        <span class="atom3d-nucleus"><b>${esc(el.symbol)}</b></span>
-      </div>
-    </div>`;
+    const mol = moleculeForElement(el.z);
+    return moleculeVisualHtml(mol.f, Object.assign({
+      name: mol.n, rarityId: rarityId || 'none', tc: cat.color
+    }, opts));
   }
   function tokenTotal(z) {
     const inv = state.inventory && state.inventory[z];
@@ -1823,6 +2584,12 @@
       return { granted: false, rarity: null, mistakes, reason: 'Nie udało się wylosować nagrody — spróbuj ponownie.' };
     }
     const idleCharge = chargeIdleFromReward(rarityId);
+    const rr = RARITIES[rarityId];
+    pushNotification({
+      title: 'Nagroda za rundę',
+      text: `Zdobyto ${rr.adj} pierwiastek: ${reward.name} (${reward.symbol}). W ekwipunku: ${reward.owned} ${plural(reward.owned, 'próbka', 'próbki', 'próbek')}${idleCharge ? `. Automatyczna synteza: +${idleCharge} ${plural(idleCharge, 'ładunek', 'ładunki', 'ładunków')} energii.` : '.'}`,
+      icon: rr.icon || 'atom', tone: rarityId, action: 'atoms', actionLabel: 'Otwórz laboratorium atomów'
+    }, { save: false });
     return Object.assign({ granted: true, mistakes, reason: '', idleCharge }, reward);
   }
   function rarityBadgeHtml(rarityId, label) {
@@ -1971,7 +2738,7 @@
     const mixNote = a.mixNote ? `<span class="recipe-note">${ic('lightbulb')} ${esc(a.mixNote)}</span>` : '';
     return `<article class="atom-card glass${built ? ' built' : ''}${cs.ready ? ' ready' : ''}${rarityId ? ' rarity-' + rarityId : ' none'}" data-atom-card="${a.z}" style="--tc:${cat.color};--rc:${rarity ? rarity.color : '#64748b'}">
       <div class="atom-card-head">
-        <div class="atom-card-viz${built ? '' : ' locked'}">${atomVisualHtml(a.z, built ? built.rarity : 'none', { compact: true })}${built ? '' : `<span class="atom-lock-badge">${ic('lock')}</span>`}</div>
+        <div class="atom-card-viz${built ? '' : ' locked'}">${atomVisualHtml(a.z, built ? built.rarity : 'none', { size: 58, compact: true })}${built ? '' : `<span class="atom-lock-badge">${ic('lock')}</span>`}</div>
         <div class="atom-card-title">
           <span class="atom-card-num">Z = ${a.z} · ${esc(cat.name)}</span>
           <h4>${esc(el.name)} <span>${esc(el.symbol)}</span></h4>
@@ -2146,7 +2913,7 @@
           ${ingHtml}
           <span class="merge-arrow">${ic('arrow-right')}</span>
           <div class="merge-output rarity-${outputRarity || 'none'}" style="--tc:${outCat.color}">
-            <span class="merge-out-viz${built ? '' : ' preview'}">${atomVisualHtml(z, built ? built.rarity : 'none', { compact: true })}</span>
+            <span class="merge-out-viz${built ? '' : ' preview'}">${atomVisualHtml(z, built ? built.rarity : 'none', { size: 48, compact: true })}</span>
             <div class="merge-out-copy"><strong>${esc(targetEl.name)} <span>${esc(targetEl.symbol)}</span></strong><small>${esc(outputLabel)}</small></div>
           </div>
         </div>
@@ -2217,13 +2984,15 @@
     const rarity = RARITIES[rarityId] || RARITIES.unique;
     const cat = CATEGORIES[el.cat];
     const shells = electronShells(z);
+    const mol = moleculeForElement(z);
     const prop = (label, value) => `<div class="prop"><span>${esc(label)}</span><b>${value}</b></div>`;
     const html = `<div class="modal-backdrop" data-modal-backdrop>
       <div class="modal atom-modal rarity-${rarityId}${opts.justCrafted ? ' just-crafted' : ''}" role="dialog" aria-modal="true" aria-labelledby="atom-modal-title" data-atom-modal="${z}">
         <button class="icon-btn modal-close" type="button" data-modal-close aria-label="Zamknij model atomu">${ic('close')}</button>
         <div class="atom-modal-top">
           <div class="atom-modal-visual" style="--tc:${cat.color}">
-            ${atomVisualHtml(z, rarityId, { size: opts.justCrafted ? 250 : 220 })}
+            ${atomVisualHtml(z, rarityId, { size: opts.justCrafted ? 250 : 220, cap: 10 })}
+            <span class="atom-mol-caption">${ic('atom')} Model 3D cząsteczki: <b>${esc(mol.n)}</b> (${formulaHtml(mol.f)})</span>
             ${rarityBadgeHtml(rarityId, 'Atom ' + rarity.adj)}
             ${opts.justCrafted ? `<span class="atom-synth-label">${ic('spark')} ${opts.upgraded ? 'Ulepszenie zakończone!' : 'Synteza zakończona!'}</span>` : ''}
           </div>
@@ -2341,6 +3110,8 @@
     const keepNick = state ? state.nickname : '';
     state = freshState();
     state.nickname = keepNick;
+    state.notifications.welcomeShown = true;
+    hideWelcomeNotice();
     activeFactIndex = null;
     discovererQuiz = null;
     discovererState.query = '';
@@ -2359,6 +3130,7 @@
     renderProgress();
     applyTableVisuals();
     buildLegend();
+    updateInboxUi();
   }
 
   /* ============================================================
@@ -2451,7 +3223,11 @@
     closeModal(false);
     renderHome();
     if (firstRun) {
-      showToast({ title: 'Cześć!', name: `Miło Cię widzieć, ${raw}`, desc: 'Nick zapisany. Miłej nauki chemii!', icon: 'spark', duration: 3400 });
+      if (pendingWelcomeNotice) {
+        window.setTimeout(deliverWelcomeNotice, 360);
+      } else {
+        showToast({ title: 'Cześć!', name: `Miło Cię widzieć, ${raw}`, desc: 'Nick zapisany. Miłej nauki chemii!', icon: 'spark', duration: 3400 });
+      }
     } else {
       showToast({ title: 'Zapisano', name: `Twój nick: ${raw}`, icon: 'check', duration: 2200 });
     }
@@ -5546,6 +6322,44 @@
       dismissModal();
       return;
     }
+    /* Powiadomienia i darmowa skrzynka */
+    if (target.closest('[data-welcome-inbox]')) {
+      hideWelcomeNotice();
+      openInbox();
+      return;
+    }
+    if (target.closest('#inbox-btn') || target.closest('[data-open-inbox]')) {
+      openInbox();
+      return;
+    }
+    if (target.closest('[data-welcome-dismiss]')) {
+      hideWelcomeNotice();
+      playSound('click');
+      return;
+    }
+    if (target.closest('[data-inbox-claim]')) {
+      claimWelcomeGift();
+      return;
+    }
+    if (target.closest('[data-enable-native]')) {
+      playSound('click');
+      requestNativePermission();
+      return;
+    }
+    const notifAction = target.closest('[data-notif-action]');
+    if (notifAction) {
+      const act = notifAction.dataset.notifAction;
+      playSound('click');
+      if (act === 'inbox') {
+        openInbox();
+      } else {
+        reopenNickAfterModal = false;
+        closeModal(false);
+        if (VALID_VIEWS.includes(act) && act !== 'game') showView(act);
+        if (!state.nickname) renderNicknameModal({ firstRun: true });
+      }
+      return;
+    }
     if (target.closest('[data-open-atoms]')) {
       playSound('click');
       closeModal(false);
@@ -6078,7 +6892,22 @@
 
   function idleTick() {
     const made = syncIdle();
-    if (made > 0) saveState();
+    if (made > 0) {
+      saveState();
+      const idle = ensureIdleState();
+      if (idle.pending.length >= IDLE.maxPending) {
+        const key = 'idle-full-' + idle.totalGenerated;
+        const n = ensureNotifications();
+        if (!n.items.some(it => it.id === key)) {
+          pushNotification({
+            id: key,
+            title: 'Automatyczna synteza: magazyn pełny',
+            text: `Masz ${IDLE.maxPending} gotowych próbek do odebrania. Odbierz je w Laboratorium atomów, aby zwolnić miejsce dla kolejnych.`,
+            icon: 'atom', tone: 'info', action: 'atoms', actionLabel: 'Odbierz próbki'
+          }, { native: !!document.hidden });
+        }
+      }
+    }
     if (currentView === 'atoms') {
       if (made > 0) renderIdlePanel();
       else updateIdleLive();
@@ -6097,6 +6926,11 @@
       else updateIdleLive();
     }
     if (made > 0) {
+      pushNotification({
+        title: 'Automatyczna synteza gotowa!',
+        text: `Przygotowano ${made} ${plural(made, 'próbkę', 'próbki', 'próbek')}. Odbierz je w Laboratorium atomów i połącz w modele.`,
+        icon: 'atom', tone: 'info', action: 'atoms', actionLabel: 'Odbierz próbki'
+      });
       showToast({
         title: 'Automatyczna synteza gotowa!',
         name: `Przygotowano ${made} ${plural(made, 'próbkę', 'próbki', 'próbek')}`,
@@ -6109,10 +6943,14 @@
     injectSprite();
     ensureDaily(false);
     const offlineMade = syncIdle();
+    const noticeState = ensureNotifications();
+    const firstRunNotice = !noticeState.welcomeShown;
+    if (firstRunNotice) ensureWelcomeNotification();
     saveState();
     initTable();
     updateSoundButton();
     updateTopbar();
+    updateInboxUi();
     $$('[data-ach-total]').forEach(el => { el.textContent = String(ACHIEVEMENTS.length); });
     renderHome();
     renderDiscoverers();
@@ -6136,8 +6974,18 @@
     } else {
       showView('home', { keepHash: true, keepScroll: true });
     }
-    if (!state.nickname) renderNicknameModal({ firstRun: true });
+    if (!state.nickname) {
+      renderNicknameModal({ firstRun: true });
+      if (firstRunNotice) pendingWelcomeNotice = true;
+    } else if (firstRunNotice) {
+      window.setTimeout(deliverWelcomeNotice, 420);
+    }
     if (offlineMade > 0) {
+      pushNotification({
+        title: 'Automatyczna synteza gotowa!',
+        text: `Przygotowano ${offlineMade} ${plural(offlineMade, 'próbkę', 'próbki', 'próbek')} podczas Twojej nieobecności. Odbierz je w Laboratorium atomów i połącz w modele.`,
+        icon: 'atom', tone: 'info', action: 'atoms', actionLabel: 'Odbierz próbki'
+      });
       window.setTimeout(() => {
         showToast({
           title: 'Automatyczna synteza gotowa!',

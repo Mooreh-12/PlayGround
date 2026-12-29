@@ -3,6 +3,7 @@ local
 color bg_dark
 color ic_launcher_background
 drawable ic_launcher_foreground
+drawable ic_stat_notify
 mipmap ic_launcher
 string app_name
 style AppTheme

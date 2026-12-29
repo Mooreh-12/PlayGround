@@ -8,6 +8,10 @@
         "source": "pl.chemiomistrz.app-main-7:/drawable/ic_launcher_foreground.xml"
     },
     {
+        "merged": "pl.chemiomistrz.app-release-6:/drawable_ic_stat_notify.xml.flat",
+        "source": "pl.chemiomistrz.app-main-7:/drawable/ic_stat_notify.xml"
+    },
+    {
         "merged": "pl.chemiomistrz.app-release-6:/mipmap-anydpi_ic_launcher.xml.flat",
         "source": "pl.chemiomistrz.app-main-7:/mipmap-anydpi/ic_launcher.xml"
     }

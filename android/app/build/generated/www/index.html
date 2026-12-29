@@ -33,6 +33,7 @@
         <button class="nav-btn" data-nav="progress"><svg class="icon"><use href="#i-chart"></use></svg><span>Postęp</span></button>
       </nav>
       <div class="topbar-actions">
+        <button class="icon-btn notif-btn" id="inbox-btn" type="button" aria-label="Skrzynka powiadomień" title="Darmowa skrzynka"><svg class="icon"><use href="#i-bell"></use></svg><span class="notif-badge" id="inbox-badge" hidden>0</span></button>
         <button class="icon-btn" id="sound-btn" type="button" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true" title="Dźwięk"><svg class="icon"><use href="#i-volume"></use></svg></button>
         <button class="level-chip" data-nav="progress" type="button" aria-label="Twój poziom — zobacz postęp">
           <span class="level-chip-dot"><svg class="icon"><use href="#i-bolt"></use></svg></span>
@@ -287,6 +288,7 @@
   </nav>
 
   <div id="modal-root"></div>
+  <div id="welcome-root"></div>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
   <script src="data.js"></script>
