@@ -317,6 +317,32 @@
     shadow: { g: '#8f80b8', l: '#e0d2ff', b: '#2c2548', w: '#f0e8ff', p: '#b9a3f2', r: '#b9a3f2', d: '#ffd27a', f: '#5a4a8a', h: '#d9ccff', s: '#c2b4e6', c: '#d6ccec', n: '#3a3158' }
   };
 
+  /* ---------- selectable hero avatars (keep IDs in sync with server/server.js) ---------- */
+  const AVATARS = [
+    { id: 'wanderer', pl: 'Wędrowiec', en: 'Wanderer', pal: { h: '#2f6f67', l: '#4fa38c', s: '#f2c8a0', g: '#f2a33c', b: '#6b4428' } },
+    { id: 'ranger', pl: 'Strażnik Puszczy', en: 'Forest Ranger', pal: { h: '#3f6a2f', l: '#75a84e', s: '#f0c49a', g: '#b8a24a', b: '#4a3a26' } },
+    { id: 'knight', pl: 'Rycerz', en: 'Knight', pal: { h: '#4a5b80', l: '#7f97c4', s: '#f0c8a4', g: '#d7dde8', b: '#3a3242' } },
+    { id: 'mage', pl: 'Mag', en: 'Mage', pal: { h: '#5a3f8a', l: '#9a7ae0', s: '#e8c6b0', g: '#f2d27a', b: '#352a52' } },
+    { id: 'rogue', pl: 'Łotrzyk', en: 'Rogue', pal: { h: '#3a3442', l: '#6e5a70', s: '#e0b08c', g: '#b84a4a', b: '#241f2b' } },
+    { id: 'merchant', pl: 'Kupiec', en: 'Merchant', pal: { h: '#7a4638', l: '#b06c50', s: '#e8b98d', g: '#f2d27a', b: '#4a3024' } },
+    { id: 'frost', pl: 'Lodowy Wędrowiec', en: 'Frost Walker', pal: { h: '#3f6f9c', l: '#8fd0f2', s: '#dcecf6', g: '#d6f4ff', b: '#2a4664' } },
+    { id: 'ember', pl: 'Ognisty Wojownik', en: 'Ember Warrior', pal: { h: '#7a2f1f', l: '#e0703f', s: '#f2c0a0', g: '#ffb347', b: '#4a2018' } },
+    { id: 'royal', pl: 'Królewski Rycerz', en: 'Royal Knight', pal: { h: '#5a2a78', l: '#a05ac4', s: '#f0c8a4', g: '#f6c453', b: '#3a1c52' } },
+    { id: 'shadow', pl: 'Cień', en: 'Shadow', pal: { h: '#2c2548', l: '#5a4a8a', s: '#c2b2d8', g: '#8f80b8', b: '#1c1730' } }
+  ];
+  const AVATAR_IDS = AVATARS.map(a => a.id);
+  const AVATAR_DEFAULT = 'wanderer';
+  AVATARS.forEach(a => { P_OVERRIDES['av_' + a.id] = a.pal; });
+  let currentAvatar = AVATAR_DEFAULT;
+  PX.AVATARS = AVATARS;
+  PX.AVATAR_DEFAULT = AVATAR_DEFAULT;
+  PX.isAvatar = id => AVATAR_IDS.includes(String(id || ''));
+  PX.normalizeAvatar = id => (AVATAR_IDS.includes(String(id || '')) ? String(id) : AVATAR_DEFAULT);
+  PX.avatarDef = id => AVATARS.find(a => a.id === PX.normalizeAvatar(id)) || AVATARS[0];
+  PX.avatarName = (id, en) => { const a = PX.avatarDef(id); return en ? a.en : a.pl; };
+  PX.setAvatar = id => { currentAvatar = PX.normalizeAvatar(id); return currentAvatar; };
+  PX.getAvatar = () => currentAvatar;
+
   const spriteCache = new Map();
   PX.getSprite = (name, overrideKey) => {
     const key = name + '|' + (overrideKey || '');
@@ -410,7 +436,8 @@
     o = o || {};
     const facing = o.facing === -1 ? -1 : 1, scale = o.scale || 2;
     const bob = o.bob === undefined ? Math.sin((o.t || 0) * 2.2) * 0.8 : o.bob;
-    PX.drawSprite(g, 'hero', x, baseY, { scale, facing, bob, override: o.override, flash: o.flash || 0 });
+    const override = o.override || (o.avatar ? 'av_' + PX.normalizeAvatar(o.avatar) : 'av_' + currentAvatar);
+    PX.drawSprite(g, 'hero', x, baseY, { scale, facing, bob, override, flash: o.flash || 0 });
     if (o.tool) {
       const p = o.p === undefined || o.p === null ? 0 : o.p;
       const t = o.t || 0;

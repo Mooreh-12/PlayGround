@@ -928,3 +928,133 @@ body.admin-open{overflow:hidden}
   .daily-days{grid-template-columns:repeat(4,minmax(0,1fr))}
   .ach-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* ================= avatars, arena, mail, market ================= */
+.avatar-mini{display:inline-block;width:22px;height:32px;flex:none;vertical-align:middle;image-rendering:pixelated;pointer-events:none}
+.avatar-mini.xs{width:16px;height:23px}
+.avatar-mini.tiny{width:18px;height:26px}
+.avatar-mini.lb{width:20px;height:28px}
+.avatar-mini.chat{width:20px;height:28px}
+.avatar-mini.mail{width:30px;height:42px}
+.avatar-mini.arena{width:38px;height:52px}
+.avatar-slot{position:relative;width:38px;height:38px;border-radius:11px;flex:none;display:grid;place-items:end center;overflow:hidden;background:linear-gradient(180deg,#3a3158,#241d39);border:1px solid var(--line2)}
+.avatar-slot .avatar-mini{width:24px;height:35px;margin-bottom:-3px}
+.avatar-slot.online::after{content:"";position:absolute;right:2px;top:2px;width:8px;height:8px;border-radius:50%;background:#7ddb8b;border:2px solid #171122}
+.avatar-hint{font-size:11px;color:var(--muted);line-height:1.5;margin:0 0 8px}
+.avatar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px;margin:7px 0 4px}
+.avatar-option{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 5px 5px;border-radius:12px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));color:var(--muted);font-size:10px;font-weight:800;line-height:1.2;text-align:center;transition:transform .12s,border-color .15s,background .15s,color .15s}
+.avatar-option canvas{width:46px;height:52px;display:block;image-rendering:pixelated}
+.avatar-option:hover{border-color:rgba(246,185,74,.4);color:#fff4df;transform:translateY(-1px)}
+.avatar-option.active{border-color:rgba(246,185,74,.65);background:rgba(246,185,74,.12);color:#ffe2a6;box-shadow:0 0 0 1px rgba(246,185,74,.2)}
+.lb-player{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.lb-player b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* arena */
+.arena-wrap{display:flex;flex-direction:column;gap:10px}
+.arena-hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid rgba(169,139,240,.34);background:radial-gradient(circle at 8% 0,rgba(169,139,240,.2),transparent 55%),rgba(255,255,255,.03)}
+.arena-rating{display:flex;align-items:center;gap:10px}
+.arena-rating small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:800}
+.arena-rating b{display:block;font-family:var(--pixel);font-size:26px;color:#fff6e4;line-height:1.05;margin:1px 0 3px}
+.arena-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.arena-rules{margin:0;font-size:10.8px;color:var(--faint);line-height:1.55}
+.arena-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:8px}
+.arena-card{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.035)}
+.arena-avatar{width:44px;height:54px;display:grid;place-items:end center;border-radius:11px;background:linear-gradient(180deg,#3a3158,#241d3a);border:1px solid var(--line2);overflow:hidden;flex:none}
+.arena-avatar .avatar-mini{width:36px;height:50px;margin-bottom:-2px}
+.arena-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.arena-meta b{font-size:12px;color:#fff4df;line-height:1.25;overflow-wrap:anywhere}
+.arena-meta small{font-size:10.5px;color:var(--muted);line-height:1.4}
+.arena-card .btn,.arena-player .btn{flex:none}
+.arena-players{display:grid;gap:6px}
+.arena-player{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.028)}
+.arena-result{padding:11px 12px;border-radius:13px;border:1px solid var(--line2);background:rgba(255,255,255,.03)}
+.arena-result.win{border-color:rgba(111,208,124,.4);background:rgba(111,208,124,.07)}
+.arena-result.loss{border-color:rgba(242,122,138,.35);background:rgba(242,122,138,.065)}
+.arena-result-head{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-bottom:8px}
+.arena-result-head>div:nth-child(2){flex:1;min-width:130px}
+.arena-result-head b{display:block;font-size:13px;color:#fff4df}
+.arena-result-head small{font-size:10.5px;color:var(--muted)}
+.arena-log{display:flex;flex-wrap:wrap;gap:4px;max-height:150px;overflow:auto;padding-right:2px}
+.arena-log-line{font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.045);border:1px solid var(--line);color:#dcd2ef;white-space:nowrap}
+.arena-log-line small{opacity:.75;font-weight:600}
+.arena-log-line.me{border-color:rgba(111,208,124,.35);color:#d8f5dd}
+.arena-log-line.foe{border-color:rgba(242,122,138,.3);color:#ffd5d9}
+.arena-log-line.crit{box-shadow:0 0 0 1px rgba(246,185,74,.35);color:#ffe7ab}
+.arena-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.arena-history{display:grid;gap:5px}
+.arena-hist{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.028)}
+.arena-hist.win{border-left:3px solid rgba(111,208,124,.65)}
+.arena-hist.loss{border-left:3px solid rgba(242,122,138,.6)}
+.arena-hist .arena-meta b{font-size:11px}
+.arena-hist .arena-meta small{font-size:9.5px;color:var(--faint)}
+
+/* mail */
+.mail-wrap{display:flex;flex-direction:column;gap:10px}
+.mail-compose{padding:12px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:6px}
+.mail-compose .inline-form{margin:0}
+.mail-compose #mailTo{flex:0 1 160px}
+.mail-compose #mailSubject{flex:1 1 200px}
+.mail-textarea{flex:1 1 100%;width:100%;min-height:92px;resize:vertical;font-family:inherit;line-height:1.5}
+.mail-compose-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mail-compose-foot small{font-size:10px;color:var(--faint);line-height:1.45}
+.mail-box{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.028)}
+.mail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mail-list{display:grid;gap:5px;max-height:280px;overflow-y:auto;padding-right:2px}
+.mail-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:8px 9px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);transition:border-color .15s,background .15s}
+.mail-item:hover{border-color:var(--line2);background:rgba(255,255,255,.055)}
+.mail-item.active{border-color:rgba(246,185,74,.5);background:rgba(246,185,74,.09)}
+.mail-item.unread{border-color:rgba(169,139,240,.45);background:rgba(169,139,240,.09)}
+.mail-item-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.mail-item-meta b{font-size:11.5px;color:#fff4df;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-item-meta span{font-size:10.5px;color:#ffe0a0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-item-meta small{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-dot{width:7px;height:7px;border-radius:50%;background:var(--violet);flex:none;box-shadow:0 0 0 2px rgba(169,139,240,.2)}
+.mail-detail{padding:11px;border-radius:12px;border:1px solid var(--line2);background:rgba(8,6,15,.45)}
+.mail-detail-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.mail-detail-head>div{min-width:0}
+.mail-detail-head b{display:block;font-size:12.5px;color:#fff4df;overflow-wrap:anywhere}
+.mail-detail-head small{font-size:10.5px;color:var(--muted);line-height:1.45}
+.mail-detail-text{font-size:12.5px;line-height:1.6;color:#e8e0f4;white-space:pre-wrap;word-break:break-word;padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid var(--line);margin-bottom:9px;max-height:260px;overflow:auto}
+.mail-detail-foot{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+
+/* market */
+.market-wrap{display:flex;flex-direction:column;gap:10px}
+.market-head,.market-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.market-create{padding:12px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:6px}
+.market-create .inline-form{margin:0}
+.market-create select.text-input{flex:1 1 190px;max-width:100%}
+.market-hint{font-size:10px;color:var(--faint);line-height:1.5}
+.market-tools{display:flex;flex-direction:column;gap:7px}
+.market-tools .inline-form{flex-wrap:nowrap;margin:0}
+.market-tools .text-input{flex:1 1 auto}
+.market-list{display:grid;gap:6px}
+.market-card{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);flex-wrap:wrap}
+.market-card.mine{border-color:rgba(246,185,74,.4);background:rgba(246,185,74,.055)}
+.market-card .ico-tile{width:42px;height:42px;border-radius:11px}
+.market-card .ico-tile .pico{width:28px;height:28px}
+.market-info{flex:1;min-width:170px;display:flex;flex-direction:column;gap:2px}
+.market-info b{font-size:12px;color:#fff4df;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.market-info small{font-size:10.5px;color:var(--muted);line-height:1.45}
+.market-seller{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.market-seller .avatar-mini{width:15px;height:22px}
+.online-txt{color:#9be5a5;font-weight:800}
+.market-buy{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.market-buy b{font-size:12.5px;color:#ffe0a0;white-space:nowrap}
+.market-toolbar .section-label{margin:0}
+button.chip{cursor:pointer}
+button.chip:hover{border-color:var(--line2)}
+
+@media (max-width:640px){
+  .avatar-grid{grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:5px}
+  .avatar-option canvas{width:40px;height:46px}
+  .arena-hero{padding:10px 11px}
+  .arena-rating b{font-size:23px}
+  .arena-cols{grid-template-columns:minmax(0,1fr)}
+  .arena-card,.arena-player{flex-wrap:wrap}
+  .arena-player .btn{width:100%}
+  .mail-compose,.mail-box{padding:10px}
+  .mail-compose #mailTo,.mail-compose #mailSubject{flex:1 1 100%}
+  .market-tools .inline-form{flex-wrap:wrap}
+  .market-buy{align-items:stretch;width:100%;flex-direction:row;justify-content:space-between;align-items:center}
+  .market-card .ico-tile{width:38px;height:38px}
+}

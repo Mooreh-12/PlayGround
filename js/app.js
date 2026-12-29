@@ -52,6 +52,7 @@
       version: 1,
       name: 'Wędrowiec',
       title: 'Poszukiwacz przygód',
+      avatar: PX.AVATAR_DEFAULT || 'wanderer',
       gold: 12,
       sparks: 0,
       lvl: {}, xp: {},
@@ -195,6 +196,7 @@
       s.gold = Math.floor(s.gold); s.sparks = Math.floor(s.sparks);
       s.name = (typeof d.name === 'string' && d.name.trim()) ? d.name.trim().slice(0, 18) : 'Wędrowiec';
       s.title = (typeof d.title === 'string' && d.title) ? d.title : 'Poszukiwacz przygód';
+      s.avatar = PX.normalizeAvatar ? PX.normalizeAvatar(d.avatar) : 'wanderer';
       s.lastSeen = (typeof d.lastSeen === 'number' && isFinite(d.lastSeen)) ? d.lastSeen : Date.now();
       s.task = sanitizeTask(d.task);
       return s;
@@ -202,6 +204,7 @@
   }
 
   let state = loadGame();
+  if (PX.setAvatar) PX.setAvatar(state.avatar);
   let offlineCtx = null;
   let lastSavedAt = 0;
   let saveTimer = null;
@@ -2282,17 +2285,32 @@
     }).join('');
     return modalShell('Plecak', 'bag', `<p style="margin-bottom:11px">Masz ${items.length} ${plural(items.length, 'rodzaj', 'rodzaje', 'rodzajów')} przedmiotów (${fmt(total)} sztuk łącznie). Kliknij przedmiot, aby go użyć, założyć lub sprzedać.</p>${sections}`, `<button class="btn" data-act="close-modal">Zamknij</button>`, 'wide');
   }
+  function paintAvatarPreviews(root) {
+    if (!root) return;
+    root.querySelectorAll('canvas[data-avatar-preview]').forEach(cv => {
+      const g = cv.getContext('2d'); if (!g) return;
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.imageSmoothingEnabled = false;
+      try { PX.drawHero(g, cv.width / 2, cv.height - 3, { facing: 1, scale: 3, tool: null, t: 0, bob: 0, avatar: cv.getAttribute('data-avatar-preview') }); } catch (err) { /* ignore */ }
+    });
+  }
   function settingsBodyHtml() {
     const st = state.stats || {};
+    const en = !!(window.I18N && window.I18N.isEn);
     let created = '—';
-    try { created = new Date(st.created || Date.now()).toLocaleDateString(window.I18N && window.I18N.isEn ? 'en-US' : 'pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (err) { created = '—'; }
+    try { created = new Date(st.created || Date.now()).toLocaleDateString(en ? 'en-US' : 'pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (err) { created = '—'; }
     const toggleRow = (key, title, desc) => `<div class="setting-row"><div><b>${title}</b><small>${desc}</small></div><label class="toggle"><input type="checkbox" data-change="setting" data-key="${key}" ${state.settings[key] ? 'checked' : ''}><span class="track"></span></label></div>`;
-    return `<div class="section-label">Podróżnik</div>
+    const av = PX.avatarDef(state.avatar);
+    const avatarCards = (PX.AVATARS || []).map(a => `<button type="button" class="avatar-option ${a.id === state.avatar ? 'active' : ''}" data-act="select-avatar" data-avatar="${esc(a.id)}" aria-pressed="${a.id === state.avatar ? 'true' : 'false'}" title="${esc(en ? a.en : a.pl)}"><canvas width="64" height="72" data-avatar-preview="${esc(a.id)}" aria-hidden="true"></canvas><span>${esc(en ? a.en : a.pl)}</span></button>`).join('');
+    return `<div class="section-label">${en ? 'Avatar' : 'Awatar'} <b>${esc(en ? av.en : av.pl)}</b></div>
+      <p class="avatar-hint">${en ? 'Choose your hero look shown in your profile, scenes and online world.' : 'Wybierz wygląd bohatera widoczny w profilu, scenach i świecie online.'}</p>
+      <div class="avatar-grid" role="group" aria-label="${en ? 'Hero avatar' : 'Awatar bohatera'}">${avatarCards}</div>
+      <div class="section-label" style="margin-top:15px">Podróżnik</div>
       <div class="setting-row"><div style="flex:1;min-width:0"><b>Imię bohatera</b><small>Widoczne w profilu i dzienniku wyprawy.</small></div><input class="text-input" id="nameInput" type="text" maxlength="18" value="${esc(state.name)}" aria-label="Imię bohatera" autocomplete="off"><button class="btn small primary" data-act="save-name">Zapisz</button></div>
       <div class="section-label" style="margin-top:15px">Język</div>
       <div class="setting-row"><div style="flex:1;min-width:0"><b>Język gry</b><small>Język interfejsu: polski lub angielski.</small></div><div class="chip-row"><button class="btn small ${window.I18N && window.I18N.isEn ? '' : 'primary'}" data-act="on-lang" data-lang="pl">Polski</button><button class="btn small ${window.I18N && window.I18N.isEn ? 'primary' : ''}" data-act="on-lang" data-lang="en">English</button></div></div>
       <div class="section-label" style="margin-top:15px">Konto online</div>
-      <div id="onlineAccountBox"><div class="setting-row"><div style="flex:1"><b>Konto online</b><small>Zaloguj się, aby synchronizować zapis, korzystać z gildii, czatu i Tytanów.</small></div>${window.Online && window.Online.isLoggedIn && window.Online.isLoggedIn() ? `<button class="btn small danger" data-act="on-logout">Wyloguj się</button>` : `<button class="btn small primary" data-act="on-open-auth">Zaloguj się</button>`}</div></div>
+      <div id="onlineAccountBox"><div class="setting-row"><div style="flex:1"><b>Konto online</b><small>Zaloguj się, aby synchronizować zapis, korzystać z gildii, czatu, areny, poczty, rynku i Tytanów.</small></div>${window.Online && window.Online.isLoggedIn && window.Online.isLoggedIn() ? `<button class="btn small danger" data-act="on-logout">Wyloguj się</button>` : `<button class="btn small primary" data-act="on-open-auth">Zaloguj się</button>`}</div></div>
       <div class="section-label" style="margin-top:15px">Dźwięk i wygoda</div>
       ${toggleRow('sound', 'Dźwięki', 'Krótkie sygnały przy zbieraniu, wytwarzaniu i awansach.')}
       ${toggleRow('autoEat', 'Auto-jedzenie', 'W walce automatycznie zjada potrawę, gdy HP spadnie poniżej 45%.')}
@@ -2375,6 +2393,7 @@
     else if (modalKind === 'menu') html = modalShell('Menu wyprawy', 'menu', menuBodyHtml(), `<button class="btn" data-act="close-modal">Zamknij</button>`, 'small');
     root.innerHTML = html;
     root.classList.add('open');
+    paintAvatarPreviews(root);
   }
   function openModal(kind, arg) {
     modalKind = kind; modalArg = arg;
@@ -2558,6 +2577,7 @@
   function resetGame() {
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
     state = newState();
+    if (PX.setAvatar) PX.setAvatar(state.avatar);
     resetTransient();
     modalKind = null; modalArg = null; renderModal();
     closeJournal();
@@ -2676,6 +2696,22 @@
       case 'reset-game': openModal('reset'); break;
       case 'reset-confirm': resetGame(); break;
       case 'save-name': saveNameFromInput(); break;
+      case 'select-avatar': {
+        const id = PX.normalizeAvatar(ds.avatar);
+        if (id === state.avatar) break;
+        state.avatar = id;
+        if (PX.setAvatar) PX.setAvatar(id);
+        const en = !!(window.I18N && window.I18N.isEn);
+        const name = PX.avatarName(id, en);
+        addLog(`${en ? 'Avatar changed: ' : 'Zmieniono awatar: '}${name}.`);
+        addToast(`${en ? 'Avatar saved: ' : 'Zapisano awatar: '}${name}.`, { type: 'good', icon: 'check', ms: 2000 });
+        sound('level');
+        saveGame(false);
+        if (window.Online && typeof window.Online.syncAvatar === 'function') { try { window.Online.syncAvatar(id); } catch (err) { /* ignore */ } }
+        markDirty({ profile: true, hero: true, panel: true, top: true, mobile: true });
+        if (modalKind === 'settings') renderModal();
+        break;
+      }
       case 'toggle-sound': {
         state.settings.sound = !state.settings.sound;
         if (state.settings.sound) sound('click');
@@ -2803,6 +2839,7 @@
     if (!obj || typeof obj !== 'object') return null;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(obj)); } catch (err) { /* ignore */ }
     state = loadGame();
+    if (PX.setAvatar) PX.setAvatar(state.avatar);
     resetTransient();
     modalKind = null; modalArg = null; renderModal();
     closeJournal();
