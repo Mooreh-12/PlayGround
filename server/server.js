@@ -158,6 +158,8 @@ function loadDb() {
   db.users.forEach(u => {
     if (typeof u.saveRev !== 'number' || !isFinite(u.saveRev)) u.saveRev = 1;
     if (String(u.name || '').toLowerCase() === 'kuba') u.admin = true;
+    u.avatar = normalizeAvatar(u.avatar || (u.save && u.save.avatar));
+    if (u.save && typeof u.save === 'object') u.save.avatar = u.avatar;
   });
   return db;
 }
@@ -214,9 +216,19 @@ function isIpBanned(ip) {
   if (b.until && b.until < nowMs()) { db.bans.ips = db.bans.ips.filter(x => x !== b); return null; }
   return b;
 }
+const AVATAR_IDS = ['wanderer', 'ranger', 'knight', 'mage', 'rogue', 'merchant', 'frost', 'ember', 'royal', 'shadow'];
+const AVATAR_DEFAULT = 'wanderer';
+function normalizeAvatar(v) {
+  const id = String(v == null ? '' : v).trim();
+  return AVATAR_IDS.includes(id) ? id : AVATAR_DEFAULT;
+}
+function userAvatar(u) {
+  if (!u) return AVATAR_DEFAULT;
+  return normalizeAvatar(u.avatar || (u.save && u.save.avatar));
+}
 function publicUser(u) {
   return {
-    id: u.id, name: u.name, createdAt: u.createdAt, lastSeen: u.lastSeen,
+    id: u.id, name: u.name, avatar: userAvatar(u), createdAt: u.createdAt, lastSeen: u.lastSeen,
     blocked: !!u.blocked, crystals: u.crystals || 0, lang: u.lang || 'pl',
     guildId: u.guildId || null, admin: !!u.admin
   };
@@ -476,7 +488,7 @@ function titanPayload(u) {
     const t = db.titans.find(x => x.id === def.id) || {};
     const parts = Object.entries(t.participants || {}).map(([uid, dmg]) => {
       const usr = findUser(uid);
-      return { id: uid, name: usr ? usr.name : '?', damage: Math.round(dmg) };
+      return { id: uid, name: usr ? usr.name : '?', avatar: usr ? userAvatar(usr) : AVATAR_DEFAULT, damage: Math.round(dmg) };
     }).sort((a, b) => b.damage - a.damage);
     return {
       id: def.id, name: def.name, nameEn: def.nameEn, level: def.level, maxHp: t.maxHp || def.maxHp, hp: Math.max(0, Math.round(t.hp == null ? def.maxHp : t.hp)),
@@ -562,12 +574,15 @@ api['POST /api/register'] = async (req, res, body) => {
     id: rid('u'), name, pass: hashPassword(password), createdAt: nowMs(), lastSeen: nowMs(),
     lastIp: ip, ips: [ip], blocked: false, blockReason: '', mutedUntil: 0,
     crystals: 0, lang: body.lang === 'en' ? 'en' : 'pl', guildId: null,
+    avatar: normalizeAvatar((body.save && body.save.avatar) || body.avatar),
     admin: name.toLowerCase() === 'kuba', save: (body.save && typeof body.save === 'object' && JSON.stringify(body.save).length < 600000) ? body.save : null,
     purchases: [], saveRev: 1
   };
   if (u.save && typeof u.save === 'object') {
     u.save.crystals = 0;
     if (!u.save.name || typeof u.save.name !== 'string') u.save.name = name;
+    u.avatar = normalizeAvatar(u.save.avatar || u.avatar);
+    u.save.avatar = u.avatar;
   }
   db.users.push(u);
   const token = crypto.randomBytes(24).toString('hex');
@@ -606,8 +621,9 @@ api['GET /api/me'] = async (req, res) => {
   if (a.error) return send(res, a.status || 401, { error: a.error, reason: a.reason || '' });
   const u = a.user;
   const guild = u.guildId ? db.guilds.find(g => g.id === u.guildId) : null;
+  const saveOut = u.save && typeof u.save === 'object' ? Object.assign({}, u.save, { avatar: userAvatar(u) }) : null;
   send(res, 200, {
-    ok: true, user: publicUser(u), admin: !!u.admin, save: u.save || null, rev: u.saveRev || 1, crystals: u.crystals || 0,
+    ok: true, user: publicUser(u), admin: !!u.admin, save: saveOut, rev: u.saveRev || 1, crystals: u.crystals || 0,
     guild: guild ? { id: guild.id, name: guild.name, tag: guild.tag, members: guild.members.length } : null,
     mutedUntil: u.mutedUntil || 0, world: worldPayload(u)
   });
@@ -629,6 +645,9 @@ api['PUT /api/save'] = async (req, res, body) => {
   save.lastSeen = nowMs();
   /* Premium currency is authoritative on the server. Client-sent balances are never trusted. */
   save.crystals = Math.max(0, Math.floor(Number(u.crystals) || 0));
+  const avatar = normalizeAvatar(save.avatar != null ? save.avatar : (body && body.avatar != null ? body.avatar : userAvatar(u)));
+  save.avatar = avatar;
+  u.avatar = avatar;
   u.save = save;
   u.lastSeen = nowMs();
   bumpSave(u);
@@ -757,9 +776,9 @@ api['POST /api/premium/open-chest'] = async (req, res, body) => {
 function guildPublic(g) {
   const leader = findUser(g.leaderId);
   const members = g.members.map(id => findUser(id)).filter(Boolean).map(u => ({
-    id: u.id, name: u.name, totalLevel: totalLevelOf(u.save), online: nowMs() - (u.lastSeen || 0) < ONLINE_MS, leader: u.id === g.leaderId
+    id: u.id, name: u.name, avatar: userAvatar(u), totalLevel: totalLevelOf(u.save), online: nowMs() - (u.lastSeen || 0) < ONLINE_MS, leader: u.id === g.leaderId
   })).sort((a, b) => b.totalLevel - a.totalLevel);
-  return { id: g.id, name: g.name, tag: g.tag, desc: g.desc || '', leaderId: g.leaderId, leaderName: leader ? leader.name : '?', members, memberCount: members.length, createdAt: g.createdAt };
+  return { id: g.id, name: g.name, tag: g.tag, desc: g.desc || '', leaderId: g.leaderId, leaderName: leader ? leader.name : '?', leaderAvatar: leader ? userAvatar(leader) : AVATAR_DEFAULT, members, memberCount: members.length, createdAt: g.createdAt };
 }
 api['GET /api/guilds'] = async (req, res) => {
   let u = null;
@@ -851,7 +870,8 @@ api['GET /api/chat'] = async (req, res) => {
   } else msgs = db.messages.filter(m => m.channel === 'world');
   const since = Number(req.query.since) || 0;
   if (since) msgs = msgs.filter(m => m.at > since);
-  send(res, 200, { ok: true, channel, messages: msgs.slice(-60).filter(m => !m.deleted), guildId: u ? u.guildId : null, chatEnabled: !!db.settings.chatEnabled });
+  const out = msgs.slice(-60).filter(m => !m.deleted).map(m => Object.assign({}, m, { avatar: userAvatar(findUser(m.userId)) }));
+  send(res, 200, { ok: true, channel, messages: out, guildId: u ? u.guildId : null, chatEnabled: !!db.settings.chatEnabled });
 };
 api['POST /api/chat'] = async (req, res, body) => {
   const a = authUser(req);
@@ -865,7 +885,7 @@ api['POST /api/chat'] = async (req, res, body) => {
   if (!text) return send(res, 400, { error: 'PUSTA_WIADOMOSC' });
   const last = db.messages.filter(m => m.userId === u.id).slice(-1)[0];
   if (last && nowMs() - last.at < 600) return send(res, 429, { error: 'ZBYT_SZYBKO' });
-  const msg = { id: rid('m'), channel, guildId: channel === 'guild' ? u.guildId : null, userId: u.id, name: u.name, text, at: nowMs(), deleted: false };
+  const msg = { id: rid('m'), channel, guildId: channel === 'guild' ? u.guildId : null, userId: u.id, name: u.name, avatar: userAvatar(u), text, at: nowMs(), deleted: false };
   db.messages.push(msg);
   if (db.messages.length > 600) db.messages = db.messages.slice(-500);
   if (!u.mutedUntil || u.mutedUntil < nowMs()) u.mutedUntil = 0;
@@ -951,7 +971,7 @@ api['GET /api/leaderboard'] = async (req, res) => {
   const rows = db.users.filter(u => !u.blocked).map(u => {
     const save = u.save || {};
     return {
-      id: u.id, name: u.name, totalLevel: totalLevelOf(save), combat: Number(save.lvl && save.lvl.combat) || 1,
+      id: u.id, name: u.name, avatar: userAvatar(u), totalLevel: totalLevelOf(save), combat: Number(save.lvl && save.lvl.combat) || 1,
       gold: Number(save.gold) || 0, quests: save.quests && Array.isArray(save.quests.done) ? save.quests.done.length : 0,
       guild: (() => { const g = db.guilds.find(x => x.id === u.guildId); return g ? g.tag : ''; })(),
       titanDamage: db.titans.reduce((s, t) => s + (Number(t.participants && t.participants[u.id]) || 0), 0)
@@ -995,7 +1015,7 @@ api['GET /api/admin/users'] = async (req, res) => {
     const save = u.save || {};
     const guild = db.guilds.find(g => g.id === u.guildId);
     return {
-      id: u.id, name: u.name, createdAt: u.createdAt, lastSeen: u.lastSeen, lastIp: u.lastIp || '',
+      id: u.id, name: u.name, avatar: userAvatar(u), createdAt: u.createdAt, lastSeen: u.lastSeen, lastIp: u.lastIp || '',
       ips: u.ips || [], blocked: !!u.blocked, blockReason: u.blockReason || '', mutedUntil: u.mutedUntil || 0,
       crystals: u.crystals || 0, lang: u.lang || 'pl', guild: guild ? guild.name : '', role: u.admin ? 'admin' : 'player',
       totalLevel: totalLevelOf(save), combat: Number(save.lvl && save.lvl.combat) || 1, gold: Number(save.gold) || 0,

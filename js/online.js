@@ -30,6 +30,22 @@
   const log = (text, type) => { if (window.PK && PK.addLog) PK.addLog(text, type || ''); };
   const sound = t => { if (window.PK && PK.sound) PK.sound(t || 'click'); };
   const markPanel = () => { if (window.PK) PK.markDirty({ panel: true, top: true, profile: true, nav: true, mobile: true, right: true }); };
+  const avatarOf = obj => {
+    const P = window.PX;
+    const raw = obj && (typeof obj === 'string' ? obj : obj.avatar);
+    return P && P.normalizeAvatar ? P.normalizeAvatar(raw) : (raw || 'wanderer');
+  };
+  const avatarMini = (av, cls) => `<canvas class="avatar-mini ${cls || ''}" width="32" height="46" data-avatar-mini="${esc(avatarOf(av))}" aria-hidden="true"></canvas>`;
+  function paintAvatars(root) {
+    if (!root || !root.querySelectorAll) return;
+    const P = window.PX; if (!P || !P.drawHero) return;
+    root.querySelectorAll('canvas[data-avatar-mini]').forEach(cv => {
+      const g = cv.getContext('2d'); if (!g) return;
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.imageSmoothingEnabled = false;
+      try { P.drawHero(g, cv.width / 2, cv.height, { facing: 1, scale: 2, tool: null, t: 0, bob: 0, avatar: cv.getAttribute('data-avatar-mini') }); } catch (err) { /* ignore */ }
+    });
+  }
 
   /* ---------- persisted session ---------- */
   let token = '';
@@ -739,7 +755,7 @@
   function onlineTopbar() {
     const evs = (world.events || []).map(e => `<span class="chip violet">${icon('spark')} ${esc(I18N.isEn ? (e.nameEn || e.name) : e.name)}${e.endsAt ? ' · ' + fmtTime((e.endsAt - Date.now()) / 1000) : ''}</span>`).join('');
     const acct = isLoggedIn()
-      ? `<span class="chip good">${icon('check')} ${esc(me ? me.name : '')}</span><span class="chip violet">${icon('crown')} ${fmt(crystals)}</span><span class="sync-badge" id="onlineSyncBadge"></span>`
+      ? `<span class="chip good">${avatarMini(me && me.avatar, 'xs')} ${esc(me ? me.name : '')}</span><span class="chip violet">${icon('crown')} ${fmt(crystals)}</span><span class="sync-badge" id="onlineSyncBadge"></span>`
       : `<span class="chip">${icon('logo')} ${esc(L('Tryb offline', 'Offline mode'))}</span>`;
     return `<div class="online-top">
       <div class="online-top-left"><span class="chip">${icon('users')} ${fmt(world.online || 0)} ${esc(L('online', 'online'))}</span><span class="chip">${icon('globe')} ${fmt(world.players || 0)} ${esc(L('graczy', 'players'))}</span>${evs}</div>
@@ -764,8 +780,9 @@
       else if (tab === 'titans') { loadTitans(true); }
       else if (tab === 'ranking') { loadLeaderboard(true); }
     }
-    if (tab === 'chat') scrollChat();
+    if (tab === 'chat') { scrollChat(); paintAvatars(body); }
     if (I18N.isEn) I18N.translateTree(body);
+    paintAvatars(body);
   }
   function refreshOnlineIfActive(force) {
     const st = PK && PK.getState ? PK.getState() : null;
@@ -782,7 +799,7 @@
   function guildMemberRow(m, myGuild) {
     const leader = myGuild && myGuild.leaderId === me.id && !m.leader;
     return `<div class="guild-member ${m.leader ? 'leader' : ''}">
-      <span class="avatar-dot ${m.online ? 'online' : ''}">${esc(String(m.name || '?').slice(0, 1).toUpperCase())}</span>
+      <span class="avatar-slot ${m.online ? 'online' : ''}">${avatarMini(m.avatar)}</span>
       <div class="gm-meta"><b>${esc(m.name)} ${m.leader ? `<span class="chip gold">${icon('crown')} ${esc(L('Lider', 'Leader'))}</span>` : ''}</b><small>${esc(L('Poziom łączny', 'Total level'))}: ${fmt(m.totalLevel)} · ${m.online ? esc(L('Online', 'Online')) : esc(L('Offline', 'Offline'))}</small></div>
       ${leader ? `<button class="btn tiny ghost danger" data-act="on-guild-kick" data-id="${esc(m.id)}">${esc(L('Wyrzuć', 'Kick'))}</button>` : ''}
     </div>`;
@@ -844,7 +861,7 @@
     const list = chatData[channel] || [];
     if (!list.length) return `<div class="empty-state">${esc(L('Brak wiadomości. Bądź pierwszy!', 'No messages yet. Be the first!'))}</div>`;
     return list.map(m => `<div class="chat-msg ${m.userId === (me && me.id) ? 'mine' : ''} ${m.channel === 'guild' ? 'guild' : ''}" data-msg-id="${esc(m.id)}">
-      <div class="chat-msg-head"><b>${esc(m.name)}</b><time>${clock(m.at)}</time>${adminFlag ? `<button class="chat-del" data-act="on-chat-del" data-id="${esc(m.id)}" title="${esc(L('Usuń wiadomość', 'Delete message'))}">×</button>` : ''}</div>
+      <div class="chat-msg-head">${avatarMini(m.avatar, 'chat')}<b>${esc(m.name)}</b><time>${clock(m.at)}</time>${adminFlag ? `<button class="chat-del" data-act="on-chat-del" data-id="${esc(m.id)}" title="${esc(L('Usuń wiadomość', 'Delete message'))}">×</button>` : ''}</div>
       <div class="chat-msg-text">${esc(m.text)}</div>
     </div>`).join('');
   }
@@ -875,6 +892,7 @@
     box.innerHTML = chatMessagesHtml(chatChannel);
     if (atBottom) box.scrollTop = box.scrollHeight;
     if (I18N.isEn) I18N.translateTree(box);
+    paintAvatars(box);
   }
   function scrollChat() { const box = $('onlineChatBox'); if (box) box.scrollTop = box.scrollHeight; }
   async function loadChat(channel, reset) {
@@ -937,7 +955,7 @@
     const pct = Math.max(0, Math.min(100, (t.hp / Math.max(1, t.maxHp)) * 100));
     const active = t.status === 'active' && t.hp > 0;
     const lootChips = (t.loot || []).slice(0, 6).map(l => `<span class="loot-chip">${icon(l.id)} ${esc(itemName(l.id))}</span>`).join('');
-    const parts = (t.participants || []).slice(0, 5).map((p, i) => `<div class="titan-part"><span class="titan-rank">${i + 1}.</span><b>${esc(p.name)}</b><span>${fmt(p.damage)}</span></div>`).join('');
+    const parts = (t.participants || []).slice(0, 5).map((p, i) => `<div class="titan-part"><span class="titan-rank">${i + 1}.</span>${avatarMini(p.avatar, 'tiny')}<b>${esc(p.name)}</b><span>${fmt(p.damage)}</span></div>`).join('');
     const respawn = t.respawnAt && t.respawnAt > Date.now() ? Math.ceil((t.respawnAt - Date.now()) / 1000) : t.respawnIn || 0;
     const hpText = active ? `${fmt(t.hp)} / ${fmt(t.maxHp)} HP` : L('Pokonany', 'Defeated');
     const canAttack = isLoggedIn() && active;
@@ -1069,7 +1087,7 @@
     const body = (rows || []).map((r, i) => {
       const meCls = me && r.id === me.id ? 'me' : '';
       const val = leaderBoard === 'gold' ? `${fmt(r.gold)} ${L('zł', 'gold')}` : leaderBoard === 'titan' ? `${fmt(r.titanDamage)} DMG` : `${fmt(r.totalLevel)} (${L('walka', 'combat')} ${fmt(r.combat)})`;
-      return `<tr class="${meCls}"><td><span class="lb-rank ${i < 3 ? 'top' : ''}">${i + 1}</span></td><td><b>${esc(r.name)}</b>${r.guild ? ` <span class="chip gold">[${esc(r.guild)}]</span>` : ''}</td><td>${val}</td><td>${fmt(r.quests)}</td></tr>`;
+      return `<tr class="${meCls}"><td><span class="lb-rank ${i < 3 ? 'top' : ''}">${i + 1}</span></td><td><span class="lb-player">${avatarMini(r.avatar, 'lb')}<b>${esc(r.name)}</b>${r.guild ? ` <span class="chip gold">[${esc(r.guild)}]</span>` : ''}</span></td><td>${val}</td><td>${fmt(r.quests)}</td></tr>`;
     }).join('');
     return `<div class="lb-head"><span class="chip">${icon('users')} ${fmt(leaderData.online || 0)} ${esc(L('graczy online', 'players online'))}</span><div class="chip-row">${boards}</div></div>
       <div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>#</th><th>${esc(L('Gracz', 'Player'))}</th><th>${esc(L('Wynik', 'Score'))}</th><th>${esc(L('Zadania', 'Quests'))}</th></tr></thead><tbody>${body || `<tr><td colspan="4" class="empty-state">${esc(L('Brak danych.', 'No data.'))}</td></tr>`}</tbody></table></div>`;
@@ -1169,6 +1187,7 @@
     else body = adminLogsHtml();
     root.innerHTML = adminShell(body);
     if (I18N.isEn) I18N.translateTree(root);
+    paintAvatars(root);
   }
   function loadingHtml() { return `<div class="empty-state">${esc(L('Ładowanie…', 'Loading…'))}</div>`; }
   function adminOverviewHtml() {
@@ -1193,7 +1212,7 @@
       const sel = isSel ? `<tr class="admin-user-detail"><td colspan="7">${adminUserDetailHtml(u)}</td></tr>` : '';
       const muteTxt = u.mutedUntil && u.mutedUntil > Date.now() ? `<span class="chip bad">${esc(L('Wyciszony', 'Muted'))}</span>` : '';
       return `<tr class="${u.blocked ? 'blocked' : ''} ${isSel ? 'selected' : ''}">
-        <td><b>${esc(u.name)}</b> ${u.role === 'admin' ? '<span class="chip gold">★</span>' : ''} ${u.blocked ? `<span class="chip bad">${esc(L('Zablokowany', 'Blocked'))}</span>` : ''} ${muteTxt}</td>
+        <td><span class="lb-player">${avatarMini(u.avatar, 'lb')}<b>${esc(u.name)}</b></span> ${u.role === 'admin' ? '<span class="chip gold">★</span>' : ''} ${u.blocked ? `<span class="chip bad">${esc(L('Zablokowany', 'Blocked'))}</span>` : ''} ${muteTxt}</td>
         <td>${u.online ? `<span class="chip good">${esc(L('Online', 'Online'))}</span>` : `<span class="chip">${esc(L('Offline', 'Offline'))}</span>`}<br><small>${dateStr(u.lastSeen)}</small></td>
         <td><small>${esc(u.lastIp || '—')}</small></td>
         <td>${fmt(u.totalLevel)} / ${fmt(u.combat)}</td>
