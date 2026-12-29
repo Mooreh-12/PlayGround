@@ -1,0 +1,27 @@
+{
+  "name": "Atlas War — atlas świata i konfliktów",
+  "short_name": "Atlas War",
+  "description": "Interaktywny globus 200 krajów: dane demograficzne, religie, migracje, kultura, konflikty zbrojne, strefy ryzyka i raport dnia.",
+  "lang": "pl",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#061114",
+  "theme_color": "#061114",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

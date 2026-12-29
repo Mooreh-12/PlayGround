@@ -5,20 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#061114" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Atlas War" />
     <meta
       name="description"
-      content="Meridian — interaktywny atlas świata: 200 krajów, dane demograficzne, religie, kultura i trwające konflikty zbrojne. Zestawienie na 29 grudnia 2026 r."
+      content="Atlas War — interaktywny globus świata: 200 krajów, dane demograficzne, religie, migracje, kultura, konflikty zbrojne i strefy ryzyka. Zestawienie na 29 grudnia 2026 r."
     />
-    <title>Meridian — interaktywny atlas świata</title>
-    <script type="module" crossorigin src="./assets/index-pyqBjhqC.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DW8XObQj.css">
+    <title>Atlas War — atlas świata i konfliktów zbrojnych</title>
+    <script type="module" crossorigin src="./assets/index-C94CKq79.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-lTEs-w-R.css">
   </head>
   <body>
     <div id="app">
       <div class="bg-grain" aria-hidden="true"></div>
 
       <header class="topbar">
-        <a class="brand" href="#" id="brandHome" aria-label="Meridian — początek">
+        <a class="brand" href="#" id="brandHome" aria-label="Atlas War — początek">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 44 44" fill="none">
               <circle cx="22" cy="22" r="18.5" stroke="currentColor" stroke-opacity=".55" />
@@ -28,7 +32,7 @@
             </svg>
           </span>
           <span class="brand-text">
-            <strong>Meridian</strong>
+            <strong>Atlas War</strong>
             <small>Atlas świata</small>
           </span>
         </a>
@@ -53,6 +57,15 @@
             <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
             <span>Raport dnia</span>
           </button>
+          <button class="btn btn-ghost alerts-trigger" id="alertsBtn" type="button" title="Alerty o konfliktach i atakach" aria-haspopup="dialog" aria-controls="alertsPanel">
+            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg>
+            <span>Alerty</span>
+            <span class="alerts-badge" id="alertsBadge" hidden>0</span>
+          </button>
+          <a class="btn btn-ghost apk-trigger" id="apkBtn" href="https://github.com/Mooreh-12/PlayGround/releases/download/atlas-war-v1.0.0/Atlas-War-1.0.0.apk" target="_blank" rel="noopener noreferrer" title="Pobierz aplikację na Androida (APK)">
+            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg>
+            <span>APK</span>
+          </a>
           <button class="btn btn-ghost" id="aboutBtn" type="button" title="Metodologia i źródła">
             <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
             <span>Metodologia</span>
@@ -148,6 +161,9 @@
                 <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               </button>
               <span class="ctrl-sep" aria-hidden="true"></span>
+              <button type="button" class="ctrl-btn" id="locateBtn" aria-label="Wyśrodkuj mapę na mojej lokalizacji" title="Moja lokalizacja">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+              </button>
               <button type="button" class="ctrl-btn" id="resetViewBtn" aria-label="Wyśrodkuj wybrany kraj" title="Wyśrodkuj wybrany kraj">
                 <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
               </button>
@@ -166,6 +182,35 @@
 
       <div class="modal-root" id="aboutModal" hidden></div>
       <div class="modal-root" id="reportModal" hidden></div>
+
+      <div class="alerts-root" id="alertsRoot" hidden>
+        <div class="alerts-backdrop" data-alerts-close></div>
+        <aside class="alerts-panel" id="alertsPanel" role="dialog" aria-modal="true" aria-labelledby="alertsTitle">
+          <header class="alerts-head">
+            <div>
+              <span class="eyebrow">Centrum powiadomień</span>
+              <h2 id="alertsTitle">Alerty o konfliktach</h2>
+            </div>
+            <button type="button" class="alerts-close" data-alerts-close aria-label="Zamknij alerty">
+              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </header>
+          <div class="alerts-toolbar">
+            <div class="alerts-filters" id="alertsFilters" role="tablist" aria-label="Filtruj alerty"></div>
+            <div class="alerts-actions">
+              <button type="button" class="alerts-action-btn" id="alertsReadAll">Oznacz wszystkie jako przeczytane</button>
+              <button type="button" class="alerts-toggle" id="alertsNotifyToggle" aria-pressed="false">
+                <span class="alerts-toggle-track"><i></i></span>
+                <span>Powiadomienia systemowe</span>
+              </button>
+            </div>
+          </div>
+          <div class="alerts-summary" id="alertsSummary"></div>
+          <div class="alerts-list" id="alertsList"></div>
+          <footer class="alerts-foot" id="alertsFoot"></footer>
+        </aside>
+      </div>
+
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </div>
 
