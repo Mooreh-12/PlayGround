@@ -41,6 +41,10 @@ export default {
     },
   },
   content: {
+    skills: {
+      pancerz: { name: 'Armor', desc: 'Each rank reduces damage taken by an extra 2% (combined with armor up to 70%).' },
+      lowca: { name: 'Hunter', desc: 'Each rank increases critical hit chance by 2%.' },
+    },
     items: {
       alloy: { name: 'Alloy', desc: 'Smelted from scrap and electronics. Light and durable.' },
       core: { name: 'Energy core', desc: 'A dense crystal core. Powers the best weapons and armor.' },

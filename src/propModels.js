@@ -23,6 +23,7 @@ function gDome(r, color, x, y, z, sx = 1, sy = 1, sz = 1) {
 const GLOW_COLORS = {
   vending: 0xffd27a, tv: 0x9fe3ef, computer: 0x84e8ec, car: 0xffdf8f,
   amber: 0xffa53a, crystal: 0x59fff0, totem: 0x9fffe8,
+  generator: 0xffb04a, terminal: 0x7cf0e6, locker: 0x9fe3ef, supply: 0xffcf6a,
 };
 
 function build(kind, variant) {
@@ -247,6 +248,72 @@ function build(kind, variant) {
       G(gBox(0.1, 0.06, 0.03, 0x9fffe8, 0.17, 1.46, 0.265));
       G(gBox(0.1, 0.06, 0.03, 0x9fffe8, -0.17, 1.46, 0.265));
       G(gCyl(0.12, 0.12, 0.05, 8, 0x9fffe8, 0, 0.68, 0.27, Math.PI / 2, 0, 0));
+      break;
+    }
+    case 'generator': {
+      // Industrial generator with glowing coils and an exhaust stack.
+      B(1.45, 0.22, 0.92, 0x3b4449, 0, 0.12, 0);
+      B(1.28, 0.82, 0.8, 0x5b6b72, 0, 0.64, 0);
+      B(1.34, 0.12, 0.86, 0x424e54, 0, 1.08, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) C(0.12, 0.12, 0.16, 6, 0x2c3337, sx * 0.55, 0.08, sz * 0.33, Math.PI / 2, 0, 0);
+      // cooling fins
+      for (let i = 0; i < 5; i++) B(0.06, 0.62, 0.72, 0x76878e, -0.48 + i * 0.24, 0.66, 0.02);
+      // engine cylinder + exhaust
+      C(0.2, 0.2, 0.94, 8, 0x8a979c, 0, 0.82, 0.0, 0, 0, Math.PI / 2);
+      C(0.075, 0.09, 0.78, 6, 0x353d41, 0.52, 1.44, -0.22, 0, 0, 0.05);
+      C(0.11, 0.13, 0.12, 6, 0x4c565a, 0.52, 1.86, -0.22);
+      // control panel + warning light
+      B(0.38, 0.34, 0.06, 0x273237, -0.38, 0.76, 0.412);
+      B(0.08, 0.08, 0.04, 0x9ef7ea, -0.46, 0.84, 0.45);
+      B(0.08, 0.08, 0.04, 0xf2b24d, -0.3, 0.84, 0.45);
+      B(0.22, 0.06, 0.04, 0xb24d3e, -0.38, 0.67, 0.45);
+      G(gBox(0.94, 0.07, 0.05, 0xffb04a, 0.1, 0.62, 0.41));
+      G(gBox(0.94, 0.07, 0.05, 0xffb04a, 0.1, 0.86, 0.41));
+      G(gBox(0.14, 0.14, 0.06, 0xffe3a0, 0.52, 1.82, -0.22));
+      break;
+    }
+    case 'terminal': {
+      // Bunker computer terminal with angled screen.
+      B(1.02, 0.12, 0.68, 0x3b474e, 0, 0.78, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(0.1, 0.76, 0.1, 0x2b3439, sx * 0.43, 0.38, sz * 0.26);
+      B(0.92, 0.46, 0.12, 0x2a343a, 0, 1.16, -0.14, -0.14, 0, 0);
+      B(0.84, 0.36, 0.04, 0x162227, 0, 1.17, -0.06, -0.14, 0, 0);
+      // keyboard shelf
+      B(0.82, 0.05, 0.3, 0xd3d1c6, 0, 0.88, 0.18);
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 7; i++) B(0.07, 0.025, 0.06, 0x4a555a, -0.3 + i * 0.1, 0.91, 0.11 + r * 0.1);
+      // side tower + cables
+      B(0.28, 0.64, 0.5, 0x3f4b52, 0.62, 0.42, -0.08);
+      B(0.03, 0.03, 0.72, 0x1e262a, -0.5, 0.06, 0.18, 0, 0.35, 0);
+      G(gBox(0.72, 0.28, 0.03, 0x7cf0e6, 0, 1.18, -0.035, -0.14, 0, 0));
+      G(gBox(0.12, 0.05, 0.03, 0x9fffe8, 0.62, 0.64, 0.18));
+      break;
+    }
+    case 'locker': {
+      // Tall metal locker, slightly battered.
+      B(0.92, 1.9, 0.58, 0x5e7682, 0, 0.97, 0);
+      B(0.98, 0.1, 0.64, 0x42545e, 0, 1.95, 0);
+      B(0.98, 0.1, 0.64, 0x42545e, 0, 0.06, 0);
+      B(0.82, 0.04, 0.03, 0x42545e, 0, 0.97, 0.305);
+      for (const y of [1.55, 1.68, 1.81]) B(0.54, 0.045, 0.03, 0x34444c, 0, y, 0.3);
+      B(0.08, 0.22, 0.05, 0xc6d2d6, 0.29, 1.02, 0.32);
+      B(0.16, 0.1, 0.035, 0xd7b25c, 0, 1.42, 0.305);
+      B(0.68, 0.12, 0.035, 0x8e4c3e, -0.02, 0.48, 0.305);
+      G(gBox(0.5, 0.07, 0.025, 0x9fe3ef, 0, 1.76, 0.315));
+      break;
+    }
+    case 'supply': {
+      // Reinforced supply crate with straps and a beacon lock.
+      B(1.16, 0.76, 0.78, 0x647450, 0, 0.4, 0);
+      B(1.2, 0.14, 0.82, 0x4e5c3f, 0, 0.82, 0);
+      B(1.22, 0.08, 0.84, 0x3e4a34, 0, 0.05, 0);
+      for (const sx of [-0.36, 0.36]) {
+        B(0.11, 0.86, 0.84, 0x3e4a34, sx, 0.46, 0);
+        B(0.15, 0.15, 0.07, 0xd7b25c, sx, 0.65, 0.42);
+      }
+      B(0.3, 0.2, 0.05, 0x2c3430, 0, 0.56, 0.41);
+      B(0.12, 0.06, 0.06, 0xf2c14e, 0, 0.56, 0.44);
+      B(0.6, 0.04, 0.03, 0xc7d0c1, 0, 0.36, 0.405);
+      G(gBox(0.84, 0.08, 0.05, 0xffcf6a, 0, 0.82, 0.43));
       break;
     }
     case 'chest': {

@@ -380,6 +380,7 @@ const sideTargetName = (type, target) => {
   if (type === 'salvage') return propLabel(target);
   if (type === 'gather' || type === 'relics' || type === 'cores') return ITEMS[target].name;
   if (type === 'scout') return t(`content.regions.${target}.name`);
+  if (type === 'craft' || type === 'fish' || type === 'elite') return t(`expansion.side.targets.${type}`);
   return '';
 };
 

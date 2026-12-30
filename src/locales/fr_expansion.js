@@ -41,6 +41,10 @@ export default {
     },
   },
   content: {
+    skills: {
+      pancerz: { name: 'Blindage', desc: 'Chaque rang réduit les dégâts subis de 2 % supplémentaires (avec l\'armure, jusqu\'à 70 %).' },
+      lowca: { name: 'Chasseur', desc: 'Chaque rang augmente les chances de coup critique de 2 %.' },
+    },
     items: {
       alloy: { name: 'Alliage', desc: 'Fondu à partir de ferraille et d\'électronique. Léger et résistant.' },
       core: { name: 'Cœur énergétique', desc: 'Un cœur de cristal dense. Alimente les meilleures armes et armures.' },

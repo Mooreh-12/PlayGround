@@ -41,6 +41,10 @@ export default {
     },
   },
   content: {
+    skills: {
+      pancerz: { name: 'Pancerz', desc: 'Każdy poziom zmniejsza otrzymywane obrażenia o dodatkowe 2% (łącznie z pancerzem do 70%).' },
+      lowca: { name: 'Łowca', desc: 'Każdy poziom zwiększa szansę na cios krytyczny o 2%.' },
+    },
     items: {
       alloy: { name: 'Stop', desc: 'Wytopiony ze złomu i elektroniki. Lekki i wytrzymały.' },
       core: { name: 'Rdzeń energetyczny', desc: 'Gęsty rdzeń z kryształów. Napędza najlepsze bronie i zbroje.' },

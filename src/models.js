@@ -109,6 +109,78 @@ function weaponGeometries() {
     ball(0.085, 0x4ddfe0, 0.15, 0.05, 0.35, 1, 1, 1, 0),
     boxP(0.06, 0.15, 0.62, 0x7a4b39, 0, 0, 0.05),
   ]);
+  // Maczeta
+  geos.maczeta = mergeParts([
+    cylZ(0.048, 0.062, 0.56, 0x5c4330, 0.26),
+    boxP(0.22, 0.075, 0.1, 0x39474c, 0, 0, 0.54),
+    boxP(0.14, 0.055, 1.02, 0xcbd6d9, 0.05, 0, 1.0),
+    boxP(0.2, 0.05, 0.34, 0xe6eff1, 0.1, 0, 1.5, 0.35, 0, 0),
+    boxP(0.06, 0.06, 0.62, 0x9aa7ab, -0.02, 0, 0.92),
+  ]);
+  // Młot bojowy
+  geos.mlot = mergeParts([
+    cylZ(0.055, 0.07, 1.72, 0x7a583c, 0.72),
+    boxP(0.62, 0.36, 0.34, 0x56656d, 0, 0, 1.55),
+    boxP(0.2, 0.42, 0.4, 0x8d9da4, -0.4, 0, 1.55),
+    boxP(0.2, 0.42, 0.4, 0x8d9da4, 0.4, 0, 1.55),
+    boxP(0.14, 0.4, 0.38, 0xb8c4c8, 0.5, 0, 1.55),
+    boxP(0.3, 0.13, 0.1, 0xe0b35a, 0, 0, 1.28),
+    boxP(0.18, 0.11, 0.12, 0x3a464b, 0, 0, 1.84),
+  ]);
+  // Kosa bojowa
+  geos.kosa = mergeParts([
+    cylZ(0.045, 0.058, 1.78, 0x6d5038, 0.72),
+    boxP(0.13, 0.1, 0.32, 0x3f4b50, 0, 0, 1.48),
+    boxP(0.94, 0.06, 0.15, 0xd6e1e4, 0.34, 0, 1.55, 0, 0, -0.16),
+    boxP(0.42, 0.05, 0.1, 0xeaf2f3, 0.82, 0, 1.43, 0, 0, -0.5),
+    boxP(0.05, 0.05, 1.18, 0xa7b4b8, 0.03, 0, 1.68, 0, 0, 0),
+  ]);
+  // Palnik plazmowy
+  geos.palnik = mergeParts([
+    cylZ(0.075, 0.09, 0.92, 0x4a5a62, 0.44),
+    boxP(0.22, 0.22, 0.36, 0x66777f, 0, 0.02, 0.26),
+    cylZ(0.085, 0.105, 0.48, 0x82939a, 1.14),
+    cylZ(0.12, 0.15, 0.22, 0x2f3a3f, 0, 0, 1.46),
+    boxP(0.12, 0.1, 0.3, 0xd98d3f, 0, 0, 1.62),
+    cylZ(0.055, 0.055, 0.48, 0xc8893e, -0.2, 0.48, 0.35, 6, -0.14),
+    boxP(0.26, 0.08, 0.12, 0x374348, 0, 0, 0.86),
+  ]);
+  // Halabarda
+  geos.halabarda = mergeParts([
+    cylZ(0.05, 0.065, 2.05, 0x6e5038, 0.84),
+    boxP(0.14, 0.1, 0.34, 0x3c484d, 0, 0, 1.48),
+    boxP(0.68, 0.055, 0.42, 0xccd7da, 0.2, 0, 1.67),
+    boxP(0.28, 0.05, 0.58, 0xe4edef, 0.48, 0, 1.48, 0.3, 0, 0),
+    boxP(0.11, 0.045, 0.68, 0xd9e3e6, 0, 0, 2.1),
+    boxP(0.16, 0.06, 0.2, 0xeaf2f4, 0, 0, 2.46),
+    boxP(0.055, 0.055, 1.24, 0xa2afb3, 0.04, 0, 1.94),
+  ]);
+  // Miecz Świtu
+  geos.miecz_switu = mergeParts([
+    cylZ(0.055, 0.068, 0.56, 0x5b4030, 0.2),
+    ball(0.095, 0xf0c35c, 0, 0, -0.1, 1, 1, 1, 0),
+    boxP(0.72, 0.1, 0.14, 0xe3b34e, 0, 0, 0.5),
+    ball(0.07, 0x9fffe8, 0.35, 0, 0.5, 1, 1, 1, 0),
+    ball(0.07, 0x9fffe8, -0.35, 0, 0.5, 1, 1, 1, 0),
+    boxP(0.2, 0.065, 1.42, 0xe0eaec, 0, 0, 1.34),
+    boxP(0.13, 0.05, 0.34, 0xf5fbfc, 0, 0, 2.16, 0.25, 0, 0),
+    boxP(0.06, 0.085, 0.94, 0x8fe8de, 0, 0, 1.22),
+    boxP(0.05, 0.085, 0.24, 0xffe39a, 0, 0, 0.68),
+  ]);
+  // Berło Echa
+  geos.berlo_echa = mergeParts([
+    cylZ(0.05, 0.07, 1.78, 0x4b3b33, 0.74),
+    boxP(0.2, 0.2, 0.28, 0x77614f, 0, 0, 0.02),
+    boxP(0.1, 0.16, 0.5, 0xd7b45a, 0.18, 0, 1.68, 0, 0, 0),
+    boxP(0.1, 0.16, 0.5, 0xd7b45a, -0.09, 0.156, 1.68, 0, 0, 2.094),
+    boxP(0.1, 0.16, 0.5, 0xd7b45a, -0.09, -0.156, 1.68, 0, 0, -2.094),
+    boxP(0.32, 0.12, 0.18, 0xe8c56a, 0, 0, 1.6),
+    boxP(0.18, 0.18, 0.18, 0x2e3a40, 0, 0, 1.78),
+    // crystal head
+    cg(new THREE.OctahedronGeometry(0.24, 0), 0x8ffff2, M(0, 0, 2.1, 0, 0.5, 0, 0.85, 1.7, 0.85)),
+    cg(new THREE.OctahedronGeometry(0.15, 0), 0xffe39a, M(0.24, 0, 1.94, 0.3, 0, 0.4)),
+    cg(new THREE.OctahedronGeometry(0.13, 0), 0x9fffe8, M(-0.22, 0.06, 1.88, 0, 0.3, -0.5)),
+  ]);
   return geos;
 }
 const WEAPON_GEOS = weaponGeometries();
@@ -121,6 +193,27 @@ export function buildWeaponMesh(id) {
   if (id === 'taser') {
     const glowMat = new THREE.MeshBasicMaterial({ color: 0x7afff2 });
     for (const [x, y, z, len] of [[0.09, 0, 0.74, 0.5], [-0.05, 0.05, 0.36, 0.16], [0.0, 0.055, 1.2, 0.3]]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, len), glowMat);
+      strip.position.set(x, y, z);
+      group.add(strip);
+    }
+  } else if (id === 'palnik') {
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff8a3a });
+    for (const [x, y, z, len] of [[0.11, 0.06, 0.72, 0.46], [-0.11, 0.06, 0.72, 0.46], [0, 0.13, 1.06, 0.34]]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, len), glowMat);
+      strip.position.set(x, y, z);
+      group.add(strip);
+    }
+  } else if (id === 'miecz_switu') {
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe6a0 });
+    for (const z of [0.95, 1.35, 1.75]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.1, 0.28), glowMat);
+      strip.position.set(0, 0, z);
+      group.add(strip);
+    }
+  } else if (id === 'berlo_echa') {
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x9fffe8 });
+    for (const [x, y, z, len] of [[0.075, 0, 0.62, 0.7], [-0.075, 0, 0.62, 0.7], [0, 0.075, 0.62, 0.7]]) {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, len), glowMat);
       strip.position.set(x, y, z);
       group.add(strip);
