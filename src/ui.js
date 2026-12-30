@@ -490,7 +490,10 @@ export class GameUI {
     bar.classList.remove('hidden');
     bar.innerHTML = unlocked.map((id) => {
       const def = POWER_MAP[id];
-      return `<button class="power-btn tone-${def.tone}" type="button" data-power="${id}" aria-label="${def.name}: ${def.desc}" title="${def.name} — ${def.desc}">
+      const keyNum = Math.max(1, POWERS.findIndex((p) => p.id === id) + 1);
+      const hotkey = t('powers.hotkey', { key: keyNum });
+      return `<button class="power-btn tone-${def.tone}" type="button" data-power="${id}" data-power-key="${keyNum}" aria-label="${def.name}: ${def.desc} (${hotkey})" aria-keyshortcuts="${keyNum}" title="${def.name} — ${def.desc} · ${hotkey}">
+        <span class="power-key" aria-hidden="true">${keyNum}</span>
         <span class="power-ico">${icon(def.icon)}</span>
         <span class="power-name">${def.short}</span>
         <span class="power-state">${t('powers.ready')}</span>

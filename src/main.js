@@ -143,6 +143,15 @@ function init() {
   // ── Input state (needed by actions / UI callbacks) ──────
   const keys = new Set();
   const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  function powerShortcutIndex(e) {
+    const code = e.code || '';
+    const m = /^(?:Digit|Numpad)([1-4])$/.exec(code);
+    if (m) return Number(m[1]) - 1;
+    // Fallback for WebViews / layouts where e.code is missing.
+    const key = e.key || '';
+    if (/^[1-4]$/.test(key)) return Number(key) - 1;
+    return -1;
+  }
   const joystickEl = document.getElementById('joystick');
   const joyKnob = document.getElementById('joyKnob');
   const joy = { active: false, id: null, nx: 0, ny: 0, max: 37 };
@@ -988,10 +997,13 @@ function init() {
     if (e.code === 'KeyH') { e.preventDefault(); ui.showHelp(); return; }
     if (e.code === 'KeyK') { e.preventDefault(); if (ui.shopOpen) ui.setTab('skills'); else ui.openShop('skills'); return; }
     if (e.code === 'KeyM') { e.preventDefault(); if (ui.shopOpen) ui.setTab('missions'); else ui.openShop('missions'); return; }
-    if (/^Digit[1-4]$/.test(e.code)) {
-      const idx = Number(e.code.slice(5)) - 1;
-      const id = (state.powers || [])[idx];
-      if (id) { e.preventDefault(); activatePower(id); }
+    const powerIdx = powerShortcutIndex(e);
+    if (powerIdx >= 0) {
+      const id = POWERS[powerIdx]?.id;
+      if (id) {
+        e.preventDefault();
+        if (!e.repeat) activatePower(id);
+      }
       return;
     }
     if (e.code === 'Escape') { if (ui.closeTop()) e.preventDefault(); return; }
