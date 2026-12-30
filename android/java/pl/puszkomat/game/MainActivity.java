@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "1.0.0";
+            return "1.0.2";
         }
 
         @JavascriptInterface
@@ -342,10 +342,14 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        // The game polls the Gamepad API itself. Consuming controller key
-        // events prevents WebView from scrolling, moving DOM focus, triggering
-        // focused buttons or treating Circle/Back as a second time.
-        if (isGamepadKeyEvent(event)) return true;
+        // Chromium's Gamepad API inside WebView receives controller button
+        // presses from Android key events. They must reach the WebView:
+        // swallowing them here makes every button dead while sticks still work.
+        // Only swallow the Sony touchpad Back click so it cannot leave the app.
+        if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK
+                && isSonyController(event.getDevice())) {
+            return true;
+        }
         return super.dispatchKeyEvent(event);
     }
 
