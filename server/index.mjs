@@ -1934,6 +1934,16 @@ route('POST', '/api/games/:id/rematch', async ({ req, res, params }) => {
   }
   const opponentId = previous.challengerId === user.id ? previous.opponentId : previous.challengerId
   const type = previous.type
+  const existing = db.games.find(
+    (g) =>
+      g.type === type &&
+      ((g.challengerId === user.id && g.opponentId === opponentId) ||
+        (g.challengerId === opponentId && g.opponentId === user.id)) &&
+      (g.status === 'pending' || g.status === 'active'),
+  )
+  if (existing) {
+    throw new HttpError(409, `Macie już trwającą grę „${GAME_TYPES[type]}”. Dokończcie ją przed rozpoczęciem rewanżu.`)
+  }
   const game = newGameRecord(type, opponentId, user.id, {
     active: true,
     turnId: type === 'tictactoe' || type === 'guess' ? opponentId : null,
