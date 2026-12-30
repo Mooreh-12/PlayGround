@@ -36,6 +36,7 @@ Gotowy plik: `PikseloweKrainy-v1.1.apk` (w katalogu głównym oraz `dist/`). Jes
 
 - Aplikacja opakowuje całą grę w WebView i działa także **offline** — postęp zapisuje się lokalnie w aplikacji.
 - Adres serwera online jest **wbudowany w APK podczas budowania** i ukryty przed graczem — w interfejsie nie ma pola ani przycisku do jego zmiany. Aby zbudować APK z wybranym serwerem, użyj: `API_BASE=https://twoj-serwer.pl bash android/build-apk.sh`.
+- APK ma **wbudowany zapasowy serwer lokalny** (`js/localapi.js`, dane w pamięci urządzenia): gdy wbudowany serwer online jest chwilowo niedostępny lub wygasł, gra automatycznie przełącza się na tryb lokalny. Konta, zapisy, sklep premium, gildie, czat, arena, poczta, rynek i panel administratora działają bez komunikatu o błędzie połączenia. Ta sama mechanika działa w wersji web hostowanej bez backendu API.
 - APK jest podpisany kluczem deweloperskim (v2/v3), `minSdk 24` (Android 7.0+), `targetSdk 35`, uprawnienia do internetu i stanu sieci. Ikona i motyw są wbudowane.
 
 #### Ponowne zbudowanie APK
