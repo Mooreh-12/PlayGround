@@ -160,33 +160,91 @@
     return msg;
   }
 
-  async function api(method, path, body, opts) {
-    opts = opts || {};
-    /* Packaged APK without a configured server runs fully offline; never try to fetch file:///api/... */
+  /* Built-in local backend (js/localapi.js): used automatically whenever the remote server is
+     unreachable (e.g. an expired preview deployment baked into the APK) or the page is hosted
+     statically without an API. Accounts, saves, arena, mail, market, guilds, chat and admin all
+     keep working from on-device storage, so players never see a connection error. */
+  const LOCAL_MODE_KEY = 'pk_local_backend';
+  function localBackendAvailable() { return !!(window.PK_LOCAL_API && typeof window.PK_LOCAL_API.handle === 'function'); }
+  function isApkShell() {
+    try { return window.PK_APK === true || location.protocol === 'file:'; } catch (e) { return false; }
+  }
+  let localApiMode = false;
+  (function initLocalApiMode() {
+    if (!localBackendAvailable()) return;
+    if (isApkShell()) {
+      let saved = '';
+      try { saved = localStorage.getItem(LOCAL_MODE_KEY) || ''; } catch (e) { saved = ''; }
+      if (saved && saved === API_BASE) localApiMode = true;
+    }
+  })();
+  function enableLocalApiMode() {
+    localApiMode = true;
+    if (isApkShell()) {
+      try { localStorage.setItem(LOCAL_MODE_KEY, API_BASE); } catch (e) { /* ignore */ }
+    }
+  }
+  async function remoteApi(method, path, body, tk, opts) {
+    /* Never try to fetch file:///api/... */
     if (!API_BASE && typeof location !== 'undefined' && location.protocol === 'file:') {
-      const off = new Error('network'); off.code = 'NETWORK'; off.status = 0; throw off;
+      const off = new Error('network'); off.code = 'NETWORK'; off.nonJson = true; off.status = 0; throw off;
     }
     const headers = { 'Content-Type': 'application/json' };
-    const tk = opts.token != null ? opts.token : token;
     if (tk) headers.Authorization = 'Bearer ' + tk;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) { /* ignore */ } }, 6000) : null;
     let res;
     try {
-      res = await fetch(API_BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+      res = await fetch(API_BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal: ctrl ? ctrl.signal : undefined });
     } catch (e) {
-      const err = new Error('network'); err.code = 'NETWORK'; err.status = 0; throw err;
+      const err = new Error('network'); err.code = 'NETWORK'; err.nonJson = true; err.status = 0; throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
-    if (!res.ok || (data && data.ok === false)) {
-      const code = (data && data.error) || (res.status === 404 ? 'BRAK_ENDPOINTU' : 'BLAD_SERWERA');
+    if (data === null || typeof data !== 'object') {
+      /* Static host / dead deployment returned HTML instead of API JSON. */
+      const err = new Error('network'); err.code = 'NETWORK'; err.nonJson = true; err.status = res.status; throw err;
+    }
+    if (!res.ok || data.ok === false) {
+      const code = data.error || (res.status === 404 ? 'BRAK_ENDPOINTU' : 'BLAD_SERWERA');
       const err = new Error(code);
       err.status = res.status; err.code = code; err.data = data || {};
-      if ((res.status === 401 || (err.code === 'KONTO_ZABLOKANE') || err.code === 'IP_BLOKADA')) {
-        if (token && !opts.noAuthReset) handleSessionLost(err);
+      if ((res.status === 401 || err.code === 'KONTO_ZABLOKANE' || err.code === 'IP_BLOKADA')) {
+        if (tk && !opts.noAuthReset) handleSessionLost(err);
       }
       throw err;
     }
-    return data || {};
+    return data;
+  }
+  async function localApiCall(method, path, body, tk, opts) {
+    const r = await window.PK_LOCAL_API.handle(method, path, body === undefined ? {} : body, tk || '');
+    if (r && r.__pkError) {
+      const code = r.code || (r.data && r.data.error) || 'BLAD_SERWERA';
+      const err = new Error(code);
+      err.status = r.status || 400; err.code = code; err.data = r.data || { error: code };
+      if ((err.status === 401 || code === 'KONTO_ZABLOKOWANE' || code === 'IP_BLOKADA') && tk && !opts.noAuthReset) handleSessionLost(err);
+      throw err;
+    }
+    return r || {};
+  }
+  async function api(method, path, body, opts) {
+    opts = opts || {};
+    const tk = opts.token != null ? opts.token : token;
+    if (!localApiMode && localBackendAvailable()) {
+      if (isApkShell() && !API_BASE) enableLocalApiMode();
+    }
+    if (!localApiMode) {
+      try {
+        return await remoteApi(method, path, body, tk, opts);
+      } catch (e) {
+        if (e && (e.code === 'NETWORK' || e.nonJson) && localBackendAvailable()) enableLocalApiMode();
+        else throw e;
+      }
+    }
+    if (localBackendAvailable()) return localApiCall(method, path, body, tk, opts);
+    const off = new Error('network'); off.code = 'NETWORK'; off.status = 0; throw off;
   }
 
   function saveToken(tk) {
@@ -246,6 +304,10 @@
       if (r.avatar) {
         const av = avatarOf(r.avatar);
         if (me && me.avatar !== av) { me = Object.assign({}, me, { avatar: av }); if (PK && PK.getState && PK.getState().ui.view === 'online') markPanel(); }
+      }
+      if (!localApiMode && window.PK_LOCAL_API && PK_LOCAL_API.mirrorSave && me) {
+        const mirrorPayload = Object.assign({}, payload, { avatar: me.avatar || payload.avatar });
+        PK_LOCAL_API.mirrorSave(me.name, mirrorPayload, crystals);
       }
       setSyncStatus('saved');
     } catch (err) {
@@ -476,7 +538,7 @@
       const payload = { name, password, lang: I18N.isEn ? 'en' : 'pl' };
       if (isReg && local) payload.save = local;
       const r = await api('POST', isReg ? '/api/register' : '/api/login', payload, { token: '', noAuthReset: true });
-      await finishLogin(r, { fromRegister: isReg, local });
+      await finishLogin(r, { fromRegister: isReg, local, password, remote: !localApiMode });
     } catch (err) {
       authBusy = false;
       const msg = err.status === 404 && err.code === 'BRAK_ENDPOINTU' ? L('Połączenie z serwerem nie powiodło się.', 'Could not connect to the server.') : errText(err);
@@ -523,6 +585,12 @@
     }
     // Refresh /api/me for guild info + rev after possible save push
     await refreshMe();
+    if (opts.remote && window.PK_LOCAL_API && PK_LOCAL_API.mirrorAccount && me) {
+      const cur = PK && PK.getState ? PK.getState() : null;
+      const snap = cur ? JSON.parse(JSON.stringify(cur)) : (r.save || null);
+      if (snap) snap.avatar = me.avatar || snap.avatar;
+      PK_LOCAL_API.mirrorAccount(me.name, opts.password, snap, r.token, me.avatar, adminFlag, crystals);
+    }
     authBusy = false; entering = false; authError = '';
     hideAuthGate();
     adminData = {};
