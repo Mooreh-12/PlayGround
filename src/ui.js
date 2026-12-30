@@ -208,7 +208,7 @@ export class GameUI {
     for (const btn of this.el.tabBtns) {
       btn.addEventListener('click', () => {
         this.setTab(btn.dataset.tab);
-        if (document.body.classList.contains('pad-nav')) this.padFocusInitial();
+        if (document.body.classList.contains('pad-nav')) this.padFocusInitial({ scroll: true });
       });
     }
     this.el.buyMode.addEventListener('click', (e) => {
@@ -886,7 +886,7 @@ export class GameUI {
     this.renderUpgradeList();
   }
 
-  setTab(tab, { focus = false } = {}) {
+  setTab(tab, { focus = false, scroll = true } = {}) {
     if (!SHOP_TABS.includes(tab)) return;
     this.activeTab = tab;
     for (const btn of this.el.tabBtns) {
@@ -901,13 +901,13 @@ export class GameUI {
     if (tab === 'missions') this.renderMissions(true);
     if (tab === 'trophies') this.renderTrophies(true);
     if (tab === 'upgrades' || tab === 'gear' || tab === 'skills') this.updateAffordability();
-    if (focus) this.padFocusInitial();
+    if (focus) this.padFocusInitial({ scroll });
   }
 
   padCycleTab(direction) {
     const cur = SHOP_TABS.indexOf(this.activeTab);
     const next = SHOP_TABS[(cur + (direction < 0 ? -1 : 1) + SHOP_TABS.length) % SHOP_TABS.length];
-    this.setTab(next, { focus: true });
+    this.setTab(next, { focus: true, scroll: true });
     return next;
   }
 
@@ -1058,7 +1058,7 @@ export class GameUI {
     }
   }
 
-  padFocusInitial() {
+  padFocusInitial({ scroll = false } = {}) {
     const scope = this._padScope();
     if (!scope) return null;
     const candidates = this._padCandidates(scope);
@@ -1074,9 +1074,29 @@ export class GameUI {
     if (!target) {
       target = candidates.find((el) => el.classList.contains('shop-tab-btn') && el.dataset.tab === this.activeTab);
     }
-    // The initial target sits at the top of the panel/list already. Skipping
-    // scrolling here avoids fighting the drawer slide-in animation on phones.
-    return this._padFocus(target || candidates[0], { scroll: false });
+    // The shop's first target sits at the top of the panel already. Skipping
+    // scrolling during the drawer slide-in avoids fighting the animation on
+    // phones; tab switches and modal returns explicitly ask to scroll instead.
+    return this._padFocus(target || candidates[0], { scroll });
+  }
+
+  // Right stick scrolls the open menu content only (never the game camera).
+  padScroll(dx = 0, dy = 0, dt = 1 / 60) {
+    let container = null;
+    if (this.modalOpen) container = this.el.modalRoot.querySelector('.modal-card');
+    else if (this.shopOpen) container = this.el.shopScroll;
+    if (!container) return false;
+    const speedY = 760;
+    const speedX = 480;
+    const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+    const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    if (maxTop > 0 && dy) {
+      container.scrollTop = Math.max(0, Math.min(maxTop, container.scrollTop + dy * speedY * dt));
+    }
+    if (maxLeft > 0 && dx) {
+      container.scrollLeft = Math.max(0, Math.min(maxLeft, container.scrollLeft + dx * speedX * dt));
+    }
+    return true;
   }
 
   padNavigate(direction) {
@@ -1087,7 +1107,7 @@ export class GameUI {
     const current = document.activeElement;
     const currentValid = current && (candidates.includes(current) || (scope.contains(current) && current.getBoundingClientRect().width > 0));
     if (!currentValid) {
-      this.padFocusInitial();
+      this.padFocusInitial({ scroll: true });
       return true;
     }
     const dx = direction === 'left' ? -1 : direction === 'right' ? 1 : 0;
@@ -1176,7 +1196,7 @@ export class GameUI {
       active.click();
       return true;
     }
-    this.padFocusInitial();
+    this.padFocusInitial({ scroll: true });
     return false;
   }
 
@@ -1217,7 +1237,7 @@ export class GameUI {
         try { prev.focus({ preventScroll: true }); } catch { /* ignore */ }
         if (document.body.classList.contains('pad-nav')) this._padFocus(prev);
       } else if (document.body.classList.contains('pad-nav')) {
-        this.padFocusInitial();
+        this.padFocusInitial({ scroll: true });
       }
     }
   }

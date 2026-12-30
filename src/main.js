@@ -1185,6 +1185,9 @@ function init() {
         ui.padNavigate(nav);
         gamepad.navNextAt = now + 105;
       }
+      // Right stick scrolls the open menu panel (shop list / modal) only.
+      const scrollStick = readStickAxes(pad.axes, 2, 3);
+      if (scrollStick.mag > 0) ui.padScroll(scrollStick.x, scrollStick.y, dt);
     } else {
       gamepad.navDir = null; gamepad.navNextAt = 0;
       gamepad.moveX = clamp(mx, -1, 1);
