@@ -51,6 +51,32 @@ kbd {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); letter-spacing: 0.02em;
 }
 
+/* Small painted-controller badges shown on in-game buttons while a pad is connected. */
+.pad-badge {
+  display: none; position: absolute; z-index: 7;
+  min-width: 19px; height: 19px; padding: 0 4px; border-radius: 10px;
+  align-items: center; justify-content: center;
+  font-family: var(--font-body); font-size: 9.5px; font-weight: 800; line-height: 1;
+  letter-spacing: 0; text-transform: none; color: #10201f; background: #f3ead9;
+  border: 1.5px solid rgba(8, 21, 25, 0.78); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+body.pad-connected .pad-badge { display: inline-flex; }
+.pad-badge.pad-a { background: #6bd47e; color: #0b2410; }
+.pad-badge.pad-b { background: #f06a60; color: #2b0705; }
+.pad-badge.pad-x { background: #64a9ff; color: #071a33; }
+.pad-badge.pad-y { background: #ffd35c; color: #2b2003; }
+.pad-badge.pad-lb, .pad-badge.pad-rb, .pad-badge.pad-rt, .pad-badge.pad-lt { background: #24383e; color: #f8eedb; }
+.pad-badge.pad-start, .pad-badge.pad-back, .pad-badge.pad-l3, .pad-badge.pad-r3 {
+  background: #24383e; color: #f8eedb; font-size: 7.5px; padding: 0 5px; border-radius: 7px;
+}
+.tbtn > .pad-badge { top: -2px; right: -2px; }
+.t-attack > .pad-badge { top: 2px; right: 2px; }
+.quick-btn > .pad-badge { top: -7px; right: -5px; }
+.icon-btn > .pad-badge { top: -5px; right: -5px; }
+#interact-prompt > .pad-badge { position: static; flex: 0 0 auto; }
+body.pad-connected #interact-prompt kbd { display: none; }
+
 #app { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; background: #0f2d33; }
 
@@ -138,6 +164,7 @@ kbd {
 .hud-right { position: absolute; top: calc(10px + var(--sat)); right: calc(12px + var(--sar)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .hud-buttons { display: flex; gap: 6px; }
 .icon-btn {
+  position: relative;
   width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
   background: linear-gradient(180deg, rgba(15, 36, 42, 0.9), rgba(8, 22, 27, 0.85));
   border: 1px solid var(--line); color: var(--cream); font-size: 20px;
@@ -180,6 +207,7 @@ kbd {
 
 #hotbar { position: absolute; left: 50%; bottom: calc(28px + var(--sab)); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none !important; }
 .quick-btn {
+  position: relative;
   pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 7px;
   border-radius: 11px; background: rgba(7, 21, 26, 0.82); border: 1px solid var(--line);
   font-size: 11.5px; font-weight: 700; color: var(--cream); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -320,6 +348,9 @@ body.touch #interact-prompt { bottom: calc(172px + var(--sab)); padding: 8px 15p
 .feat b { font-size: 12px; font-weight: 800; letter-spacing: 0.01em; color: var(--cream); }
 .feat i { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .title-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.title-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.title-tools .btn.small { gap: 6px; padding: 8px 13px; }
+.title-tools .btn.small svg { width: 15px; height: 15px; }
 .title-lang { display: flex; gap: 6px; margin-bottom: 12px; }
 .lang-switch { display: flex; flex-wrap: wrap; gap: 6px; }
 .lang-btn {
@@ -349,6 +380,7 @@ body.touch #interact-prompt { bottom: calc(172px + var(--sab)); padding: 8px 15p
 .btn.primary:hover { filter: brightness(1.07); transform: translateY(-1px); }
 .btn.ghost { color: var(--cream); background: rgba(8, 23, 28, 0.6); border-color: rgba(255, 236, 200, 0.3); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .btn.ghost:hover { background: rgba(255, 178, 74, 0.16); border-color: rgba(255, 178, 74, 0.55); }
+.btn.ghost.active { color: #ffe2b4; background: rgba(255, 178, 74, 0.2); border-color: rgba(255, 178, 74, 0.72); }
 .btn.danger { color: #fff; background: linear-gradient(180deg, #ff7a6b, #c9392d); border-color: rgba(255, 190, 180, 0.6); }
 .btn.small { font-family: var(--font-body); font-weight: 800; font-size: 12.5px; letter-spacing: 0.02em; padding: 9px 18px; border-radius: 10px; }
 .btn.ghost.small { background: rgba(255, 255, 255, 0.05); }
@@ -513,6 +545,7 @@ body.touch #interact-prompt { bottom: calc(172px + var(--sab)); padding: 8px 15p
 .more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .more-btn { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 13px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09); text-align: left; font-size: 12.5px; font-weight: 800; color: var(--cream); transition: background 0.15s, border-color 0.15s; }
 .more-btn:hover { background: rgba(255, 178, 74, 0.14); border-color: rgba(255, 178, 74, 0.42); }
+.more-btn.active { background: rgba(255, 178, 74, 0.18); border-color: rgba(255, 178, 74, 0.62); }
 .more-btn svg { width: 19px; height: 19px; color: var(--amber); }
 .more-btn small { display: block; font-size: 10.5px; font-weight: 600; color: var(--muted); margin-top: 1px; }
 .more-btn.danger { color: #ffb4a9; border-color: rgba(255, 107, 94, 0.3); } .more-btn.danger svg { color: var(--red); }
@@ -620,6 +653,8 @@ body.touch #interact-prompt { bottom: calc(172px + var(--sab)); padding: 8px 15p
   .feat > span { position: static; font-size: 19px; }
   .feat b { font-size: 10.5px; } .feat i { font-size: 9px; }
   .title-actions { justify-content: center; gap: 8px; }
+  .title-tools { justify-content: center; gap: 6px; }
+  .title-tools .btn.small { font-size: 11px; padding: 8px 11px; }
   .title-lang { justify-content: center; }
   .btn { font-size: 23px; padding: 12px 26px 10px; }
   .title-foot { font-size: 9.5px; line-height: 1.5; }
@@ -630,8 +665,9 @@ body.touch #interact-prompt { bottom: calc(172px + var(--sab)); padding: 8px 15p
   .quest-card { padding: 6px 8px 7px; border-radius: 11px; }
   .q-label { font-size: 8px; } .q-title { font-size: 18px; } .q-step { font-size: 10px; gap: 5px; }
   .q-step::before { width: 6px; height: 6px; margin-top: 3px; }
-  .hud-right { gap: 6px; } .hud-buttons { gap: 5px; }
-  .icon-btn { width: 34px; height: 34px; border-radius: 10px; font-size: 18px; }
+  .hud-right { gap: 6px; } .hud-buttons { gap: 4px; }
+  .icon-btn { width: 32px; height: 32px; border-radius: 10px; font-size: 17px; }
+  .icon-btn > .pad-badge { top: -4px; right: -4px; min-width: 16px; height: 16px; font-size: 8px; }
   #minimap { width: 84px; }
   #boss-bar { top: auto; bottom: calc(176px + var(--sab)); width: min(360px, 78vw); }
   .sheet { max-height: 92vh; max-height: 92dvh; border-radius: 16px; }
@@ -668,7 +704,10 @@ body.touch #interact-prompt { bottom: calc(172px + var(--sab)); padding: 8px 15p
   .title-features { display: none; }
   .title-kicker { font-size: 9px; }
   .title-foot { display: none; }
-  .title-actions { margin-bottom: 0; }
+  .title-actions { margin-bottom: 6px; }
+  .title-tools { margin-bottom: 6px; gap: 6px; }
+  .title-tools .btn.small { padding: 6px 10px; font-size: 10px; }
+  .title-lang { margin-bottom: 6px; }
   .btn { font-size: 21px; padding: 10px 24px 8px; }
   #toasts { top: 30%; }
 }

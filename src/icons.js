@@ -43,6 +43,9 @@ const ICONS = {
   note: S('<path d="M6 3.5h9l3.5 3.5v13.5H6V3.5Z"/><path d="M15 3.5V7h3.5M9 11h6M9 14.5h4"/>'),
   camp: S('<path d="M12 4c2.2 2.8 4.4 5 4.4 8.2A4.4 4.4 0 0 1 12 16.6a4.4 4.4 0 0 1-4.4-4.4C7.6 9 9.8 6.8 12 4Z"/><path d="M12 16.5V21M7 21h10M12 12.5c-.8-1.2-.4-2.6.6-3.5"/>'),
   shield: S('<path d="M12 3 4.5 6v6c0 4.5 3.2 7.5 7.5 9 4.3-1.5 7.5-4.5 7.5-9V6L12 3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>'),
+  fullscreen: S('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  fullscreenExit: S('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
+  rotate: S('<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M3 9a9 9 0 0 1 15-5M21 15a9 9 0 0 1-15 5"/><path d="M18 4v4h-4M6 20v-4h4"/>'),
 };
 
 export function icon(name, cls = '') {

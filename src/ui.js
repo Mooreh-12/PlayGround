@@ -55,17 +55,20 @@ export class GameUI {
     this.pathSamples = PATHS.map((p) => ({ ...p, samples: samplePath(p, 6) }));
     this._v = new THREE.Vector3();
     this.padUIActive = false;
+    this.padConnected = false;
     this.padFocusEl = null;
     this.padFocusKey = null;
     this._padModal = undefined;
+    this.helpReturn = null;
 
     this.el = {
       body: document.body, loading: $('loading'), loadingText: $('loading-text'),
       title: $('title-screen'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnHowto: $('btn-howto'),
+      btnFullscreenTitle: $('btn-fullscreen-title'), btnLandscapeTitle: $('btn-landscape-title'),
       hud: $('hud'), touchUI: $('touch-ui'), joystick: $('joystick'), joyKnob: $('joystick-knob'),
       level: $('hud-level'), barHp: $('bar-hp'), barSta: $('bar-sta'), barHunger: $('bar-hunger'), txtHp: $('txt-hp'),
       qTitle: $('q-title'), qSteps: $('q-steps'), qSide: $('q-side'),
-      btnBag: $('btn-bag'), btnMap: $('btn-map'), btnSound: $('btn-sound'), btnPause: $('btn-pause'),
+      btnBag: $('btn-bag'), btnMap: $('btn-map'), btnSound: $('btn-sound'), btnFullscreenHud: $('btn-fullscreen-hud'), btnPause: $('btn-pause'),
       minimap: $('minimap'), bossBar: $('boss-bar'), bossName: $('boss-name'), bossFill: $('boss-fill'), bossHp: $('boss-hp'),
       hotbar: $('hotbar'), quickHeal: $('quick-heal'), quickHealIco: $('quick-heal-ico'), quickHealName: $('quick-heal-name'), quickHealCount: $('quick-heal-count'), quickBomb: $('quick-bomb'), quickBombCount: $('quick-bomb-count'),
       prompt: $('interact-prompt'), promptText: $('prompt-text'),
@@ -83,10 +86,75 @@ export class GameUI {
 
     this.el.miniCtx = this.el.minimap.getContext('2d');
     this.fillIcons();
+    this.setupPadBadges();
     this.bind();
     this.detectTouch();
     this.el.helpBody.innerHTML = this.helpHTML();
     this.applyLanguage();
+    this.updateSystemState();
+  }
+
+  setupPadBadges() {
+    const badges = [
+      ['#t-attack', 'x', 'X'],
+      ['#t-dodge', 'b', 'B'],
+      ['#t-interact', 'a', 'A'],
+      ['#t-heal', 'y', 'Y'],
+      ['#t-bomb', 'lb', 'LB'],
+      ['#quick-heal', 'y', 'Y'],
+      ['#quick-bomb', 'lb', 'LB'],
+      ['#btn-bag', 'l3', 'L3'],
+      ['#btn-map', 'back', 'Back'],
+      ['#btn-fullscreen-hud', 'r3', 'R3'],
+      ['#btn-pause', 'start', 'Start'],
+      ['#interact-prompt', 'a', 'A'],
+    ];
+    for (const [sel, cls, label] of badges) {
+      const el = document.querySelector(sel);
+      if (!el || el.querySelector(`.pad-badge.pad-${cls}`)) continue;
+      const badge = document.createElement('span');
+      badge.className = `pad-badge pad-${cls}`;
+      badge.setAttribute('aria-hidden', 'true');
+      badge.textContent = label;
+      if (sel === '#interact-prompt') el.prepend(badge);
+      else el.appendChild(badge);
+    }
+  }
+
+  setIconKeepBadge(el, name) {
+    if (!el) return;
+    const badge = el.querySelector('.pad-badge');
+    el.innerHTML = icon(name);
+    if (badge) el.appendChild(badge);
+  }
+
+  updateSystemState(rerenderMenu = false) {
+    const g = this.game;
+    const full = !!g.fullscreenActive();
+    const land = !!g.landscapePreferred;
+    document.body.classList.toggle('is-fullscreen', full);
+    document.body.classList.toggle('landscape-pref', land);
+    if (this.el.btnFullscreenHud) {
+      this.setIconKeepBadge(this.el.btnFullscreenHud, full ? 'fullscreenExit' : 'fullscreen');
+      this.el.btnFullscreenHud.classList.toggle('active', full);
+      this.el.btnFullscreenHud.setAttribute('aria-label', t(full ? 'ui.more.fullscreenOn' : 'ui.more.fullscreenOff'));
+    }
+    if (this.el.btnFullscreenTitle) {
+      this.el.btnFullscreenTitle.innerHTML = `${icon(full ? 'fullscreenExit' : 'fullscreen')}<span>${this.esc(t(full ? 'ui.more.fullscreenOn' : 'ui.more.fullscreenOff'))}</span>`;
+      this.el.btnFullscreenTitle.classList.toggle('active', full);
+    }
+    if (this.el.btnLandscapeTitle) {
+      this.el.btnLandscapeTitle.innerHTML = `${icon('rotate')}<span>${this.esc(t(land ? 'ui.more.landscapeOn' : 'ui.more.landscapeOff'))}</span>`;
+      this.el.btnLandscapeTitle.classList.toggle('active', land);
+    }
+    if (rerenderMenu && g.modal === 'menu') this.renderMenu(true);
+  }
+
+  setGamepadConnected(connected) {
+    if (this.padConnected === connected) return;
+    this.padConnected = connected;
+    document.body.classList.toggle('pad-connected', connected);
+    if (connected) this.toast(t('ui.msg.padConnected'), 'shield', 'teal', 2600);
   }
 
   // ---------------------------------------------------------------- language
@@ -122,6 +190,7 @@ export class GameUI {
     this.questSig = '';
     this.promptLabel = null;
     this.lastPickup = null;
+    this.updateSystemState();
     if (this.game.state) { this.updateHUD(); this.updateQuestCard(); }
     if (this.game.modal === 'menu') this.renderMenu(true);
     if (this.padUIActive) this.restorePadFocus();
@@ -166,6 +235,9 @@ export class GameUI {
     this.el.btnMap.addEventListener('click', () => g.openMenu('map'));
     this.el.btnPause.addEventListener('click', () => g.openMenu('more'));
     this.el.btnSound.addEventListener('click', () => g.toggleSound());
+    if (this.el.btnFullscreenHud) this.el.btnFullscreenHud.addEventListener('click', () => g.toggleFullscreen());
+    if (this.el.btnFullscreenTitle) this.el.btnFullscreenTitle.addEventListener('click', () => g.toggleFullscreen());
+    if (this.el.btnLandscapeTitle) this.el.btnLandscapeTitle.addEventListener('click', () => g.toggleLandscape());
 
     this.el.quickHeal.addEventListener('click', () => g.tryHeal());
     this.el.quickBomb.addEventListener('click', () => g.tryBomb());
@@ -283,7 +355,7 @@ export class GameUI {
 
   // ---------------------------------------------------------------- sound icon
   setSoundIcon(muted) {
-    this.el.btnSound.innerHTML = icon(muted ? 'soundOff' : 'soundOn');
+    this.setIconKeepBadge(this.el.btnSound, muted ? 'soundOff' : 'soundOn');
   }
 
   // ---------------------------------------------------------------- loading / title / chrome
@@ -725,22 +797,30 @@ export class GameUI {
   menuMore(s) {
     const g = this.game;
     const muted = g.audio.muted;
-    const tips = getTips();
-    const tip = tips.length ? tips[Math.floor((s.playTime || 0) / 50) % tips.length] : '';
+    const full = g.fullscreenActive();
+    const land = !!g.landscapePreferred;
+    const tipList = getTips();
+    const tip = tipList.length ? tipList[Math.floor((s.playTime || 0) / 50) % tipList.length] : '';
     const armed = performance.now() - g.restartArmedAt < 4000;
+    const savedTime = s.savedAt
+      ? new Date(s.savedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      : '—';
     const e = (v) => this.esc(v);
     return `<div class="more-grid">
       <button class="more-btn" data-action="resume">${icon('arrow')}<span>${e(t('ui.more.resume'))}<small>${e(t('ui.more.resumeSub'))}</small></span></button>
       <button class="more-btn" data-action="save">${icon('check')}<span>${e(t('ui.more.save'))}<small>${e(t('ui.more.saveSub'))}</small></span></button>
       <button class="more-btn" data-action="help">${icon('interact')}<span>${e(t('ui.more.help'))}<small>${e(t('ui.more.helpSub'))}</small></span></button>
       <button class="more-btn" data-action="sound">${icon(muted ? 'soundOff' : 'soundOn')}<span>${e(t(muted ? 'ui.more.soundOff' : 'ui.more.soundOn'))}<small>${e(t('ui.more.soundSub'))}</small></span></button>
+      <button class="more-btn${full ? ' active' : ''}" data-action="fullscreen">${icon(full ? 'fullscreenExit' : 'fullscreen')}<span>${e(t(full ? 'ui.more.fullscreenOn' : 'ui.more.fullscreenOff'))}<small>${e(t('ui.more.fullscreenSub'))}</small></span></button>
+      <button class="more-btn${land ? ' active' : ''}" data-action="landscape">${icon('rotate')}<span>${e(t(land ? 'ui.more.landscapeOn' : 'ui.more.landscapeOff'))}<small>${e(t('ui.more.landscapeSub'))}</small></span></button>
       <button class="more-btn danger" data-action="restart">${icon(armed ? 'shield' : 'close')}<span>${e(t(armed ? 'ui.more.restartConfirm' : 'ui.more.restart'))}<small>${e(t(armed ? 'ui.more.restartConfirmSub' : 'ui.more.restartSub'))}</small></span></button>
     </div>
     <div class="more-lang">
       <div class="sec-title">${icon('star')} ${e(t('ui.language.label'))}</div>
       <div class="lang-switch">${this.langButtonsHtml()}</div>
     </div>
-    <div class="help-note" style="margin-top:12px">${t('ui.more.tip', { tip: e(tip) })}</div>
+    <div class="help-note" style="margin-top:12px">${e(t('ui.more.autoSaveInfo', { time: savedTime }))}</div>
+    <div class="help-note">${t('ui.more.tip', { tip: e(tip) })}</div>
     <div class="credits">${t('ui.more.credits')}</div>`;
   }
 
@@ -755,6 +835,8 @@ export class GameUI {
       else if (a === 'save') { g.saveGame(true); this.renderMenu(true); }
       else if (a === 'help') this.openHelp();
       else if (a === 'sound') { g.toggleSound(); this.renderMenu(true); }
+      else if (a === 'fullscreen') { g.toggleFullscreen(); }
+      else if (a === 'landscape') { g.toggleLandscape(); }
       else if (a === 'restart') { g.requestRestart(); this.renderMenu(true); }
       return;
     }
@@ -780,6 +862,7 @@ export class GameUI {
   openHelp() {
     const g = this.game;
     const fromMenu = g.modal === 'menu';
+    this.helpReturn = g.modal;
     this.helpFromTitle = g.modal === 'title' || (!this.hudShown && !fromMenu);
     if (fromMenu) this.el.menuOverlay.classList.add('hidden');
     g.modal = 'help';
@@ -792,16 +875,21 @@ export class GameUI {
 
   closeHelp() {
     const g = this.game;
+    const ret = this.helpReturn;
+    this.helpReturn = null;
     this.el.helpOverlay.classList.add('hidden');
     g.audio.play('uiClose');
-    if (this.helpFromTitle) {
+    if (ret === 'title') {
       g.modal = 'title';
       this.el.title.classList.remove('hidden');
+    } else if (ret === 'menu') {
+      g.modal = 'menu';
+      this.el.menuOverlay.classList.remove('hidden');
     } else {
       g.modal = null;
     }
     this.syncChrome();
-    if (this.padUIActive && g.modal === 'title') this.padEnsureFocus();
+    if (this.padUIActive && g.modal) this.padEnsureFocus();
   }
 
   helpHTML() {
@@ -1009,7 +1097,7 @@ export class GameUI {
   padRootAndSelector() {
     switch (this.game.modal) {
       case 'title':
-        return { root: this.el.title, selector: '#btn-start, #btn-continue, #btn-howto, #title-lang .lang-btn', forceVisible: true };
+        return { root: this.el.title, selector: '#btn-start, #btn-continue, #btn-howto, #btn-fullscreen-title, #btn-landscape-title, #title-lang .lang-btn', forceVisible: true };
       case 'menu':
         return { root: this.el.menuOverlay, selector: '#menu-close, #menu-tabs .tab-btn, #menu-body button:not([disabled]), #menu-body summary[data-journal]' };
       case 'campfire':
@@ -1239,6 +1327,30 @@ export class GameUI {
     this.padFocusKey = this.padKeyFor(this.el.menuTabs.querySelector(`[data-tab="${next.id}"]`) || null) || `button[data-tab="${next.id}"]`;
     this.game.audio.play('ui');
     this.renderMenu();
+  }
+
+  padScrollTarget() {
+    switch (this.game.modal) {
+      case 'menu': return this.el.menuBody;
+      case 'campfire': return this.el.campBody;
+      case 'help': return this.el.helpBody;
+      case 'note': return this.el.noteOverlay.querySelector('.note-paper');
+      case 'title': return this.el.title;
+      default: return null;
+    }
+  }
+
+  padScroll(rx, ry, dt) {
+    const el = this.padScrollTarget();
+    if (!el) return;
+    const maxV = Math.max(0, el.scrollHeight - el.clientHeight);
+    if (maxV > 0 && Math.abs(ry) > 0.02) {
+      el.scrollTop = Math.max(0, Math.min(maxV, el.scrollTop + ry * 760 * dt));
+    }
+    const maxH = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (maxH > 0 && Math.abs(rx) > 0.02) {
+      el.scrollLeft = Math.max(0, Math.min(maxH, el.scrollLeft + rx * 680 * dt));
+    }
   }
 
   // ---------------------------------------------------------------- maps
