@@ -16,3 +16,9 @@
 - 👤 [Explore the creator's projects](https://go.ondev.store/Mooreh-12).
 - 🌍 [Create with OMGithub](https://go.ondev.store/).
 <!-- omgithub:readme:end -->
+
+## Android APK
+
+- 📱 **[Pobierz Puszkomat 100 000 000 1.0.0 (APK)](https://f.ondev.store/Mooreh-12/PlayGround/blob/2d62696cdb509f95c0f5e87f41974edeebb6e289/Puszkomat-100M-1.0.0.apk)** — offline WebView, bez reklam i internetu.
+- Gra działa w orientacji automatycznej (zgodnie z ustawieniem obrotu telefonu), a w **Ustawienia → Orientacja ekranu** można wybrać `Auto`, `Poziomo` lub `Pionowo`.
+- Przebudowa: `./android/build.sh` (wynik w `dist/Puszkomat-100M-1.0.0.apk`, wymaga Android SDK + JDK).

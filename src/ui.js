@@ -15,6 +15,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const DOCK_MIN = 1240;
 const QUALITY_LABEL = { auto: 'Auto', high: 'Wysoka', low: 'Niska' };
+const ORIENTATION_LABEL = { auto: 'Auto', landscape: 'Poziomo', portrait: 'Pionowo' };
 const BUY_HINT = { one: 'Najbliższy poziom', five: 'Pakiet do 5 poziomów', max: 'Tyle, ile pozwala portfel' };
 
 export class GameUI {
@@ -78,6 +79,7 @@ export class GameUI {
       qualityBtn: $('#qualityBtn'), qualityValue: $('#qualityValue'),
       soundBtn2: $('#soundBtn2'), soundValue: $('#soundValue'),
       fullscreenBtn2: $('#fullscreenBtn2'), fullscreenValue: $('#fullscreenValue'),
+      orientationBtn: $('#orientationBtn'), orientationValue: $('#orientationValue'),
       resetBtn: $('#resetBtn'),
       statLevel: $('#statLevel'), statDelivered: $('#statDelivered'), statCollected: $('#statCollected'), statEarned: $('#statEarned'),
       statAuto: $('#statAuto'), statBottles: $('#statBottles'), statGold: $('#statGold'), statTrips: $('#statTrips'), statTime: $('#statTime'),
@@ -240,6 +242,7 @@ export class GameUI {
     this.el.qualityBtn.addEventListener('click', () => { this.actions.cycleQuality(); this.updateSettings(); this.updateStatsTab(); });
     this.el.soundBtn2.addEventListener('click', () => this.actions.toggleSound());
     this.el.fullscreenBtn2.addEventListener('click', () => this.actions.toggleFullscreen());
+    this.el.orientationBtn?.addEventListener('click', () => this.actions.cycleOrientation());
     this.el.resetBtn.addEventListener('click', () => this.showResetConfirm());
     this.el.powerBar?.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-power]');
@@ -862,6 +865,7 @@ export class GameUI {
     const sb2Icon = e.soundBtn2.querySelector('[data-icon]');
     if (sb2Icon) this.setIcon(sb2Icon, soundOn ? 'soundOn' : 'soundOff');
     if (e.qualityValue) e.qualityValue.textContent = QUALITY_LABEL[s.settings.quality] || 'Auto';
+    if (e.orientationValue) e.orientationValue.textContent = ORIENTATION_LABEL[s.settings.orientation] || 'Auto';
     this._applyFullscreenState();
   }
 
