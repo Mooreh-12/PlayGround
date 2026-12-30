@@ -858,12 +858,6 @@ body.admin-open{overflow:hidden}
 .pay-table .text-input{min-height:28px;font-size:11px;max-width:120px}
 .pay-order-row time{color:var(--faint);font-size:10px;font-variant-numeric:tabular-nums}
 .pay-order-row .btn{margin-left:auto}
-.apk-server{display:flex;flex-direction:column;gap:5px;padding:9px 11px;border-radius:11px;border:1px dashed rgba(246,185,74,.4);background:rgba(246,185,74,.06)}
-.apk-server label{display:flex;flex-direction:column;gap:2px;font-size:11px;font-weight:800;color:#ffe0a0}
-.apk-server label small{font-weight:600;color:var(--faint);font-size:10px;line-height:1.45}
-.apk-server .inline-form{margin:0}
-.apk-server .text-input{min-height:34px;font-size:12px}
-.apk-server-state{font-size:10px;color:var(--muted);word-break:break-all}
 .prem-orders{display:grid;gap:5px}
 .prem-order{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:11px;color:#e8e0f4}
 .prem-order .btn{margin-left:auto}

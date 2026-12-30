@@ -436,11 +436,6 @@
         </div>
         <h2>${esc(isReg ? L('Dołącz do świata graczy', 'Join the world of players') : L('Witaj ponownie!', 'Welcome back!'))}</h2>
         <p class="auth-sub">${esc(isReg ? L('Załóż darmowe konto i dołącz do świata.', 'Create a free account and join the world.') : L('Zaloguj się na swoje konto, aby kontynuować wyprawę.', 'Log in to your account to continue your adventure.'))}</p>
-        ${window.PK_APK ? `<div class="apk-server" data-no-i18n>
-          <label for="apkServerUrl"><span>${esc(L('Serwer online (opcjonalnie)', 'Online server (optional)'))}</span><small>${esc(L('Wpisz adres serwera Pikselowych Krain, aby korzystać z konta, gildii i czatu. Gra offline działa bez niego.', 'Enter the Pikselowe Krainy server address to use your account, guilds and chat. Offline play works without it.'))}</small></label>
-          <div class="inline-form"><input class="text-input" id="apkServerUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://twoj-serwer.pl" value="${esc(API_BASE)}"><button class="btn small primary" type="button" data-act="on-save-server">${icon('globe')} ${esc(L('Zapisz', 'Save'))}</button></div>
-          <span class="apk-server-state">${API_BASE ? esc(L('Połączono z: ', 'Connected to: ') + API_BASE) : esc(L('Brak serwera — tryb offline.', 'No server — offline mode.'))}</span>
-        </div>` : ''}
         <form id="authForm" class="auth-form" data-no-i18n>
           <label><span>${esc(L('Nazwa konta (nick)', 'Account name (nickname)'))}</span><input id="authName" class="text-input" type="text" maxlength="18" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="${esc(L('np. Wędrowiec', 'e.g. Wanderer'))}" value="${esc(msgCache.__authName || '')}"></label>
           <label><span>${esc(L('Hasło', 'Password'))}</span><input id="authPass" class="text-input" type="password" maxlength="100" autocomplete="${isReg ? 'new-password' : 'current-password'}" autocapitalize="none" enterkeyhint="${isReg ? 'next' : 'go'}" placeholder="••••••••"></label>
@@ -825,7 +820,7 @@
       : `<span class="chip">${icon('logo')} ${esc(L('Tryb offline', 'Offline mode'))}</span>`;
     return `<div class="online-top">
       <div class="online-top-left"><span class="chip">${icon('users')} ${fmt(world.online || 0)} ${esc(L('online', 'online'))}</span><span class="chip">${icon('globe')} ${fmt(world.players || 0)} ${esc(L('graczy', 'players'))}</span>${evs}</div>
-      <div class="online-top-right">${window.PK_APK ? `<button class="btn tiny ghost" data-act="on-open-server" title="${esc(L('Ustaw adres serwera online', 'Set online server address'))}">${icon('globe')} ${esc(L('Serwer', 'Server'))}</button>` : ''}${acct}${adminFlag ? `<button class="btn tiny" data-act="on-admin-open">${icon('gear')} ${esc(L('Panel administratora', 'Admin Panel'))}</button>` : ''}${isLoggedIn() ? `<button class="btn tiny ghost" data-act="on-logout">${esc(L('Wyloguj', 'Log out'))}</button>` : `<button class="btn tiny primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się', 'Log in'))}</button>`}</div>
+      <div class="online-top-right">${acct}${adminFlag ? `<button class="btn tiny" data-act="on-admin-open">${icon('gear')} ${esc(L('Panel administratora', 'Admin Panel'))}</button>` : ''}${isLoggedIn() ? `<button class="btn tiny ghost" data-act="on-logout">${esc(L('Wyloguj', 'Log out'))}</button>` : `<button class="btn tiny primary" data-act="on-open-auth">${icon('lock')} ${esc(L('Zaloguj się', 'Log in'))}</button>`}</div>
     </div>`;
   }
   function onlineCta() {
@@ -1578,14 +1573,6 @@
       case 'on-fullscreen': toggleFullscreen(); break;
       case 'on-play-offline': hideAuthGate(); toast(L('Tryb offline: postęp zapisuje się tylko w tej przeglądarce.', 'Offline mode: progress is saved in this browser only.'), 'info', 'logo'); break;
       case 'on-open-auth': authMode = 'login'; authError = ''; authGateOpen = true; renderAuthGate(); break;
-      case 'on-open-server': authMode = 'login'; authError = ''; authGateOpen = true; renderAuthGate(); { const inp = $('apkServerUrl'); if (inp) { try { inp.scrollIntoView({ block: 'center' }); inp.focus(); } catch (e) {} } } break;
-      case 'on-save-server': {
-        let url = readVal('apkServerUrl').replace(/\/+$/, '');
-        if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
-        try { if (url) localStorage.setItem('pk_api_base', url); else localStorage.removeItem('pk_api_base'); } catch (e) { /* ignore */ }
-        location.reload();
-        break;
-      }
       case 'on-auth-mode': authMode = ds.mode === 'register' ? 'register' : 'login'; authError = ''; authBusy = false; renderAuthGate(); break;
       case 'on-logout': logout(true); break;
       case 'on-pay-method': payMethod = ds.method || 'card'; markPanel(); break;
