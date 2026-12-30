@@ -18,14 +18,37 @@ import {
 import { World, terrainHeight } from './world.js';
 import { GameUI } from './ui.js';
 import { SoundEngine } from './audio.js';
+import {
+  t, setLanguage, loadStoredLanguage, saveStoredLanguage, nextLanguage, getLanguageLabel,
+} from './i18n.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const dampN = (cur, target, lambda, dt) => cur + (target - cur) * (1 - Math.exp(-lambda * dt));
-const padDeadzone = (v, dz = 0.22) => {
-  const a = Math.abs(v);
-  if (!Number.isFinite(a) || a < dz) return 0;
-  return Math.sign(v) * ((a - dz) / (1 - dz));
-};
+function readStickAxes(axes, ix, iy, dz = 0.22) {
+  const x = Number(axes?.[ix]) || 0;
+  const y = Number(axes?.[iy]) || 0;
+  const mag = Math.hypot(x, y);
+  if (!Number.isFinite(mag) || mag <= dz) return { x: 0, y: 0, mag: 0 };
+  // Radial deadzone keeps diagonal movement and camera speed natural.
+  const scaled = Math.min(1, (mag - dz) / (1 - dz));
+  return { x: (x / mag) * scaled, y: (y / mag) * scaled, mag: scaled };
+}
+
+function menuDirectionFromStick(axes, current) {
+  const x = Number(axes?.[0]) || 0;
+  const y = Number(axes?.[1]) || 0;
+  const absX = Math.abs(x);
+  const absY = Math.abs(y);
+  if (current) {
+    const curVal = current === 'left' ? -x : current === 'right' ? x : current === 'up' ? -y : y;
+    const otherVal = (current === 'left' || current === 'right') ? absY : absX;
+    // Hysteresis prevents rapid direction flicker around diagonals.
+    if (curVal >= 0.36 && curVal >= otherVal - 0.08) return current;
+  }
+  if (Math.max(absX, absY) < 0.55) return null;
+  if (absX >= absY) return x > 0 ? 'right' : 'left';
+  return y > 0 ? 'down' : 'up';
+}
 
 function bootFail(message) {
   const boot = document.getElementById('boot');
@@ -37,6 +60,9 @@ function bootFail(message) {
 }
 
 function init() {
+  // Load and apply the saved language before any visible string is rendered.
+  setLanguage(loadStoredLanguage());
+
   const canvas = document.getElementById('game');
   const boot = document.getElementById('boot');
 
@@ -49,7 +75,7 @@ function init() {
     world = new World(canvas);
   } catch (err) {
     console.error('WebGL init failed', err);
-    bootFail('Nie udało się uruchomić grafiki 3D. Włącz WebGL / akcelerację sprzętową i odśwież stronę.');
+    bootFail(t('toasts.bootGraphicsFail'));
     return;
   }
 
@@ -111,6 +137,7 @@ function init() {
   const gamepad = {
     connected: false, index: null, id: '', name: 'Pad',
     moveX: 0, moveY: 0, prev: [], announced: false,
+    navDir: null, navNextAt: 0, menuActive: false,
   };
 
   // ── Input state (needed by actions / UI callbacks) ──────
@@ -131,6 +158,12 @@ function init() {
     resetJoystick();
     orbit.id = null;
     canvas.classList.remove('dragging');
+  }
+
+  function resetGamepadInput(resetPrev = false) {
+    gamepad.moveX = 0; gamepad.moveY = 0;
+    gamepad.navDir = null; gamepad.navNextAt = 0;
+    if (resetPrev) gamepad.prev = [];
   }
 
   function totalBackpack(s = state) {
@@ -260,7 +293,7 @@ function init() {
   function handleLevelUp(gained) {
     if (!gained || gained <= 0) return;
     sound.levelUp();
-    ui.toast(`Poziom <b>${state.level}</b>! +${gained} pkt umiejętności — wydaj w zakładce <b>Skille</b>.`, {
+    ui.toast(t('toasts.levelUp', { level: state.level, points: gained }), {
       iconName: 'star', tone: 'good', duration: 3800,
     });
     hudDirty = true;
@@ -279,7 +312,8 @@ function init() {
     if (!unlocked.length) return;
     for (const a of unlocked) {
       sound.coin();
-      ui.toast(`Trofeum: <b>${a.name}</b>${a.reward?.money ? ` · +${formatMoneyCompact(a.reward.money)}` : ''}${a.reward?.sp ? ` · +${a.reward.sp} pkt umiejętności` : ''}`, {
+      const extra = `${a.reward?.money ? t('toasts.trophyMoney', { money: formatMoneyCompact(a.reward.money) }) : ''}${a.reward?.sp ? t('toasts.trophyPoints', { points: a.reward.sp }) : ''}`;
+      ui.toast(t('toasts.trophy', { name: a.name, extra }), {
         iconName: a.icon || 'trophy', tone: 'good', duration: 4200,
       });
     }
@@ -297,7 +331,11 @@ function init() {
     if (res.completed.length) {
       for (const c of res.completed) {
         sound.coin();
-        ui.toast(`Zlecenie: <b>${c.title}</b> ukończone · +${formatMoneyCompact(c.reward.money)}${c.bonusSp ? ' · +1 pkt umiejętności' : ''}`, {
+        ui.toast(t('toasts.questDone', {
+          title: c.title,
+          money: formatMoneyCompact(c.reward.money),
+          extra: c.bonusSp ? t('toasts.questBonusSp') : '',
+        }), {
           iconName: 'contract', tone: 'good', duration: 3600,
         });
       }
@@ -342,7 +380,7 @@ function init() {
   function flushCartPopup() {
     if (cartBatchCans <= 0) { cartBatchMoney = 0; cartBatchCans = 0; cartBatchTimer = 0; return; }
     const p = world.playerPopupPoint();
-    if (p.visible && cartBatchMoney >= 0.005) ui.floater(`Wózek: +${formatMoney(cartBatchMoney)}`, p.x, p.y, 'money');
+    if (p.visible && cartBatchMoney >= 0.005) ui.floater(t('toasts.floaters.cart', { money: formatMoney(cartBatchMoney) }), p.x, p.y, 'money');
     cartBatchMoney = 0; cartBatchCans = 0; cartBatchTimer = 0;
   }
 
@@ -359,7 +397,7 @@ function init() {
     world.launchDrone();
     sound.whoosh(); sound.coin();
     const p = world.playerPopupPoint();
-    if (p.visible) ui.floater(`Dron: +${formatMoney(gain)}`, p.x, p.y, 'drone');
+    if (p.visible) ui.floater(t('toasts.floaters.drone', { money: formatMoney(gain) }), p.x, p.y, 'drone');
     ui.bumpMoney();
     hudDirty = true;
   }
@@ -401,7 +439,7 @@ function init() {
     const def = POWER_MAP[id];
     if (!def || !powerUnlocked(state, id)) return { ok: false, reason: 'locked' };
     if (powerRT.active) {
-      ui.toast('Jakaś moc już działa — poczekaj, aż wygaśnie.', { iconName: 'bolt', tone: 'warn', duration: 2200 });
+      ui.toast(t('toasts.powerAlreadyActive'), { iconName: 'bolt', tone: 'warn', duration: 2200 });
       sound.denied();
       return { ok: false, reason: 'active' };
     }
@@ -414,7 +452,7 @@ function init() {
       const total = totalBackpack();
       if (total <= 0) {
         sound.denied();
-        ui.toast(`<b>${def.name}</b>: plecak jest pusty — najpierw zbierz zwroty.`, { iconName: def.icon, tone: 'warn', duration: 2400 });
+        ui.toast(t('toasts.powerEmpty', { name: def.name }), { iconName: def.icon, tone: 'warn', duration: 2400 });
         return { ok: false, reason: 'empty' };
       }
       const items = takeFromBackpack(state, total);
@@ -429,8 +467,8 @@ function init() {
       world.spawnCoins(10);
       sound.whoosh(); sound.coin();
       const p = world.playerPopupPoint();
-      if (p.visible) ui.floater(`Ekspres: +${formatMoneyCompact(res.gain)}`, p.x, p.y, 'money');
-      ui.toast(`<b>${def.name}</b>: cała torba w kaucjomacie (+50% wartości) — <b>+${formatMoneyCompact(res.gain)}</b>!`, {
+      if (p.visible) ui.floater(t('toasts.floaters.express', { money: formatMoneyCompact(res.gain) }), p.x, p.y, 'money');
+      ui.toast(t('toasts.express', { name: def.name, gain: formatMoneyCompact(res.gain) }), {
         iconName: def.icon, tone: 'good', duration: 3400,
       });
       ui.bumpMoney();
@@ -448,7 +486,7 @@ function init() {
     world.setGoldenChance(getRunStats().goldenChance);
     sound.whoosh();
     trackQuest('power', 1);
-    ui.toast(`<b>${def.name}</b> — ${def.desc}`, { iconName: def.icon, tone: 'info', duration: 3400 });
+    ui.toast(t('toasts.powerStart', { name: def.name, desc: def.desc }), { iconName: def.icon, tone: 'info', duration: 3400 });
     hudDirty = true;
     persist();
     checkAllAchievements();
@@ -462,7 +500,7 @@ function init() {
       const def = POWER_MAP[powerRT.active.id];
       powerRT.active = null;
       world.setGoldenChance(getRunStats().goldenChance);
-      if (def) ui.toast(`Moc <b>${def.name}</b> wygasła.`, { iconName: def.icon, tone: 'info', duration: 1800 });
+      if (def) ui.toast(t('toasts.powerExpired', { name: def.name }), { iconName: def.icon, tone: 'info', duration: 1800 });
       ui.setPowers(getPowerInfo());
     }
   }
@@ -486,7 +524,7 @@ function init() {
     crate.active = true; crate.x = x; crate.z = z;
     world.spawnCrate(x, z);
     sound.whoosh();
-    ui.toast('Skrzynia z dostawą wylądowała na placu! Podejdź do świecącej skrzyni, aby ją odebrać.', {
+    ui.toast(t('toasts.crateLanded'), {
       iconName: 'box', tone: 'info', duration: 3800,
     });
   }
@@ -511,11 +549,11 @@ function init() {
     crate.timer = state.crateTimer;
     world.spawnCoins(10, world.crate.position);
     sound.coin();
-    ui.toast(`Skrzynia odebrana! <b>+${formatMoneyCompact(money)}</b> i ${formatInt(xp)} XP · moce ładują się 12 s szybciej.`, {
+    ui.toast(t('toasts.crateCollected', { money: formatMoneyCompact(money), xp: formatInt(xp) }), {
       iconName: 'box', tone: 'good', duration: 3800,
     });
     const p = world.playerPopupPoint();
-    if (p.visible) ui.floater(`Skrzynia: +${formatMoneyCompact(money)}`, p.x, p.y, 'money');
+    if (p.visible) ui.floater(t('toasts.floaters.crate', { money: formatMoneyCompact(money) }), p.x, p.y, 'money');
     trackQuest('crate', 1);
     ui.bumpMoney();
     hudDirty = true;
@@ -558,10 +596,13 @@ function init() {
 
     const doneToast = () => {
       const bits = [];
-      if (money > 0) bits.push(`+${formatMoneyCompact(money)}`);
-      if (sp > 0) bits.push(`+${sp} pkt umiejętności`);
-      if (powerName) bits.push(`nowa moc: ${powerName}`);
-      ui.toast(`Rozdział ukończony: <b>${chapter.title}</b>${bits.length ? ` · ${bits.join(' · ')}` : ''}`, {
+      if (money > 0) bits.push(t('toasts.chapterMoney', { money: formatMoneyCompact(money) }));
+      if (sp > 0) bits.push(t('toasts.chapterPoints', { sp }));
+      if (powerName) bits.push(t('toasts.chapterPower', { name: powerName }));
+      ui.toast(t('toasts.chapterComplete', {
+        title: chapter.title,
+        extra: bits.length ? ` · ${bits.join(' · ')}` : '',
+      }), {
         iconName: chapter.icon, tone: 'good', duration: 4400,
       });
       ui.updateHUD(true);
@@ -605,20 +646,24 @@ function init() {
     const def = UPGRADE_MAP[id];
     const name = def ? def.name : id;
     const iconName = def ? def.icon : 'sparkle';
-    ui.toast(`<b>${name}</b> — poziom ${res.to}${res.qty > 1 ? ` <span style="opacity:.75">(+${res.qty})</span>` : ''}`, { iconName, tone: 'good', duration: 2300 });
+    ui.toast(t('toasts.upgradeBought', {
+      name,
+      level: res.to,
+      extra: res.qty > 1 ? ` <span style="opacity:.75">(+${res.qty})</span>` : '',
+    }), { iconName, tone: 'good', duration: 2300 });
     if (id === 'auto' && res.from === 0) {
       sound.whoosh();
-      ui.toast('Gołębie zatrudnione! Zbierają zwroty także wtedy, gdy gra jest wyłączona.', { iconName: 'bird', tone: 'info', duration: 4200 });
+      ui.toast(t('toasts.autoHired'), { iconName: 'bird', tone: 'info', duration: 4200 });
     } else if (id === 'auto' && res.to > res.from) {
       sound.whoosh();
     } else if (id === 'cart' && res.from === 0) {
       sound.whoosh();
-      ui.toast('Wózek sklepowy gotowy! Podchodź do niego, aby przenosić plecak do koszyka, i podjedź z nim do kaucjomatu.', { iconName: 'cart', tone: 'info', duration: 4600 });
+      ui.toast(t('toasts.cartUnlocked'), { iconName: 'cart', tone: 'info', duration: 4600 });
     } else if (id === 'shovel' && res.from === 0) {
-      ui.toast('Łopata w dłoni! Kop wprost ze sterty, gdy stoisz przy niej.', { iconName: 'shovel', tone: 'info', duration: 3600 });
+      ui.toast(t('toasts.shovelUnlocked'), { iconName: 'shovel', tone: 'info', duration: 3600 });
     } else if (id === 'vacuum' && res.from === 0) {
       sound.whoosh();
-      ui.toast('Odkurzacz przemysłowy uruchomiony! Sam zasysa zwroty prosto do plecaka.', { iconName: 'vacuum', tone: 'info', duration: 3800 });
+      ui.toast(t('toasts.vacuumUnlocked'), { iconName: 'vacuum', tone: 'info', duration: 3800 });
     }
     ui.updateLevelUI();
     hudDirty = true;
@@ -631,7 +676,7 @@ function init() {
     const def = GEAR_MAP[id];
     sound.buy();
     if (id === 'drone') { droneTimer = stats.droneInterval || 16; sound.whoosh(); }
-    ui.toast(`Nowy sprzęt: <b>${def ? def.name : id}</b>`, { iconName: def ? def.icon : 'wrench', tone: 'good', duration: 3000 });
+    ui.toast(t('toasts.newGear', { name: def ? def.name : id }), { iconName: def ? def.icon : 'wrench', tone: 'good', duration: 3000 });
     ui.updateLevelUI();
     hudDirty = true;
     persist();
@@ -654,14 +699,13 @@ function init() {
     state.settings.quality = order[qualityIndex];
     world.setQuality(state.settings.quality);
     ui.updateSettings();
-    const label = { auto: 'Auto', high: 'Wysoka', low: 'Niska' }[state.settings.quality];
-    ui.toast(`Jakość grafiki: <b>${label}</b>`, { iconName: 'sparkle', tone: 'info', duration: 2000 });
+    const label = t(`settings.qualityLabels.${state.settings.quality}`);
+    ui.toast(t('toasts.quality', { label }), { iconName: 'sparkle', tone: 'info', duration: 2000 });
     persist();
     return state.settings.quality;
   }
 
   const ORIENTATION_ORDER = ['auto', 'landscape', 'portrait'];
-  const ORIENTATION_LABEL = { auto: 'Auto', landscape: 'Poziomo', portrait: 'Pionowo' };
 
   async function applyOrientation() {
     const mode = state.settings.orientation || 'auto';
@@ -696,11 +740,11 @@ function init() {
     ui.updateSettings();
     persist();
     applyOrientation().then((applied) => {
-      const label = ORIENTATION_LABEL[next] || 'Auto';
+      const label = t(`settings.orientationLabels.${next}`);
       const note = next !== 'auto' && !applied
-        ? ' — włącz pełny ekran, aby zablokować obrót.'
-        : next === 'auto' ? ' — gra obraca się z urządzeniem.' : '';
-      ui.toast(`Orientacja: <b>${label}</b>${note}`, { iconName: 'rotate', tone: 'info', duration: 2800 });
+        ? t('toasts.orientationLockNote')
+        : next === 'auto' ? t('toasts.orientationAutoNote') : '';
+      ui.toast(t('toasts.orientation', { label, note }), { iconName: 'rotate', tone: 'info', duration: 2800 });
     });
     return next;
   }
@@ -711,22 +755,82 @@ function init() {
     return false;
   }
 
+  function hasNativeFullscreen() {
+    return !!(window.PuszkomatAndroid && typeof window.PuszkomatAndroid.isFullscreen === 'function');
+  }
+
+  let autoFullscreenAttempted = false;
+  let lastAutoFullscreenTry = 0;
+  function requestAutoFullscreen() {
+    if (autoFullscreenAttempted || hasNativeFullscreen()) return false;
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      autoFullscreenAttempted = true;
+      return false;
+    }
+    const now = performance.now();
+    if (now - lastAutoFullscreenTry < 700) return false;
+    lastAutoFullscreenTry = now;
+    const root = document.documentElement;
+    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!req || (typeof document.fullscreenEnabled === 'boolean' && !document.fullscreenEnabled)) {
+      autoFullscreenAttempted = true;
+      return false;
+    }
+    try {
+      const standalone = typeof matchMedia === 'function' && (
+        matchMedia('(display-mode: fullscreen)').matches
+        || matchMedia('(display-mode: standalone)').matches
+      );
+      if (standalone) {
+        autoFullscreenAttempted = true;
+        return false;
+      }
+      const pending = req.call(root, { navigationUI: 'hide' });
+      if (pending && typeof pending.then === 'function') {
+        pending.then(() => { autoFullscreenAttempted = true; }).catch(() => {
+          // Not a user gesture (e.g. gamepad poll): allow the next real gesture to retry.
+        });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function onAutoFullscreenGesture(e) {
+    const target = e.target;
+    if (target && typeof target.closest === 'function'
+        && target.closest('#fullscreenBtn, #fullscreenBtn2')) return;
+    requestAutoFullscreen();
+  }
+  // Open the browser/PWA build fullscreen by default on the first interaction.
+  window.addEventListener('pointerdown', onAutoFullscreenGesture, { capture: true, passive: true });
+  window.addEventListener('keydown', onAutoFullscreenGesture, { capture: true });
+
   async function toggleFullscreen() {
     const doc = document;
     const root = document.documentElement;
+    autoFullscreenAttempted = true;
+    const native = window.PuszkomatAndroid;
+    if (native && typeof native.toggleFullscreen === 'function') {
+      try { native.toggleFullscreen(); } catch { /* ignore */ }
+      ui.updateSettings();
+      setTimeout(() => { world.resize(); ui.syncLayout(); }, 160);
+      return;
+    }
     try {
       if (doc.fullscreenElement || doc.webkitFullscreenElement) {
         await (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
       } else {
         const req = root.requestFullscreen || root.webkitRequestFullscreen;
         if (!req) {
-          ui.toast('Pełny ekran nie jest dostępny w tej przeglądarce.', { iconName: 'info', tone: 'info' });
+          ui.toast(t('toasts.fullscreenUnavailable'), { iconName: 'info', tone: 'info' });
           return;
         }
         await req.call(root, { navigationUI: 'hide' });
       }
     } catch {
-      ui.toast('Nie udało się włączyć pełnego ekranu.', { iconName: 'info', tone: 'warn' });
+      ui.toast(t('toasts.fullscreenFailed'), { iconName: 'info', tone: 'warn' });
     }
     ui.updateSettings();
     setTimeout(() => { world.resize(); ui.syncLayout(); }, 160);
@@ -756,6 +860,8 @@ function init() {
     world.removeCrate();
     world.droneState.mode = 'idle'; world.droneCargo.visible = false;
     clearMovementInput();
+    resetGamepadInput(true);
+    gamepad.menuActive = false;
     ui.setBoost(null);
     ui.closeModal();
     if (!ui.isDock()) ui.closeShop();
@@ -765,7 +871,29 @@ function init() {
     ui.setPowers(getPowerInfo());
     hudDirty = true; lastHud = -1; lastFrame = performance.now();
     persist();
-    ui.toast('Nowa zmiana! Sterta znowu ma <b>100 000 000</b> puszek i butelek.', { iconName: 'recycle', tone: 'good', duration: 3400 });
+    ui.toast(t('toasts.newShift'), { iconName: 'recycle', tone: 'good', duration: 3400 });
+  }
+
+  function changeLanguage(code, { announce = true } = {}) {
+    const next = setLanguage(code);
+    saveStoredLanguage(next);
+    if (typeof world !== 'undefined' && world?.refreshLanguage) world.refreshLanguage();
+    if (typeof ui !== 'undefined') {
+      ui.refreshLanguage();
+      lastObjective = null;
+      hudDirty = true;
+      lastHud = -1;
+      if (announce) {
+        ui.toast(t('toasts.languageChanged', { label: getLanguageLabel(next) }), {
+          iconName: 'book', tone: 'info', duration: 2200,
+        });
+      }
+    }
+    return next;
+  }
+
+  function cycleLanguage() {
+    return changeLanguage(nextLanguage());
   }
 
   const actions = {
@@ -788,7 +916,9 @@ function init() {
         refreshStats();
         sound.buy();
         const def = SKILL_MAP[id];
-        ui.toast(`Umiejętność: <b>${def ? def.name : id}</b> — stopień ${res.to}/${def ? def.maxRank : '?'}`, {
+        ui.toast(t('toasts.skillBought', {
+          name: def ? def.name : id, rank: res.to, max: def ? def.maxRank : '?',
+        }), {
           iconName: def ? def.icon : 'star', tone: 'good', duration: 2800,
         });
         if (id === 'bigBag' || id === 'canCatch' || id === 'bottleCatch') world.setGoldenChance(getRunStats().goldenChance);
@@ -802,15 +932,20 @@ function init() {
     toggleSound,
     cycleQuality,
     cycleOrientation,
+    cycleLanguage,
+    setLanguage: (code) => changeLanguage(code),
     toggleFullscreen,
     resetGame,
     activatePower,
     onShopOpen() {
       clearMovementInput();
+      resetGamepadInput();
       sound.unlock();
     },
     onShopClose() {
       clearMovementInput();
+      resetGamepadInput();
+      gamepad.menuActive = false;
     },
   };
 
@@ -832,6 +967,15 @@ function init() {
   // ── Sound unlock on the first user gesture ──────────────
   window.addEventListener('pointerdown', () => sound.unlock(), { passive: true });
   window.addEventListener('keydown', () => sound.unlock(), { passive: true });
+  // Clicking the game surface leaves the docked shop's pad menu mode.
+  window.addEventListener('pointerdown', (e) => {
+    if (gamepad.menuActive && ui.isDock()) {
+      const t = e.target;
+      if (!(t && typeof t.closest === 'function' && t.closest('#shop, #modalRoot'))) {
+        gamepad.menuActive = false;
+      }
+    }
+  }, { capture: true, passive: true });
 
   // ── Keyboard ────────────────────────────────────────────
   window.addEventListener('keydown', (e) => {
@@ -859,7 +1003,10 @@ function init() {
     }
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
-  window.addEventListener('blur', () => { clearMovementInput(); gamepad.moveX = 0; gamepad.moveY = 0; });
+  window.addEventListener('blur', () => {
+    clearMovementInput();
+    resetGamepadInput(true);
+  });
 
   // ── Virtual joystick ────────────────────────────────────
   function joyUpdate(e) {
@@ -932,7 +1079,11 @@ function init() {
   // ── Gamepad ─────────────────────────────────────────────
   function prettyPadName(id) {
     if (!id) return 'Pad';
-    const base = String(id).split(' (')[0].replace(/^Standard Gamepad.*$/i, 'Pad').trim();
+    const raw = String(id);
+    if (/dualshock|dual\s*shock|wireless controller|ps4/i.test(raw)) return 'DualShock 4';
+    if (/dualsense|ps5/i.test(raw)) return 'DualSense';
+    if (/xbox/i.test(raw)) return 'Xbox';
+    const base = raw.split(' (')[0].replace(/^Standard Gamepad.*$/i, 'Pad').trim();
     return base.length > 22 ? `${base.slice(0, 21)}…` : (base || 'Pad');
   }
 
@@ -940,15 +1091,33 @@ function init() {
     const was = gamepad.connected;
     gamepad.connected = false;
     gamepad.index = null;
-    gamepad.moveX = 0; gamepad.moveY = 0;
-    gamepad.prev = [];
+    gamepad.menuActive = false;
+    resetGamepadInput(true);
     gamepad.announced = false;
+    document.body.classList.remove('pad-nav');
     if (showChip) ui.setPadConnected(false);
-    if (was) ui.toast('Pad odłączony.', { iconName: 'gamepad', tone: 'info', duration: 2200 });
+    if (was) ui.toast(t('toasts.padDisconnected'), { iconName: 'gamepad', tone: 'info', duration: 2200 });
+  }
+
+  // Overlay shop/modal always captures the pad. On wide screens the shop is
+  // docked beside a playable game, so pad menu mode is entered explicitly
+  // (A/Start/Y/Select/LB/RB) and left with B — the left stick keeps moving
+  // the player while the docked shop is just visible in pointer mode.
+  function isPadMenuOpen() {
+    return ui.modalOpen || (ui.shopOpen && (!ui.isDock() || gamepad.menuActive));
+  }
+
+  function openPadMenu(tab = 'upgrades') {
+    gamepad.menuActive = true;
+    document.body.classList.add('pad-nav');
+    if (ui.modalOpen) return;
+    ui.openShop(tab, { focus: true });
   }
 
   function pollGamepad(dt) {
-    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+    let pads = [];
+    try { pads = navigator.getGamepads() || []; } catch { return; }
     let pad = null;
     for (let i = 0; i < pads.length; i++) {
       const p = pads[i];
@@ -963,11 +1132,11 @@ function init() {
       gamepad.index = pad.index;
       gamepad.id = pad.id;
       gamepad.name = prettyPadName(pad.id);
-      gamepad.prev = [];
+      resetGamepadInput(true);
       ui.setPadConnected(true, gamepad.name);
       if (!gamepad.announced) {
         gamepad.announced = true;
-        ui.toast(`Pad podłączony: <b>${gamepad.name}</b> — lewa gałka ruch, <b>A</b> sklep, <b>Y</b> skille.`, {
+        ui.toast(t('toasts.padConnected', { name: gamepad.name }), {
           iconName: 'gamepad', tone: 'info', duration: 3600,
         });
       }
@@ -977,67 +1146,99 @@ function init() {
     const pressed = (i) => !!(buttons[i] && buttons[i].pressed);
     const prev = gamepad.prev;
     const justPressed = (i) => pressed(i) && !prev[i];
+    const menuOpen = isPadMenuOpen();
+    const now = performance.now();
 
-    // Lewa gałka + D-pad → ruch
-    let mx = padDeadzone(pad.axes?.[0] || 0);
-    let my = padDeadzone(pad.axes?.[1] || 0);
-    if (pressed(14)) mx = -1;
-    if (pressed(15)) mx = 1;
-    if (pressed(12)) my = -1;
-    if (pressed(13)) my = 1;
+    // PS button (16) and the PS4 touchpad click (17) are intentionally ignored.
+    // Touchpad pointer events are also consumed natively in the Android shell.
+
+    // Try to enter fullscreen from a gamepad-only browser session too.
+    if (!hasNativeFullscreen()
+        && (justPressed(0) || justPressed(9) || justPressed(12) || justPressed(13)
+          || justPressed(14) || justPressed(15))) {
+      requestAutoFullscreen();
+    }
+
+    // Lewa gałka + D-pad → ruch w grze / nawigacja w menu
+    const left = readStickAxes(pad.axes, 0, 1);
+    let mx = pressed(14) ? -1 : pressed(15) ? 1 : left.x;
+    let my = pressed(12) ? -1 : pressed(13) ? 1 : left.y;
     const mm = Math.hypot(mx, my);
     if (mm > 1) { mx /= mm; my /= mm; }
-    gamepad.moveX = clamp(mx, -1, 1);
-    gamepad.moveY = clamp(my, -1, 1);
+    if (menuOpen) {
+      gamepad.moveX = 0;
+      gamepad.moveY = 0;
+      let nav = null;
+      if (pressed(12)) nav = 'up';
+      else if (pressed(13)) nav = 'down';
+      else if (pressed(14)) nav = 'left';
+      else if (pressed(15)) nav = 'right';
+      else nav = menuDirectionFromStick(pad.axes, gamepad.navDir);
+      if (nav !== gamepad.navDir) {
+        gamepad.navDir = nav;
+        gamepad.navNextAt = nav ? now + 340 : 0;
+        if (nav) {
+          document.body.classList.add('pad-nav');
+          ui.padNavigate(nav);
+        }
+      } else if (nav && now >= gamepad.navNextAt) {
+        ui.padNavigate(nav);
+        gamepad.navNextAt = now + 105;
+      }
+      // Right stick scrolls the open menu panel (shop list / modal) only.
+      const scrollStick = readStickAxes(pad.axes, 2, 3);
+      if (scrollStick.mag > 0) ui.padScroll(scrollStick.x, scrollStick.y, dt);
+    } else {
+      gamepad.navDir = null; gamepad.navNextAt = 0;
+      gamepad.moveX = clamp(mx, -1, 1);
+      gamepad.moveY = clamp(my, -1, 1);
+    }
 
     // Przyciski (edge)
-    if (justPressed(0)) { // A
-      if (ui.modalOpen) {
-        document.querySelector('#modalRoot [data-modal-idx="0"]')?.click();
-      } else if (ui.shopOpen) {
-        ui.closeShop();
-      } else {
-        ui.openShop('upgrades');
-      }
+    if (justPressed(0)) { // A / Cross — wybierz / kup / otwórz sklep
+      sound.unlock();
+      if (ui.modalOpen || menuOpen) ui.padActivate();
+      else openPadMenu('upgrades');
     }
-    if (justPressed(1)) { // B
+    if (justPressed(1)) { // B / Circle — wstecz / zamknij
       if (ui.modalOpen) {
         if (ui._modalDismissible) ui.closeModal();
-      } else if (ui.shopOpen) {
+      } else if (menuOpen && ui.shopOpen) {
         ui.closeShop();
       }
     }
-    if (justPressed(2)) { // X — pomoc
-      if (!ui.modalOpen) ui.showHelp();
-    }
-    if (justPressed(3)) { // Y — skille
+    if (justPressed(2)) { // X / Square — pomoc
       if (!ui.modalOpen) {
-        if (ui.shopOpen) ui.setTab('skills');
-        else ui.openShop('skills');
+        document.body.classList.add('pad-nav');
+        ui.showHelp();
       }
     }
-    if (justPressed(9)) { // Start
-      if (ui.modalOpen) document.querySelector('#modalRoot [data-modal-idx="0"]')?.click();
-      else ui.toggleShop();
+    if (justPressed(3)) { // Y / Triangle — skille
+      if (!ui.modalOpen) openPadMenu('skills');
     }
-    if (justPressed(6) && !ui.modalOpen && !ui.isInputBlocked()) { // LT — pierwsza gotowa moc
+    if (justPressed(9)) { // Start / Options — sklep / potwierdź modal
+      if (ui.modalOpen) ui.padActivate();
+      else if (menuOpen && ui.shopOpen) ui.closeShop();
+      else openPadMenu('upgrades');
+    }
+    if (justPressed(8)) { // Select / Share — misje
+      if (!ui.modalOpen) openPadMenu('missions');
+    }
+    if (!ui.modalOpen && menuOpen && ui.shopOpen) {
+      if (justPressed(4)) ui.padCycleTab(-1); // LB — poprzednia zakładka
+      if (justPressed(5)) ui.padCycleTab(1);  // RB — następna zakładka
+    }
+    if (justPressed(6) && !ui.modalOpen && !menuOpen && !ui.isInputBlocked()) { // LT — pierwsza gotowa moc
       const readyId = (state.powers || []).find((id) => getPowerState(id).state === 'ready');
       if (readyId) activatePower(readyId);
     }
-    if (justPressed(8)) { // Select/Back — misje
-      if (!ui.modalOpen) {
-        if (ui.shopOpen) ui.setTab('missions');
-        else ui.openShop('missions');
-      }
-    }
 
-    // Prawa gałka → kamera, LB/RB → zoom, L3 → reset kamery
-    if (!ui.isInputBlocked()) {
-      const rx = padDeadzone(pad.axes?.[2] || 0);
-      const ry = padDeadzone(pad.axes?.[3] || 0);
-      if (rx || ry) {
-        world.cam.yaw -= rx * 2.1 * dt;
-        world.cam.pitch = clamp(world.cam.pitch + ry * 1.5 * dt, 0.38, 1.08);
+    // Prawa gałka → kamera, LB/RB → zoom, L3 → reset kamery (poza menu)
+    if (!ui.isInputBlocked() && !menuOpen) {
+      const right = readStickAxes(pad.axes, 2, 3);
+      if (right.mag > 0) {
+        world.cam.yaw -= right.x * 2.1 * dt;
+        world.cam.pitch = clamp(world.cam.pitch + right.y * 1.5 * dt, 0.38, 1.08);
       }
       if (pressed(4)) world.cam.factor = clamp(world.cam.factor - 0.9 * dt, 0.72, 1.28);
       if (pressed(5)) world.cam.factor = clamp(world.cam.factor + 0.9 * dt, 0.72, 1.28);
@@ -1050,19 +1251,22 @@ function init() {
   window.addEventListener('gamepadconnected', (e) => {
     const gp = e.gamepad;
     if (!gp) return;
+    if (gamepad.connected && gamepad.index !== null && gamepad.index !== gp.index) return;
     gamepad.connected = true;
     gamepad.index = gp.index;
     gamepad.id = gp.id;
     gamepad.name = prettyPadName(gp.id);
+    resetGamepadInput(true);
     ui.setPadConnected(true, gamepad.name);
     if (!gamepad.announced) {
       gamepad.announced = true;
-      ui.toast(`Pad podłączony: <b>${gamepad.name}</b> — lewa gałka ruch, <b>A</b> sklep, <b>Y</b> skille.`, {
+      ui.toast(t('toasts.padConnected', { name: gamepad.name }), {
         iconName: 'gamepad', tone: 'info', duration: 3600,
       });
     }
   });
-  window.addEventListener('gamepaddisconnected', () => {
+  window.addEventListener('gamepaddisconnected', (e) => {
+    if (e.gamepad && gamepad.index !== null && e.gamepad.index !== gamepad.index) return;
     gamepadDisconnected(true);
   });
 
@@ -1071,10 +1275,12 @@ function init() {
     world.resize();
   });
   window.addEventListener('orientationchange', () => setTimeout(() => world.resize(), 120));
-  document.addEventListener('fullscreenchange', () => {
+  const onFullscreenChange = () => {
     ui.updateSettings();
     setTimeout(() => { applyOrientation(); world.resize(); ui.syncLayout(); }, 120);
-  });
+  };
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
   function offlineCatchUp(showModalIfLong) {
     const off = computeOffline(state, stats, Date.now());
@@ -1085,7 +1291,7 @@ function init() {
       sound.coin();
       if (off.levels > 0) {
         sound.levelUp();
-        ui.toast(`Poziom <b>${state.level}</b>! +${off.levels} pkt umiejętności do wydania w <b>Skille</b>.`, {
+        ui.toast(t('toasts.levelUpOffline', { level: state.level, points: off.levels }), {
           iconName: 'star', tone: 'good', duration: 3600,
         });
       }
@@ -1098,7 +1304,7 @@ function init() {
         ui.updateHUD(true);
         ui.showOffline(off);
       } else {
-        ui.toast(`Gołębie zebrały <b>${formatInt(off.cans)}</b> szt. (+${formatMoneyCompact(off.money)}).`, { iconName: 'bird', tone: 'info', duration: 3600 });
+        ui.toast(t('toasts.offlinePigeons', { cans: formatInt(off.cans), money: formatMoneyCompact(off.money) }), { iconName: 'bird', tone: 'info', duration: 3600 });
       }
     }
     state.lastSeen = Date.now();
@@ -1110,6 +1316,7 @@ function init() {
       hiddenAt = Date.now();
       persist();
       clearMovementInput();
+      resetGamepadInput(true);
       sound.suspend();
     } else {
       if (hiddenAt) {
@@ -1140,7 +1347,7 @@ function init() {
           iz += (-joy.ny / m) * sc;
         }
       }
-      if (gamepad.connected) {
+      if (gamepad.connected && !isPadMenuOpen()) {
         ix += gamepad.moveX;
         iz += -gamepad.moveY;
       }
@@ -1206,26 +1413,32 @@ function init() {
     const cartCap = stats.cartCapacity || 0;
     const carrying = carry > 0 || cartCarry > 0;
     if (state.remaining <= 0 && !carrying) {
-      return { text: 'Sterta opróżniona! Plac należy do Ciebie', tone: 'done', iconName: 'trophy' };
+      return { text: t('objectives.done'), tone: 'done', iconName: 'trophy' };
     }
     if (inZone && carrying) {
-      if (cartCarry > 0 && carry <= 0) return { text: 'Kaucjomat opróżnia wózek…', tone: 'deposit', iconName: 'cart' };
-      return { text: 'Kaucjomat przyjmuje zwroty…', tone: 'deposit', iconName: 'recycle' };
+      if (cartCarry > 0 && carry <= 0) return { text: t('objectives.depositCart'), tone: 'deposit', iconName: 'cart' };
+      return { text: t('objectives.deposit'), tone: 'deposit', iconName: 'recycle' };
     }
     if (carrying) {
       if (full) {
-        return { text: `Plecak pełny (${formatInt(carry)}/${formatInt(stats.capacity)}) — wracaj do kaucjomatu`, tone: 'full', iconName: 'backpack' };
+        return {
+          text: t('objectives.full', { cur: formatInt(carry), cap: formatInt(stats.capacity) }),
+          tone: 'full', iconName: 'backpack',
+        };
       }
       if (cartCap > 0 && cartCarry > 0) {
-        return { text: `Wózek: ${formatInt(cartCarry)}/${formatInt(cartCap)} — zbieraj dalej i podjedź do kaucjomatu`, tone: 'deposit', iconName: 'cart' };
+        return {
+          text: t('objectives.cartCarry', { cur: formatInt(cartCarry), cap: formatInt(cartCap) }),
+          tone: 'deposit', iconName: 'cart',
+        };
       }
-      return { text: `Zanieś ${formatInt(carry)} szt. do kaucjomatu`, tone: 'deposit', iconName: 'recycle' };
+      return { text: t('objectives.carry', { count: formatInt(carry) }), tone: 'deposit', iconName: 'recycle' };
     }
     if (state.remaining <= 0) {
-      return { text: 'Sterta opróżniona! Plac należy do Ciebie', tone: 'done', iconName: 'trophy' };
+      return { text: t('objectives.done'), tone: 'done', iconName: 'trophy' };
     }
-    if (inZone) return { text: 'Wejdź na stertę i zbieraj puszki oraz butelki', tone: 'go', iconName: 'pile' };
-    return { text: 'Podejdź do sterty — magnes sam wciągnie puszki i butelki', tone: 'go', iconName: 'target' };
+    if (inZone) return { text: t('objectives.collect'), tone: 'go', iconName: 'pile' };
+    return { text: t('objectives.approach'), tone: 'go', iconName: 'target' };
   }
 
   // ── Main simulation step ────────────────────────────────
@@ -1519,10 +1732,10 @@ function init() {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     sound.denied();
-    ui.toast('Kontekst grafiki został utracony. Odśwież stronę, aby kontynuować.', { iconName: 'info', tone: 'warn', duration: 6000 });
+    ui.toast(t('toasts.contextLost'), { iconName: 'info', tone: 'warn', duration: 6000 });
   });
   window.addEventListener('error', (e) => {
-    if (!bootDismissed) bootFail('Coś poszło nie tak przy uruchamianiu gry. Odśwież stronę.');
+    if (!bootDismissed) bootFail(t('toasts.bootGenericFail'));
     console.error(e.error || e.message);
   });
 
@@ -1531,8 +1744,14 @@ function init() {
     ui.updateHUD(true);
     ui.updateStatsTab();
     if (!pendingOfflineModal) {
-      const lv = bootOffline.levels ? ` i +${bootOffline.levels} pkt umiejętności` : '';
-      ui.toast(`Gołębie zebrały <b>${formatInt(bootOffline.cans)}</b> szt. offline (+${formatMoneyCompact(bootOffline.money)})${lv}.`, { iconName: 'bird', tone: 'info', duration: 3800 });
+      const extra = bootOffline.levels
+        ? t('toasts.offlineBootLevels', { points: bootOffline.levels })
+        : '';
+      ui.toast(t('toasts.offlineBoot', {
+        cans: formatInt(bootOffline.cans),
+        money: formatMoneyCompact(bootOffline.money),
+        extra,
+      }), { iconName: 'bird', tone: 'info', duration: 3800 });
     }
   }
 

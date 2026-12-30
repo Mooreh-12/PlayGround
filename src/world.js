@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.bundle.min.js';
 import {
   PILE, MACHINE, ZONE, YARD, PLAYER_START, TOTAL_CANS, CART_POS, VACUUM_POS, formatMoney,
 } from './config.js';
+import { getMachineText } from './i18n.js';
 import {
   makeSkyTexture, makeGrassTexture, makeYardTexture, makePathTexture, makePileTexture,
   makeBlobTexture, makeCloudTexture, makeFacadeTexture, makeFrontPanelTexture,
@@ -614,8 +615,9 @@ export class World {
     }
 
     // Front illustrated panel
-    const frontTex = makeFrontPanelTexture();
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 2.75), new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.55, metalness: 0.08, envMapIntensity: 0.55 }));
+    this.frontTex = makeFrontPanelTexture();
+    this.frontMat = new THREE.MeshStandardMaterial({ map: this.frontTex, roughness: 0.55, metalness: 0.08, envMapIntensity: 0.55 });
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 2.75), this.frontMat);
     front.position.set(0, 1.72, 0.936); g.add(front);
 
     // Dynamic screen
@@ -628,7 +630,7 @@ export class World {
 
     // Price banner
     this.priceCanvas = document.createElement('canvas'); this.priceCanvas.width = 640; this.priceCanvas.height = 100;
-    drawPriceBanner(this.priceCanvas, 0.5, formatMoney(0.5).replace(' zł', ' zł'));
+    drawPriceBanner(this.priceCanvas, 0.5, formatMoney(0.5), formatMoney(0.8));
     this.priceTex = new THREE.CanvasTexture(this.priceCanvas); this.priceTex.colorSpace = THREE.SRGBColorSpace; this.priceTex.anisotropy = texAniso;
     const price = new THREE.Mesh(new THREE.PlaneGeometry(2.24, 0.35), new THREE.MeshBasicMaterial({ map: this.priceTex, toneMapped: false }));
     price.position.set(0, 1.915, 0.952); g.add(price);
@@ -664,8 +666,9 @@ export class World {
 
     // Topper sign
     const topper = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.64, 0.3), dark); topper.position.set(0, 3.57, 0.12); g.add(topper);
-    const topTex = makeTopperTexture();
-    const topFace = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.53), new THREE.MeshBasicMaterial({ map: topTex, toneMapped: false }));
+    this.topTex = makeTopperTexture();
+    this.topMat = new THREE.MeshBasicMaterial({ map: this.topTex, toneMapped: false });
+    const topFace = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.53), this.topMat);
     topFace.position.set(0, 3.57, 0.273); g.add(topFace);
     this.bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffd23f, emissiveIntensity: 1.1, roughness: 0.4 });
     for (const sx of [-1, 1]) {
@@ -674,8 +677,9 @@ export class World {
     }
 
     // Side decal
-    const decalTex = makeSideDecalTexture();
-    const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.88), new THREE.MeshBasicMaterial({ map: decalTex, transparent: true, toneMapped: false }));
+    this.decalTex = makeSideDecalTexture();
+    this.decalMat = new THREE.MeshBasicMaterial({ map: this.decalTex, transparent: true, toneMapped: false });
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.88), this.decalMat);
     decal.rotation.y = Math.PI / 2; decal.position.set(1.686, 1.86, 0.05); g.add(decal);
     // side vent slats
     for (let i = 0; i < 3; i++) {
@@ -732,6 +736,41 @@ export class World {
     this.priceTex.needsUpdate = true;
   }
 
+  // Redraw every localized machine texture after a language switch.
+  refreshLanguage() {
+    if (this.frontTex && this.frontMat) {
+      const next = makeFrontPanelTexture();
+      this.frontMat.map = next;
+      this.frontMat.needsUpdate = true;
+      this.frontTex.dispose();
+      this.frontTex = next;
+    }
+    if (this.topTex && this.topMat) {
+      const next = makeTopperTexture();
+      this.topMat.map = next;
+      this.topMat.needsUpdate = true;
+      this.topTex.dispose();
+      this.topTex = next;
+    }
+    if (this.decalTex && this.decalMat) {
+      const next = makeSideDecalTexture();
+      this.decalMat.map = next;
+      this.decalMat.needsUpdate = true;
+      this.decalTex.dispose();
+      this.decalTex = next;
+    }
+    if (this.screenCanvas && this.screenTex) {
+      const mode = this._screenMode || 'idle';
+      this._screenSub = getMachineText(mode === 'deposit' ? 'screenSubDeposit' : 'screenSubIdle', '');
+      drawScreenTexture(this.screenCanvas, mode, this._screenSub);
+      this.screenTex.needsUpdate = true;
+    }
+    if (this.priceCanvas && this.priceTex && Number.isFinite(this._shownPrice)) {
+      drawPriceBanner(this.priceCanvas, this._shownPrice, formatMoney(this._shownPrice), formatMoney(this._shownBottlePrice ?? this._shownPrice * 1.6));
+      this.priceTex.needsUpdate = true;
+    }
+  }
+
   updateMachine(dt, t, depositActive) {
     this.depositBlend = damp(this.depositBlend, depositActive ? 1 : 0, 7, dt);
     const b = this.depositBlend;
@@ -748,8 +787,8 @@ export class World {
 
     // Screen state changes
     const mode = depositActive ? 'deposit' : 'idle';
-    const sub = depositActive ? 'Wrzucaj śmiało — liczymy każdą puszkę i butelkę' : 'Podejdź z puszkami i butelkami na zieloną strefę';
-    if (mode !== this._screenMode) {
+    const sub = getMachineText(depositActive ? 'screenSubDeposit' : 'screenSubIdle', '');
+    if (mode !== this._screenMode || sub !== this._screenSub) {
       this._screenMode = mode; this._screenSub = sub;
       drawScreenTexture(this.screenCanvas, mode, sub);
       this.screenTex.needsUpdate = true;

@@ -5,6 +5,9 @@
 import {
   TOTAL_CANS, GEAR_KEYS, roundMoney, applyXp, formatInt, formatMoneyCompact,
 } from './config.js';
+import {
+  localizeFields, getLocalizedDialogue, formatQuestDesc, formatChapterReq,
+} from './i18n.js';
 
 // ── Moce specjalne ──────────────────────────────────────────
 // Odblokowywane przez fabułę (rozdziały). Odnowienie skalują ulepszenia/sprzęt/skille.
@@ -34,6 +37,8 @@ export const POWERS = [
     fx: { autoMult: 4 },
   },
 ];
+
+POWERS.forEach((def) => localizeFields(def, 'powers', def.id, ['name', 'short', 'desc']));
 
 export const POWER_MAP = Object.fromEntries(POWERS.map((p) => [p.id, p]));
 export const POWER_KEYS = POWERS.map((p) => p.id);
@@ -194,6 +199,26 @@ export const STORY_CHAPTERS = [
   },
 ];
 
+STORY_CHAPTERS.forEach((def) => {
+  const id = def.id;
+  const baseReq = def.req;
+  const baseDialogue = def.dialogue || [];
+  localizeFields(def, 'story', id, ['title', 'subtitle']);
+  def.req = (s, st) => {
+    const info = baseReq(s, st);
+    if (!info) return info;
+    const text = formatChapterReq(id, info, s);
+    return text ? { ...info, text } : info;
+  };
+  Object.defineProperty(def, 'dialogue', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return getLocalizedDialogue(id, baseDialogue);
+    },
+  });
+});
+
 export const STORY_LENGTH = STORY_CHAPTERS.length;
 
 // ── Zlecenia (automatycznie przyjmowane) ────────────────────
@@ -311,6 +336,16 @@ export const QUEST_TEMPLATES = [
     },
   },
 ];
+
+QUEST_TEMPLATES.forEach((def) => {
+  const id = def.id;
+  const baseDesc = def.desc;
+  localizeFields(def, 'quests', id, ['title']);
+  def.desc = (target) => {
+    const text = formatQuestDesc(id, target);
+    return text || baseDesc(target);
+  };
+});
 
 export const QUEST_TEMPLATE_MAP = Object.fromEntries(QUEST_TEMPLATES.map((q) => [q.id, q]));
 
@@ -431,6 +466,8 @@ export const ACHIEVEMENTS = [
   { id: 'halfPile', name: 'Pół sterty za nami', icon: 'stats', tone: 'cyan', desc: 'Oddaj 50 000 000 sztuk', target: 5e7, metric: (s) => s.stats.totalDelivered || 0, reward: { money: 2000000, sp: 2 } },
   { id: 'fullPile', name: 'Król puszek', icon: 'crown', tone: 'yellow', desc: 'Opróżnij całą stertę', target: 1e8, metric: (s) => s.stats.totalDelivered || 0, reward: { money: 10000000, sp: 3 } },
 ];
+
+ACHIEVEMENTS.forEach((def) => localizeFields(def, 'achievements', def.id, ['name', 'desc']));
 
 // Grants rewards for newly earned achievements. Returns the unlocked definitions.
 export function checkAchievements(state, stats, changedCb = null) {
