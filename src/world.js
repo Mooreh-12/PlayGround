@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as THREE from '../vendor/three.bundle.min.js';
 import {
-  PILE, MACHINE, ZONE, YARD, PLAYER_START, TOTAL_CANS, formatMoney,
+  PILE, MACHINE, ZONE, YARD, PLAYER_START, TOTAL_CANS, CART_POS, VACUUM_POS, formatMoney,
 } from './config.js';
 import {
   makeSkyTexture, makeGrassTexture, makeYardTexture, makePathTexture, makePileTexture,
@@ -98,6 +98,7 @@ export class World {
     this.buildPile();
     this.buildMachine();
     this.buildCharacter();
+    this.buildTools();
     this.buildHelpers();
     this.buildDrone();
     this.buildCoins();
@@ -884,6 +885,213 @@ export class World {
   }
 
   // ───────────────────────────────────────────────────────────
+  //  Narzędzia: łopata, odkurzacz przemysłowy i wózek sklepowy
+  // ───────────────────────────────────────────────────────────
+  buildTools() {
+    const { scene } = this;
+
+    // Łopata trzymana w prawej ręce
+    const shovel = new THREE.Group();
+    const wood = new THREE.MeshStandardMaterial({ color: 0x9a6428, roughness: 0.82 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0xc3ccd2, roughness: 0.32, metalness: 0.8, envMapIntensity: 1.0 });
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.042, 1.15, 8), wood);
+    shovel.add(handle);
+    const grip = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.028, 6, 12), steel);
+    grip.position.y = -0.56; grip.rotation.y = Math.PI / 2; shovel.add(grip);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.055), steel);
+    blade.position.y = 0.7; shovel.add(blade);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.26, 4), steel);
+    tip.position.y = 0.99; tip.rotation.y = Math.PI / 4; tip.scale.z = 0.25; shovel.add(tip);
+    shovel.position.set(0, -0.58, 0.1);
+    shovel.rotation.x = 1.18;
+    shovel.visible = false;
+    this.armR.add(shovel);
+    this.shovelProp = shovel;
+
+    // Stacjonarny odkurzacz przemysłowy przy stercie
+    const vac = new THREE.Group();
+    vac.position.set(VACUUM_POS.x, 0, VACUUM_POS.z);
+    const vacBody = new THREE.MeshStandardMaterial({ color: 0x2c7f8f, roughness: 0.42, metalness: 0.35, envMapIntensity: 0.8 });
+    const vacDark = new THREE.MeshStandardMaterial({ color: 0x16353c, roughness: 0.55, metalness: 0.3 });
+    const vacGlow = new THREE.MeshStandardMaterial({ color: 0xb8f7ff, emissive: 0x4de3ff, emissiveIntensity: 1.2, roughness: 0.35 });
+    this.vacuumGlowMat = vacGlow;
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 1.35, 16), vacBody);
+    tank.position.y = 0.86; vac.add(tank);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.14, 16), vacDark);
+    band.position.y = 1.34; vac.add(band);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 8, 0, TAU, 0, Math.PI * 0.45), vacDark);
+    lid.position.y = 1.4; vac.add(lid);
+    const motor = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.42, 0.72), vacDark);
+    motor.position.y = 1.78; vac.add(motor);
+    const fan = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const bladeM = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.035, 0.13), vacGlow);
+      bladeM.rotation.y = (i / 3) * Math.PI * 2; bladeM.position.y = i === 0 ? 0 : 0.02; fan.add(bladeM);
+    }
+    fan.position.y = 2.02; vac.add(fan);
+    this.vacuumFan = fan;
+    for (const sx of [-0.48, 0.48]) {
+      for (const sz of [-0.42, 0.42]) {
+        const wheelGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.11, 12);
+        wheelGeo.rotateZ(Math.PI / 2);
+        const w = new THREE.Mesh(wheelGeo, vacDark);
+        w.position.set(sx, 0.17, sz); vac.add(w);
+      }
+    }
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.5, 12, 1, true), vacBody);
+    nozzle.position.set(1.35, 0.95, -0.9);
+    nozzle.rotation.set(0.95, 0.25, -0.82);
+    vac.add(nozzle);
+    const nozzleGlow = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.045, 8, 20), vacGlow);
+    nozzleGlow.position.set(1.95, 1.42, -1.35);
+    nozzleGlow.rotation.set(0.95, 0.25, -0.82);
+    vac.add(nozzleGlow);
+    this.vacuumRing = nozzleGlow;
+    // Krótki wąż do zbiornika
+    const hosePts = [
+      new THREE.Vector3(0.48, 1.42, 0.05),
+      new THREE.Vector3(0.95, 1.35, -0.35),
+      new THREE.Vector3(1.28, 1.12, -0.82),
+    ];
+    const hoseCurve = new THREE.CatmullRomCurve3(hosePts);
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 14, 0.085, 8, false), vacDark);
+    vac.add(hose);
+    vac.visible = false;
+    scene.add(vac);
+    this.vacuumGroup = vac;
+
+    // Wózek sklepowy — jeździ za graczem, ładuje plecak i opróżnia się w kaucjomacie
+    const cart = new THREE.Group();
+    const cartMat = new THREE.MeshStandardMaterial({ color: 0x2f9a63, roughness: 0.5, metalness: 0.32, envMapIntensity: 0.7 });
+    const cartDark = new THREE.MeshStandardMaterial({ color: 0x153d2e, roughness: 0.6, metalness: 0.25 });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xd4dde0, roughness: 0.25, metalness: 0.85, envMapIntensity: 1.1 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.09, 1.18), cartDark);
+    base.position.y = 0.58; cart.add(base);
+    // kratka koszyka
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 4; i++) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.06, 1.16), cartMat);
+        rail.position.set(side * 0.45, 0.72 + i * 0.16, 0); cart.add(rail);
+      }
+      for (let i = 0; i < 5; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.56, 0.045), cartMat);
+        bar.position.set(side * 0.45, 0.94, -0.5 + i * 0.25); cart.add(bar);
+      }
+    }
+    for (const sz of [-0.59, 0.59]) {
+      for (let i = 0; i < 4; i++) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.055, 0.05), cartMat);
+        rail.position.set(0, 0.7 + i * 0.16, sz); cart.add(rail);
+      }
+      for (const sx of [-0.42, 0.42]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.6, 0.055), cartDark);
+        post.position.set(sx, 0.94, sz); cart.add(post);
+      }
+    }
+    // rączka z przodu w lokalnym -Z (bliżej gracza)
+    for (const sx of [-0.38, 0.38]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.06, 0.5), chrome);
+      arm.position.set(sx, 1.2, -0.78); arm.rotation.x = -0.28; cart.add(arm);
+    }
+    const gripBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 10), chrome);
+    gripBar.rotation.z = Math.PI / 2; gripBar.position.set(0, 1.29, -1.0); cart.add(gripBar);
+    // kółka
+    const cartWheels = [];
+    const cwGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.09, 12);
+    cwGeo.rotateZ(Math.PI / 2);
+    for (const sx of [-0.44, 0.44]) {
+      for (const sz of [-0.42, 0.42]) {
+        const w = new THREE.Mesh(cwGeo, cartDark);
+        w.position.set(sx, 0.14, sz); cart.add(w); cartWheels.push(w);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.11, 8), chrome);
+        hub.rotation.z = Math.PI / 2; hub.position.set(sx, 0.14, sz); cart.add(hub);
+      }
+    }
+    // widoczne puszki w koszyku
+    const cartCans = [];
+    const miniGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.25, 7);
+    const cols = [0xe23c3c, 0x2d73d8, 0xf2b21c, 0x21a79a, 0x8d5bd4, 0xf07c28];
+    for (let i = 0; i < 10; i++) {
+      const m = new THREE.Mesh(miniGeo, new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.36, metalness: 0.5 }));
+      m.position.set(-0.27 + (i % 4) * 0.18, 0.72 + Math.floor(i / 4) * 0.12, -0.36 + Math.floor((i % 4) / 2) * 0.38 + (i % 2) * 0.1);
+      m.rotation.z = ((i % 3) - 1) * 0.16; m.visible = false; cart.add(m); cartCans.push(m);
+    }
+    cart.position.set(CART_POS.x, 0, CART_POS.z);
+    cart.visible = false;
+    scene.add(cart);
+    this.cartGroup = cart;
+    this.cartCans = cartCans;
+    this.cartWheels = cartWheels;
+    this.cartState = { owned: false, x: CART_POS.x, z: CART_POS.z, yaw: 0, moved: 0 };
+  }
+
+  resetTools() {
+    const cs = this.cartState;
+    cs.owned = false; cs.x = CART_POS.x; cs.z = CART_POS.z; cs.yaw = 0; cs.moved = 0;
+    this.cartGroup.position.set(CART_POS.x, 0, CART_POS.z);
+    this.cartGroup.visible = false;
+    this.shovelProp.visible = false;
+    this.vacuumGroup.visible = false;
+  }
+
+  updateTools(dt, t, frame, P, tx, tz) {
+    const hasShovel = (frame.shovelLevel || 0) > 0;
+    this.shovelProp.visible = hasShovel;
+    if (hasShovel && frame.shoveling) {
+      this.armR.rotation.x = -0.55 + Math.sin(t * 11) * 0.62;
+      this.armR.rotation.z = -0.18;
+    }
+
+    const hasVac = (frame.vacuumLevel || 0) > 0;
+    this.vacuumGroup.visible = hasVac;
+    if (hasVac) {
+      this.vacuumFan.rotation.y += dt * (frame.vacuumActive ? 17 : 2);
+      const pulse = frame.vacuumActive ? 0.65 + Math.sin(t * 12) * 0.35 : 0.3;
+      this.vacuumGlowMat.emissiveIntensity = 0.7 + pulse * 1.5;
+      this.vacuumRing.scale.setScalar(1 + (frame.vacuumActive ? Math.sin(t * 14) * 0.08 : 0));
+    }
+
+    const hasCart = (frame.cartLevel || 0) > 0;
+    const cs = this.cartState;
+    const wasOwned = cs.owned;
+    cs.owned = hasCart;
+    this.cartGroup.visible = hasCart;
+    if (hasCart) {
+      const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+      const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+      let wantX = tx - fx * 1.22 + rx * 0.7;
+      let wantZ = tz - fz * 1.22 + rz * 0.7;
+      const yx = wantX - YARD.x, yz = wantZ - YARD.z, yd = Math.hypot(yx, yz);
+      const maxR = YARD.radius - 0.9;
+      if (yd > maxR) { wantX = YARD.x + (yx / yd) * maxR; wantZ = YARD.z + (yz / yd) * maxR; }
+      const prevX = cs.x, prevZ = cs.z;
+      if (!wasOwned) {
+        cs.x = wantX; cs.z = wantZ;
+      } else {
+        cs.x = damp(cs.x, wantX, 5.5, dt);
+        cs.z = damp(cs.z, wantZ, 5.5, dt);
+        // Leash: even at max speed the cart keeps within loading range of the player.
+        const lx = cs.x - wantX, lz = cs.z - wantZ, lag = Math.hypot(lx, lz);
+        if (lag > 0.75) {
+          cs.x = wantX + (lx / lag) * 0.75;
+          cs.z = wantZ + (lz / lag) * 0.75;
+        }
+      }
+      const moved = Math.hypot(cs.x - prevX, cs.z - prevZ);
+      cs.moved += moved;
+      cs.yaw = P.yaw + Math.PI;
+      const y = terrainHeight(cs.x, cs.z, this.pileScale) + 0.015;
+      this.cartGroup.position.set(cs.x, y, cs.z);
+      this.cartGroup.rotation.y = cs.yaw;
+      this.cartGroup.rotation.z = Math.sin(t * 7) * 0.012 * Math.min(1, moved * 20);
+      for (const w of this.cartWheels) w.rotation.x += moved / 0.14;
+      const frac = clamp(frame.cartFrac || 0, 0, 1);
+      const show = frac <= 0.001 ? 0 : Math.max(1, Math.ceil(frac * this.cartCans.length));
+      for (let i = 0; i < this.cartCans.length; i++) this.cartCans[i].visible = i < show;
+    }
+  }
+
+  // ───────────────────────────────────────────────────────────
   //  Auto-collection rovers
   // ───────────────────────────────────────────────────────────
   // Gołębie na etacie — krążą nad stertą z koszykami (miejskie, pocztowe, grzebacze)
@@ -1147,6 +1355,8 @@ export class World {
       c.visible = i < visibleCans;
       if (c.visible) c.position.y = 0.57 + Math.sin(t * 5 + i * 1.3) * 0.012 * mb;
     }
+
+    this.updateTools(dt, t, frame, P, tx, tz);
 
     // Shadow + magnet ring
     this.playerShadow.position.set(tx, frame.y + 0.05, tz);

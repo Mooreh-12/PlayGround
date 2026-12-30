@@ -1,7 +1,7 @@
 import {
   TOTAL_CANS, SAVE_KEY, UPGRADE_KEYS, GEAR_KEYS, SKILL_KEYS,
   UPGRADE_MAP, GEAR_MAP, SKILL_MAP,
-  deriveStats, upgradeCost, costForLevels, affordableLevels, roundMoney, applyXp,
+  deriveStats, upgradeCost, roundMoney, applyXp,
   OFFLINE_CAP_SECONDS, OFFLINE_EFFICIENCY, XP_CAN, XP_BOTTLE, XP_GOLD,
 } from './config.js';
 import {
@@ -38,6 +38,9 @@ export function createInitialState(now = Date.now()) {
     backpack: 0,
     backpackBottles: 0,
     backpackGold: 0,
+    cartCans: 0,
+    cartBottles: 0,
+    cartGold: 0,
     levels: freshLevels(),
     gear: freshGear(),
     level: 1,
@@ -49,6 +52,7 @@ export function createInitialState(now = Date.now()) {
       bottlesDelivered: 0, goldDelivered: 0, cansDelivered: 0,
       lifetimeEarned: 0, trips: 0, playSeconds: 0, offlineEarned: 0, bestBatch: 0,
       questsDone: 0, upgradesBought: 0, powerUses: 0, cratesOpened: 0, crateEarned: 0,
+      cartDelivered: 0, toolCollected: 0, gearBought: 0, powersActivated: 0,
     },
     story: { chapter: 0 },
     quests: { active: [null, null, null], completed: 0, nextId: 1 },
@@ -101,6 +105,9 @@ export function normalizeState(raw, now = Date.now()) {
   base.backpack = Math.floor(clampNum(raw.backpack, 0, 1e9, 0));
   base.backpackBottles = Math.floor(clampNum(raw.backpackBottles, 0, 1e9, 0));
   base.backpackGold = Math.floor(clampNum(raw.backpackGold, 0, 1e9, 0));
+  base.cartCans = Math.floor(clampNum(raw.cartCans, 0, 1e12, 0));
+  base.cartBottles = Math.floor(clampNum(raw.cartBottles, 0, 1e12, 0));
+  base.cartGold = Math.floor(clampNum(raw.cartGold, 0, 1e12, 0));
   for (const id of UPGRADE_KEYS) {
     const def = UPGRADE_MAP[id];
     const start = def.startLevel ?? 1;
@@ -139,13 +146,19 @@ export function normalizeState(raw, now = Date.now()) {
   base.createdAt = Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : now;
   base.v = SAVE_VERSION;
 
-  // Torba nie może być przepełniona (np. po zmianie wersji zapisu).
+  // Torba i wózek nie mogą być przepełnione (np. po zmianie wersji zapisu).
   const st = deriveStats(base);
   let over = base.backpack + base.backpackBottles + base.backpackGold - st.capacity;
   if (over > 0) {
     const cutCans = Math.min(base.backpack, over); base.backpack -= cutCans; over -= cutCans;
     const cutBottles = Math.min(base.backpackBottles, over); base.backpackBottles -= cutBottles; over -= cutBottles;
     const cutGold = Math.min(base.backpackGold, over); base.backpackGold -= cutGold;
+  }
+  let cartOver = base.cartCans + base.cartBottles + base.cartGold - (st.cartCapacity || 0);
+  if (cartOver > 0) {
+    const cutCans = Math.min(base.cartCans, cartOver); base.cartCans -= cutCans; cartOver -= cutCans;
+    const cutBottles = Math.min(base.cartBottles, cartOver); base.cartBottles -= cutBottles; cartOver -= cutBottles;
+    const cutGold = Math.min(base.cartGold, cartOver); base.cartGold -= cutGold;
   }
   // XP spójny z poziomem (gdyby zapis był z przyszłej wersji)
   if (!Number.isFinite(Number(raw.level))) { base.level = 1; base.xp = 0; base.skillPoints = 0; }
@@ -179,19 +192,38 @@ export function clearSave(storage = globalThis.localStorage) {
 //  one  – exactly 1 level (must be fully affordable)
 //  five – up to 5 levels (all 5, or fewer near the level cap; must be fully affordable)
 //  max  – as many levels as the wallet allows (at least 1), or disabled with the next price
+function upgradeUnitCost(state, def, level, discount) {
+  return roundMoney(upgradeCost(def, level) * discount);
+}
+
+export function gearCost(state, idOrDef) {
+  const def = typeof idOrDef === 'string' ? GEAR_MAP[idOrDef] : idOrDef;
+  if (!def) return 0;
+  const discount = 1 - Math.min(0.18, Math.max(0, deriveStats(state).gearDiscount || 0));
+  return roundMoney(def.cost * discount);
+}
+
 export function upgradeOffer(state, id, mode = 'one') {
   const def = UPGRADE_MAP[id];
   const level = state.levels[id];
   if (!def) return { maxed: true, qty: 0, cost: 0, enabled: false };
   if (level >= def.maxLevel) return { maxed: true, qty: 0, cost: 0, enabled: false };
   const remaining = def.maxLevel - level;
+  const discount = 1 - Math.min(0.2, Math.max(0, deriveStats(state).upgradeDiscount || 0));
   if (mode === 'max') {
-    const aff = affordableLevels(def, level, state.money, remaining);
-    if (aff.qty > 0) return { maxed: false, qty: aff.qty, cost: aff.cost, enabled: true };
-    return { maxed: false, qty: 1, cost: upgradeCost(def, level), enabled: false };
+    let qty = 0, cost = 0;
+    while (qty < remaining) {
+      const c = upgradeUnitCost(state, def, level + qty, discount);
+      if (cost + c > state.money + 1e-9) break;
+      cost = roundMoney(cost + c);
+      qty++;
+    }
+    if (qty > 0) return { maxed: false, qty, cost, enabled: true };
+    return { maxed: false, qty: 1, cost: upgradeUnitCost(state, def, level, discount), enabled: false };
   }
   const qty = Math.min(mode === 'five' ? 5 : 1, remaining);
-  const cost = costForLevels(def, level, qty);
+  let cost = 0;
+  for (let i = 0; i < qty; i++) cost = roundMoney(cost + upgradeUnitCost(state, def, level + i, discount));
   return { maxed: false, qty, cost, enabled: state.money + 1e-9 >= cost };
 }
 
@@ -212,9 +244,11 @@ export function buyGear(state, id) {
   const def = GEAR_MAP[id];
   if (!def) return { ok: false, reason: 'unknown' };
   if (state.gear[id]) return { ok: false, reason: 'owned' };
-  if (state.money + 1e-9 < def.cost) return { ok: false, reason: 'money', cost: def.cost };
-  state.money = roundMoney(state.money - def.cost);
+  const cost = gearCost(state, def);
+  if (state.money + 1e-9 < cost) return { ok: false, reason: 'money', cost };
+  state.money = roundMoney(state.money - cost);
   state.gear[id] = true;
+  state.stats.gearBought = (state.stats.gearBought || 0) + 1;
   if (id === 'drone') state.droneTimer = 16;
   const st = deriveStats(state);
   let over = state.backpack + state.backpackBottles + state.backpackGold - st.capacity;
@@ -223,7 +257,7 @@ export function buyGear(state, id) {
     const cutBottles = Math.min(state.backpackBottles, over); state.backpackBottles -= cutBottles; over -= cutBottles;
     const cutGold = Math.min(state.backpackGold, over); state.backpackGold -= cutGold;
   }
-  return { ok: true, cost: def.cost };
+  return { ok: true, cost };
 }
 
 // ── Umiejętności: 1 punkt za stopień ────────────────────────
@@ -244,7 +278,8 @@ export function computeOffline(state, stats, now = Date.now()) {
   if (!(stats.autoRate > 0) || state.remaining <= 0 || effective <= 0) {
     return { away, effective, cans: 0, bottles: 0, money: 0, xp: 0 };
   }
-  const cans = Math.min(state.remaining, Math.floor(stats.autoRate * effective * OFFLINE_EFFICIENCY));
+  const efficiency = Math.max(0, Math.min(0.98, stats.offlineEfficiency ?? OFFLINE_EFFICIENCY));
+  const cans = Math.min(state.remaining, Math.floor(stats.autoRate * effective * efficiency));
   const bottles = Math.floor(cans * 0.2);
   const money = roundMoney(cans * (stats.avgValue ?? stats.canValue));
   const xp = cans * (stats.avgXp ?? stats.xpCan ?? XP_CAN);

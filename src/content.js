@@ -199,7 +199,8 @@ export const STORY_LENGTH = STORY_CHAPTERS.length;
 // ── Zlecenia (automatycznie przyjmowane) ────────────────────
 const QUEST_ROTATION = [
   'deliver', 'bottles', 'earn', 'cans', 'power', 'deliver', 'gold', 'trips',
-  'cans', 'earn', 'upgrade', 'bottles', 'crate', 'deliver', 'gold', 'earn',
+  'tool', 'cart', 'cans', 'earn', 'upgrade', 'bottles', 'crate', 'gear',
+  'deliver', 'gold', 'earn', 'tool',
 ];
 
 function niceTarget(n) {
@@ -286,6 +287,27 @@ export const QUEST_TEMPLATES = [
     reward: (s, st, t) => {
       const cap = st.capacity || 25;
       return questReward(st, Math.max(110, st.avgValue * cap * 1.5 + st.autoIncome * 20) * t * 0.5, Math.max(60, st.avgXp * cap * 0.6) * t * 0.5);
+    },
+  },
+  {
+    id: 'tool', title: 'Ciężki sprzęt w akcji', icon: 'shovel', tone: 'orange', event: 'tool',
+    desc: (t) => `Zbierz ${formatInt(t)} szt. łopatą lub odkurzaczem przemysłowym`,
+    target: (s) => niceTarget(Math.max(20, ((s.stats.toolCollected || 0) + 15) * 0.06)),
+    reward: (s, st, t) => questReward(st, Math.max(45, t * st.avgValue * 0.5), Math.max(25, t * st.avgXp * 0.45)),
+  },
+  {
+    id: 'cart', title: 'Logistyka wózka', icon: 'cart', tone: 'green', event: 'cart',
+    desc: (t) => `Wyładuj ${formatInt(t)} szt. z wózka sklepowego w kaucjomacie`,
+    target: (s) => niceTarget(Math.max(30, ((s.stats.cartDelivered || 0) + 20) * 0.05)),
+    reward: (s, st, t) => questReward(st, Math.max(60, t * st.avgValue * 0.52), Math.max(30, t * st.avgXp * 0.4)),
+  },
+  {
+    id: 'gear', title: 'Nowy szpej', icon: 'wrench', tone: 'cyan', event: 'gear',
+    desc: (t) => `Kup ${formatInt(t)} części sprzętu w zakładce Sprzęt`,
+    target: (s) => Math.max(1, Math.min(3, 1 + Math.floor((s.stats.gearBought || 0) / 4))),
+    reward: (s, st, t) => {
+      const cap = st.capacity || 25;
+      return questReward(st, Math.max(120, st.avgValue * cap * 2 + st.autoIncome * 12) * t, Math.max(60, st.avgXp * cap * 0.7) * t);
     },
   },
 ];
@@ -401,6 +423,9 @@ export const ACHIEVEMENTS = [
   { id: 'quests25', name: 'Zaufany zleceniobiorca', icon: 'contract', tone: 'green', desc: 'Ukończ 25 zleceń', target: 25, metric: (s) => s.stats.questsDone || 0, reward: { money: 50000, sp: 1 } },
   { id: 'power25', name: 'Elektrownia', icon: 'bolt', tone: 'orange', desc: 'Użyj mocy specjalnych 25 razy', target: 25, metric: (s) => s.stats.powerUses || 0, reward: { money: 40000 } },
   { id: 'crates10', name: 'Kurier zaufany', icon: 'box', tone: 'yellow', desc: 'Odbierz 10 skrzynek z dostawą', target: 10, metric: (s) => s.stats.cratesOpened || 0, reward: { money: 60000 } },
+  { id: 'tool1000', name: 'Ciężki sprzęt', icon: 'shovel', tone: 'orange', desc: 'Zbierz 1 000 szt. łopatą lub odkurzaczem', target: 1000, metric: (s) => s.stats.toolCollected || 0, reward: { money: 15000 } },
+  { id: 'cart10000', name: 'Król logistyki', icon: 'cart', tone: 'green', desc: 'Wyładuj 10 000 szt. z wózka', target: 10000, metric: (s) => s.stats.cartDelivered || 0, reward: { money: 80000, sp: 1 } },
+  { id: 'tools3', name: 'Pełen warsztat', icon: 'wrench', tone: 'cyan', desc: 'Zdobądź łopatę, odkurzacz i wózek sklepowy', target: 3, metric: (s) => (s.levels?.shovel > 0 ? 1 : 0) + (s.levels?.vacuum > 0 ? 1 : 0) + (s.levels?.cart > 0 ? 1 : 0), reward: { money: 25000, sp: 1 } },
   { id: 'story4', name: 'W połowie kroniki', icon: 'book', tone: 'cyan', desc: 'Ukończ 4 rozdziały fabuły', target: 4, metric: (s) => s.story?.chapter || 0, reward: { money: 100000, sp: 1 } },
   { id: 'storyAll', name: 'Kronikarz placu', icon: 'book', tone: 'yellow', desc: 'Ukończ całą fabułę', target: STORY_LENGTH, metric: (s) => s.story?.chapter || 0, reward: { money: 10000000, sp: 2 } },
   { id: 'halfPile', name: 'Pół sterty za nami', icon: 'stats', tone: 'cyan', desc: 'Oddaj 50 000 000 sztuk', target: 5e7, metric: (s) => s.stats.totalDelivered || 0, reward: { money: 2000000, sp: 2 } },
@@ -418,7 +443,7 @@ export function checkAchievements(state, stats, changedCb = null) {
     if (value >= def.target) {
       have.add(def.id);
       state.achievements.push(def.id);
-      const money = def.reward?.money || 0;
+      const money = roundMoney((def.reward?.money || 0) * (stats?.achievementRewardMult || 1));
       if (money > 0) {
         state.money = roundMoney((state.money || 0) + money);
         state.stats.lifetimeEarned = roundMoney((state.stats.lifetimeEarned || 0) + money);

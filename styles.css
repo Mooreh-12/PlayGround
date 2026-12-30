@@ -435,6 +435,8 @@ body:not(.dock).shop-open .joystick { opacity: 0; pointer-events: none; }
 .skill-pips i { width: 17px; height: 5px; border-radius: 99px; background: rgba(18, 51, 39, .14); }
 .skill-pips i.on { background: linear-gradient(90deg, #ffb52e, #ffd23f); }
 .skill-card .buy-cost .ico { width: 14px; height: 14px; }
+.skill-cat { margin: 18px 2px 8px; font-size: 15px; letter-spacing: .01em; }
+.skill-cat:first-child { margin-top: 0; }
 .skill-card .item-desc { font-size: 11px; }
 
 .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 14px; }

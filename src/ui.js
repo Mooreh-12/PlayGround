@@ -5,7 +5,7 @@ import {
   tierForLevel, xpToNext,
 } from './config.js';
 import { icon } from './icons.js';
-import { upgradeOffer } from './state.js';
+import { upgradeOffer, gearCost } from './state.js';
 import {
   POWERS, POWER_MAP, STORY_CHAPTERS, STORY_LENGTH,
   QUEST_TEMPLATE_MAP, ACHIEVEMENTS,
@@ -41,6 +41,7 @@ export class GameUI {
     this._powerUIKey = '';
     this._powerChipKey = '';
     this._questKey = '';
+    this._cartKey = '';
     this._missionsKey = '';
     this._trophiesKey = '';
 
@@ -57,6 +58,7 @@ export class GameUI {
       padChip: $('#padChip'), padName: $('#padName'),
       questChip: $('#questChip'), questChipText: $('#questChipText'),
       powerChip: $('#powerChip'), powerChipText: $('#powerChipText'),
+      cartChip: $('#cartChip'), cartChipText: $('#cartChipText'),
       powerBar: $('#powerBar'),
       missionBadge: $('#missionBadge'),
       storyPanel: $('#storyPanel'), questList: $('#questList'),
@@ -80,6 +82,7 @@ export class GameUI {
       statLevel: $('#statLevel'), statDelivered: $('#statDelivered'), statCollected: $('#statCollected'), statEarned: $('#statEarned'),
       statAuto: $('#statAuto'), statBottles: $('#statBottles'), statGold: $('#statGold'), statTrips: $('#statTrips'), statTime: $('#statTime'),
       statQuests: $('#statQuests'), statCrates: $('#statCrates'), statPowers: $('#statPowers'), statUpgrades: $('#statUpgrades'),
+      statCart: $('#statCart'), statTools: $('#statTools'),
     };
 
     this.hydrateIcons(document);
@@ -314,6 +317,22 @@ export class GameUI {
         e.autoChipText.innerHTML = `Gołębie: <b>${formatNumber(st.autoRate, 1)} szt./s</b> · +${formatMoney(st.autoIncome)}/s`;
       } else {
         e.autoChip.classList.add('hidden');
+      }
+    }
+
+    if (e.cartChip && e.cartChipText) {
+      const cap = st.cartCapacity || 0;
+      const cartTotal = (s.cartCans || 0) + (s.cartBottles || 0) + (s.cartGold || 0);
+      const cartKey = `${cap}|${cartTotal}`;
+      if (force || cartKey !== this._cartKey) {
+        this._cartKey = cartKey;
+        if (cap > 0) {
+          e.cartChip.classList.remove('hidden');
+          const pct = Math.min(100, Math.round((cartTotal / cap) * 100));
+          e.cartChipText.innerHTML = `Wózek: <b>${formatInt(cartTotal)} / ${formatInt(cap)}</b> · ${pct}%`;
+        } else {
+          e.cartChip.classList.add('hidden');
+        }
       }
     }
 
@@ -667,11 +686,12 @@ export class GameUI {
     const s = this.state;
     const html = GEAR.map((def) => {
       const owned = !!s.gear[def.id];
-      const enabled = s.money + 1e-9 >= def.cost;
+      const cost = gearCost(s, def);
+      const enabled = s.money + 1e-9 >= cost;
       const cls = `item-card gear-card${owned ? ' owned' : ''}${this._flashGear === def.id ? ' pop' : ''}`;
       const inner = owned
         ? `${icon('check')}<span class="buy-qty">Kupiono</span>`
-        : `<span class="buy-qty">Kup sprzęt</span><span class="buy-cost">${icon('coin')}${formatInt(def.cost)} zł</span>`;
+        : `<span class="buy-qty">Kup sprzęt</span><span class="buy-cost">${icon('coin')}${formatInt(cost)} zł</span>`;
       return `<article class="${cls}" data-gear-card="${def.id}">
         <div class="item-icon tone-${def.tone}">${icon(def.icon)}</div>
         <div class="item-main">
@@ -691,7 +711,7 @@ export class GameUI {
   renderSkillList() {
     const s = this.state;
     const pts = s.skillPoints || 0;
-    const html = SKILLS.map((def) => {
+    const cards = SKILLS.map((def) => {
       const rank = s.skills?.[def.id] || 0;
       const maxed = rank >= def.maxRank;
       const enabled = !maxed && pts >= 1;
@@ -709,7 +729,7 @@ export class GameUI {
         ? `${icon('check')}<span class="buy-qty">MAX</span>`
         : `<span class="buy-qty">${enabled ? 'Ulepsz' : 'Brak pkt'}</span><span class="buy-cost">${icon('star')}1 pkt</span>`;
       const cls = `item-card skill-card${maxed ? ' maxed' : ''}${this._flashSkill === def.id ? ' pop' : ''}`;
-      return `<article class="${cls}" data-skill-card="${def.id}">
+      return `<article class="${cls}" data-skill-card="${def.id}" data-skill-cat="${def.cat || 'Inne'}">
         <div class="item-icon tone-${def.tone}">${icon(def.icon)}</div>
         <div class="item-main">
           <div class="item-head"><h3>${def.name}</h3>${badge}</div>
@@ -720,7 +740,17 @@ export class GameUI {
         <button class="buy-btn skill-buy${maxed ? ' maxed' : ''}" type="button" data-buy-skill="${def.id}"
           aria-label="Kup umiejętność ${def.name} za 1 punkt"${!enabled ? ' disabled' : ''}>${inner}</button>
       </article>`;
-    }).join('');
+    });
+    const groups = new Map();
+    for (let i = 0; i < cards.length; i++) {
+      const cat = SKILLS[i].cat || 'Inne';
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push(cards[i]);
+    }
+    let html = '';
+    for (const [cat, items] of groups) {
+      html += `<h4 class="panel-title skill-cat">${cat}</h4>${items.join('')}`;
+    }
     this.el.skillList.innerHTML = html;
     this._flashSkill = null;
     this._skillKeys.clear();
@@ -751,7 +781,7 @@ export class GameUI {
     }
     for (const def of GEAR) {
       const owned = !!s.gear[def.id];
-      const enabled = !owned && s.money + 1e-9 >= def.cost;
+      const enabled = !owned && s.money + 1e-9 >= gearCost(s, def);
       if (enabled) affordableGear++;
       const btn = this.el.gearList.querySelector(`button[data-buy-gear="${def.id}"]`);
       if (!btn || owned) continue;
@@ -853,21 +883,23 @@ export class GameUI {
   }
 
   updateStatsTab() {
-    const s = this.state, st = this.stats, e = this.el;
+    const s = this.state, st = s.stats || {}, e = this.el;
     if (!e.statDelivered) return;
     if (e.statLevel) e.statLevel.textContent = `Poz. ${s.level}`;
-    e.statDelivered.textContent = formatInt(st.totalDelivered);
+    e.statDelivered.textContent = formatInt(st.totalDelivered || 0);
     e.statCollected.textContent = formatInt(TOTAL_CANS - s.remaining);
-    e.statEarned.textContent = formatMoneyCompact(st.lifetimeEarned);
-    e.statAuto.textContent = formatInt(st.autoDelivered);
+    e.statEarned.textContent = formatMoneyCompact(st.lifetimeEarned || 0);
+    e.statAuto.textContent = formatInt(st.autoDelivered || 0);
     if (e.statBottles) e.statBottles.textContent = formatInt(st.bottlesDelivered || 0);
     if (e.statGold) e.statGold.textContent = formatInt(st.goldDelivered || 0);
-    e.statTrips.textContent = formatInt(st.trips);
-    e.statTime.textContent = formatDuration(st.playSeconds);
+    e.statTrips.textContent = formatInt(st.trips || 0);
+    e.statTime.textContent = formatDuration(st.playSeconds || 0);
     if (e.statQuests) e.statQuests.textContent = formatInt(st.questsDone || 0);
     if (e.statCrates) e.statCrates.textContent = formatInt(st.cratesOpened || 0);
     if (e.statPowers) e.statPowers.textContent = formatInt(st.powerUses || 0);
     if (e.statUpgrades) e.statUpgrades.textContent = formatInt(st.upgradesBought || 0);
+    if (e.statCart) e.statCart.textContent = formatInt(st.cartDelivered || 0);
+    if (e.statTools) e.statTools.textContent = formatInt(st.toolCollected || 0);
   }
 
   // ── Toasts, floaters ──────────────────────────────────────
@@ -944,8 +976,9 @@ export class GameUI {
       <li><span class="rule-ico">${icon('magnet')}</span><div><b>Zbieraj puszki i butelki</b>Chodź po stercie — magnes sam wciąga zdobycz, dopóki masz wolne miejsce w torbie. Butelki są warte 1,6× więcej, a <strong>złote puszki</strong> aż 10×.</div></li>
       <li><span class="rule-ico">${icon('recycle')}</span><div><b>Oddawaj zwroty w kaucjomacie</b>Wejdź na zieloną strefę przed ZWROTPOL MEGA. Puszki i butelki z torby zamienią się w gotówkę i doświadczenie.</div></li>
       <li><span class="rule-ico">${icon('star')}</span><div><b>Poziomy i umiejętności</b>Za każdy nowy poziom dostajesz <strong>1 punkt umiejętności</strong>. W zakładce <strong>Skille</strong> kupisz m.in. większą torbę, chwyt puszek, chwyt butelek i szybszy zrzut.</div></li>
-      <li><span class="rule-ico">${icon('shop')}</span><div><b>Rozwijaj złomiarza</b>Kupuj plecak (od koszyka po szambiarkę), magnes, buty, cenę zwrotów, szybszy kaucjomat i <strong>gołębie na etacie</strong>. Sprzęt daje duże, stałe bonusy.</div></li>
-      <li><span class="rule-ico">${icon('bird')}</span><div><b>Gołębie pracują offline</b>Po zatrudnieniu gołębi zwroty zbierają się także wtedy, gdy gra jest wyłączona — 60% tempa, do 4 godzin.</div></li>
+      <li><span class="rule-ico">${icon('shop')}</span><div><b>Rozwijaj złomiarza</b>Kupuj plecak (od koszyka po szambiarkę), magnes, ręce, buty, cenę zwrotów, szybszy kaucjomat i <strong>gołębie na etacie</strong>. Sprzęt daje duże, stałe bonusy.</div></li>
+      <li><span class="rule-ico">${icon('shovel')}</span><div><b>Narzędzia: łopata, odkurzacz i wózek</b>Łopata kopie zwroty, gdy stoisz przy stercie. <strong>Odkurzacz przemysłowy</strong> zasysa je sam do plecaka. <strong>Wózek sklepowy</strong> jeździ za Tobą, opróżnia plecak do wielkiego koszyka (z własnymi ulepszeniami i napędem) i opróżnia się w kaucjomacie. Wszystkie narzędzia rozwijasz w zakładce Ulepszenia.</div></li>
+      <li><span class="rule-ico">${icon('bird')}</span><div><b>Gołębie pracują offline</b>Po zatrudnieniu gołębi zwroty zbierają się także wtedy, gdy gra jest wyłączona — domyślnie 60% tempa (więcej dzięki umiejętnościom), do 4 godzin.</div></li>
       <li><span class="rule-ico">${icon('contract')}</span><div><b>Zlecenia i fabuła</b>Trzy zlecenia przyjmują się same i zaliczają automatycznie — co 5. daje dodatkowy punkt umiejętności. Rozdziały fabuły odblokowują <strong>moce specjalne</strong> (zakładka Misje).</div></li>
       <li><span class="rule-ico">${icon('bolt')}</span><div><b>Moce specjalne i skrzynki</b>Odblokowane moce uruchamiasz przyciskami na dole ekranu; ładują się same. Na placu pojawiają się też <strong>skrzynki z dostawą</strong> — podejdź do świecącej skrzyni, aby ją odebrać.</div></li>
       <li><span class="rule-ico">${icon('trophy')}</span><div><b>Trofea</b>Za kamienie milowe dostajesz gotówkę i punkty umiejętności. Podgląd postępu znajdziesz w zakładce Trofea.</div></li>
@@ -1039,7 +1072,7 @@ export class GameUI {
   flashUpgradeList() { this.renderUpgradeList(); }
   hasAffordableAnything() {
     for (const id of UPGRADE_KEYS) if (upgradeOffer(this.state, id, 'one').enabled) return true;
-    for (const g of GEAR) if (!this.state.gear[g.id] && this.state.money + 1e-9 >= g.cost) return true;
+    for (const g of GEAR) if (!this.state.gear[g.id] && this.state.money + 1e-9 >= gearCost(this.state, g)) return true;
     return false;
   }
 }

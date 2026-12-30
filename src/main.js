@@ -82,10 +82,14 @@ function init() {
 
   // ── Runtime-only variables ──────────────────────────────
   const player = { x: PLAYER_START.x, z: PLAYER_START.z, y: 0, vx: 0, vz: 0 };
-  let droneTimer = state.gear.drone ? 16 : 0;
+  let droneTimer = state.gear.drone ? (stats.droneInterval || 16) : 0;
   let autoAccum = 0;
   let autoSerial = 0;
   let depositAccum = 0, batchMoney = 0, batchCans = 0, batchTimer = 0, batchTripCounted = false, wasDepositing = false, coinAccum = 0;
+  const shovelAcc = { v: 0 }, vacAcc = { v: 0 };
+  let cartLoadAccum = 0, cartUnloadAccum = 0, cartTripCounted = false;
+  let cartBatchMoney = 0, cartBatchCans = 0, cartBatchTimer = 0;
+  let toolSoundAccum = 0;
   let hudDirty = true, lastHud = -1, lastSave = performance.now();
   let elapsed = 0, lastFrame = performance.now();
   let bootDismissed = false, victoryShown = state.remaining <= 0;
@@ -139,6 +143,59 @@ function init() {
     const bottles = Math.min(s.backpackBottles || 0, left); s.backpackBottles -= bottles; left -= bottles;
     const gold = Math.min(s.backpackGold || 0, left); s.backpackGold -= gold; left -= gold;
     return { cans, bottles, gold, total: cans + bottles + gold };
+  }
+
+  function totalCart(s = state) {
+    return (s.cartCans || 0) + (s.cartBottles || 0) + (s.cartGold || 0);
+  }
+
+  function takeFromCart(s, n) {
+    let left = Math.max(0, n);
+    const cans = Math.min(s.cartCans || 0, left); s.cartCans -= cans; left -= cans;
+    const bottles = Math.min(s.cartBottles || 0, left); s.cartBottles -= bottles; left -= bottles;
+    const gold = Math.min(s.cartGold || 0, left); s.cartGold -= gold; left -= gold;
+    return { cans, bottles, gold, total: cans + bottles + gold };
+  }
+
+  function addCollectedItem(run = getRunStats()) {
+    if (state.remaining <= 0) return -1;
+    const roll = Math.random();
+    let kind = 0;
+    if (roll < run.goldenChance) kind = 2;
+    else if (roll < run.goldenChance + 0.2 * (1 - run.goldenChance)) kind = 1;
+    state.remaining -= 1;
+    if (kind === 1) state.backpackBottles = (state.backpackBottles || 0) + 1;
+    else if (kind === 2) state.backpackGold = (state.backpackGold || 0) + 1;
+    else state.backpack += 1;
+    return kind;
+  }
+
+  function collectWithTool(rate, dt, accum) {
+    if (!(rate > 0) || state.remaining <= 0) { accum.v = 0; return 0; }
+    const free = Math.max(0, stats.capacity - totalBackpack() - world.inFlight);
+    if (free <= 0) { accum.v = Math.min(accum.v + rate * dt, 2); return 0; }
+    accum.v = Math.min(accum.v + rate * dt, 600);
+    let n = Math.floor(accum.v);
+    if (n <= 0) return 0;
+    n = Math.min(n, free, state.remaining, 400);
+    let got = 0;
+    const run = getRunStats();
+    for (let i = 0; i < n; i++) {
+      if (addCollectedItem(run) < 0) break;
+      got++;
+    }
+    accum.v = Math.max(0, accum.v - got);
+    if (got > 0) {
+      state.stats.toolCollected = (state.stats.toolCollected || 0) + got;
+      hudDirty = true;
+      toolSoundAccum += got;
+      if (toolSoundAccum >= 6) {
+        toolSoundAccum = 0;
+        sound.pickup(0);
+      }
+      trackQuest('tool', got);
+    }
+    return got;
   }
 
   function itemsValue(items, extraMult = 1) {
@@ -260,6 +317,7 @@ function init() {
     state.stats.totalDelivered += items.total;
     if (source === 'drone') state.stats.droneDelivered += items.total;
     else state.stats.manualDelivered += items.total;
+    if (source === 'cart') state.stats.cartDelivered = (state.stats.cartDelivered || 0) + items.total;
     state.stats.cansDelivered = (state.stats.cansDelivered || 0) + items.cans;
     state.stats.bottlesDelivered = (state.stats.bottlesDelivered || 0) + items.bottles;
     state.stats.goldDelivered = (state.stats.goldDelivered || 0) + items.gold;
@@ -279,6 +337,13 @@ function init() {
     const p = world.playerPopupPoint();
     if (p.visible && batchMoney >= 0.005) ui.floater(`+${formatMoney(batchMoney)}`, p.x, p.y, 'money');
     batchMoney = 0; batchCans = 0; batchTimer = 0;
+  }
+
+  function flushCartPopup() {
+    if (cartBatchCans <= 0) { cartBatchMoney = 0; cartBatchCans = 0; cartBatchTimer = 0; return; }
+    const p = world.playerPopupPoint();
+    if (p.visible && cartBatchMoney >= 0.005) ui.floater(`Wózek: +${formatMoney(cartBatchMoney)}`, p.x, p.y, 'money');
+    cartBatchMoney = 0; cartBatchCans = 0; cartBatchTimer = 0;
   }
 
   function deliverWithDrone() {
@@ -431,8 +496,9 @@ function init() {
     crate.active = false;
     world.removeCrate();
     const cap = stats.capacity || 25;
-    const money = roundMoney(Math.max(120, stats.avgValue * cap * 2 + stats.autoIncome * 25) * stats.questRewardMult);
-    const xp = Math.max(60, stats.avgXp * cap * 0.8);
+    const crateMult = stats.crateRewardMult || 1;
+    const money = roundMoney(Math.max(120, stats.avgValue * cap * 2 + stats.autoIncome * 25) * stats.questRewardMult * crateMult);
+    const xp = Math.max(60, stats.avgXp * cap * 0.8) * crateMult;
     state.money = roundMoney(state.money + money);
     state.stats.lifetimeEarned = roundMoney(state.stats.lifetimeEarned + money);
     state.stats.crateEarned = roundMoney((state.stats.crateEarned || 0) + money);
@@ -441,7 +507,7 @@ function init() {
     for (const id of Object.keys(powerRT.cooldowns)) {
       powerRT.cooldowns[id] = Math.max(elapsed, powerRT.cooldowns[id] - 12);
     }
-    state.crateTimer = 55 + Math.random() * 30;
+    state.crateTimer = (55 + Math.random() * 30) * (stats.crateCooldownMult || 1);
     crate.timer = state.crateTimer;
     world.spawnCoins(10, world.crate.position);
     sound.coin();
@@ -545,6 +611,14 @@ function init() {
       ui.toast('Gołębie zatrudnione! Zbierają zwroty także wtedy, gdy gra jest wyłączona.', { iconName: 'bird', tone: 'info', duration: 4200 });
     } else if (id === 'auto' && res.to > res.from) {
       sound.whoosh();
+    } else if (id === 'cart' && res.from === 0) {
+      sound.whoosh();
+      ui.toast('Wózek sklepowy gotowy! Podchodź do niego, aby przenosić plecak do koszyka, i podjedź z nim do kaucjomatu.', { iconName: 'cart', tone: 'info', duration: 4600 });
+    } else if (id === 'shovel' && res.from === 0) {
+      ui.toast('Łopata w dłoni! Kop wprost ze sterty, gdy stoisz przy niej.', { iconName: 'shovel', tone: 'info', duration: 3600 });
+    } else if (id === 'vacuum' && res.from === 0) {
+      sound.whoosh();
+      ui.toast('Odkurzacz przemysłowy uruchomiony! Sam zasysa zwroty prosto do plecaka.', { iconName: 'vacuum', tone: 'info', duration: 3800 });
     }
     ui.updateLevelUI();
     hudDirty = true;
@@ -556,11 +630,12 @@ function init() {
     refreshStats();
     const def = GEAR_MAP[id];
     sound.buy();
-    if (id === 'drone') { droneTimer = 16; sound.whoosh(); }
+    if (id === 'drone') { droneTimer = stats.droneInterval || 16; sound.whoosh(); }
     ui.toast(`Nowy sprzęt: <b>${def ? def.name : id}</b>`, { iconName: def ? def.icon : 'wrench', tone: 'good', duration: 3000 });
     ui.updateLevelUI();
     hudDirty = true;
     persist();
+    trackQuest('gear', 1);
     checkAllAchievements();
   }
 
@@ -611,8 +686,10 @@ function init() {
     state = fresh;
     refreshStats();
     if (!state.quests.active.some(Boolean)) buildInitialQuests(state, stats);
-    droneTimer = state.gear.drone ? 16 : 0;
+    droneTimer = state.gear.drone ? (stats.droneInterval || 16) : 0;
     autoAccum = 0; autoSerial = 0; depositAccum = 0; batchMoney = 0; batchCans = 0; batchTimer = 0; batchTripCounted = false; wasDepositing = false; coinAccum = 0;
+    shovelAcc.v = 0; vacAcc.v = 0; cartLoadAccum = 0; cartUnloadAccum = 0; cartTripCounted = false;
+    cartBatchMoney = 0; cartBatchCans = 0; cartBatchTimer = 0; toolSoundAccum = 0;
     boost.active = null;
     powerRT.active = null; powerRT.cooldowns = {};
     crate.active = false; crate.timer = state.crateTimer || 35;
@@ -623,6 +700,7 @@ function init() {
     world.setPrice(stats.canValue, stats.bottleValue);
     world.setGoldenChance(stats.goldenChance);
     world.resetPile();
+    world.resetTools();
     world.resetCamera();
     world.removeCrate();
     world.droneState.mode = 'idle'; world.droneCargo.visible = false;
@@ -1052,7 +1130,7 @@ function init() {
     const ang = Math.atan2(-rdz, -rdx); // angle from pile centre toward the player
     const edgeLocalR = PILE.radius * (1 + 0.052 * Math.sin(3 * ang + 0.6) + 0.032 * Math.sin(5 * ang - 1.2) + 0.018 * Math.cos(2 * ang + 2.0));
     const edgeDist = edgeLocalR * scale;
-    const carrying = totalBackpack() > 0;
+    const carrying = totalBackpack() > 0 || totalCart() > 0;
     let goal = { visible: false, x: 0, y: 0, z: 0 };
     if (state.remaining > 0 && !carrying) {
       if (distPile > edgeDist * 0.96) {
@@ -1069,16 +1147,22 @@ function init() {
 
   function computeObjective(inZone, full) {
     const carry = totalBackpack();
-    const carrying = carry > 0;
+    const cartCarry = totalCart();
+    const cartCap = stats.cartCapacity || 0;
+    const carrying = carry > 0 || cartCarry > 0;
     if (state.remaining <= 0 && !carrying) {
       return { text: 'Sterta opróżniona! Plac należy do Ciebie', tone: 'done', iconName: 'trophy' };
     }
     if (inZone && carrying) {
+      if (cartCarry > 0 && carry <= 0) return { text: 'Kaucjomat opróżnia wózek…', tone: 'deposit', iconName: 'cart' };
       return { text: 'Kaucjomat przyjmuje zwroty…', tone: 'deposit', iconName: 'recycle' };
     }
     if (carrying) {
       if (full) {
         return { text: `Plecak pełny (${formatInt(carry)}/${formatInt(stats.capacity)}) — wracaj do kaucjomatu`, tone: 'full', iconName: 'backpack' };
+      }
+      if (cartCap > 0 && cartCarry > 0) {
+        return { text: `Wózek: ${formatInt(cartCarry)}/${formatInt(cartCap)} — zbieraj dalej i podjedź do kaucjomatu`, tone: 'deposit', iconName: 'cart' };
       }
       return { text: `Zanieś ${formatInt(carry)} szt. do kaucjomatu`, tone: 'deposit', iconName: 'recycle' };
     }
@@ -1131,9 +1215,51 @@ function init() {
       autoAccum = Math.min(autoAccum, 0.5);
     }
 
-    // 2. Strefa zwrotów
+    // 1b. Narzędzia: łopata przy stercie oraz odkurzacz przemysłowy
+    let shoveling = false, vacuumActive = false;
+    if (run.shovelRate > 0 && state.remaining > 0) {
+      const edge = PILE.radius * world.pileScale + 1.5;
+      const nearPile = Math.hypot(player.x - PILE.x, player.z - PILE.z) <= edge;
+      if (nearPile) {
+        shoveling = true;
+        collectWithTool(run.shovelRate, dt, shovelAcc);
+      } else shovelAcc.v = 0;
+    } else shovelAcc.v = 0;
+    if (run.vacuumRate > 0 && state.remaining > 0) {
+      vacuumActive = true;
+      collectWithTool(run.vacuumRate, dt, vacAcc);
+    } else vacAcc.v = 0;
+
+    // 1c. Wózek sklepowy — przenoszenie plecaka do koszyka poza strefą
+    const cartCap = stats.cartCapacity || 0;
+    const cartOwned = cartCap > 0;
+    const cartDist = Math.hypot(player.x - world.cartState.x, player.z - world.cartState.z);
+    const cartNear = cartOwned && cartDist <= Math.max(1.6, run.cartRange);
+    if (!inZone && cartNear && totalCart() < cartCap && totalBackpack() > 0) {
+      cartLoadAccum = Math.min(cartLoadAccum + run.cartLoadRate * dt, 320);
+      let batch = Math.floor(cartLoadAccum);
+      if (batch > 0) {
+        const room = cartCap - totalCart();
+        const n = Math.min(batch, room, totalBackpack());
+        if (n > 0) {
+          const items = takeFromBackpack(state, n);
+          state.cartCans = (state.cartCans || 0) + items.cans;
+          state.cartBottles = (state.cartBottles || 0) + items.bottles;
+          state.cartGold = (state.cartGold || 0) + items.gold;
+          cartLoadAccum = Math.max(0, cartLoadAccum - n);
+          hudDirty = true;
+        } else {
+          cartLoadAccum = Math.min(cartLoadAccum, 2);
+        }
+      }
+    } else {
+      cartLoadAccum = 0;
+    }
+
+    // 2. Strefa zwrotów — plecak i wózek
     let depositActive = false;
-    if (inZone && totalBackpack() > 0) {
+    const backpackInZone = inZone && totalBackpack() > 0;
+    if (backpackInZone) {
       depositActive = true;
       depositAccum += run.depositRate * dt;
       const batch = Math.floor(depositAccum);
@@ -1160,17 +1286,48 @@ function init() {
       depositAccum = 0;
       if (batchCans > 0) flushBatchPopup();
     }
-    if (!depositActive) {
+    if (!backpackInZone) {
       if (wasDepositing && batchCans > 0) flushBatchPopup();
       batchTripCounted = false;
     }
-    wasDepositing = depositActive;
+    wasDepositing = backpackInZone;
+
+    const cartUnloading = inZone && cartOwned && totalCart() > 0;
+    if (cartUnloading) {
+      depositActive = true;
+      cartUnloadAccum += run.cartUnloadRate * dt;
+      const batch = Math.min(400, Math.floor(cartUnloadAccum));
+      if (batch > 0) {
+        const items = takeFromCart(state, batch);
+        cartUnloadAccum = Math.max(0, cartUnloadAccum - items.total);
+        const { gain } = settleItems(items, 'cart');
+        if (!cartTripCounted) { cartTripCounted = true; state.stats.trips += 1; trackQuest('trip', 1); }
+        if (items.total > state.stats.bestBatch) state.stats.bestBatch = items.total;
+        trackQuest('cart', items.total);
+        sound.deposit();
+        cartBatchMoney += gain; cartBatchCans += items.total; cartBatchTimer += dt;
+        coinAccum += items.total;
+        while (coinAccum >= 9) { coinAccum -= 9; world.spawnCoins(2); }
+        ui.bumpMoney();
+        hudDirty = true;
+        if (cartBatchTimer >= 0.45 || totalCart() === 0) flushCartPopup();
+        if (totalCart() === 0) cartUnloadAccum = 0;
+      } else {
+        cartBatchTimer += dt;
+        if (cartBatchTimer >= 0.5) flushCartPopup();
+      }
+    } else {
+      cartUnloadAccum = 0;
+      if (cartBatchCans > 0) flushCartPopup();
+      cartTripCounted = false;
+    }
 
     // 3. Dron kurierski
     if (state.gear.drone) {
-      droneTimer = Math.min(16, droneTimer + dt);
-      const threshold = Math.max(1, Math.ceil(stats.capacity * 0.35));
-      if (droneTimer >= 16 && totalBackpack() >= threshold) {
+      const interval = stats.droneInterval || 16;
+      droneTimer = Math.min(interval, droneTimer + dt);
+      const threshold = Math.max(1, Math.ceil(stats.capacity * (stats.droneThreshold ?? 0.35)));
+      if (droneTimer >= interval && totalBackpack() >= threshold) {
         deliverWithDrone();
       }
     }
@@ -1218,7 +1375,7 @@ function init() {
     world.setPileRemaining(state.remaining);
 
     // 5. Warunek zwycięstwa
-    if (!victoryShown && state.remaining <= 0 && totalBackpack() === 0 && world.inFlight === 0) {
+    if (!victoryShown && state.remaining <= 0 && totalBackpack() === 0 && totalCart() === 0 && world.inFlight === 0) {
       victoryShown = true;
       persist();
       sound.fanfare();
@@ -1234,7 +1391,7 @@ function init() {
     }
     const goal = computeGoal(inZone);
 
-    return { inZone, depositActive, full, goal };
+    return { inZone, depositActive, full, goal, shoveling, vacuumActive };
   }
 
   // ── Frame loop ──────────────────────────────────────────
@@ -1261,6 +1418,12 @@ function init() {
       pulling: world.inFlight > 0,
       gear: state.gear,
       autoLevel: state.levels.auto,
+      shovelLevel: state.levels.shovel,
+      vacuumLevel: state.levels.vacuum,
+      cartLevel: state.levels.cart,
+      shoveling: sim.shoveling,
+      vacuumActive: sim.vacuumActive,
+      cartFrac: stats.cartCapacity > 0 ? totalCart() / stats.cartCapacity : 0,
       goal: sim.goal,
       lookShift,
     });
@@ -1346,6 +1509,8 @@ function init() {
       checkStory,
       checkAchievements: checkAllAchievements,
       questEvent(event, amount) { trackQuest(event, amount); },
+      totalCart,
+      collectWithTool(rate, amount) { return collectWithTool(rate, amount, { v: 0 }); },
     };
   } catch { /* ignore */ }
 
