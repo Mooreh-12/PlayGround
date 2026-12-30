@@ -135,10 +135,12 @@ function init() {
 
   // Pad (Gamepad API) — stan i poprzednie przyciski do wykrywania krawędzi
   const gamepad = {
-    connected: false, index: null, id: '', name: 'Pad',
-    moveX: 0, moveY: 0, prev: [], announced: false,
-    navDir: null, navNextAt: 0, menuActive: false,
+    connected: false, index: null, id: '', name: 'Pad', type: 'standard',
+    moveX: 0, moveY: 0, prev: [], announced: false, soundUnlocked: false,
+    navDir: null, navNextAt: 0, scrollDir: 0, scrollNextAt: 0, menuActive: false,
   };
+  // Gameplay shortcuts: 1=A/Cross, 2=B/Circle, 3=LT/L2, 4=RT/R2.
+  const PAD_POWER_BUTTONS = [0, 1, 6, 7];
 
   // ── Input state (needed by actions / UI callbacks) ──────
   const keys = new Set();
@@ -172,6 +174,7 @@ function init() {
   function resetGamepadInput(resetPrev = false) {
     gamepad.moveX = 0; gamepad.moveY = 0;
     gamepad.navDir = null; gamepad.navNextAt = 0;
+    gamepad.scrollDir = 0; gamepad.scrollNextAt = 0;
     if (resetPrev) gamepad.prev = [];
   }
 
@@ -1099,6 +1102,13 @@ function init() {
     return base.length > 22 ? `${base.slice(0, 21)}…` : (base || 'Pad');
   }
 
+  function padLayoutFor(id) {
+    const raw = String(id || '');
+    if (/dualshock|dual\s*shock|wireless controller|dualsense|ps4|ps5|sony|054c/i.test(raw)) return 'playstation';
+    if (/xbox|microsoft|045e/i.test(raw)) return 'xbox';
+    return 'standard';
+  }
+
   function gamepadDisconnected(showChip = true) {
     const was = gamepad.connected;
     gamepad.connected = false;
@@ -1144,8 +1154,9 @@ function init() {
       gamepad.index = pad.index;
       gamepad.id = pad.id;
       gamepad.name = prettyPadName(pad.id);
+      gamepad.type = padLayoutFor(pad.id);
       resetGamepadInput(true);
-      ui.setPadConnected(true, gamepad.name);
+      ui.setPadConnected(true, gamepad.name, gamepad.type);
       if (!gamepad.announced) {
         gamepad.announced = true;
         ui.toast(t('toasts.padConnected', { name: gamepad.name }), {
@@ -1155,11 +1166,28 @@ function init() {
     }
 
     const buttons = pad.buttons || [];
-    const pressed = (i) => !!(buttons[i] && buttons[i].pressed);
+    const axes = pad.axes || [];
+    // Buttons 6/7 are LT/RT. Some non-standard mappings expose triggers as
+    // axes[4]/[5] instead of button objects, so accept both representations.
+    const triggerDown = (i) => {
+      const b = buttons[i];
+      if (b && (b.pressed || Number(b.value) > 0.5)) return true;
+      const axis = i === 6 ? axes[4] : axes[5];
+      return Number(axis) > 0.5;
+    };
+    const pressed = (i) => (i === 6 || i === 7)
+      ? triggerDown(i)
+      : !!(buttons[i] && buttons[i].pressed);
     const prev = gamepad.prev;
     const justPressed = (i) => pressed(i) && !prev[i];
     const menuOpen = isPadMenuOpen();
     const now = performance.now();
+
+    // Any pad button unlocks audio in a controller-only session.
+    if (!gamepad.soundUnlocked && buttons.some((b) => b && (b.pressed || Number(b.value) > 0.5))) {
+      gamepad.soundUnlocked = true;
+      sound.unlock();
+    }
 
     // PS button (16) and the PS4 touchpad click (17) are intentionally ignored.
     // Touchpad pointer events are also consumed natively in the Android shell.
@@ -1200,17 +1228,33 @@ function init() {
       // Right stick scrolls the open menu panel (shop list / modal) only.
       const scrollStick = readStickAxes(pad.axes, 2, 3);
       if (scrollStick.mag > 0) ui.padScroll(scrollStick.x, scrollStick.y, dt);
+      // LT/RT page-scroll the open menu (hold repeats slowly for big lists).
+      const scrollDir = pressed(7) ? 1 : pressed(6) ? -1 : 0;
+      if (scrollDir) {
+        if (scrollDir !== gamepad.scrollDir) {
+          gamepad.scrollDir = scrollDir;
+          gamepad.scrollNextAt = now + 300;
+          ui.padScrollPage(scrollDir);
+        } else if (now >= gamepad.scrollNextAt) {
+          ui.padScrollPage(scrollDir);
+          gamepad.scrollNextAt = now + 125;
+        }
+      } else {
+        gamepad.scrollDir = 0; gamepad.scrollNextAt = 0;
+      }
+      if (justPressed(10)) ui.padScrollTo('top');   // L3 — top of the list
+      if (justPressed(11)) ui.padScrollTo('bottom'); // R3 — bottom of the list
     } else {
       gamepad.navDir = null; gamepad.navNextAt = 0;
+      gamepad.scrollDir = 0; gamepad.scrollNextAt = 0;
       gamepad.moveX = clamp(mx, -1, 1);
       gamepad.moveY = clamp(my, -1, 1);
     }
 
     // Przyciski (edge)
-    if (justPressed(0)) { // A / Cross — wybierz / kup / otwórz sklep
+    if (justPressed(0)) { // A / Cross — wybierz / kup w menu; w grze moc 1
       sound.unlock();
       if (ui.modalOpen || menuOpen) ui.padActivate();
-      else openPadMenu('upgrades');
     }
     if (justPressed(1)) { // B / Circle — wstecz / zamknij
       if (ui.modalOpen) {
@@ -1240,9 +1284,20 @@ function init() {
       if (justPressed(4)) ui.padCycleTab(-1); // LB — poprzednia zakładka
       if (justPressed(5)) ui.padCycleTab(1);  // RB — następna zakładka
     }
-    if (justPressed(6) && !ui.modalOpen && !menuOpen && !ui.isInputBlocked()) { // LT — pierwsza gotowa moc
-      const readyId = (state.powers || []).find((id) => getPowerState(id).state === 'ready');
-      if (readyId) activatePower(readyId);
+    // Gameplay: four direct power shortcuts + R3 quick-use first ready power.
+    // A/Cross=1, B/Circle=2, LT/L2=3, RT/R2=4. In menus these buttons are
+    // confirm/back/page-scroll instead, so gameplay powers never fire there.
+    if (!ui.modalOpen && !menuOpen && !ui.isInputBlocked()) {
+      for (let i = 0; i < PAD_POWER_BUTTONS.length; i++) {
+        if (justPressed(PAD_POWER_BUTTONS[i])) {
+          const id = POWERS[i]?.id;
+          if (id) activatePower(id);
+        }
+      }
+      if (justPressed(11)) { // R3 — quick-use first ready power
+        const readyId = (state.powers || []).find((id) => getPowerState(id).state === 'ready');
+        if (readyId) activatePower(readyId);
+      }
     }
 
     // Prawa gałka → kamera, LB/RB → zoom, L3 → reset kamery (poza menu)
@@ -1268,8 +1323,9 @@ function init() {
     gamepad.index = gp.index;
     gamepad.id = gp.id;
     gamepad.name = prettyPadName(gp.id);
+    gamepad.type = padLayoutFor(gp.id);
     resetGamepadInput(true);
-    ui.setPadConnected(true, gamepad.name);
+    ui.setPadConnected(true, gamepad.name, gamepad.type);
     if (!gamepad.announced) {
       gamepad.announced = true;
       ui.toast(t('toasts.padConnected', { name: gamepad.name }), {

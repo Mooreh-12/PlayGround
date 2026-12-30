@@ -46,6 +46,12 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private volatile boolean fullscreen = true;
+    private final Runnable immersiveRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (fullscreen) enterImmersive();
+        }
+    };
 
     private static class Bridge {
         private final MainActivity activity;
@@ -95,10 +101,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        applySystemUi();
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0e2a21"));
+        root.setFitsSystemWindows(false);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0e2a21"));
@@ -107,6 +113,7 @@ public class MainActivity extends Activity {
         webView.setHorizontalScrollBarEnabled(false);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
+        webView.setFitsSystemWindows(false);
         webView.requestFocus();
 
         WebSettings s = webView.getSettings();
@@ -135,6 +142,8 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        installImmersiveGuard();
+        applySystemUi();
 
         if (savedInstanceState == null) {
             webView.loadUrl(START_URL);
@@ -159,6 +168,60 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
+    private void installImmersiveGuard() {
+        Window window = getWindow();
+        View decor = window.getDecorView();
+
+        // Some devices briefly re-show the navigation bar without a focus
+        // change (after a swipe, rotation or IME). Re-apply immersive mode
+        // whenever the system bars become visible again.
+        decor.setOnSystemUiVisibilityChangeListener(visibility -> {
+            if (fullscreen && areSystemBarsVisible(decor)) {
+                scheduleImmersiveReapply(250);
+            }
+        });
+
+        decor.addOnLayoutChangeListener((v, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (fullscreen && areSystemBarsVisible(decor)) {
+                scheduleImmersiveReapply(120);
+            }
+        });
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.addOnControllableInsetsChangedListener((c, typeMask) -> {
+                    if (fullscreen && areSystemBarsVisible(decor)
+                            && (typeMask & (WindowInsets.Type.statusBars()
+                            | WindowInsets.Type.navigationBars())) != 0) {
+                        scheduleImmersiveReapply(120);
+                    }
+                });
+            }
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean areSystemBarsVisible(View decor) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsets insets = decor.getRootWindowInsets();
+            return insets != null && (insets.isVisible(WindowInsets.Type.statusBars())
+                    || insets.isVisible(WindowInsets.Type.navigationBars()));
+        }
+        int vis = decor.getSystemUiVisibility();
+        return (vis & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0
+                || (vis & View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) == 0;
+    }
+
+    private void scheduleImmersiveReapply(long delayMs) {
+        View decor = getWindow().getDecorView();
+        decor.removeCallbacks(immersiveRunnable);
+        if (delayMs <= 0) decor.post(immersiveRunnable);
+        else decor.postDelayed(immersiveRunnable, delayMs);
+    }
+
+    @SuppressWarnings("deprecation")
     private void applySystemUi() {
         if (fullscreen) enterImmersive(); else showSystemBars();
     }
@@ -169,22 +232,29 @@ public class MainActivity extends Activity {
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = window.getAttributes();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-            } else {
-                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            int cutoutMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            if (lp.layoutInDisplayCutoutMode != cutoutMode) {
+                lp.layoutInDisplayCutoutMode = cutoutMode;
+                window.setAttributes(lp);
             }
-            window.setAttributes(lp);
         }
         View decor = window.getDecorView();
+        decor.setFitsSystemWindows(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false);
             WindowInsetsController controller = window.getInsetsController();
             if (controller != null) {
-                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.systemBars());
             }
         } else {
             decor.setSystemUiVisibility(
@@ -200,6 +270,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void showSystemBars() {
         Window window = getWindow();
+        window.getDecorView().removeCallbacks(immersiveRunnable);
         window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
@@ -208,8 +279,8 @@ public class MainActivity extends Activity {
             window.setDecorFitsSystemWindows(true);
             WindowInsetsController controller = window.getInsetsController();
             if (controller != null) {
-                controller.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
                 controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT);
+                controller.show(WindowInsets.Type.systemBars());
             }
         } else {
             decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
@@ -219,13 +290,25 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && fullscreen) enterImmersive();
+        if (hasFocus && fullscreen) {
+            enterImmersive();
+            // Re-apply after the focus transition settles; several Android
+            // builds restore the navigation bar a moment after gaining focus.
+            scheduleImmersiveReapply(300);
+        }
+    }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        if (fullscreen) scheduleImmersiveReapply(1500);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         applySystemUi();
+        if (fullscreen) scheduleImmersiveReapply(250);
         if (webView != null) {
             webView.onResume();
             webView.resumeTimers();
@@ -263,6 +346,7 @@ public class MainActivity extends Activity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applySystemUi();
+        if (fullscreen) scheduleImmersiveReapply(250);
         if (webView != null) {
             final WebView view = webView;
             view.post(() -> {
