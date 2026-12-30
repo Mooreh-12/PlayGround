@@ -152,12 +152,41 @@ body.pad-nav :focus, .pad-focus {
 
 .top-actions { display: flex; gap: 7px; margin-left: auto; flex: none; }
 .icon-btn {
-  width: 44px; height: 44px; padding: 0; border-radius: 15px; display: grid; place-items: center;
+  position: relative; width: 44px; height: 44px; padding: 0; border-radius: 15px; display: grid; place-items: center;
   background: rgba(10, 33, 26, .84); border: 1.5px solid rgba(255, 247, 230, .19); color: #fff7e6;
   font-size: 21px; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 6px 18px rgba(4, 18, 14, .25); transition: transform .12s ease, background .2s ease, border-color .2s ease, color .2s ease;
   touch-action: manipulation;
 }
+
+/* ── Pad shortcut badges (shown only while a controller is connected) ── */
+.pad-badge {
+  display: none; align-items: center; justify-content: center; gap: 0;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 6px;
+  background: linear-gradient(180deg, #ffe87a, #ffc233); color: #102e25;
+  border: 1.5px solid #0c261e; box-shadow: 0 2px 0 rgba(7, 28, 21, .5);
+  font-family: var(--font-body); font-weight: 900; font-size: 9px; line-height: 1;
+  letter-spacing: 0; white-space: nowrap; pointer-events: none; z-index: 4;
+}
+body.pad-connected .pad-badge { display: inline-grid; }
+body.pad-connected .pad-badge[hidden] { display: none !important; }
+.pad-badge [data-icon] { font-size: 11px; display: grid; place-items: center; }
+.pad-badge-corner { position: absolute; top: -6px; right: -6px; }
+.pad-badge-mute { min-width: 19px; width: 19px; height: 19px; padding: 0; border-radius: 99px; }
+.pad-badge-inline { margin-left: 5px; vertical-align: middle; }
+.brand-pad { position: absolute; top: -6px; left: -6px; transform: rotate(4deg); }
+.shop-fab .pad-badge.fab-pad {
+  height: 23px; min-width: 25px; padding: 0 7px; margin-left: 2px; font-size: 10px; border-radius: 8px;
+  background: #123327; color: #ffe066; border-color: #0b261d; box-shadow: 0 2px 0 rgba(7, 28, 21, .55);
+}
+.shop-close .pad-badge-corner { top: -7px; right: -7px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 8px; }
+.shop-tab-btn .pad-badge.tab-pad {
+  position: absolute; top: -5px; right: -3px; min-width: 15px; height: 15px; padding: 0 3px; font-size: 7.5px; border-radius: 5px;
+}
+.power-btn .pad-badge.power-pad {
+  position: absolute; top: 4px; right: 5px; min-width: 17px; height: 17px; padding: 0 3px; font-size: 8px; border-radius: 5px;
+}
+.btn-primary .pad-badge, .btn-secondary .pad-badge { margin-left: 6px; vertical-align: middle; }
 .icon-btn:hover { background: rgba(24, 66, 51, .94); border-color: rgba(255, 210, 63, .55); }
 .icon-btn:active { transform: translateY(2px) scale(.96); }
 .icon-btn.muted { color: rgba(255, 247, 230, .52); }
@@ -474,6 +503,9 @@ body:not(.dock).shop-open .joystick { opacity: 0; pointer-events: none; }
   box-shadow: 0 7px 0 #0a261d, 0 30px 80px rgba(0, 0, 0, .5); animation: modalIn .3s cubic-bezier(.2, .9, .3, 1.15);
   scrollbar-width: thin;
 }
+.modal-card:focus { outline: none; }
+.modal-rules .help-line { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.4; color: #4e655b; }
+.modal-rules .help-line strong { color: var(--ink); }
 .modal-ico { width: 60px; height: 60px; margin: 0 auto 10px; border-radius: 18px; display: grid; place-items: center; font-size: 31px; color: #102e25; border: 2px solid #0f2f25; box-shadow: 0 4px 0 rgba(15, 47, 37, .35); }
 .modal-card h3 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 700; font-size: 25px; line-height: 1.08; text-align: center; color: var(--ink); }
 .modal-body { font-size: 13.5px; line-height: 1.48; font-weight: 600; color: #42594f; text-align: center; }
@@ -485,6 +517,10 @@ body:not(.dock).shop-open .joystick { opacity: 0; pointer-events: none; }
 .modal-stat strong { display: block; font-family: var(--font-display); font-weight: 700; font-size: 19px; color: #123327; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .modal-rules { list-style: none; padding: 0; margin: 8px 0 4px; display: flex; flex-direction: column; gap: 9px; text-align: left; }
 .modal-rules li { display: flex; align-items: flex-start; gap: 9px; font-size: 12.5px; line-height: 1.4; }
+.help-faq-title {
+  margin: 0 0 2px; text-align: left; font-size: 10px; font-weight: 900; letter-spacing: .12em;
+  text-transform: uppercase; color: #b06a12;
+}
 .rule-ico { width: 30px; height: 30px; flex: none; border-radius: 10px; display: grid; place-items: center; font-size: 17px; color: #102e25; background: linear-gradient(150deg, #ffe57a, #ffc233); border: 1.5px solid rgba(15, 47, 37, .7); }
 .modal-rules b { display: block; color: var(--ink); font-weight: 900; font-size: 13px; }
 .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
@@ -866,6 +902,7 @@ body.touch-ui .shop-fab { bottom: calc(16px + env(safe-area-inset-bottom)); }
   .power-btn .power-name { font-size: 9.5px; }
   .power-btn .power-state { font-size: 8.5px; }
   .power-btn .power-key { top: 3px; left: 4px; min-width: 15px; height: 15px; padding: 0 3px; font-size: 8px; border-radius: 5px; }
+  .power-btn .pad-badge.power-pad { top: 3px; right: 4px; min-width: 15px; height: 15px; padding: 0 2px; font-size: 7px; border-radius: 4px; }
   .quest-chip, .power-chip { font-size: 11px; padding: 5px 10px 5px 8px; }
   .quest-chip > [data-icon], .power-chip > [data-icon] { font-size: 15px; }
   .shop-tab-btn { padding: 9px 8px; font-size: 11px; border-radius: 12px; }
@@ -878,6 +915,7 @@ body.touch-ui .shop-fab { bottom: calc(16px + env(safe-area-inset-bottom)); }
   .power-btn .power-name { font-size: 9px; }
   .power-btn .power-state { font-size: 8px; }
   .power-btn .power-key { top: 2px; left: 3px; min-width: 14px; height: 14px; padding: 0 2px; font-size: 7.5px; border-radius: 4px; }
+  .power-btn .pad-badge.power-pad { top: 2px; right: 3px; min-width: 14px; height: 14px; padding: 0 2px; font-size: 6.5px; border-radius: 4px; }
 }
 @media (max-width: 390px) {
   .shop-tab-btn { font-size: 10px; padding: 8px 7px; }

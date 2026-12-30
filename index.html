@@ -28,6 +28,7 @@
             <span data-icon="recycle"></span>
             <span class="brand-level" id="brandLevel">1</span>
             <span class="brand-pts" id="brandPts" hidden>0</span>
+            <span class="pad-badge brand-pad" data-pad-btn="9" aria-hidden="true"></span>
           </div>
           <div class="brand-text">
             <span class="brand-kicker" data-i18n="hud.mission">Misja</span>
@@ -67,9 +68,14 @@
         </div>
 
         <div class="top-actions">
-          <button class="icon-btn" id="soundBtn" type="button" aria-label="Wyłącz dźwięk" title="Dźwięk" data-i18n-title="a11y.soundTitle"><span data-icon="soundOn"></span></button>
-          <button class="icon-btn" id="fullscreenBtn" type="button" aria-label="Pełny ekran" title="Pełny ekran" data-i18n-title="a11y.fullscreenEnter"><span data-icon="expand"></span></button>
-          <button class="icon-btn" id="helpBtn" type="button" aria-label="Jak grać" title="Jak grać" data-i18n-aria="a11y.help" data-i18n-title="a11y.help"><span data-icon="help"></span></button>
+          <button class="icon-btn" id="soundBtn" type="button" aria-label="Wyłącz dźwięk" title="Dźwięk" data-i18n-title="a11y.soundTitle">
+            <span data-icon="soundOn"></span>
+            <span class="pad-badge pad-badge-corner pad-badge-mute" data-pad-mute aria-hidden="true" hidden><span data-icon="micMute"></span></span>
+          </button>
+          <button class="icon-btn" id="helpBtn" type="button" aria-label="Jak grać" title="Jak grać" data-i18n-aria="a11y.help" data-i18n-title="a11y.help">
+            <span data-icon="help"></span>
+            <span class="pad-badge pad-badge-corner" data-pad-btn="2" aria-hidden="true"></span>
+          </button>
         </div>
       </header>
 
@@ -128,6 +134,7 @@
       <button id="shopFab" class="shop-fab" type="button" aria-label="Otwórz sklep" data-i18n-aria="a11y.openShop">
         <span class="fab-ico" data-icon="shop"></span>
         <span class="fab-text" data-i18n="shop.fab">Sklep</span>
+        <span class="pad-badge fab-pad" data-pad-btn="3" aria-hidden="true"></span>
         <span class="fab-dot" id="fabDot" hidden></span>
       </button>
     </div>
@@ -146,14 +153,17 @@
           <span data-i18n="shop.balance">Stan konta</span>
           <strong id="shopMoney">0,00 zł</strong>
         </div>
-        <button id="shopClose" class="icon-btn shop-close" type="button" aria-label="Zamknij sklep" data-i18n-aria="a11y.closeShop"><span data-icon="close"></span></button>
+        <button id="shopClose" class="icon-btn shop-close" type="button" aria-label="Zamknij sklep" data-i18n-aria="a11y.closeShop">
+          <span data-icon="close"></span>
+          <span class="pad-badge pad-badge-corner" data-pad-btn="1" aria-hidden="true"></span>
+        </button>
       </header>
 
       <div class="shop-tabs" role="tablist" aria-label="Kategorie sklepu" data-i18n-aria="a11y.tabs">
         <button class="shop-tab-btn active" id="tabBtnUpgrades" data-tab="upgrades" role="tab" aria-selected="true" aria-controls="tab-upgrades" type="button"><span data-i18n="shop.tabs.upgrades">Ulepszenia</span></button>
         <button class="shop-tab-btn" id="tabBtnGear" data-tab="gear" role="tab" aria-selected="false" aria-controls="tab-gear" type="button"><span data-i18n="shop.tabs.gear">Sprzęt</span> <span class="tab-badge" id="gearBadge" hidden></span></button>
         <button class="shop-tab-btn" id="tabBtnSkills" data-tab="skills" role="tab" aria-selected="false" aria-controls="tab-skills" type="button"><span data-i18n="shop.tabs.skills">Skille</span> <span class="tab-badge" id="skillBadge" hidden>0</span></button>
-        <button class="shop-tab-btn" id="tabBtnMissions" data-tab="missions" role="tab" aria-selected="false" aria-controls="tab-missions" type="button"><span data-i18n="shop.tabs.missions">Misje</span> <span class="tab-badge" id="missionBadge" hidden>0</span></button>
+        <button class="shop-tab-btn" id="tabBtnMissions" data-tab="missions" role="tab" aria-selected="false" aria-controls="tab-missions" type="button"><span data-i18n="shop.tabs.missions">Misje</span> <span class="tab-badge" id="missionBadge" hidden>0</span><span class="pad-badge tab-pad" data-pad-btn="8" aria-hidden="true"></span></button>
         <button class="shop-tab-btn" id="tabBtnTrophies" data-tab="trophies" role="tab" aria-selected="false" aria-controls="tab-trophies" type="button"><span data-i18n="shop.tabs.trophies">Trofea</span></button>
         <button class="shop-tab-btn" id="tabBtnStats" data-tab="stats" role="tab" aria-selected="false" aria-controls="tab-stats" type="button"><span data-i18n="shop.tabs.stats">Staty</span></button>
       </div>
@@ -227,16 +237,12 @@
               <strong id="qualityValue">Auto</strong>
             </button>
             <button class="setting-row" id="soundBtn2" type="button">
-              <span class="setting-name"><span data-icon="soundOn"></span> <span data-i18n="settings.sound">Dźwięki</span></span>
+              <span class="setting-name"><span data-icon="soundOn"></span> <span data-i18n="settings.sound">Dźwięki</span><span class="pad-badge pad-badge-inline" data-pad-mute aria-hidden="true" hidden><span data-icon="micMute"></span></span></span>
               <strong id="soundValue">Wł.</strong>
             </button>
             <button class="setting-row" id="orientationBtn" type="button">
               <span class="setting-name"><span data-icon="rotate"></span> <span data-i18n="settings.orientation">Orientacja ekranu</span></span>
               <strong id="orientationValue">Auto</strong>
-            </button>
-            <button class="setting-row" id="fullscreenBtn2" type="button">
-              <span class="setting-name"><span data-icon="expand"></span> <span data-i18n="settings.fullscreen">Pełny ekran</span></span>
-              <strong id="fullscreenValue">Włącz</strong>
             </button>
             <button class="setting-row" id="languageBtn" type="button">
               <span class="setting-name"><span data-icon="book"></span> <span data-i18n="settings.language">Język</span></span>

@@ -17,6 +17,25 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const DOCK_MIN = 1240;
 const SHOP_TABS = ['upgrades', 'gear', 'skills', 'missions', 'trophies', 'stats'];
 const PAD_FOCUS_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+// Gamepad shortcuts: power 1 = A/Cross, 2 = B/Circle, 3 = LT/L2, 4 = RT/R2.
+const PAD_POWER_BUTTONS = [0, 1, 6, 7];
+const PAD_LAYOUT_LABELS = {
+  xbox: {
+    0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 6: 'LT', 7: 'RT',
+    8: 'View', 9: 'Menu', 10: 'LS', 11: 'RS',
+    12: '▲', 13: '▼', 14: '◀', 15: '▶', 16: '⌂',
+  },
+  playstation: {
+    0: '✕', 1: '○', 2: '□', 3: '△', 4: 'L1', 5: 'R1', 6: 'L2', 7: 'R2',
+    8: 'Create', 9: 'Options', 10: 'L3', 11: 'R3',
+    12: '▲', 13: '▼', 14: '◀', 15: '▶', 16: 'PS',
+  },
+  standard: {
+    0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 6: 'LT', 7: 'RT',
+    8: 'Select', 9: 'Start', 10: 'L3', 11: 'R3',
+    12: '▲', 13: '▼', 14: '◀', 15: '▶', 16: 'Home',
+  },
+};
 
 export class GameUI {
   constructor({ state, stats, actions }) {
@@ -46,6 +65,9 @@ export class GameUI {
     this._missionsKey = '';
     this._trophiesKey = '';
     this._focusBeforeModal = null;
+    this.padConnected = false;
+    this.padLayout = 'standard';
+    this.padMuteAvailable = false;
 
     this.el = {
       body: document.body,
@@ -65,7 +87,7 @@ export class GameUI {
       missionBadge: $('#missionBadge'),
       storyPanel: $('#storyPanel'), questList: $('#questList'),
       achievementList: $('#achievementList'), achSummary: $('#achSummary'),
-      soundBtn: $('#soundBtn'), fullscreenBtn: $('#fullscreenBtn'), helpBtn: $('#helpBtn'),
+      soundBtn: $('#soundBtn'), helpBtn: $('#helpBtn'),
       shop: $('#shop'), shopBackdrop: $('#shopBackdrop'), shopFab: $('#shopFab'), shopClose: $('#shopClose'),
       shopMoney: $('#shopMoney'), shopScroll: $('#shopScroll'), shopFabDot: $('#fabDot'),
       upgradeList: $('#upgradeList'), gearList: $('#gearList'), buyMode: $('#buyMode'), buyHint: $('#buyHint'),
@@ -79,7 +101,6 @@ export class GameUI {
       toasts: $('#toasts'), floatLayer: $('#floatLayer'), modalRoot: $('#modalRoot'),
       qualityBtn: $('#qualityBtn'), qualityValue: $('#qualityValue'),
       soundBtn2: $('#soundBtn2'), soundValue: $('#soundValue'),
-      fullscreenBtn2: $('#fullscreenBtn2'), fullscreenValue: $('#fullscreenValue'),
       orientationBtn: $('#orientationBtn'), orientationValue: $('#orientationValue'),
       languageBtn: $('#languageBtn'), languageValue: $('#languageValue'),
       resetBtn: $('#resetBtn'),
@@ -90,6 +111,7 @@ export class GameUI {
     };
 
     this.hydrateIcons(document);
+    this.refreshPadBadges();
     this.renderUpgradeList();
     this.renderGearList();
     this.renderSkillList();
@@ -149,7 +171,6 @@ export class GameUI {
     } else {
       this._applyShopClasses();
     }
-    this._applyFullscreenState();
   }
 
   _applyShopClasses() {
@@ -198,7 +219,6 @@ export class GameUI {
   // ── Event binding ─────────────────────────────────────────
   bindEvents() {
     this.el.soundBtn.addEventListener('click', () => this.actions.toggleSound());
-    this.el.fullscreenBtn.addEventListener('click', () => this.actions.toggleFullscreen());
     this.el.helpBtn.addEventListener('click', () => this.showHelp());
     this.el.shopFab.addEventListener('click', () => this.openShop());
     this.el.shopClose.addEventListener('click', () => this.closeShop());
@@ -270,7 +290,6 @@ export class GameUI {
 
     this.el.qualityBtn.addEventListener('click', () => { this.actions.cycleQuality(); this.updateSettings(); this.updateStatsTab(); });
     this.el.soundBtn2.addEventListener('click', () => this.actions.toggleSound());
-    this.el.fullscreenBtn2.addEventListener('click', () => this.actions.toggleFullscreen());
     this.el.orientationBtn?.addEventListener('click', () => this.actions.cycleOrientation());
     this.el.languageBtn?.addEventListener('click', () => this.actions.cycleLanguage?.());
     this.el.resetBtn.addEventListener('click', () => this.showResetConfirm());
@@ -442,11 +461,45 @@ export class GameUI {
     textEl.innerHTML = `<b>${info.name}</b> · ${secs} s`;
   }
 
-  setPadConnected(on, name = 'Pad') {
+  _padLabels() {
+    return PAD_LAYOUT_LABELS[this.padLayout] || PAD_LAYOUT_LABELS.standard;
+  }
+
+  padButtonLabel(btn) {
+    return this._padLabels()[btn] || '';
+  }
+
+  padBadge(btn, extraClass = '') {
+    const label = this.padButtonLabel(btn);
+    return `<span class="pad-badge${extraClass ? ` ${extraClass}` : ''}" data-pad-btn="${btn}" aria-hidden="true">${label}</span>`;
+  }
+
+  refreshPadBadges(root = document) {
+    const labels = this._padLabels();
+    for (const el of $$('[data-pad-btn]', root)) {
+      const idx = Number(el.dataset.padBtn);
+      const label = labels[idx] ?? '';
+      if (el.textContent !== label) el.textContent = label;
+    }
+  }
+
+  setPadConnected(on, name = 'Pad', layout = 'standard') {
+    this.padConnected = !!on;
+    this.padLayout = PAD_LAYOUT_LABELS[layout] ? layout : 'standard';
+    document.body.classList.toggle('pad-connected', this.padConnected);
+    if (!this.padConnected) this.setPadMuteAvailable(false);
     const chip = this.el.padChip;
-    if (!chip) return;
-    chip.classList.toggle('hidden', !on);
-    if (on && this.el.padName) this.el.padName.textContent = name;
+    if (chip) {
+      chip.classList.toggle('hidden', !this.padConnected);
+      chip.dataset.layout = this.padLayout;
+    }
+    if (this.padConnected && this.el.padName) this.el.padName.textContent = name;
+    this.refreshPadBadges();
+  }
+
+  setPadMuteAvailable(available) {
+    this.padMuteAvailable = !!available;
+    for (const el of $$('[data-pad-mute]')) el.hidden = !this.padMuteAvailable;
   }
 
   setObjective({ text, tone = 'go', iconName = 'target' }) {
@@ -490,10 +543,14 @@ export class GameUI {
     bar.classList.remove('hidden');
     bar.innerHTML = unlocked.map((id) => {
       const def = POWER_MAP[id];
-      const keyNum = Math.max(1, POWERS.findIndex((p) => p.id === id) + 1);
+      const powerIdx = POWERS.findIndex((p) => p.id === id);
+      const keyNum = Math.max(1, powerIdx + 1);
+      const padBtn = PAD_POWER_BUTTONS[Math.max(0, powerIdx)] ?? 0;
       const hotkey = t('powers.hotkey', { key: keyNum });
-      return `<button class="power-btn tone-${def.tone}" type="button" data-power="${id}" data-power-key="${keyNum}" aria-label="${def.name}: ${def.desc} (${hotkey})" aria-keyshortcuts="${keyNum}" title="${def.name} — ${def.desc} · ${hotkey}">
+      const padKey = this.padButtonLabel(padBtn);
+      return `<button class="power-btn tone-${def.tone}" type="button" data-power="${id}" data-power-key="${keyNum}" aria-label="${def.name}: ${def.desc} (${hotkey}${padKey ? ` · ${padKey}` : ''})" aria-keyshortcuts="${keyNum}" title="${def.name} — ${def.desc} · ${hotkey}${padKey ? ` · ${padKey}` : ''}">
         <span class="power-key" aria-hidden="true">${keyNum}</span>
+        ${this.padBadge(padBtn, 'power-pad')}
         <span class="power-ico">${icon(def.icon)}</span>
         <span class="power-name">${def.short}</span>
         <span class="power-state">${t('powers.ready')}</span>
@@ -927,29 +984,6 @@ export class GameUI {
     if (e.qualityValue) e.qualityValue.textContent = t(`settings.qualityLabels.${s.settings.quality}`) || t('common.auto');
     if (e.orientationValue) e.orientationValue.textContent = t(`settings.orientationLabels.${s.settings.orientation}`) || t('common.auto');
     if (e.languageValue) e.languageValue.textContent = getLanguageLabel();
-    this._applyFullscreenState();
-  }
-
-  _applyFullscreenState() {
-    const native = window.PuszkomatAndroid;
-    const nativeControlled = !!(native && typeof native.isFullscreen === 'function');
-    const fs = nativeControlled
-      ? !!native.isFullscreen()
-      : !!(document.fullscreenElement || document.webkitFullscreenElement);
-    const e = this.el;
-    if (e.fullscreenBtn) {
-      e.fullscreenBtn.classList.toggle('active', fs);
-      e.fullscreenBtn.setAttribute('aria-label', t(fs ? 'a11y.fullscreenExit' : 'a11y.fullscreenEnter'));
-      const ic = e.fullscreenBtn.querySelector('[data-icon]');
-      if (ic) this.setIcon(ic, fs ? 'shrink' : 'expand');
-    }
-    if (e.fullscreenValue) e.fullscreenValue.textContent = t(fs ? 'common.fullscreenExitValue' : 'common.fullscreenEnterValue');
-    const ic2 = e.fullscreenBtn2?.querySelector('[data-icon]');
-    if (ic2) this.setIcon(ic2, fs ? 'shrink' : 'expand');
-    // iPhone Safari has no element fullscreen API — hide the affordance politely.
-    const supported = nativeControlled
-      || !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-    for (const b of [e.fullscreenBtn, e.fullscreenBtn2]) if (b) b.style.display = supported ? '' : 'none';
   }
 
   updateStatsTab() {
@@ -1083,11 +1117,15 @@ export class GameUI {
     return this._padFocus(target || candidates[0], { scroll });
   }
 
+  _padScrollContainer() {
+    if (this.modalOpen) return this.el.modalRoot.querySelector('.modal-card');
+    if (this.shopOpen) return this.el.shopScroll;
+    return null;
+  }
+
   // Right stick scrolls the open menu content only (never the game camera).
   padScroll(dx = 0, dy = 0, dt = 1 / 60) {
-    let container = null;
-    if (this.modalOpen) container = this.el.modalRoot.querySelector('.modal-card');
-    else if (this.shopOpen) container = this.el.shopScroll;
+    const container = this._padScrollContainer();
     if (!container) return false;
     const speedY = 760;
     const speedX = 480;
@@ -1102,12 +1140,37 @@ export class GameUI {
     return true;
   }
 
+  // LT/RT page-scroll the open menu (shop list or modal/FAQ).
+  padScrollPage(direction = 1) {
+    const container = this._padScrollContainer();
+    if (!container) return false;
+    const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+    if (maxTop <= 0) return false;
+    const page = Math.max(120, container.clientHeight * 0.82);
+    const dir = direction < 0 ? -1 : 1;
+    container.scrollTop = Math.max(0, Math.min(maxTop, container.scrollTop + dir * page));
+    return true;
+  }
+
+  // L3/R3 jump to the start/end of the open menu.
+  padScrollTo(where = 'top') {
+    const container = this._padScrollContainer();
+    if (!container) return false;
+    const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+    container.scrollTop = where === 'bottom' ? maxTop : 0;
+    return true;
+  }
+
   padNavigate(direction) {
     const scope = this._padScope();
     if (!scope) return false;
     const candidates = this._padCandidates(scope);
     if (!candidates.length) return false;
     const current = document.activeElement;
+    if (this.modalOpen && current && current.classList.contains('modal-card')) {
+      this._padFocus(candidates[0]);
+      return true;
+    }
     const currentValid = current && (candidates.includes(current) || (scope.contains(current) && current.getBoundingClientRect().width > 0));
     if (!currentValid) {
       this.padFocusInitial({ scroll: true });
@@ -1195,6 +1258,10 @@ export class GameUI {
     const scope = this._padScope();
     if (!scope) return false;
     const active = document.activeElement;
+    if (this.modalOpen && active && active.classList.contains('modal-card')) {
+      const first = this.el.modalRoot.querySelector('[data-modal-idx]');
+      if (first) { first.click(); return true; }
+    }
     if (active && scope.contains(active) && !active.disabled && active.getAttribute('aria-disabled') !== 'true') {
       active.click();
       return true;
@@ -1204,7 +1271,7 @@ export class GameUI {
   }
 
   // ── Modals ────────────────────────────────────────────────
-  _openModal({ iconName = 'sparkle', tone = 'yellow', title, bodyHtml, actions = [], dismissible = true, note = '' }) {
+  _openModal({ iconName = 'sparkle', tone = 'yellow', title, bodyHtml, actions = [], dismissible = true, note = '', focusSelector = null }) {
     this._focusBeforeModal = (document.activeElement && document.activeElement !== document.body)
       ? document.activeElement : null;
     this._modalDismissible = dismissible;
@@ -1216,14 +1283,23 @@ export class GameUI {
         <h3>${title}</h3>
         <div class="modal-body">${bodyHtml}</div>
         <div class="modal-actions">
-          ${actions.map((a, i) => `<button type="button" class="${a.className || 'btn-primary'}" data-modal-idx="${i}">${a.label}</button>`).join('')}
+          ${actions.map((a, i) => `<button type="button" class="${a.className || 'btn-primary'}" data-modal-idx="${i}">${a.label}${a.padBtn != null ? this.padBadge(a.padBtn) : ''}</button>`).join('')}
         </div>
         ${note ? `<p class="modal-note">${note}</p>` : ''}
       </div>
     </div>`;
     const first = this.el.modalRoot.querySelector('[data-modal-idx]');
-    if (document.body.classList.contains('pad-nav') && first) this._padFocus(first);
-    else { try { first?.focus({ preventScroll: true }); } catch { /* ignore */ } }
+    if (document.body.classList.contains('pad-nav')) {
+      if (focusSelector) {
+        const target = this.el.modalRoot.querySelector(focusSelector);
+        if (target) {
+          target.tabIndex = -1;
+          this._padFocus(target, { scroll: false });
+          return;
+        }
+      }
+      if (first) this._padFocus(first);
+    } else { try { first?.focus({ preventScroll: true }); } catch { /* ignore */ } }
   }
 
   closeModal() {
@@ -1259,6 +1335,8 @@ export class GameUI {
     const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const controls = touch ? t('help.touchControls') : t('help.keyboardControls');
     const pad = t('help.padControls');
+    const padMenus = t('help.padMenus');
+    const padMute = t('help.padMute');
     const rules = [
       ['magnet', 'collect'],
       ['recycle', 'deliver'],
@@ -1273,14 +1351,22 @@ export class GameUI {
     const rulesHtml = rules.map(([ico, key]) => (
       `<li><span class="rule-ico">${icon(ico)}</span><div><b>${t(`help.rules.${key}.title`)}</b>${t(`help.rules.${key}.body`)}</div></li>`
     )).join('');
-    const bodyHtml = `<ul class="modal-rules">
+    const bodyHtml = `<p class="help-faq-title">${t('help.faqTitle')}</p>
+      <ul class="modal-rules">
       ${rulesHtml}
-      <li><span class="rule-ico">${icon('gamepad')}</span><div><b>${t('help.rules.controls.title')}</b>${controls}<br>${pad} ${t('help.powerKeys')}</div></li>
+      <li><span class="rule-ico">${icon('gamepad')}</span><div><b>${t('help.rules.controls.title')}</b>
+        <span class="help-line">${controls}</span>
+        <span class="help-line">${pad}</span>
+        <span class="help-line">${padMenus}</span>
+        <span class="help-line">${t('help.powerKeys')}</span>
+        <span class="help-line">${padMute}</span>
+      </div></li>
     </ul>`;
     this._openModal({
       iconName: 'help', tone: 'cyan', title: t('help.title'),
       bodyHtml,
-      actions: [{ label: t('help.done'), className: 'btn-primary' }],
+      actions: [{ label: t('help.done'), className: 'btn-primary', padBtn: 0 }],
+      focusSelector: '.modal-card',
     });
   }
 
@@ -1377,6 +1463,7 @@ export class GameUI {
     this._missionsKey = '';
     this._trophiesKey = '';
     this.hydrateIcons(document);
+    this.refreshPadBadges();
     this.renderUpgradeList();
     this.renderGearList();
     this.renderSkillList();

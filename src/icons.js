@@ -13,6 +13,7 @@ const P = {
   pile: '<path d="M3 19h18M4 19c1.5-4 3.8-6 7-6.5M20 19c-1.5-3.2-3.2-5-6-5.5"/><rect x="8.2" y="6" width="7.6" height="5" rx="1.8"/><path d="M10.7 9.6h2.6M6.5 16.2l2-2.8M17.5 16.2l-2-2.8M10 13.5l-.6-2.7M14 13.5l.6-2.7"/>',
   soundOn: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/>',
   soundOff: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5Z"/><path d="m16 9 5 6M21 9l-5 6"/>',
+  micMute: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 10.5 4.8M12 17.5V21M8.5 21h7M4 4l16 16"/>',
   expand: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
   shrink: '<path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.3 2.4c-1 .6-1.6 1.1-1.6 2.4"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/>',

@@ -424,11 +424,31 @@ public class MainActivity extends Activity {
         return super.dispatchGenericMotionEvent(event);
     }
 
+    private void notifyPadMute() {
+        if (webView == null) return;
+        // Gamepad API in Chromium does not expose the DualSense mic-mute key,
+        // so forward the Android key event to the game's custom handler.
+        webView.evaluateJavascript(
+                "(function(){try{window.dispatchEvent(new Event('puszkomat-pad-mute'));}catch(e){}})()",
+                null);
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         // Chromium's Gamepad API inside WebView receives controller button
         // presses from Android key events. They must reach the WebView:
         // swallowing them here makes every button dead while sticks still work.
+        // DualSense mic-mute arrives as KEYCODE_MUTE / KEYCODE_VOLUME_MUTE on
+        // some Android builds; forward it to the game and consume it.
+        if (event != null && isGamepadKeyEvent(event)) {
+            int keyCode = event.getKeyCode();
+            if (keyCode == KeyEvent.KEYCODE_MUTE || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    notifyPadMute();
+                }
+                return true;
+            }
+        }
         // Only swallow the Sony touchpad Back click so it cannot leave the app.
         if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK
                 && isSonyController(event.getDevice())) {

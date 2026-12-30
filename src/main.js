@@ -138,6 +138,7 @@ function init() {
     connected: false, index: null, id: '', name: 'Pad', type: 'standard',
     moveX: 0, moveY: 0, prev: [], announced: false, soundUnlocked: false,
     navDir: null, navNextAt: 0, scrollDir: 0, scrollNextAt: 0, menuActive: false,
+    muteIndex: null, muteWasDown: false, lastMuteAt: 0,
   };
   // Gameplay shortcuts: 1=A/Cross, 2=B/Circle, 3=LT/L2, 4=RT/R2.
   const PAD_POWER_BUTTONS = [0, 1, 6, 7];
@@ -701,6 +702,11 @@ function init() {
     sound.setEnabled(state.settings.sound);
     if (state.settings.sound) { sound.unlock(); sound.coin(); }
     ui.updateSettings();
+    ui.toast(t(state.settings.sound ? 'toasts.soundOn' : 'toasts.soundOff'), {
+      iconName: state.settings.sound ? 'soundOn' : 'soundOff',
+      tone: state.settings.sound ? 'info' : 'warn',
+      duration: 1700,
+    });
     persist();
     return state.settings.sound;
   }
@@ -809,44 +815,12 @@ function init() {
     }
   }
 
-  function onAutoFullscreenGesture(e) {
-    const target = e.target;
-    if (target && typeof target.closest === 'function'
-        && target.closest('#fullscreenBtn, #fullscreenBtn2')) return;
+  function onAutoFullscreenGesture() {
     requestAutoFullscreen();
   }
   // Open the browser/PWA build fullscreen by default on the first interaction.
   window.addEventListener('pointerdown', onAutoFullscreenGesture, { capture: true, passive: true });
   window.addEventListener('keydown', onAutoFullscreenGesture, { capture: true });
-
-  async function toggleFullscreen() {
-    const doc = document;
-    const root = document.documentElement;
-    autoFullscreenAttempted = true;
-    const native = window.PuszkomatAndroid;
-    if (native && typeof native.toggleFullscreen === 'function') {
-      try { native.toggleFullscreen(); } catch { /* ignore */ }
-      ui.updateSettings();
-      setTimeout(() => { world.resize(); ui.syncLayout(); }, 160);
-      return;
-    }
-    try {
-      if (doc.fullscreenElement || doc.webkitFullscreenElement) {
-        await (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
-      } else {
-        const req = root.requestFullscreen || root.webkitRequestFullscreen;
-        if (!req) {
-          ui.toast(t('toasts.fullscreenUnavailable'), { iconName: 'info', tone: 'info' });
-          return;
-        }
-        await req.call(root, { navigationUI: 'hide' });
-      }
-    } catch {
-      ui.toast(t('toasts.fullscreenFailed'), { iconName: 'info', tone: 'warn' });
-    }
-    ui.updateSettings();
-    setTimeout(() => { world.resize(); ui.syncLayout(); }, 160);
-  }
 
   function resetGame() {
     const fresh = resetGameState();
@@ -946,7 +920,6 @@ function init() {
     cycleOrientation,
     cycleLanguage,
     setLanguage: (code) => changeLanguage(code),
-    toggleFullscreen,
     resetGame,
     activatePower,
     onShopOpen() {
@@ -979,6 +952,8 @@ function init() {
   // ── Sound unlock on the first user gesture ──────────────
   window.addEventListener('pointerdown', () => sound.unlock(), { passive: true });
   window.addEventListener('keydown', () => sound.unlock(), { passive: true });
+  // DualSense / compatible controller mute key forwarded by the Android shell.
+  window.addEventListener('puszkomat-pad-mute', handlePadMute);
   // Clicking the game surface leaves the docked shop's pad menu mode.
   window.addEventListener('pointerdown', (e) => {
     if (gamepad.menuActive && ui.isDock()) {
@@ -1095,18 +1070,41 @@ function init() {
   function prettyPadName(id) {
     if (!id) return 'Pad';
     const raw = String(id);
+    if (/xbox|xinput|microsoft|045e/i.test(raw)) return 'Xbox';
+    if (/dualsense|dual\s*sense|ps5|054c.*0ce6/i.test(raw)) return 'DualSense';
     if (/dualshock|dual\s*shock|wireless controller|ps4/i.test(raw)) return 'DualShock 4';
-    if (/dualsense|ps5/i.test(raw)) return 'DualSense';
-    if (/xbox/i.test(raw)) return 'Xbox';
     const base = raw.split(' (')[0].replace(/^Standard Gamepad.*$/i, 'Pad').trim();
     return base.length > 22 ? `${base.slice(0, 21)}…` : (base || 'Pad');
   }
 
   function padLayoutFor(id) {
     const raw = String(id || '');
-    if (/dualshock|dual\s*shock|wireless controller|dualsense|ps4|ps5|sony|054c/i.test(raw)) return 'playstation';
-    if (/xbox|microsoft|045e/i.test(raw)) return 'xbox';
+    if (/xbox|xinput|microsoft|045e/i.test(raw)) return 'xbox';
+    if (/dualshock|dual\s*shock|dual\s*sense|wireless controller|playstation|ps[345]|sony|054c/i.test(raw)) return 'playstation';
+    if (/nintendo|switch|joy-?con/i.test(raw)) return 'standard';
     return 'standard';
+  }
+
+  // Chrome/WebView hides the DualSense mute button from the standard mapping.
+  // The Android shell forwards its mic-mute key as a custom event; browsers
+  // that expose it as an extra gamepad button use index 18 (after touchpad 17).
+  function guessPadMuteIndex(pad, layout) {
+    if (!pad) return null;
+    const raw = String(pad.id || '');
+    const buttons = pad.buttons || [];
+    const isDualSense = /dualsense|dual\s*sense|ps5|0ce6|0df2/i.test(raw)
+      || (layout === 'playstation' && buttons.length >= 19);
+    if (isDualSense && buttons.length >= 19) return 18;
+    return null;
+  }
+
+  function handlePadMute() {
+    const now = performance.now();
+    if (now - gamepad.lastMuteAt < 180) return;
+    gamepad.lastMuteAt = now;
+    sound.unlock();
+    if (typeof ui !== 'undefined' && ui?.setPadMuteAvailable) ui.setPadMuteAvailable(true);
+    toggleSound();
   }
 
   function gamepadDisconnected(showChip = true) {
@@ -1114,6 +1112,9 @@ function init() {
     gamepad.connected = false;
     gamepad.index = null;
     gamepad.menuActive = false;
+    gamepad.muteIndex = null;
+    gamepad.muteWasDown = false;
+    gamepad.soundUnlocked = false;
     resetGamepadInput(true);
     gamepad.announced = false;
     document.body.classList.remove('pad-nav');
@@ -1155,8 +1156,11 @@ function init() {
       gamepad.id = pad.id;
       gamepad.name = prettyPadName(pad.id);
       gamepad.type = padLayoutFor(pad.id);
+      gamepad.muteIndex = guessPadMuteIndex(pad, gamepad.type);
+      gamepad.muteWasDown = false;
       resetGamepadInput(true);
       ui.setPadConnected(true, gamepad.name, gamepad.type);
+      if (gamepad.muteIndex != null) ui.setPadMuteAvailable(true);
       if (!gamepad.announced) {
         gamepad.announced = true;
         ui.toast(t('toasts.padConnected', { name: gamepad.name }), {
@@ -1184,9 +1188,19 @@ function init() {
     const now = performance.now();
 
     // Any pad button unlocks audio in a controller-only session.
-    if (!gamepad.soundUnlocked && buttons.some((b) => b && (b.pressed || Number(b.value) > 0.5))) {
+    const anyPadDown = buttons.some((b) => b && (b.pressed || Number(b.value) > 0.5))
+      || Number(axes[4]) > 0.5 || Number(axes[5]) > 0.5;
+    if (!gamepad.soundUnlocked && anyPadDown) {
       gamepad.soundUnlocked = true;
       sound.unlock();
+    }
+
+    // Optional mute key (DualSense mic mute, if the browser exposes it as an
+    // extra button). The native Android shell reports the same key via event.
+    if (gamepad.muteIndex != null) {
+      const muteDown = pressed(gamepad.muteIndex);
+      if (muteDown && !gamepad.muteWasDown) handlePadMute();
+      gamepad.muteWasDown = muteDown;
     }
 
     // PS button (16) and the PS4 touchpad click (17) are intentionally ignored.
@@ -1269,13 +1283,13 @@ function init() {
         ui.showHelp();
       }
     }
-    if (justPressed(3)) { // Y / Triangle — skille
-      if (!ui.modalOpen) openPadMenu('skills');
+    if (justPressed(3)) { // Y / Triangle — sklep
+      if (!ui.modalOpen) openPadMenu('upgrades');
     }
-    if (justPressed(9)) { // Start / Options — sklep / potwierdź modal
+    if (justPressed(9)) { // Start / Options — umiejętności / potwierdź modal
       if (ui.modalOpen) ui.padActivate();
-      else if (menuOpen && ui.shopOpen) ui.closeShop();
-      else openPadMenu('upgrades');
+      else if (menuOpen && ui.shopOpen && ui.activeTab === 'skills') ui.closeShop();
+      else openPadMenu('skills');
     }
     if (justPressed(8)) { // Select / Share — misje
       if (!ui.modalOpen) openPadMenu('missions');
@@ -1312,7 +1326,8 @@ function init() {
       if (justPressed(10)) { world.cam.yaw = 0; world.cam.pitch = 0.62; world.cam.factor = 1; }
     }
 
-    for (let i = 0; i < buttons.length; i++) prev[i] = !!(buttons[i] && buttons[i].pressed);
+    const prevCount = Math.max(buttons.length, 8);
+    for (let i = 0; i < prevCount; i++) prev[i] = pressed(i);
   }
 
   window.addEventListener('gamepadconnected', (e) => {
@@ -1324,8 +1339,11 @@ function init() {
     gamepad.id = gp.id;
     gamepad.name = prettyPadName(gp.id);
     gamepad.type = padLayoutFor(gp.id);
+    gamepad.muteIndex = guessPadMuteIndex(gp, gamepad.type);
+    gamepad.muteWasDown = false;
     resetGamepadInput(true);
     ui.setPadConnected(true, gamepad.name, gamepad.type);
+    if (gamepad.muteIndex != null) ui.setPadMuteAvailable(true);
     if (!gamepad.announced) {
       gamepad.announced = true;
       ui.toast(t('toasts.padConnected', { name: gamepad.name }), {
