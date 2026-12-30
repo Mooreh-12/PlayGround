@@ -33,6 +33,7 @@ function emptyDb() {
     messages: [],
     conversationStates: [],
     calls: [],
+    games: [],
     notifications: [],
     reports: [],
     auditLog: [],
@@ -55,6 +56,7 @@ function loadDb() {
         email: { ...(merged.integrations?.email || {}) },
         sms: { ...(merged.integrations?.sms || {}) },
       }
+      if (!Array.isArray(merged.games)) merged.games = []
       return merged
     }
   } catch (error) {
@@ -169,12 +171,14 @@ function stateFor(user) {
   )
   const conversations = isAdmin ? db.conversations : db.conversations.filter((c) => myConvIds.has(c.id))
   const messages = isAdmin ? db.messages : db.messages.filter((m) => myConvIds.has(m.conversationId))
-  const users = db.users.map((u) => {
-    const full = isAdmin || u.id === user.id
-    const entry = publicUser(u, full)
-    if (u.id !== user.id) entry.role = 'user'
-    return entry
-  })
+  const users = db.users
+    .filter((u) => isAdmin || u.role !== 'admin')
+    .map((u) => {
+      const full = isAdmin || u.id === user.id
+      const entry = publicUser(u, full)
+      if (u.id !== user.id) entry.role = 'user'
+      return entry
+    })
   const calls = isAdmin
     ? db.calls
     : db.calls.filter(
@@ -183,6 +187,9 @@ function stateFor(user) {
           c.callerId === user.id ||
           (c.calleeIds || []).includes(user.id),
       )
+  const visibleGames = isAdmin
+    ? db.games
+    : db.games.filter((g) => g.challengerId === user.id || g.opponentId === user.id)
   return {
     version: 4,
     users,
@@ -190,6 +197,7 @@ function stateFor(user) {
     messages,
     conversationStates: isAdmin ? db.conversationStates : db.conversationStates.filter((s) => s.userId === user.id),
     calls,
+    games: visibleGames.map((g) => gameForViewer(g, user.id)),
     notifications: db.notifications.filter((n) => n.userId === user.id),
     reports: isAdmin ? db.reports : [],
     auditLog: isAdmin ? db.auditLog : [],
@@ -1548,6 +1556,340 @@ route('POST', '/api/admin/integrations/test', async ({ req, res, body }) => {
       message: `Testowy SMS został wysłany na numer kończący się ${lastThree}. Sprawdź telefon.`,
     }),
   )
+})
+
+// ── Gry między kontaktami ───────────────────────────────────────────────────
+const GAME_TYPES = {
+  tictactoe: 'Kółko i krzyżyk',
+  rps: 'Kamień, papier, nożyce',
+}
+const TTT_LINES = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6],
+]
+const RPS_PICKS = ['rock', 'paper', 'scissors']
+
+function newGameRecord(type, challengerId, opponentId, { active = false, turnId = null } = {}) {
+  const now = Date.now()
+  return {
+    id: uid('g'),
+    type,
+    challengerId,
+    opponentId,
+    status: active ? 'active' : 'pending',
+    board: Array(9).fill(null),
+    picks: {},
+    turnId,
+    winnerId: null,
+    result: '',
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+function gameForViewer(game, viewerId) {
+  if (game.type === 'rps' && game.status === 'active') {
+    const myPick = game.picks?.[viewerId] || null
+    const opponentId = game.challengerId === viewerId ? game.opponentId : game.challengerId
+    const opponentPick = game.picks?.[opponentId] || null
+    return {
+      ...game,
+      picks: myPick && opponentPick ? { ...game.picks } : {},
+      myPick: myPick || null,
+      opponentPicked: Boolean(opponentPick),
+    }
+  }
+  if (game.type === 'rps') {
+    const myPick = game.picks?.[viewerId] || null
+    const opponentId = game.challengerId === viewerId ? game.opponentId : game.challengerId
+    return { ...game, myPick: myPick || null, opponentPicked: Boolean(game.picks?.[opponentId]) }
+  }
+  return game
+}
+
+function tttWinner(board) {
+  for (const [a, b, c] of TTT_LINES) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a]
+  }
+  return null
+}
+
+function rpsBeats(a, b) {
+  return (a === 'rock' && b === 'scissors') || (a === 'paper' && b === 'rock') || (a === 'scissors' && b === 'paper')
+}
+
+function getGameForUser(user, id) {
+  const game = db.games.find((g) => g.id === id)
+  if (!game) throw new HttpError(404, 'Nie znaleziono gry.')
+  if (game.challengerId !== user.id && game.opponentId !== user.id) {
+    throw new HttpError(403, 'Nie bierzesz udziału w tej grze.')
+  }
+  return game
+}
+
+function notifyGame(userId, data) {
+  const notif = {
+    id: uid('n'),
+    userId,
+    type: 'game',
+    title: data.title,
+    body: data.body,
+    conversationId: null,
+    actorId: data.actorId || null,
+    gameId: data.gameId || null,
+    createdAt: Date.now(),
+    read: false,
+  }
+  db.notifications.push(notif)
+  sendEvent(userId, 'notification', notif)
+  return notif
+}
+
+function finishGame(game) {
+  game.status = 'finished'
+  game.turnId = null
+  game.updatedAt = Date.now()
+  const label = GAME_TYPES[game.type]
+  const [a, b] = [game.challengerId, game.opponentId]
+  const names = new Map(
+    [a, b].map((id) => {
+      const u = db.users.find((x) => x.id === id)
+      return [id, u?.name || 'Gracz']
+    }),
+  )
+  if (game.winnerId) {
+    const winnerId = game.winnerId
+    const loserId = winnerId === a ? b : a
+    game.result = `win:${winnerId}`
+    notifyGame(winnerId, {
+      title: 'Wygrana w grze!',
+      body: `Pokonałeś(-aś) ${names.get(loserId)} w grze „${label}”.`,
+      actorId: loserId,
+      gameId: game.id,
+    })
+    notifyGame(loserId, {
+      title: 'Koniec gry',
+      body: `${names.get(winnerId)} wygrał(a) z Tobą w grze „${label}”. Zagraj rewanż!`,
+      actorId: winnerId,
+      gameId: game.id,
+    })
+  } else {
+    game.result = 'draw'
+    for (const id of [a, b]) {
+      const other = id === a ? b : a
+      notifyGame(id, {
+        title: 'Remis w grze',
+        body: `Gra „${label}” z ${names.get(other)} zakończyła się remisem.`,
+        actorId: other,
+        gameId: game.id,
+      })
+    }
+  }
+  broadcastState([a, b])
+}
+
+route('POST', '/api/games', async ({ req, res, body }) => {
+  const user = requireUser(req)
+  const type = body.type === 'rps' ? 'rps' : 'tictactoe'
+  const opponent = db.users.find((u) => u.id === String(body.opponentId || ''))
+  if (!opponent || opponent.id === user.id) throw new HttpError(404, 'Nie znaleziono kontaktu do gry.')
+  if (opponent.role === 'admin' && user.role !== 'admin') throw new HttpError(404, 'Nie znaleziono kontaktu do gry.')
+  if (opponent.status !== 'active' || !opponent.verified) throw new HttpError(400, 'Ten kontakt nie może teraz zagrać.')
+  const duplicate = db.games.find(
+    (g) =>
+      g.type === type &&
+      ((g.challengerId === user.id && g.opponentId === opponent.id) ||
+        (g.challengerId === opponent.id && g.opponentId === user.id)) &&
+      (g.status === 'pending' || g.status === 'active'),
+  )
+  if (duplicate) {
+    throw new HttpError(409, `Masz już trwającą grę „${GAME_TYPES[type]}” z ${opponent.name}. Dokończ ją przed rozpoczęciem nowej.`)
+  }
+  const game = newGameRecord(type, user.id, opponent.id)
+  db.games.push(game)
+  notifyGame(opponent.id, {
+    title: 'Zaproszenie do gry',
+    body: `${user.name} zaprasza Cię do gry „${GAME_TYPES[type]}”.`,
+    actorId: user.id,
+    gameId: game.id,
+  })
+  saveDb()
+  broadcastState([user.id, opponent.id])
+  sendJson(
+    res,
+    200,
+    authPayload(user, {
+      game: gameForViewer(game, user.id),
+      message: `Zaproszenie do gry „${GAME_TYPES[type]}” wysłane do ${opponent.name}.`,
+    }),
+  )
+})
+
+route('POST', '/api/games/:id/accept', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const game = getGameForUser(user, params.id)
+  if (game.opponentId !== user.id) throw new HttpError(403, 'Tylko zaproszony gracz może przyjąć zaproszenie.')
+  if (game.status !== 'pending') throw new HttpError(400, 'To zaproszenie nie jest już aktywne.')
+  game.status = 'active'
+  game.turnId = game.type === 'tictactoe' ? game.challengerId : null
+  game.updatedAt = Date.now()
+  const challenger = db.users.find((u) => u.id === game.challengerId)
+  notifyGame(game.challengerId, {
+    title: 'Zaproszenie przyjęte',
+    body: `${user.name} przyjął(-ęła) zaproszenie do gry „${GAME_TYPES[game.type]}”.${game.type === 'tictactoe' ? ' Twój ruch!' : ''}`,
+    actorId: user.id,
+    gameId: game.id,
+  })
+  saveDb()
+  broadcastState([game.challengerId, game.opponentId])
+  sendJson(res, 200, authPayload(user, { message: `Dołączyłeś(-aś) do gry „${GAME_TYPES[game.type]}”. Powodzenia!` }))
+})
+
+route('POST', '/api/games/:id/decline', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const game = getGameForUser(user, params.id)
+  if (game.opponentId !== user.id) throw new HttpError(403, 'Tylko zaproszony gracz może odrzucić zaproszenie.')
+  if (game.status !== 'pending') throw new HttpError(400, 'To zaproszenie nie jest już aktywne.')
+  game.status = 'declined'
+  game.updatedAt = Date.now()
+  notifyGame(game.challengerId, {
+    title: 'Zaproszenie odrzucone',
+    body: `${user.name} odrzucił(-ęła) zaproszenie do gry „${GAME_TYPES[game.type]}”.`,
+    actorId: user.id,
+    gameId: game.id,
+  })
+  saveDb()
+  broadcastState([game.challengerId, game.opponentId])
+  sendJson(res, 200, authPayload(user, { message: 'Zaproszenie zostało odrzucone.' }))
+})
+
+route('POST', '/api/games/:id/cancel', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const game = getGameForUser(user, params.id)
+  if (game.status !== 'pending' && game.status !== 'active') throw new HttpError(400, 'Ta gra już się zakończyła.')
+  game.status = 'cancelled'
+  game.updatedAt = Date.now()
+  game.turnId = null
+  const otherId = game.challengerId === user.id ? game.opponentId : game.challengerId
+  notifyGame(otherId, {
+    title: 'Gra anulowana',
+    body: `${user.name} anulował(a) grę „${GAME_TYPES[game.type]}”.`,
+    actorId: user.id,
+    gameId: game.id,
+  })
+  saveDb()
+  broadcastState([game.challengerId, game.opponentId])
+  sendJson(res, 200, authPayload(user, { message: 'Gra została anulowana.' }))
+})
+
+route('POST', '/api/games/:id/move', async ({ req, res, params, body }) => {
+  const user = requireUser(req)
+  const game = getGameForUser(user, params.id)
+  if (game.type !== 'tictactoe') throw new HttpError(400, 'Ta gra nie przyjmuje ruchów na planszy.')
+  if (game.status !== 'active') throw new HttpError(400, 'Gra nie jest aktywna.')
+  if (game.turnId !== user.id) throw new HttpError(409, 'To nie jest Twój ruch.')
+  const index = Number(body.index)
+  if (!Number.isInteger(index) || index < 0 || index > 8) throw new HttpError(400, 'Nieprawidłowe pole planszy.')
+  if (game.board[index]) throw new HttpError(409, 'To pole jest już zajęte.')
+  const mark = game.challengerId === user.id ? 'X' : 'O'
+  game.board[index] = mark
+  game.updatedAt = Date.now()
+  const winnerMark = tttWinner(game.board)
+  if (winnerMark) {
+    game.winnerId = winnerMark === 'X' ? game.challengerId : game.opponentId
+    finishGame(game)
+  } else if (game.board.every(Boolean)) {
+    game.winnerId = null
+    finishGame(game)
+  } else {
+    game.turnId = game.challengerId === user.id ? game.opponentId : game.challengerId
+    broadcastState([game.challengerId, game.opponentId])
+  }
+  saveDb()
+  sendJson(res, 200, authPayload(user, { message: winnerMark || game.status === 'finished' ? 'Gra zakończona.' : 'Ruch zapisany.' }))
+})
+
+route('POST', '/api/games/:id/rps', async ({ req, res, params, body }) => {
+  const user = requireUser(req)
+  const game = getGameForUser(user, params.id)
+  if (game.type !== 'rps') throw new HttpError(400, 'Ta gra nie przyjmuje wyborów kamień/papier/nożyce.')
+  if (game.status !== 'active') throw new HttpError(400, 'Gra nie jest aktywna.')
+  const pick = String(body.pick || '')
+  if (!RPS_PICKS.includes(pick)) throw new HttpError(400, 'Wybierz kamień, papier lub nożyce.')
+  if (game.picks[user.id]) throw new HttpError(409, 'Twój wybór został już zapisany w tej rundzie.')
+  game.picks[user.id] = pick
+  game.updatedAt = Date.now()
+  const opponentId = game.challengerId === user.id ? game.opponentId : game.challengerId
+  const opponentPick = game.picks[opponentId]
+  if (opponentPick) {
+    if (pick === opponentPick) {
+      game.winnerId = null
+    } else if (rpsBeats(pick, opponentPick)) {
+      game.winnerId = user.id
+    } else {
+      game.winnerId = opponentId
+    }
+    finishGame(game)
+  } else {
+    notifyGame(opponentId, {
+      title: 'Rywal czeka na Twój ruch',
+      body: `${user.name} wybrał(a) już swoją figurę w grze „Kamień, papier, nożyce”.`,
+      actorId: user.id,
+      gameId: game.id,
+    })
+    broadcastState([game.challengerId, game.opponentId])
+  }
+  saveDb()
+  sendJson(res, 200, authPayload(user, { message: opponentPick ? 'Runda rozstrzygnięta.' : 'Wybór zapisany. Czekamy na przeciwnika.' }))
+})
+
+route('POST', '/api/games/:id/rematch', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const previous = getGameForUser(user, params.id)
+  if (previous.status === 'pending' || previous.status === 'active') {
+    throw new HttpError(400, 'Rewanż można rozpocząć po zakończeniu poprzedniej gry.')
+  }
+  const opponentId = previous.challengerId === user.id ? previous.opponentId : previous.challengerId
+  const type = previous.type
+  const game = newGameRecord(opponentId, user.id, {
+    active: true,
+    turnId: type === 'tictactoe' ? opponentId : null,
+  })
+  db.games.push(game)
+  notifyGame(opponentId, {
+    title: 'Rewanż w grze',
+    body: `${user.name} rozpoczyna rewanż w grze „${GAME_TYPES[type]}”.`,
+    actorId: user.id,
+    gameId: game.id,
+  })
+  saveDb()
+  broadcastState([game.challengerId, game.opponentId])
+  sendJson(
+    res,
+    200,
+    authPayload(user, {
+      game: gameForViewer(game, user.id),
+      message: `Rozpoczęto rewanż w grze „${GAME_TYPES[type]}”.`,
+    }),
+  )
+})
+
+route('DELETE', '/api/games/:id', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const game = getGameForUser(user, params.id)
+  if (game.status === 'pending' || game.status === 'active') {
+    throw new HttpError(400, 'Anuluj grę przed usunięciem jej z historii.')
+  }
+  db.games = db.games.filter((g) => g.id !== game.id)
+  saveDb()
+  broadcastState([game.challengerId, game.opponentId])
+  sendJson(res, 200, authPayload(user, { message: 'Gra została usunięta z historii.' }))
 })
 
 // Połączenia

@@ -4,6 +4,7 @@ import {
   Bell,
   Check,
   CheckCircle2,
+  Gamepad2,
   Info,
   LogOut,
   MessageCircle,
@@ -19,6 +20,7 @@ import AuthScreen from './auth/AuthScreen'
 import ChatsView from './app/ChatsView'
 import CallsView from './app/CallsView'
 import ContactsView from './app/ContactsView'
+import GamesView from './app/GamesView'
 import SettingsView from './app/SettingsView'
 import AdminView from './app/AdminView'
 import CallOverlay from './app/CallOverlay'
@@ -35,6 +37,7 @@ const EMPTY_STATE = {
   messages: [],
   conversationStates: [],
   calls: [],
+  games: [],
   notifications: [],
   reports: [],
   auditLog: [],
@@ -83,6 +86,7 @@ export default function App() {
   const [prefs, setPrefs] = useState(loadPrefs)
   const [activeTab, setActiveTab] = useState('chats')
   const [activeConvId, setActiveConvId] = useState(null)
+  const [gamePresetOpponent, setGamePresetOpponent] = useState('')
   const [infoOpen, setInfoOpen] = useState(false)
   const [typing, setTyping] = useState({})
   const [call, setCall] = useState(null)
@@ -306,7 +310,14 @@ export default function App() {
       }))
     })
 
-    es.addEventListener('notification', () => scheduleRefresh())
+    es.addEventListener('notification', (event) => {
+      const data = parse(event)
+      if (data?.type === 'game' && data.title) {
+        pushToast({ type: 'info', title: data.title, body: data.body })
+        playTone('message', prefsRef.current.soundEnabled)
+      }
+      scheduleRefresh()
+    })
 
     es.addEventListener('call:incoming', (event) => {
       const data = parse(event)
@@ -618,6 +629,10 @@ export default function App() {
           setInfoOpen(false)
           return
         }
+      }
+      if (notif.type === 'game' || notif.gameId) {
+        setActiveTab('games')
+        return
       }
       if (user?.role === 'admin') setActiveTab('admin')
     },
@@ -1066,12 +1081,53 @@ export default function App() {
     [applyPayload],
   )
 
+  const createGame = useCallback(
+    async (type, opponentId) => {
+      try {
+        const data = await api('/games', { method: 'POST', body: { type, opponentId } })
+        applyPayload(data)
+        return { ok: true, game: data.game, message: data.message }
+      } catch (err) {
+        pushToast({ type: 'error', title: 'Nie udało się zaprosić do gry', body: err.message })
+        return { ok: false, error: err.message }
+      }
+    },
+    [applyPayload, pushToast],
+  )
+
+  const gameAction = useCallback(
+    async (gameId, action, body) => {
+      try {
+        const data =
+          action === 'delete'
+            ? await api(`/games/${gameId}`, { method: 'DELETE' })
+            : await api(`/games/${gameId}/${action}`, { method: 'POST', body: body || {} })
+        applyPayload(data)
+        return { ok: true, message: data.message }
+      } catch (err) {
+        pushToast({ type: 'error', title: 'Akcja w grze nie powiodła się', body: err.message })
+        return { ok: false, error: err.message }
+      }
+    },
+    [applyPayload, pushToast],
+  )
+
+  const challengeContact = useCallback((userId) => {
+    setGamePresetOpponent(userId || '')
+    setActiveTab('games')
+    setNotifOpen(false)
+  }, [])
+
   const setActiveConversation = useCallback((id) => {
     setActiveConvId(id)
     setInfoOpen(false)
   }, [])
 
   const isAdmin = me?.role === 'admin'
+  const gameInviteCount = useMemo(
+    () => (me ? state.games.filter((g) => g.status === 'pending' && g.opponentId === me.id).length : 0),
+    [state.games, me],
+  )
 
   // ── Render ────────────────────────────────────────────────────────────────
   const navItems = useMemo(() => {
@@ -1079,11 +1135,12 @@ export default function App() {
       { id: 'chats', label: 'Czaty', icon: MessageCircle, badge: totalUnreadChats },
       { id: 'calls', label: 'Połączenia', icon: PhoneCall },
       { id: 'contacts', label: 'Kontakty', icon: Users },
+      { id: 'games', label: 'Gry', icon: Gamepad2, badge: gameInviteCount },
     ]
     if (isAdmin) items.push({ id: 'admin', label: 'Admin', icon: ShieldCheck })
     items.push({ id: 'settings', label: 'Ustawienia', icon: Settings })
     return items
-  }, [isAdmin, totalUnreadChats])
+  }, [isAdmin, totalUnreadChats, gameInviteCount])
 
   const callConversation = call
     ? state.conversations.find((c) => c.id === call.conversationId) || call.conversation
@@ -1234,6 +1291,18 @@ export default function App() {
                 conversations={state.conversations}
                 onStartConversationWith={startConversationWith}
                 onStartCallWithUser={startCallWithUser}
+                onChallengeGame={challengeContact}
+                onToast={pushToast}
+              />
+            )}
+            {activeTab === 'games' && (
+              <GamesView
+                currentUser={currentUser}
+                users={state.users}
+                games={state.games}
+                initialOpponentId={gamePresetOpponent}
+                onCreateGame={createGame}
+                onGameAction={gameAction}
                 onToast={pushToast}
               />
             )}
@@ -1306,7 +1375,15 @@ export default function App() {
               notifications.map((n) => {
                 const actor = n.actorId ? notifActor(n.actorId) : null
                 const TypeIcon =
-                  n.type === 'call' ? PhoneCall : n.type === 'report' ? ShieldCheck : n.type === 'system' ? Info : MessageCircle
+                  n.type === 'call'
+                    ? PhoneCall
+                    : n.type === 'report'
+                      ? ShieldCheck
+                      : n.type === 'system'
+                        ? Info
+                        : n.type === 'game'
+                          ? Gamepad2
+                          : MessageCircle
                 return (
                   <button
                     key={n.id}

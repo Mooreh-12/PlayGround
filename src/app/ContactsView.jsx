@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
   Copy,
+  Gamepad2,
   MessageCircle,
   Phone,
   Search,
@@ -25,6 +26,7 @@ export default function ContactsView({
   conversations,
   onStartConversationWith,
   onStartCallWithUser,
+  onChallengeGame,
   onToast,
 }) {
   const [query, setQuery] = useState('')
@@ -140,6 +142,9 @@ export default function ContactsView({
           <button type="button" className="btn btn-primary btn-sm" onClick={() => startChat(u.id)}><MessageCircle size={15} /> Napisz</button>
           <button type="button" className="icon-btn soft" title="Połączenie głosowe" aria-label={`Zadzwoń do ${u.name}`} onClick={() => onStartCallWithUser(u.id, 'voice')}><Phone size={16} /></button>
           <button type="button" className="icon-btn soft" title="Rozmowa wideo" aria-label={`Rozmowa wideo z ${u.name}`} onClick={() => onStartCallWithUser(u.id, 'video')}><Video size={17} /></button>
+          {onChallengeGame && (
+            <button type="button" className="icon-btn soft" title="Zaproś do gry" aria-label={`Zaproś ${u.name} do gry`} onClick={() => onChallengeGame(u.id)}><Gamepad2 size={17} /></button>
+          )}
         </div>
       </article>
     )
