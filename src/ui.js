@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import {
   ITEMS, ITEM_ORDER, WEAPONS, WEAPON_ORDER, RECIPES, CONSUMABLE_PRIORITY, SKILLS,
   ENEMIES, CAMPFIRES, TOWER_DEFS, TOWER_COST, AMBER_SPOTS, NOTES,
-  MAIN_QUESTS, SIDE_QUEST, xpNeeded, TIPS, regionAt,
+  MAIN_QUESTS, SIDE_QUEST, xpNeeded, getTips, regionAt,
 } from './data.js';
+import { t, tf, LANG_ORDER, LANG_SHORT, LANG_LABELS, getLang, applyDocumentLanguage } from './i18n.js';
 import { PATHS, LAKE, TEMPLE, PLAZA, SHIP, WORLD_HALF, samplePath, heightAt, groundColor } from './world.js';
 import { icon, itemIcon } from './icons.js';
 
@@ -18,23 +19,13 @@ const fmtTime = (sec) => {
 const fmtNum = (n) => String(Math.round(n));
 
 const MENU_TABS = [
-  { id: 'eq', label: 'Ekwipunek', icon: 'bag', title: 'EKWIPUNEK', sub: 'Broń, zapasy i surowce' },
-  { id: 'craft', label: 'Wytwarzanie', icon: 'scrap', title: 'WYTWARZANIE', sub: 'Broń, apteczki i petardy' },
-  { id: 'skills', label: 'Umiejętności', icon: 'star', title: 'UMIEJĘTNOŚCI', sub: 'Rozwijaj Marę za punkty z poziomów' },
-  { id: 'quests', label: 'Zadania', icon: 'quest', title: 'ZADANIA', sub: 'Główny wątek i zlecenia' },
-  { id: 'journal', label: 'Dziennik', icon: 'note', title: 'DZIENNIK', sub: 'Pamiętniki znalezione na wyspie' },
-  { id: 'map', label: 'Mapa', icon: 'map', title: 'MAPA WYSPY', sub: 'Świt, trzy wieże i Świątynia' },
-  { id: 'more', label: 'Więcej', icon: 'menu', title: 'MENU GRY', sub: 'Zapis, dźwięk i pomoc' },
-];
-
-const REGION_LABELS = [
-  { x: 38, z: -50, name: 'Świątynia Świtu' },
-  { x: -48, z: 22, name: 'Sosnowy Las' },
-  { x: 45, z: 26, name: 'Ruiny Portu' },
-  { x: 6, z: 72, name: 'Plaża Rozbitków' },
-  { x: -12, z: -40, name: 'Mgliste Bagno' },
-  { x: -15, z: 16, name: 'Łąki Pamięci' },
-  { x: 0, z: 56, name: 'Ocalali' },
+  { id: 'eq', icon: 'bag' },
+  { id: 'craft', icon: 'scrap' },
+  { id: 'skills', icon: 'star' },
+  { id: 'quests', icon: 'quest' },
+  { id: 'journal', icon: 'note' },
+  { id: 'map', icon: 'map' },
+  { id: 'more', icon: 'menu' },
 ];
 
 const MAP_COLORS = {
@@ -91,6 +82,44 @@ export class GameUI {
     this.bind();
     this.detectTouch();
     this.el.helpBody.innerHTML = this.helpHTML();
+    this.applyLanguage();
+  }
+
+  // ---------------------------------------------------------------- language
+  applyI18n() {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+    });
+  }
+
+  langButtonsHtml() {
+    const lang = getLang();
+    return LANG_ORDER.map((code) =>
+      `<button class="lang-btn${code === lang ? ' active' : ''}" data-set-lang="${code}" title="${LANG_LABELS[code]}" aria-label="${LANG_LABELS[code]}" aria-pressed="${code === lang}">${LANG_SHORT[code]}</button>`).join('');
+  }
+
+  applyLanguage() {
+    applyDocumentLanguage();
+    document.title = t('meta.title');
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', t('meta.description'));
+    this.applyI18n();
+    const logoHtml = `${this.esc(t('meta.logo1'))}<br><em>${this.esc(t('meta.logo2'))}</em>`;
+    document.querySelectorAll('.title-logo, .loading-logo').forEach((el) => { el.innerHTML = logoHtml; });
+    const titleLang = document.getElementById('title-lang');
+    if (titleLang) {
+      titleLang.innerHTML = this.langButtonsHtml();
+      titleLang.setAttribute('aria-label', t('ui.language.label'));
+    }
+    this.el.helpBody.innerHTML = this.helpHTML();
+    this.questSig = '';
+    this.promptLabel = null;
+    this.lastPickup = null;
+    if (this.game.state) { this.updateHUD(); this.updateQuestCard(); }
+    if (this.game.modal === 'menu') this.renderMenu(true);
   }
 
   fillIcons() {
@@ -119,6 +148,10 @@ export class GameUI {
     this.el.btnStart.addEventListener('click', () => g.startNewGame());
     this.el.btnContinue.addEventListener('click', () => g.continueGame());
     this.el.btnHowto.addEventListener('click', () => this.openHelp());
+    this.el.title.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-set-lang]');
+      if (b) g.setLanguage(b.getAttribute('data-set-lang'));
+    });
 
     this.el.btnBag.addEventListener('click', () => g.openMenu('eq'));
     this.el.btnMap.addEventListener('click', () => g.openMenu('map'));
@@ -387,7 +420,7 @@ export class GameUI {
       this.el.quickHealName.textContent = healItem.name;
       this.el.quickHealCount.textContent = String(healTotal);
     } else {
-      this.el.quickHealName.textContent = 'Brak jedzenia';
+      this.el.quickHealName.textContent = t('ui.hud.noFood');
       this.el.quickHealCount.textContent = '0';
     }
     this.el.quickHeal.classList.toggle('empty', healTotal <= 0);
@@ -414,7 +447,7 @@ export class GameUI {
     this.el.qSteps.innerHTML = steps.map((st) => `<div class="q-step${st.done ? ' done' : ''}">${this.esc(st.text)}</div>`).join('');
     if (sideOn) {
       this.el.qSide.classList.remove('hidden');
-      this.el.qSide.innerHTML = `${icon('amber')}<span>Bursztyny Barnaby: ${Math.min(3, s.inv.amber)}/3</span>`;
+      this.el.qSide.innerHTML = `${icon('amber')}<span>${this.esc(tf('ui.hud.sideQuest', { n: Math.min(3, s.inv.amber) }))}</span>`;
     } else {
       this.el.qSide.classList.add('hidden');
     }
@@ -449,11 +482,11 @@ export class GameUI {
   renderMenu(keepScroll = false) {
     const s = this.game.state;
     if (!s) return;
-    const tab = MENU_TABS.find((t) => t.id === this.menuTab) || MENU_TABS[0];
-    this.el.menuTitle.textContent = tab.title;
-    this.el.menuSub.textContent = tab.sub;
-    this.el.menuTabs.innerHTML = MENU_TABS.map((t) =>
-      `<button class="tab-btn${t.id === tab.id ? ' active' : ''}" data-tab="${t.id}">${icon(t.icon)}<span>${t.label}</span></button>`).join('');
+    const tab = MENU_TABS.find((tb) => tb.id === this.menuTab) || MENU_TABS[0];
+    this.el.menuTitle.textContent = t(`ui.tabs.${tab.id}.title`);
+    this.el.menuSub.textContent = t(`ui.tabs.${tab.id}.sub`);
+    this.el.menuTabs.innerHTML = MENU_TABS.map((tb) =>
+      `<button class="tab-btn${tb.id === tab.id ? ' active' : ''}" data-tab="${tb.id}">${icon(tb.icon)}<span>${this.esc(t(`ui.tabs.${tb.id}.label`))}</span></button>`).join('');
     const scroll = keepScroll ? this.el.menuBody.scrollTop : 0;
     let html = '';
     switch (tab.id) {
@@ -476,15 +509,15 @@ export class GameUI {
     const dmg = Math.round(wdef.dmg * (1 + 0.12 * (s.skills.sila || 0)));
     const xpPct = Math.min(100, (s.xp / xpNeeded(s.level)) * 100);
     let html = `<div class="inv-summary">
-      <div class="stat-pill">${icon('star')}<span>Poziom</span><b>${s.level}</b></div>
-      <div class="stat-pill">${icon('attack')}<span>Obrażenia</span><b>${dmg}</b></div>
-      <div class="stat-pill">${icon('heart')}<span>Życie</span><b>${Math.ceil(Math.max(0, s.hp))}/${Math.round(g.maxHp())}</b></div>
-      <div class="stat-pill">${icon('camp')}<span>Czas</span><b>${fmtTime(s.playTime)}</b></div>
-      <div class="xp-track" title="Doświadczenie"><i style="width:${xpPct.toFixed(1)}%"></i></div>
+      <div class="stat-pill">${icon('star')}<span>${this.esc(t('ui.hud.level'))}</span><b>${s.level}</b></div>
+      <div class="stat-pill">${icon('attack')}<span>${this.esc(t('ui.hud.damage'))}</span><b>${dmg}</b></div>
+      <div class="stat-pill">${icon('heart')}<span>${this.esc(t('ui.hud.life'))}</span><b>${Math.ceil(Math.max(0, s.hp))}/${Math.round(g.maxHp())}</b></div>
+      <div class="stat-pill">${icon('camp')}<span>${this.esc(t('ui.hud.time'))}</span><b>${fmtTime(s.playTime)}</b></div>
+      <div class="xp-track" title="${this.esc(t('ui.hud.xp'))}"><i style="width:${xpPct.toFixed(1)}%"></i></div>
     </div>`;
 
     const owned = WEAPON_ORDER.filter((id) => s.weapons[id]);
-    html += `<div class="sec-title">${icon('attack')} Broń <span class="count">${owned.length}/${WEAPON_ORDER.length}</span></div><div class="item-list">`;
+    html += `<div class="sec-title">${icon('attack')} ${this.esc(t('ui.hud.weapons'))} <span class="count">${owned.length}/${WEAPON_ORDER.length}</span></div><div class="item-list">`;
     for (const id of WEAPON_ORDER) {
       const w = WEAPONS[id];
       const has = !!s.weapons[id];
@@ -492,16 +525,16 @@ export class GameUI {
       html += `<div class="item-card${eq ? ' equipped' : ''}"${has ? '' : ' style="opacity:.5"'}>
         <div class="item-ico">${icon(has ? id : 'lock')}</div>
         <div class="item-main">
-          <div class="item-name">${this.esc(w.name)} <span class="badge">${w.dmg} obr.</span>${eq ? '<span class="badge amber">Wyposażona</span>' : ''}</div>
-          <div class="item-desc">${has ? this.esc(w.desc) : 'Wytwórz tę broń w zakładce Wytwarzanie.'}</div>
+          <div class="item-name">${this.esc(w.name)} <span class="badge">${this.esc(tf('ui.hud.dmgBadge', { n: w.dmg }))}</span>${eq ? `<span class="badge amber">${this.esc(t('ui.hud.equipped'))}</span>` : ''}</div>
+          <div class="item-desc">${has ? this.esc(w.desc) : this.esc(t('ui.hud.craftWeaponHint'))}</div>
         </div>
-        ${has && !eq ? `<button class="btn-sm" data-equip="${id}">Załóż</button>` : ''}
+        ${has && !eq ? `<button class="btn-sm" data-equip="${id}">${this.esc(t('ui.hud.equip'))}</button>` : ''}
       </div>`;
     }
     html += '</div>';
 
     const healIds = CONSUMABLE_PRIORITY.filter((id) => (s.inv[id] || 0) > 0);
-    html += `<div class="sec-title">${icon('heal')} Leczenie i jedzenie <span class="count">${healIds.length}</span></div>`;
+    html += `<div class="sec-title">${icon('heal')} ${this.esc(t('ui.hud.healFood'))} <span class="count">${healIds.length}</span></div>`;
     if (healIds.length) {
       html += '<div class="item-list">';
       for (const id of healIds) {
@@ -512,17 +545,17 @@ export class GameUI {
             <div class="item-name">${this.esc(it.name)} <span class="badge amber">×${s.inv[id]}</span></div>
             <div class="item-desc">${this.esc(it.desc)}</div>
           </div>
-          <button class="btn-sm teal" data-use="${id}">Użyj</button>
+          <button class="btn-sm teal" data-use="${id}">${this.esc(t('ui.hud.use'))}</button>
         </div>`;
       }
       html += '</div>';
     } else {
-      html += `<div class="help-note">Nie masz przy sobie jedzenia ani apteczek. Szukaj konserw w skrzyniach i beczkach albo wytwórz apteczkę z tkaniny i ziół.</div>`;
+      html += `<div class="help-note">${this.esc(t('ui.hud.noFoodHint'))}</div>`;
     }
 
     const mats = ITEM_ORDER.filter((id) => id !== 'crystal' && id !== 'amber' && id !== 'relic');
     const ownedMats = mats.filter((id) => (s.inv[id] || 0) > 0);
-    html += `<div class="sec-title">${icon('scrap')} Surowce <span class="count">${ownedMats.length}/${mats.length}</span></div>`;
+    html += `<div class="sec-title">${icon('scrap')} ${this.esc(t('ui.hud.materials'))} <span class="count">${ownedMats.length}/${mats.length}</span></div>`;
     if (ownedMats.length) {
       html += '<div class="mat-grid">';
       for (const id of ownedMats) {
@@ -534,12 +567,12 @@ export class GameUI {
       }
       html += '</div>';
     } else {
-      html += `<div class="help-note">Plecak na surowce jest pusty. Rozbij skrzynie i beczki w obozie, atakując je bronią.</div>`;
+      html += `<div class="help-note">${this.esc(t('ui.hud.emptyMats'))}</div>`;
     }
 
     const special = ['amber', 'relic', 'crystal'].filter((id) => (s.inv[id] || 0) > 0);
     if (special.length) {
-      html += `<div class="sec-title">${icon('star')} Przedmioty specjalne</div><div class="mat-grid">`;
+      html += `<div class="sec-title">${icon('star')} ${this.esc(t('ui.hud.special'))}</div><div class="mat-grid">`;
       for (const id of special) {
         const it = ITEMS[id];
         html += `<div class="mat-tile">
@@ -554,7 +587,7 @@ export class GameUI {
 
   menuCraft(s) {
     const g = this.game;
-    let html = `<div class="help-note"><b>Warsztat:</b> wytwarzaj broń, apteczki, grillowaną rybę i petardy. Surowce zdobywasz, rozbijając wszystko na wyspie. Broń po wytworzeniu zostaje z tobą na stałe.</div>`;
+    let html = `<div class="help-note">${t('ui.craft.hint')}</div>`;
     for (const rec of RECIPES) {
       const outId = recipeOutputId(rec);
       const isWeapon = rec.type === 'weapon';
@@ -567,13 +600,13 @@ export class GameUI {
       html += `<div class="item-list one" style="margin-bottom:8px"><div class="item-card recipe">
         <div class="item-ico">${icon(outId)}</div>
         <div class="item-main">
-          <div class="item-name">${this.esc(rec.name)} <span class="badge ${isWeapon ? 'amber' : 'teal'}">${isWeapon ? 'Broń' : 'Przedmiot'}</span></div>
+          <div class="item-name">${this.esc(rec.name)} <span class="badge ${isWeapon ? 'amber' : 'teal'}">${this.esc(t(isWeapon ? 'ui.craft.weapon' : 'ui.craft.item'))}</span></div>
           <div class="item-desc">${this.esc(rec.desc)}</div>
           <div class="needs">${needs}</div>
         </div>
         <div class="recipe-foot">
-          <div class="recipe-status">${has ? 'Posiadasz tę broń' : can ? 'Masz wszystkie surowce' : 'Brakuje surowców'}</div>
-          <button class="btn-sm${isWeapon ? '' : ' teal'}" data-craft="${rec.id}" ${can ? '' : 'disabled'}>${has ? 'Wytworzono' : 'Wytwórz'}</button>
+          <div class="recipe-status">${this.esc(t(has ? 'ui.craft.owned' : can ? 'ui.craft.can' : 'ui.craft.missing'))}</div>
+          <button class="btn-sm${isWeapon ? '' : ' teal'}" data-craft="${rec.id}" ${can ? '' : 'disabled'}>${this.esc(t(has ? 'ui.craft.crafted' : 'ui.craft.craft'))}</button>
         </div>
       </div></div>`;
     }
@@ -582,7 +615,7 @@ export class GameUI {
 
   menuSkills(s) {
     const pts = s.skillPoints || 0;
-    let html = `<div class="skill-pts">${icon('star')} Dostępne punkty: <b>${pts}</b></div>`;
+    let html = `<div class="skill-pts">${icon('star')} ${this.esc(t('ui.skills.available'))} <b>${pts}</b></div>`;
     for (const sk of SKILLS) {
       const lvl = s.skills[sk.id] || 0;
       const maxed = lvl >= sk.max;
@@ -594,10 +627,10 @@ export class GameUI {
           <div class="skill-desc">${this.esc(sk.desc)}</div>
           <div class="pips">${pips}</div>
         </div>
-        <button class="btn-sm teal" data-skill="${sk.id}" ${(pts <= 0 || maxed) ? 'disabled' : ''}>${maxed ? 'MAX' : '+ Rozwiń'}</button>
+        <button class="btn-sm teal" data-skill="${sk.id}" ${(pts <= 0 || maxed) ? 'disabled' : ''}>${this.esc(t(maxed ? 'ui.skills.max' : 'ui.skills.upgrade'))}</button>
       </div>`;
     }
-    html += `<div class="help-note" style="margin-top:4px"><b>Punkty umiejętności</b> zdobywasz za każdy nowy poziom. Zabijaj wrogów, rozbijaj przedmioty i wykonuj zadania, aby zdobywać doświadczenie.</div>`;
+    html += `<div class="help-note" style="margin-top:4px">${t('ui.skills.pointsHint')}</div>`;
     return html;
   }
 
@@ -617,27 +650,27 @@ export class GameUI {
   menuQuests(s) {
     const stage = s.quests.stage;
     const mq = MAIN_QUESTS[stage] || MAIN_QUESTS.q_talk;
-    let html = this.questBlock(mq, stage === 'q_done' ? 'done' : '', 'Główny wątek', mq.steps(s), mq.desc);
+    let html = this.questBlock(mq, stage === 'q_done' ? 'done' : '', t('ui.quests.main'), mq.steps(s), mq.desc);
     if (s.quests.amberOffered) {
       const sq = SIDE_QUEST.s_amber;
-      html += this.questBlock(sq, s.quests.amberDone ? 'done' : 'side', s.quests.amberDone ? 'Zadanie poboczne ukończone' : 'Zadanie poboczne', sq.steps(s), sq.desc);
+      html += this.questBlock(sq, s.quests.amberDone ? 'done' : 'side', t(s.quests.amberDone ? 'ui.quests.sideDone' : 'ui.quests.side'), sq.steps(s), sq.desc);
     } else {
-      html += `<div class="help-note"><b>Zadanie poboczne:</b> Porozmawiaj z Barnabą przy ognisku w obozie Ocalałych.</div>`;
+      html += `<div class="help-note">${t('ui.quests.sideHint')}</div>`;
     }
     const notesFound = NOTES.filter((n) => s.notes[n.id]).length;
     const fires = CAMPFIRES.filter((c) => s.campfires[c.id]).length;
-    html += `<div class="sec-title">${icon('map')} Postęp wyspy</div><div class="inv-summary">
-      <div class="stat-pill">${icon('note')}<span>Pamiętniki</span><b>${notesFound}/${NOTES.length}</b></div>
-      <div class="stat-pill">${icon('scrap')}<span>Rozbite</span><b>${s.stats.broken || 0}</b></div>
-      <div class="stat-pill">${icon('attack')}<span>Pokonani</span><b>${s.stats.kills || 0}</b></div>
-      <div class="stat-pill">${icon('camp')}<span>Ogniska</span><b>${fires}/${CAMPFIRES.length}</b></div>
+    html += `<div class="sec-title">${icon('map')} ${this.esc(t('ui.quests.progress'))}</div><div class="inv-summary">
+      <div class="stat-pill">${icon('note')}<span>${this.esc(t('ui.quests.notes'))}</span><b>${notesFound}/${NOTES.length}</b></div>
+      <div class="stat-pill">${icon('scrap')}<span>${this.esc(t('ui.quests.broken'))}</span><b>${s.stats.broken || 0}</b></div>
+      <div class="stat-pill">${icon('attack')}<span>${this.esc(t('ui.quests.kills'))}</span><b>${s.stats.kills || 0}</b></div>
+      <div class="stat-pill">${icon('camp')}<span>${this.esc(t('ui.quests.campfires'))}</span><b>${fires}/${CAMPFIRES.length}</b></div>
     </div>`;
     return html;
   }
 
   menuJournal(s) {
     const found = NOTES.filter((n) => s.notes[n.id]).length;
-    let html = `<div class="sec-title">${icon('note')} Pamiętniki <span class="count">${found}/${NOTES.length}</span></div>`;
+    let html = `<div class="sec-title">${icon('note')} ${this.esc(t('ui.journal.title'))} <span class="count">${found}/${NOTES.length}</span></div>`;
     for (const n of NOTES) {
       if (s.notes[n.id]) {
         html += `<details class="jnote">
@@ -647,28 +680,29 @@ export class GameUI {
       } else {
         html += `<div class="jnote locked"><div style="display:flex;align-items:center;gap:9px">
           <span class="item-ico">${icon('lock')}</span>
-          <span><span class="jtitle">Nieodkryty pamiętnik</span><br><span class="jplace">${this.esc(n.place)}</span></span>
+          <span><span class="jtitle">${this.esc(t('ui.journal.locked'))}</span><br><span class="jplace">${this.esc(n.place)}</span></span>
         </div></div>`;
       }
     }
     if (!found) {
-      html += `<div class="help-note" style="margin-top:10px">Złote znaczniki w świecie oznaczają pamiętniki. Podejdź do nich i użyj interakcji, aby przeczytać.</div>`;
+      html += `<div class="help-note" style="margin-top:10px">${this.esc(t('ui.journal.hint'))}</div>`;
     }
     return html;
   }
 
   menuMap() {
+    const lg = (key, color) => `<span class="lg"><i style="background:${color}"></i>${this.esc(t(`ui.map.${key}`))}</span>`;
     return `<div class="map-wrap">
-      <canvas id="big-map" width="600" height="600" aria-label="Mapa Wyspy Świt"></canvas>
+      <canvas id="big-map" width="600" height="600" aria-label="${this.esc(t('ui.map.aria'))}"></canvas>
       <div class="map-legend">
-        <span class="lg"><i style="background:${MAP_COLORS.player}"></i>Mara</span>
-        <span class="lg"><i style="background:${MAP_COLORS.towerOn}"></i>Wieża aktywna</span>
-        <span class="lg"><i style="background:${MAP_COLORS.towerOff}"></i>Wieża nieaktywna</span>
-        <span class="lg"><i style="background:${MAP_COLORS.campOn}"></i>Ognisko</span>
-        <span class="lg"><i style="background:${MAP_COLORS.note}"></i>Pamiętnik</span>
-        <span class="lg"><i style="background:${MAP_COLORS.amber}"></i>Bursztyn</span>
-        <span class="lg"><i style="background:${MAP_COLORS.fishing}"></i>Łowisko</span>
-        <span class="lg"><i style="background:${MAP_COLORS.boss}"></i>Namiestnik</span>
+        ${lg('player', MAP_COLORS.player)}
+        ${lg('towerOn', MAP_COLORS.towerOn)}
+        ${lg('towerOff', MAP_COLORS.towerOff)}
+        ${lg('camp', MAP_COLORS.campOn)}
+        ${lg('note', MAP_COLORS.note)}
+        ${lg('amber', MAP_COLORS.amber)}
+        ${lg('fishing', MAP_COLORS.fishing)}
+        ${lg('boss', MAP_COLORS.boss)}
       </div>
     </div>`;
   }
@@ -676,23 +710,29 @@ export class GameUI {
   menuMore(s) {
     const g = this.game;
     const muted = g.audio.muted;
-    const tip = TIPS[Math.floor((s.playTime || 0) / 50) % TIPS.length];
+    const tips = getTips();
+    const tip = tips.length ? tips[Math.floor((s.playTime || 0) / 50) % tips.length] : '';
     const armed = performance.now() - g.restartArmedAt < 4000;
+    const e = (v) => this.esc(v);
     return `<div class="more-grid">
-      <button class="more-btn" data-action="resume">${icon('arrow')}<span>Wróć do gry<small>Zamknij menu i wróć na wyspę</small></span></button>
-      <button class="more-btn" data-action="save">${icon('check')}<span>Zapisz grę<small>Zapis lokalny w tej przeglądarce</small></span></button>
-      <button class="more-btn" data-action="help">${icon('interact')}<span>Sterowanie i pomoc<small>Dotyk, klawiatura, mysz i pad</small></span></button>
-      <button class="more-btn" data-action="sound">${icon(muted ? 'soundOff' : 'soundOn')}<span>Dźwięk: ${muted ? 'wyłączony' : 'włączony'}<small>Muzyka, morze i efekty dźwiękowe</small></span></button>
-      <button class="more-btn danger" data-action="restart">${icon(armed ? 'shield' : 'close')}<span>${armed ? 'Kliknij ponownie, aby potwierdzić' : 'Nowa gra'}<small>${armed ? 'Cały dotychczasowy postęp zostanie utracony' : 'Rozpoczyna wyspę od początku (z potwierdzeniem)'}</small></span></button>
+      <button class="more-btn" data-action="resume">${icon('arrow')}<span>${e(t('ui.more.resume'))}<small>${e(t('ui.more.resumeSub'))}</small></span></button>
+      <button class="more-btn" data-action="save">${icon('check')}<span>${e(t('ui.more.save'))}<small>${e(t('ui.more.saveSub'))}</small></span></button>
+      <button class="more-btn" data-action="help">${icon('interact')}<span>${e(t('ui.more.help'))}<small>${e(t('ui.more.helpSub'))}</small></span></button>
+      <button class="more-btn" data-action="sound">${icon(muted ? 'soundOff' : 'soundOn')}<span>${e(t(muted ? 'ui.more.soundOff' : 'ui.more.soundOn'))}<small>${e(t('ui.more.soundSub'))}</small></span></button>
+      <button class="more-btn danger" data-action="restart">${icon(armed ? 'shield' : 'close')}<span>${e(t(armed ? 'ui.more.restartConfirm' : 'ui.more.restart'))}<small>${e(t(armed ? 'ui.more.restartConfirmSub' : 'ui.more.restartSub'))}</small></span></button>
     </div>
-    <div class="help-note" style="margin-top:12px"><b>Wskazówka:</b> ${this.esc(tip)}</div>
-    <div class="credits">WYSPA ŚWIT · oryginalna gra przeglądarkowa<br>
-      Three.js · proceduralna grafika, modele i dźwięk · zero zewnętrznych assetów<br>
-      Postęp zapisuje się automatycznie po ważnych wydarzeniach, przy odpoczynku i co kilkanaście sekund.</div>`;
+    <div class="more-lang">
+      <div class="sec-title">${icon('star')} ${e(t('ui.language.label'))}</div>
+      <div class="lang-switch">${this.langButtonsHtml()}</div>
+    </div>
+    <div class="help-note" style="margin-top:12px">${t('ui.more.tip', { tip: e(tip) })}</div>
+    <div class="credits">${t('ui.more.credits')}</div>`;
   }
 
   onMenuClick(e) {
     const g = this.game;
+    const langBtn = e.target.closest('[data-set-lang]');
+    if (langBtn) { g.setLanguage(langBtn.getAttribute('data-set-lang')); return; }
     const act = e.target.closest('[data-action]');
     if (act) {
       const a = act.getAttribute('data-action');
@@ -729,6 +769,7 @@ export class GameUI {
     if (fromMenu) this.el.menuOverlay.classList.add('hidden');
     g.modal = 'help';
     g.audio.play('uiOpen');
+    this.el.helpBody.innerHTML = this.helpHTML();
     this.el.helpOverlay.classList.remove('hidden');
     this.syncChrome();
   }
@@ -747,71 +788,73 @@ export class GameUI {
   }
 
   helpHTML() {
-    const row = (a, b) => `<div class="help-row"><span>${a}</span><span>${b}</span></div>`;
+    const e = (v) => this.esc(v);
+    const row = (labelKey, valKey) => `<div class="help-row"><span>${e(t(`ui.help.${labelKey}`))}</span><span>${t(`ui.help.${valKey}`)}</span></div>`;
     return `<div class="help-cols three">
       <div class="help-col">
-        <h4>${icon('interact')} Dotyk</h4>
-        ${row('Ruch', '<kbd>Lewy drążek</kbd>')}
-        ${row('Atak', 'Płomień (można przytrzymać)')}
-        ${row('Unik', 'Przycisk ze strzałkami')}
-        ${row('Interakcja', 'Ręka — świeci, gdy coś jest w zasięgu')}
-        ${row('Leczenie', 'Serce')}
-        ${row('Petarda', 'Bomba')}
-        ${row('Kamera', 'Stały rzut izometryczny')}
+        <h4>${icon('interact')} ${e(t('ui.help.touchTitle'))}</h4>
+        ${row('move', 'touchMoveVal')}
+        ${row('attack', 'touchAttackVal')}
+        ${row('dodge', 'touchDodgeVal')}
+        ${row('interact', 'touchInteractVal')}
+        ${row('heal', 'touchHealVal')}
+        ${row('bomb', 'touchBombVal')}
+        ${row('camera', 'touchCameraVal')}
       </div>
       <div class="help-col">
-        <h4>${icon('attack')} Klawiatura i mysz</h4>
-        ${row('Ruch', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / strzałki')}
-        ${row('Atak', '<kbd>J</kbd> / <kbd>LPM</kbd>')}
-        ${row('Unik', '<kbd>Spacja</kbd>')}
-        ${row('Interakcja', '<kbd>E</kbd>')}
-        ${row('Leczenie', '<kbd>Q</kbd>')}
-        ${row('Petarda', '<kbd>R</kbd>')}
-        ${row('Kamera', 'Stały rzut izometryczny · <kbd>Z</kbd><kbd>X</kbd> / kółko = zoom')}
-        ${row('Menu', '<kbd>Tab</kbd> ekwipunek · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pauza')}
+        <h4>${icon('attack')} ${e(t('ui.help.keyboardTitle'))}</h4>
+        ${row('move', 'keyMoveVal')}
+        ${row('attack', 'keyAttackVal')}
+        ${row('dodge', 'keyDodgeVal')}
+        ${row('interact', 'keyInteractVal')}
+        ${row('heal', 'keyHealVal')}
+        ${row('bomb', 'keyBombVal')}
+        ${row('camera', 'keyCameraVal')}
+        ${row('menuRow', 'keyMenuVal')}
       </div>
       <div class="help-col">
-        <h4>${icon('shield')} Pad</h4>
-        ${row('Ruch', 'Lewy drążek')}
-        ${row('Atak', '<kbd>X</kbd> / <kbd>RT</kbd>')}
-        ${row('Unik', '<kbd>B</kbd> / <kbd>RB</kbd>')}
-        ${row('Interakcja', '<kbd>A</kbd>')}
-        ${row('Leczenie', '<kbd>Y</kbd>')}
-        ${row('Petarda', '<kbd>LB</kbd>')}
-        ${row('Kamera', 'Prawy drążek (góra/dół) = zoom')}
-        ${row('Menu', '<kbd>Start</kbd> pauza · <kbd>Back</kbd> mapa')}
+        <h4>${icon('shield')} ${e(t('ui.help.padTitle'))}</h4>
+        ${row('move', 'padMoveVal')}
+        ${row('attack', 'padAttackVal')}
+        ${row('dodge', 'padDodgeVal')}
+        ${row('interact', 'padInteractVal')}
+        ${row('heal', 'padHealVal')}
+        ${row('bomb', 'padBombVal')}
+        ${row('camera', 'padCameraVal')}
+        ${row('menuRow', 'padMenuVal')}
       </div>
     </div>
-    <div class="help-tip"><b>Wskazówka:</b> Prawie wszystko na wyspie można rozbić. Atakuj skrzynie, beczki, wraki aut, a nawet totemy — zdobędziesz surowce na broń i naprawę wież. Czerwony krąg na ziemi oznacza atak obszarowy: odejdź, zanim się zamknie.</div>`;
+    <div class="help-tip">${t('ui.help.tip')}</div>`;
   }
 
   // ---------------------------------------------------------------- campfire
   openCampfire(cf) {
     const g = this.game, s = g.state;
     if (!s) return;
+    const e = (v) => this.esc(v);
     this.campfireId = cf.id;
     this.el.campTitle.textContent = cf.name;
-    this.el.campSub.textContent = 'Odpoczynek i podróż między ogniskami';
+    this.el.campSub.textContent = t('ui.camp.sub');
     const others = CAMPFIRES.filter((c) => c.id !== cf.id && s.campfires[c.id]);
     const travelHtml = others.length
       ? others.map((c) => `<button class="camp-opt" data-camp="travel" data-id="${c.id}">
           <span class="item-ico">${icon('camp')}</span>
-          <span><b>${this.esc(c.name)}</b><small>${this.esc(regionAt(c.x, c.z)?.name || 'Wyspa Świt')}</small></span>
+          <span><b>${e(c.name)}</b><small>${e(regionAt(c.x, c.z)?.name || t('ui.camp.unknownRegion'))}</small></span>
           <span class="go">${icon('arrow')}</span>
         </button>`).join('')
-      : `<div class="help-note" style="margin:0">Nie odkryto jeszcze innych ognisk. Rozpal ognisko w terenie (2 drewna), aby móc do niego podróżować.</div>`;
-    this.el.campBody.innerHTML = `<div class="help-note"><b>Odpoczynek</b> przywraca pełne zdrowie i głód, zapisuje grę oraz odradza przeciwników na wyspie.</div>
+      : `<div class="help-note" style="margin:0">${e(t('ui.camp.noOthers'))}</div>`;
+    this.el.campBody.innerHTML = `<div class="help-note">${t('ui.camp.restInfo')}</div>
       <div class="camp-list">
         <button class="camp-opt primary-opt" data-camp="rest" data-id="${cf.id}">
           <span class="item-ico">${icon('camp')}</span>
-          <span><b>Odpocznij</b><small>Pełne zdrowie, zapis gry, odrodzenie wrogów</small></span>
+          <span><b>${e(t('ui.camp.rest'))}</b><small>${e(t('ui.camp.restSub'))}</small></span>
           <span class="go">${icon('arrow')}</span>
         </button>
       </div>
-      <div class="sec-title">${icon('map')} Podróż</div>
+      <div class="sec-title">${icon('map')} ${e(t('ui.camp.travel'))}</div>
       <div class="camp-list">${travelHtml}</div>
       <div style="display:flex;justify-content:flex-end;margin-top:12px">
-        <button class="btn ghost small" data-camp="close">Wróć</button>
+        <button class="btn ghost small" data-camp="close">${e(t('ui.camp.back'))}</button>
       </div>`;
     g.modal = 'campfire';
     g.audio.play('uiOpen');
@@ -865,7 +908,7 @@ export class GameUI {
     if (!d) return;
     this.el.dlgText.textContent = d.lines[d.idx];
     this.el.dlgDots.innerHTML = d.lines.map((_, i) => `<span class="dlg-dot${i === d.idx ? ' on' : ''}"></span>`).join('');
-    this.el.dlgNext.textContent = d.idx >= d.lines.length - 1 ? 'Zakończ' : 'Dalej';
+    this.el.dlgNext.textContent = t(d.idx >= d.lines.length - 1 ? 'ui.dialogue.end' : 'ui.dialogue.next');
   }
 
   advanceDialogue() {
@@ -1116,12 +1159,12 @@ export class GameUI {
     }
 
     // Region labels
-    this.mapLabel(ctx, 'ŚWIĄTYNIA ŚWITU', ...this.mapPos(TEMPLE.x, TEMPLE.z + 16, S), 12.5, '#ffe9c4', 800);
-    this.mapLabel(ctx, 'OCALALI', ...this.mapPos(0, 45.2, S).map((v, i) => v + (i === 1 ? -34 : 0)), 12, '#ffe9c4', 800);
-    this.mapLabel(ctx, 'RUINY PORTU', ...this.mapPos(43, 35, S), 12, '#ffe9c4', 800);
-    this.mapLabel(ctx, 'SOSNOWY LAS', ...this.mapPos(-48, 54, S), 12, '#ffe9c4', 800);
-    this.mapLabel(ctx, 'MGŁY BAGNA', ...this.mapPos(-4, -62, S), 12, '#ffe9c4', 800);
-    this.mapLabel(ctx, 'PLAŻA ROZBITKÓW', ...this.mapPos(4, 78, S), 12, '#ffe9c4', 800);
+    this.mapLabel(ctx, t('ui.map.labelTemple'), ...this.mapPos(TEMPLE.x, TEMPLE.z + 16, S), 12.5, '#ffe9c4', 800);
+    this.mapLabel(ctx, t('ui.map.labelCamp'), ...this.mapPos(0, 45.2, S).map((v, i) => v + (i === 1 ? -34 : 0)), 12, '#ffe9c4', 800);
+    this.mapLabel(ctx, t('ui.map.labelCity'), ...this.mapPos(43, 35, S), 12, '#ffe9c4', 800);
+    this.mapLabel(ctx, t('ui.map.labelForest'), ...this.mapPos(-48, 54, S), 12, '#ffe9c4', 800);
+    this.mapLabel(ctx, t('ui.map.labelMarsh'), ...this.mapPos(-4, -62, S), 12, '#ffe9c4', 800);
+    this.mapLabel(ctx, t('ui.map.labelBeach'), ...this.mapPos(4, 78, S), 12, '#ffe9c4', 800);
 
     // Boss or player
     const boss = g.enemies?.find((e) => e.isBoss && !e.dead);
@@ -1130,7 +1173,7 @@ export class GameUI {
       this.drawDot(ctx, x, y, 8, MAP_COLORS.boss, true);
       ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2);
       ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(255,90,74,0.6)'; ctx.stroke();
-      this.mapLabel(ctx, 'NAMIESTNIK', x, y - 21, 12, '#ffb3a9');
+      this.mapLabel(ctx, t('ui.map.bossLabel'), x, y - 21, 12, '#ffb3a9');
     }
     const [px, py] = this.mapPos(g.player.x, g.player.z, S);
     ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2);
@@ -1140,7 +1183,7 @@ export class GameUI {
     // Compass + border
     ctx.beginPath(); ctx.arc(S - 34, 34, 18, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(8,21,25,0.65)'; ctx.fill();
-    this.mapLabel(ctx, 'N', S - 34, 35, 16, '#ffd28a', 800);
+    this.mapLabel(ctx, t('ui.map.north'), S - 34, 35, 16, '#ffd28a', 800);
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,220,160,0.25)';
     ctx.strokeRect(1.5, 1.5, S - 3, S - 3);
   }
@@ -1251,6 +1294,6 @@ export class GameUI {
     ctx.font = '800 15px Manrope, system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(255,243,220,0.85)';
-    ctx.fillText('N', half, 17);
+    ctx.fillText(t('ui.map.north'), half, 17);
   }
 }

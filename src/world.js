@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { M, cg, mergeParts, beamPart, vertexMat, buildBarnabaModel } from './models.js';
 import { CAMPFIRES, TOWER_DEFS, NOTES, AMBER_SPOTS, regionAt } from './data.js';
+import { t } from './i18n.js';
 import { getPropGeos } from './propModels.js';
 
 // =====================================================================
@@ -146,26 +147,31 @@ export const PROP_LAYOUT = [
   ...AMBER_SPOTS.map((a, i) => p('amber', a.x, a.z, i * 0.7, { special: 'amber' })),
 ];
 
+const prop = (id, def) => ({
+  ...def,
+  get label() { return t(`content.props.${id}`); },
+});
+
 export const PROP_DEFS = {
-  crate: { label: 'Skrzynia', hp: 24, xp: 6, radius: 0.58, solid: true, loot: { wood: [1, 2], scrap: [1, 2], canned: [0, 1] } },
-  barrel: { label: 'Beczka', hp: 20, xp: 5, radius: 0.42, solid: true, loot: { wood: [1, 1], scrap: [0, 2], cloth: [0, 1] } },
-  fence: { label: 'Parkan', hp: 18, xp: 4, radius: 0.55, solid: true, loot: { wood: [2, 2] } },
-  table: { label: 'Stół', hp: 22, xp: 5, radius: 0.65, solid: true, loot: { wood: [2, 3], scrap: [0, 1] } },
-  chair: { label: 'Krzesło', hp: 14, xp: 3, radius: 0.38, solid: true, loot: { wood: [1, 1] } },
-  mailbox: { label: 'Skrzynka pocztowa', hp: 16, xp: 5, radius: 0.38, solid: true, loot: { scrap: [1, 1], electronics: [0, 1], cloth: [0, 1] } },
-  trash: { label: 'Kosz', hp: 12, xp: 3, radius: 0.38, solid: true, loot: { scrap: [0, 1], canned: [0, 1], cloth: [0, 1] } },
-  sign: { label: 'Drewniany znak', hp: 14, xp: 4, radius: 0.4, solid: true, loot: { wood: [1, 2], scrap: [0, 1] } },
-  vending: { label: 'Automat', hp: 50, xp: 15, radius: 0.75, solid: true, loot: { scrap: [2, 3], electronics: [1, 2], canned: [0, 1] } },
-  tv: { label: 'Telewizor', hp: 24, xp: 8, radius: 0.55, solid: true, loot: { scrap: [1, 2], electronics: [1, 1] } },
-  computer: { label: 'Komputer', hp: 34, xp: 11, radius: 0.6, solid: true, loot: { scrap: [1, 2], electronics: [2, 2] } },
-  car: { label: 'Wrak auta', hp: 76, xp: 28, radius: 1.55, solid: true, loot: { scrap: [4, 6], electronics: [1, 1], cloth: [0, 1], canned: [0, 1] } },
-  grave: { label: 'Nagrobek', hp: 42, xp: 11, radius: 0.5, solid: true, loot: { relic: [0, 1], scrap: [0, 1] } },
-  bush: { label: 'Krzak', hp: 8, xp: 3, radius: 0.4, solid: false, loot: { herbs: [1, 2], wood: [0, 1] } },
-  mushroom: { label: 'Grzyby', hp: 5, xp: 3, radius: 0.3, solid: false, loot: { mushroom: [2, 2] } },
-  amber: { label: 'Bursztynowy głaz', hp: 38, xp: 22, radius: 0.6, solid: true, loot: { amber: [1, 1], scrap: [0, 1] } },
-  crystal: { label: 'Kryształowa żyła', hp: 32, xp: 20, radius: 0.55, solid: true, loot: { crystal: [2, 2], scrap: [0, 1] } },
-  totem: { label: 'Totem bagienny', hp: 50, xp: 22, radius: 0.55, solid: true, loot: { crystal: [1, 1], relic: [1, 1], wood: [1, 2] } },
-  chest: { label: 'Skrzynia skarbów', hp: 44, xp: 24, radius: 0.65, solid: true, loot: { crystal: [1, 1], relic: [1, 2], electronics: [1, 1], canned: [1, 1], apteczka: [0, 1], scrap: [2, 3] } },
+  crate: prop('crate', { hp: 24, xp: 6, radius: 0.58, solid: true, loot: { wood: [1, 2], scrap: [1, 2], canned: [0, 1] } }),
+  barrel: prop('barrel', { hp: 20, xp: 5, radius: 0.42, solid: true, loot: { wood: [1, 1], scrap: [0, 2], cloth: [0, 1] } }),
+  fence: prop('fence', { hp: 18, xp: 4, radius: 0.55, solid: true, loot: { wood: [2, 2] } }),
+  table: prop('table', { hp: 22, xp: 5, radius: 0.65, solid: true, loot: { wood: [2, 3], scrap: [0, 1] } }),
+  chair: prop('chair', { hp: 14, xp: 3, radius: 0.38, solid: true, loot: { wood: [1, 1] } }),
+  mailbox: prop('mailbox', { hp: 16, xp: 5, radius: 0.38, solid: true, loot: { scrap: [1, 1], electronics: [0, 1], cloth: [0, 1] } }),
+  trash: prop('trash', { hp: 12, xp: 3, radius: 0.38, solid: true, loot: { scrap: [0, 1], canned: [0, 1], cloth: [0, 1] } }),
+  sign: prop('sign', { hp: 14, xp: 4, radius: 0.4, solid: true, loot: { wood: [1, 2], scrap: [0, 1] } }),
+  vending: prop('vending', { hp: 50, xp: 15, radius: 0.75, solid: true, loot: { scrap: [2, 3], electronics: [1, 2], canned: [0, 1] } }),
+  tv: prop('tv', { hp: 24, xp: 8, radius: 0.55, solid: true, loot: { scrap: [1, 2], electronics: [1, 1] } }),
+  computer: prop('computer', { hp: 34, xp: 11, radius: 0.6, solid: true, loot: { scrap: [1, 2], electronics: [2, 2] } }),
+  car: prop('car', { hp: 76, xp: 28, radius: 1.55, solid: true, loot: { scrap: [4, 6], electronics: [1, 1], cloth: [0, 1], canned: [0, 1] } }),
+  grave: prop('grave', { hp: 42, xp: 11, radius: 0.5, solid: true, loot: { relic: [0, 1], scrap: [0, 1] } }),
+  bush: prop('bush', { hp: 8, xp: 3, radius: 0.4, solid: false, loot: { herbs: [1, 2], wood: [0, 1] } }),
+  mushroom: prop('mushroom', { hp: 5, xp: 3, radius: 0.3, solid: false, loot: { mushroom: [2, 2] } }),
+  amber: prop('amber', { hp: 38, xp: 22, radius: 0.6, solid: true, loot: { amber: [1, 1], scrap: [0, 1] } }),
+  crystal: prop('crystal', { hp: 32, xp: 20, radius: 0.55, solid: true, loot: { crystal: [2, 2], scrap: [0, 1] } }),
+  totem: prop('totem', { hp: 50, xp: 22, radius: 0.55, solid: true, loot: { crystal: [1, 1], relic: [1, 1], wood: [1, 2] } }),
+  chest: prop('chest', { hp: 44, xp: 24, radius: 0.65, solid: true, loot: { crystal: [1, 1], relic: [1, 2], electronics: [1, 1], canned: [1, 1], apteczka: [0, 1], scrap: [2, 3] } }),
 };
 
 // =====================================================================
@@ -953,7 +959,7 @@ World.prototype.buildCityArch = function () {
   this.addMesh(new THREE.BoxGeometry(4.6, 0.14, 0.18), this.mat(0x66523f), 41.4, gy + 2.3, 9.6, { rot: [0, -0.7, -0.11] });
   // roof corner remnants
   this.addBox(35.5, 6.45, 1.6, 0.16, 2.4, 0x777066, { dy: 2.1, rotY: 0.04 });
-  this.mapData.buildings.push({ x: 39.5, z: 8.75, w: 9.4, d: 5.9, name: 'Dworzec' });
+  this.mapData.buildings.push({ x: 39.5, z: 8.75, w: 9.4, d: 5.9, get name() { return t('content.buildings.station'); } });
   this.rectExclusions.push({ x0: 34.2, x1: 44.8, z0: 5.2, z1: 12.3 });
 
   // --- Ruin: Apteka ---
@@ -976,7 +982,7 @@ World.prototype.buildCityArch = function () {
   this.addMesh(new THREE.BoxGeometry(0.3, 1.15, 0.16), gcross, sx, sg + 3.4, sz, { rot: [0, 0.45, 0] });
   this.addMesh(new THREE.BoxGeometry(0.95, 0.3, 0.16), gcross, sx, sg + 3.4, sz, { rot: [0, 0.45, 0] });
   this.addCircleCollider(sx, sz, 0.22);
-  this.mapData.buildings.push({ x: 56.5, z: 25, w: 7.4, d: 6.4, name: 'Apteka' });
+  this.mapData.buildings.push({ x: 56.5, z: 25, w: 7.4, d: 6.4, get name() { return t('content.buildings.pharmacy'); } });
   this.rectExclusions.push({ x0: 52.1, x1: 60.8, z0: 21.2, z1: 28.8 });
 
   // --- Café terrace low walls ---
@@ -1025,7 +1031,7 @@ World.prototype.buildForestArch = function () {
   this.addBox(cx - 1.8, 41.1, 1.4, 0.13, 2.4, 0x8a6450, { dy: 2.38, rotY: 0.05 });
   // window on the back wall
   this.addBox(cx + 0.6, 40.7, 0.95, 0.66, 0.06, 0x213c49, { dy: 1.15, cast: false, matOpts: { rough: 0.35, emissive: 0x1d4654, ei: 0.45 } });
-  this.mapData.buildings.push({ x: cx, z: cz, w: 5.4, d: 5.2, name: 'Chata leśnika' });
+  this.mapData.buildings.push({ x: cx, z: cz, w: 5.4, d: 5.2, get name() { return t('content.buildings.forester'); } });
   this.rectExclusions.push({ x0: -56.2, x1: -46.6, z0: 39.1, z1: 47.0 });
   this.circleExclusions.push({ x: -42, z: 38, r: 4.4 });
 };
@@ -1361,7 +1367,10 @@ World.prototype.buildCampfires = function () {
     light.position.set(0, 1.35, 0);
     group.add(light);
     this.root.add(group);
-    const cf = { id: def.id, name: def.name, x: def.x, z: def.z, y: gy, group, flames, light, active: false, radius: 2.35 };
+    const cf = {
+      id: def.id, get name() { return def.name; }, x: def.x, z: def.z, y: gy,
+      group, flames, light, active: false, radius: 2.35,
+    };
     this.addCircleCollider(def.x, def.z, 0.82);
     this.campfires.push(cf);
     this.circleExclusions.push({ x: def.x, z: def.z, r: 2.4 });
@@ -1464,7 +1473,11 @@ World.prototype.buildTowers = function () {
     this.root.add(group);
     this.addCircleCollider(def.x, def.z, 1.38);
     this.circleExclusions.push({ x: def.x, z: def.z, r: 5.7 });
-    const tower = { id: def.id, name: def.name, region: def.region, x: def.x, z: def.z, y: gy, group, beam, beamMat, ring, ringMat, beacon, beaconMat, screenMat, light, active: false, radius: 3.45 };
+    const tower = {
+      id: def.id, get name() { return def.name; }, get region() { return def.region; },
+      x: def.x, z: def.z, y: gy, group, beam, beamMat, ring, ringMat, beacon, beaconMat,
+      screenMat, light, active: false, radius: 3.45,
+    };
     this.towers.push(tower);
     this.setTowerActive(def.id, false);
   }
@@ -1545,15 +1558,19 @@ World.prototype.buildNotes = function () {
     const halo = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.3, 18), new THREE.MeshBasicMaterial({ color: 0xffd15c, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, fog: false }));
     halo.rotation.x = -Math.PI / 2; halo.position.y = 2.15; group.add(halo);
     this.root.add(group);
-    this.notes.push({ ...def, y: gy, group, diamond, halo, collected: false, radius: 2.15, baseY: 2.15 });
+    this.notes.push({
+      id: def.id, x: def.x, z: def.z,
+      get title() { return def.title; }, get place() { return def.place; }, get text() { return def.text; },
+      y: gy, group, diamond, halo, collected: false, radius: 2.15, baseY: 2.15,
+    });
     this.circleExclusions.push({ x: def.x, z: def.z, r: 1.6 });
   }
 };
 
 World.prototype.buildFishingSpots = function () {
   const defs = [
-    { id: 'lake', name: 'Łowisko nad jeziorem', spot: this.shore.lake },
-    { id: 'beach', name: 'Brzeg morza', spot: this.shore.beach },
+    { id: 'lake', spot: this.shore.lake },
+    { id: 'beach', spot: this.shore.beach },
   ];
   for (const d of defs) {
     const { x, z } = d.spot;
@@ -1567,9 +1584,9 @@ World.prototype.buildFishingSpots = function () {
       rings.push(ring);
     }
     this.root.add(group);
-    const spot = { ...d, x, z, y: 0.2, group, rings, cooldown: 0, radius: 2.9 };
+    const spot = { id: d.id, get name() { return t(`content.fishing.${d.id}`); }, x, z, y: 0.2, group, rings, cooldown: 0, radius: 2.9 };
     this.fishing.push(spot);
-    this.mapData.fishing.push({ id: d.id, name: d.name, x, z });
+    this.mapData.fishing.push({ id: d.id, get name() { return t(`content.fishing.${d.id}`); }, x, z });
     this.circleExclusions.push({ x, z, r: 2.2 });
   }
 };
