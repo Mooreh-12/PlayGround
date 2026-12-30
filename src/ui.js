@@ -757,7 +757,7 @@ export class GameUI {
         ${row('Interakcja', 'Ręka — świeci, gdy coś jest w zasięgu')}
         ${row('Leczenie', 'Serce')}
         ${row('Petarda', 'Bomba')}
-        ${row('Kamera', 'Przeciągnij palcem po ekranie')}
+        ${row('Kamera', 'Stały rzut izometryczny')}
       </div>
       <div class="help-col">
         <h4>${icon('attack')} Klawiatura i mysz</h4>
@@ -767,7 +767,7 @@ export class GameUI {
         ${row('Interakcja', '<kbd>E</kbd>')}
         ${row('Leczenie', '<kbd>Q</kbd>')}
         ${row('Petarda', '<kbd>R</kbd>')}
-        ${row('Kamera', 'Przeciągnij myszą · <kbd>Z</kbd><kbd>X</kbd> · kółko = zoom')}
+        ${row('Kamera', 'Stały rzut izometryczny · <kbd>Z</kbd><kbd>X</kbd> / kółko = zoom')}
         ${row('Menu', '<kbd>Tab</kbd> ekwipunek · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pauza')}
       </div>
       <div class="help-col">
@@ -778,7 +778,7 @@ export class GameUI {
         ${row('Interakcja', '<kbd>A</kbd>')}
         ${row('Leczenie', '<kbd>Y</kbd>')}
         ${row('Petarda', '<kbd>LB</kbd>')}
-        ${row('Kamera', 'Prawy drążek')}
+        ${row('Kamera', 'Prawy drążek (góra/dół) = zoom')}
         ${row('Menu', '<kbd>Start</kbd> pauza · <kbd>Back</kbd> mapa')}
       </div>
     </div>

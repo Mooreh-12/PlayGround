@@ -34,6 +34,16 @@ const angleDiff = (a, b) => {
 };
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
+// Classic isometric projection: 45° yaw and ~35.26° pitch (camera sits on the (1,1,1) diagonal).
+const ISO_YAW = Math.PI / 4;
+const ISO_PITCH = Math.atan(Math.SQRT1_2);
+const ISO_OX = Math.sin(ISO_YAW) * Math.cos(ISO_PITCH);
+const ISO_OY = Math.sin(ISO_PITCH);
+const ISO_OZ = Math.cos(ISO_YAW) * Math.cos(ISO_PITCH);
+const CAM_DIST = 120;
+const ZOOM_MIN = 0.62;
+const ZOOM_MAX = 1.65;
+
 // Enemy population per region. Positions are sampled inside the radius.
 const SPAWN_AREAS = [
   { x: 2, z: 27, r: 13, count: 5, types: ['shambler', 'shambler', 'runner', 'shambler', 'runner'] },
@@ -90,7 +100,10 @@ class Game {
     this.stamina = 100;
     this.staminaDelay = 0;
 
-    this.cam = { yaw: 0, pitch: 0.82, zoom: 1, shake: 0, tx: 0, ty: 0, tz: 0, ready: false };
+    this.cam = { yaw: ISO_YAW, pitch: ISO_PITCH, zoom: 1, shake: 0, tx: 0, ty: 0, tz: 0, ready: false };
+    this._viewH = 0;
+    this._viewA = 0;
+    this._viewCur = null;
     this.keys = new Set();
     this.pad = null;
     this.padPrev = [];
@@ -156,18 +169,20 @@ class Game {
       throw err;
     }
     this.renderer = renderer;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.lowPower ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.lowPower ? 1.35 : 2));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = this.lowPower ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(50, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 620);
-    this.camera.position.set(-2, 17, 66);
-    this.camera.lookAt(4, 3.5, 42);
+    // Isometric orthographic camera — no perspective distortion, fixed 45° viewing angle.
+    this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 800);
+    this.applyCameraView(15);
+    this.camera.position.set(ISO_OX * CAM_DIST, ISO_OY * CAM_DIST, ISO_OZ * CAM_DIST);
+    this.camera.lookAt(0, 0, 0);
 
     this.ui.setLoadingText('Wznoszenie wyspy…');
     await nextFrame();
@@ -420,7 +435,7 @@ class Game {
     this.resetTransient();
     this.applyWorldState();
     this.player.x = this.state.x; this.player.z = this.state.z; this.player.facing = this.state.facing;
-    this.cam.yaw = 0; this.cam.pitch = 0.82; this.cam.zoom = 1;
+    this.cam.yaw = ISO_YAW; this.cam.pitch = ISO_PITCH; this.cam.zoom = 1;
     this.cam.tx = this.player.x; this.cam.tz = this.player.z; this.cam.ty = heightAt(this.player.x, this.player.z) + 1.4;
     this.audio.intensity = 0.08;
     this.ui.hideTitle();
@@ -475,7 +490,7 @@ class Game {
     if (this.world.blocked(this.player.x, this.player.z, this.player.radius)) {
       this.player.x = this._startPos.x; this.player.z = this._startPos.z; this.player.facing = this._startPos.facing;
     }
-    this.cam.yaw = 0; this.cam.pitch = 0.82; this.cam.zoom = 1;
+    this.cam.yaw = ISO_YAW; this.cam.pitch = ISO_PITCH; this.cam.zoom = 1;
     this.cam.tx = this.player.x; this.cam.tz = this.player.z; this.cam.ty = heightAt(this.player.x, this.player.z) + 1.4;
     this.audio.intensity = 0.08;
     this.ui.hideTitle();
@@ -517,10 +532,7 @@ class Game {
       const dx = e.clientX - this.dragX, dy = e.clientY - this.dragY;
       this.dragX = e.clientX; this.dragY = e.clientY;
       this.dragMoved += Math.abs(dx) + Math.abs(dy);
-      if (this.dragMoved > 5 && this.state && !this.modal) {
-        this.cam.yaw -= dx * 0.0055;
-        this.cam.pitch = clamp(this.cam.pitch + dy * 0.004, 0.34, 1.28);
-      }
+      // The isometric view is fixed; dragging no longer rotates the camera.
     });
     const endDrag = (e) => {
       if (e.pointerId !== this.dragId) return;
@@ -533,7 +545,7 @@ class Game {
     cv.addEventListener('lostpointercapture', (e) => { if (e.pointerId === this.dragId) { this.dragId = null; this.mouseAttackHeld = false; } });
     cv.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.cam.zoom = clamp(this.cam.zoom + e.deltaY * 0.0011, 0.62, 1.65);
+      this.cam.zoom = clamp(this.cam.zoom + e.deltaY * 0.0011, ZOOM_MIN, ZOOM_MAX);
     }, { passive: false });
   }
 
@@ -544,12 +556,26 @@ class Game {
     this.dragId = null;
   }
 
+  applyCameraView(viewHeight) {
+    const cam = this.camera;
+    if (!cam) return;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (Math.abs(this._viewH - viewHeight) < 0.0005 && Math.abs(this._viewA - aspect) < 0.0005) return;
+    this._viewH = viewHeight;
+    this._viewA = aspect;
+    const halfH = viewHeight * 0.5;
+    cam.top = halfH;
+    cam.bottom = -halfH;
+    cam.left = -halfH * aspect;
+    cam.right = halfH * aspect;
+    cam.updateProjectionMatrix();
+  }
+
   onResize() {
     if (!this.renderer || !this.camera) return;
     const w = window.innerWidth, h = Math.max(1, window.innerHeight);
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this._viewA = 0;
   }
 
   onKeyDown(e) {
@@ -633,11 +659,8 @@ class Game {
       if (just(4)) this.tryBomb();
       if (just(9)) this.openMenu('more');
       if (just(8)) this.openMenu('map');
-      // Right stick rotates the camera.
-      if (rx || ry) {
-        this.cam.yaw -= rx * 2.4 * dt;
-        this.cam.pitch = clamp(this.cam.pitch + ry * 1.7 * dt, 0.34, 1.28);
-      }
+      // Right stick zooms the isometric view (vertical axis).
+      if (ry) this.cam.zoom = clamp(this.cam.zoom + ry * 0.95 * dt, ZOOM_MIN, ZOOM_MAX);
     } else if (this.state && this.modal) {
       if (just(9) || just(1)) {
         if (this.modal === 'menu') this.ui.closeMenu();
@@ -692,9 +715,9 @@ class Game {
       if (this.keys.has('KeyJ') || this.input.touchAttack || (this.mouseAttackHeld && this.dragMoved < 8)) {
         this.tryAttack();
       }
-      // Keyboard camera orbit.
-      if (this.keys.has('KeyZ')) this.cam.yaw += 1.9 * dt;
-      if (this.keys.has('KeyX')) this.cam.yaw -= 1.9 * dt;
+      // Keyboard zoom for the isometric view.
+      if (this.keys.has('KeyZ')) this.cam.zoom = clamp(this.cam.zoom - 0.9 * dt, ZOOM_MIN, ZOOM_MAX);
+      if (this.keys.has('KeyX')) this.cam.zoom = clamp(this.cam.zoom + 0.9 * dt, ZOOM_MIN, ZOOM_MAX);
     }
 
     if (s) {
@@ -759,16 +782,28 @@ class Game {
     }
   }
 
+  applyViewSmooth(targetView, dt) {
+    if (this._viewCur == null) this._viewCur = targetView;
+    const k = dt > 0 ? 1 - Math.exp(-dt * 7) : 1;
+    this._viewCur += (targetView - this._viewCur) * k;
+    if (Math.abs(this._viewCur - targetView) < 0.01) this._viewCur = targetView;
+    this.applyCameraView(this._viewCur);
+  }
+
   updateCamera(dt) {
     const cam = this.camera;
     if (!cam) return;
-    // Title vista: slow orbit around the camp and lake.
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    // Title vista: fixed isometric angle with a slow, gentle pan over camp & lake.
     if (!this.state || this.modal === 'title') {
-      const a = this.time * 0.055 + 0.5;
-      const cx = -2 + Math.sin(a) * 36;
-      const cz = 33 + Math.cos(a) * 36;
-      cam.position.set(cx, 17.5 + Math.sin(a * 1.7) * 1.4, cz);
-      cam.lookAt(5.5, 3.2, 43);
+      const view = (aspect < 0.75 ? 60 : aspect < 1.05 ? 55 : 48) * (1 + Math.sin(this.time * 0.09) * 0.025);
+      this.applyViewSmooth(view, dt);
+      const drift = this.time * 0.05;
+      const tx = 4 + Math.sin(drift) * 9;
+      const ty = 2.2;
+      const tz = 37 + Math.cos(drift * 0.72) * 7;
+      cam.position.set(tx + ISO_OX * CAM_DIST, ty + ISO_OY * CAM_DIST, tz + ISO_OZ * CAM_DIST);
+      cam.lookAt(tx, ty, tz);
       return;
     }
     const p = this.player;
@@ -781,6 +816,9 @@ class Game {
     this.cam.ty += (gy - this.cam.ty) * k;
     this.cam.tz += (p.z - this.cam.tz) * k;
 
+    const baseView = aspect < 0.75 ? 17.5 : aspect < 1.05 ? 16.5 : 15;
+    this.applyViewSmooth(baseView * this.cam.zoom, dt);
+
     let shakeX = 0, shakeY = 0, shakeZ = 0;
     if (this.cam.shake > 0) {
       this.cam.shake = Math.max(0, this.cam.shake - dt * 2.2);
@@ -789,21 +827,12 @@ class Game {
       shakeY = (Math.random() - 0.5) * m;
       shakeZ = (Math.random() - 0.5) * m;
     }
-    const aspect = cam.aspect || 1;
-    const baseDist = aspect < 0.75 ? 16.5 : aspect < 1.05 ? 15 : 13.2;
-    const dist = baseDist * this.cam.zoom;
-    const cp = Math.cos(this.cam.pitch), sp = Math.sin(this.cam.pitch);
-    const ox = Math.sin(this.cam.yaw) * cp * dist;
-    const oz = Math.cos(this.cam.yaw) * cp * dist;
-    const oy = sp * dist;
-    let px = this.cam.tx + ox + shakeX;
-    let py = this.cam.ty + oy + shakeY;
-    let pz = this.cam.tz + oz + shakeZ;
-    // Never let the camera dip under the terrain.
-    const minY = heightAt(px, pz) + 1.0;
-    if (py < minY) py = minY;
-    cam.position.set(px, py, pz);
-    cam.lookAt(this.cam.tx + shakeX * 0.4, this.cam.ty + 0.1, this.cam.tz + shakeZ * 0.4);
+    cam.position.set(
+      this.cam.tx + ISO_OX * CAM_DIST + shakeX,
+      this.cam.ty + ISO_OY * CAM_DIST + shakeY,
+      this.cam.tz + ISO_OZ * CAM_DIST + shakeZ,
+    );
+    cam.lookAt(this.cam.tx, this.cam.ty + 0.1, this.cam.tz);
   }
 
   // ===================================================================
@@ -1852,7 +1881,7 @@ class Game {
     this.stamina = this.maxStamina();
     this.player.x = 0.8; this.player.z = 49.0; this.player.facing = Math.PI;
     this.player.invuln = 1.2; this.player.dodgeT = 0;
-    this.cam.yaw = 0; this.cam.ready = false;
+    this.cam.yaw = ISO_YAW; this.cam.pitch = ISO_PITCH; this.cam.ready = false;
     this.ui.hideDeath();
     this.modal = null;
     this.ui.syncChrome();
