@@ -34,16 +34,16 @@
 ### Aplikacja Android (APK)
 Gotowy plik: `PikseloweKrainy-v1.1.apk` (w katalogu głównym oraz `dist/`). Jest też kopiowany do `dist/PikseloweKrainy-latest.apk`.
 
-- Aplikacja opakowuje całą grę w WebView i działa **offline** bez żadnego serwera — postęp zapisuje się lokalnie w aplikacji.
-- Aby korzystać z konta online, gildii, czatu i płatności, należy w ekranie startowym aplikacji wpisać adres serwera (np. `https://twoj-serwer.pl`) i kliknąć **Zapisz**. Można też zbudować APK z domyślnie wpisanym adresem: `API_BASE=https://twoj-serwer.pl bash android/build-apk.sh`.
-- APK jest podpisany kluczem deweloperskim (v2/v3), `minSdk 24` (Android 7.0+), `targetSdk 35`, uprawnienie tylko do internetu. Ikona i motyw są wbudowane.
+- Aplikacja opakowuje całą grę w WebView i działa także **offline** — postęp zapisuje się lokalnie w aplikacji.
+- Adres serwera online jest **wbudowany w APK podczas budowania** i ukryty przed graczem — w interfejsie nie ma pola ani przycisku do jego zmiany. Aby zbudować APK z wybranym serwerem, użyj: `API_BASE=https://twoj-serwer.pl bash android/build-apk.sh`.
+- APK jest podpisany kluczem deweloperskim (v2/v3), `minSdk 24` (Android 7.0+), `targetSdk 35`, uprawnienia do internetu i stanu sieci. Ikona i motyw są wbudowane.
 
 #### Ponowne zbudowanie APK
 Wymagane: Android SDK (build-tools 35.0.0, platform `android-35`), JDK (`javac`, `keytool`), `zip`.
 ```bash
 bash android/build-apk.sh
 ```
-Domyślnie tworzy `dist/PikseloweKrainy-v1.1.apk` i weryfikuje podpis przez `apksigner verify`. Plik źródłowy aktywności: `android/src/pl/pikselowekrainy/gra/MainActivity.java`; konfiguracja serwera w APK: `js/runtime-config.js` (placeholder `__PK_DEFAULT_API_BASE__`).
+Domyślnie tworzy `dist/PikseloweKrainy-v1.1.apk` i weryfikuje podpis przez `apksigner verify`. Plik źródłowy aktywności: `android/src/pl/pikselowekrainy/gra/MainActivity.java`; adres serwera jest wbudowywany w `js/runtime-config.js` (placeholder `__PK_DEFAULT_API_BASE__`).
 
 ### Uruchomienie serwera / wersji web
 ```bash
