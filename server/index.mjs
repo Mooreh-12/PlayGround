@@ -39,6 +39,10 @@ function emptyDb() {
     sessions: {},
     pending: {},
     resetCodes: {},
+    integrations: {
+      email: {},
+      sms: {},
+    },
   }
 }
 
@@ -46,7 +50,12 @@ function loadDb() {
   try {
     if (existsSync(DB_FILE)) {
       const parsed = JSON.parse(readFileSync(DB_FILE, 'utf8'))
-      return { ...emptyDb(), ...parsed }
+      const merged = { ...emptyDb(), ...parsed }
+      merged.integrations = {
+        email: { ...(merged.integrations?.email || {}) },
+        sms: { ...(merged.integrations?.sms || {}) },
+      }
+      return merged
     }
   } catch (error) {
     console.error('Nie udało się odczytać bazy danych, tworzę nową:', error.message)
@@ -313,48 +322,153 @@ function removeSseClient(userId, res) {
   }
 }
 
-// ── Weryfikacja e-mail / SMS ───────────────────────────────────────────────
-async function deliverCode(pending, code) {
-  if (pending.method === 'email' && process.env.RESEND_API_KEY && pending.email) {
-    const from = process.env.MAIL_FROM || 'Orbit <onboarding@resend.dev>'
-    const response = await fetch('https://api.resend.com/emails', {
+// ── Konfiguracja e-mail / SMS ──────────────────────────────────────────────
+// Wartości zapisane w panelu administratora mają pierwszeństwo przed zmiennymi
+// środowiskowymi. Sekrety nigdy nie są zwracane do klienta w pełnej postaci.
+function integrationConfig() {
+  const stored = db.integrations || {}
+  const emailStored = stored.email || {}
+  const smsStored = stored.sms || {}
+  return {
+    email: {
+      apiKey: String(emailStored.apiKey || process.env.RESEND_API_KEY || '').trim(),
+      from: String(emailStored.from || process.env.MAIL_FROM || 'Orbit <onboarding@resend.dev>').trim(),
+    },
+    sms: {
+      accountSid: String(smsStored.accountSid || process.env.TWILIO_ACCOUNT_SID || '').trim(),
+      authToken: String(smsStored.authToken || process.env.TWILIO_AUTH_TOKEN || '').trim(),
+      from: String(smsStored.from || process.env.TWILIO_FROM || '').trim(),
+    },
+  }
+}
+
+function smsConfigured(sms) {
+  return Boolean(sms.accountSid && sms.authToken && sms.from)
+}
+
+function maskSecret(value = '') {
+  const s = String(value)
+  if (!s) return ''
+  if (s.length <= 8) return '•'.repeat(Math.max(4, s.length))
+  return `${s.slice(0, 3)}••••••${s.slice(-4)}`
+}
+
+function publicIntegrations() {
+  const cfg = integrationConfig()
+  const stored = db.integrations || {}
+  const emailStored = stored.email || {}
+  const smsStored = stored.sms || {}
+  const envEmail = Boolean(process.env.RESEND_API_KEY)
+  const envSms = Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM)
+  const emailPanel = Boolean(emailStored.apiKey)
+  const smsPanel = Boolean(smsStored.accountSid && smsStored.authToken && smsStored.from)
+  return {
+    email: {
+      provider: 'resend',
+      configured: Boolean(cfg.email.apiKey),
+      source: emailPanel ? 'panel' : envEmail ? 'env' : 'none',
+      hasPanelConfig: Boolean(emailStored.apiKey || emailStored.from),
+      from: cfg.email.from,
+      apiKeyHint: maskSecret(cfg.email.apiKey),
+      apiKeyStored: Boolean(emailStored.apiKey),
+      fromStored: Boolean(emailStored.from),
+    },
+    sms: {
+      provider: 'twilio',
+      configured: smsConfigured(cfg.sms),
+      source: smsPanel ? 'panel' : envSms ? 'env' : 'none',
+      hasPanelConfig: Boolean(smsStored.accountSid || smsStored.authToken || smsStored.from),
+      accountSid: cfg.sms.accountSid,
+      from: cfg.sms.from,
+      authTokenHint: maskSecret(cfg.sms.authToken),
+      authTokenStored: Boolean(smsStored.authToken),
+      accountSidStored: Boolean(smsStored.accountSid),
+      fromStored: Boolean(smsStored.from),
+    },
+  }
+}
+
+async function providerFailure(response, fallback) {
+  let detail = ''
+  try {
+    const data = await response.json()
+    detail = String(data?.message || data?.error || '').trim()
+  } catch {
+    /* odpowiedź dostawcy nie jest JSON-em */
+  }
+  const error = new Error(detail ? `${fallback}: ${detail.slice(0, 220)}` : fallback)
+  error.providerStatus = response.status
+  return error
+}
+
+async function sendEmail(cfg, { to, subject, text }) {
+  let response
+  try {
+    response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        Authorization: `Bearer ${cfg.apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from,
-        to: [pending.email],
-        subject: `Twój kod weryfikacyjny Orbit: ${code}`,
-        text: `Cześć ${pending.name},\n\nTwój kod weryfikacyjny Orbit to: ${code}\n\nKod jest ważny przez 15 minut. Jeśli to nie Ty, zignoruj tę wiadomość.`,
+        from: cfg.from || 'Orbit <onboarding@resend.dev>',
+        to: [to],
+        subject,
+        text,
       }),
     })
-    if (!response.ok) throw new HttpError(502, 'Nie udało się wysłać e-maila z kodem weryfikacyjnym.')
-    return { delivered: true }
+  } catch {
+    throw new Error('Brak połączenia z serwerem Resend.')
   }
-  if (
-    pending.method === 'phone' &&
-    process.env.TWILIO_ACCOUNT_SID &&
-    process.env.TWILIO_AUTH_TOKEN &&
-    process.env.TWILIO_FROM &&
-    pending.phone
-  ) {
-    const sid = process.env.TWILIO_ACCOUNT_SID
-    const body = new URLSearchParams({
-      To: pending.phone,
-      From: process.env.TWILIO_FROM,
-      Body: `Orbit: Twój kod weryfikacyjny to ${code}. Kod jest ważny 15 minut.`,
-    })
-    const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+  if (!response.ok) throw await providerFailure(response, `Resend odrzucił żądanie (HTTP ${response.status})`)
+}
+
+async function sendSms(cfg, { to, body }) {
+  const sid = cfg.accountSid
+  let response
+  try {
+    response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
       method: 'POST',
       headers: {
-        Authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}`,
+        Authorization: `Basic ${Buffer.from(`${sid}:${cfg.authToken}`).toString('base64')}`,
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body,
+      body: new URLSearchParams({
+        To: to,
+        From: cfg.from,
+        Body: body,
+      }),
     })
-    if (!response.ok) throw new HttpError(502, 'Nie udało się wysłać SMS-a z kodem weryfikacyjnym.')
+  } catch {
+    throw new Error('Brak połączenia z serwerem Twilio.')
+  }
+  if (!response.ok) throw await providerFailure(response, `Twilio odrzuciło żądanie (HTTP ${response.status})`)
+}
+
+// ── Weryfikacja e-mail / SMS ───────────────────────────────────────────────
+async function deliverCode(pending, code) {
+  const cfg = integrationConfig()
+  if (pending.method === 'email' && cfg.email.apiKey && pending.email) {
+    try {
+      await sendEmail(cfg.email, {
+        to: pending.email,
+        subject: `Twój kod weryfikacyjny Orbit: ${code}`,
+        text: `Cześć ${pending.name},\n\nTwój kod weryfikacyjny Orbit to: ${code}\n\nKod jest ważny przez 15 minut. Jeśli to nie Ty, zignoruj tę wiadomość.`,
+      })
+    } catch {
+      throw new HttpError(502, 'Nie udało się wysłać e-maila z kodem weryfikacyjnym. Sprawdź konfigurację poczty w panelu administratora.')
+    }
+    return { delivered: true }
+  }
+  if (pending.method === 'phone' && smsConfigured(cfg.sms) && pending.phone) {
+    try {
+      await sendSms(cfg.sms, {
+        to: pending.phone,
+        body: `Orbit: Twój kod weryfikacyjny to ${code}. Kod jest ważny 15 minut.`,
+      })
+    } catch {
+      throw new HttpError(502, 'Nie udało się wysłać SMS-a z kodem weryfikacyjnym. Sprawdź konfigurację SMS w panelu administratora.')
+    }
     return { delivered: true }
   }
   return { delivered: false }
@@ -1219,6 +1333,221 @@ route('POST', '/api/admin/audit', async ({ req, res, body }) => {
   if (action) addAudit(admin, action, detail)
   saveDb()
   sendJson(res, 200, authPayload(admin))
+})
+
+// Konfiguracja dostawców e-mail / SMS (tylko administrator)
+function validSenderAddress(value) {
+  const raw = String(value || '').trim()
+  if (!raw || raw.length > 200 || /[\r\n]/.test(raw)) return false
+  const match = raw.match(/<([^<>]+)>$/)
+  const address = match ? match[1].trim() : raw
+  return EMAIL_RE.test(address)
+}
+
+function validSmsFrom(value) {
+  const raw = String(value || '').trim()
+  if (!raw || raw.length > 40 || /[\r\n]/.test(raw)) return false
+  return /^\+[1-9]\d{6,14}$/.test(raw) || /^[A-Za-z0-9 ._-]{1,11}$/.test(raw)
+}
+
+route('GET', '/api/admin/integrations', async ({ req, res }) => {
+  requireAdmin(req)
+  sendJson(res, 200, { ok: true, integrations: publicIntegrations() })
+})
+
+route('PATCH', '/api/admin/integrations', async ({ req, res, body }) => {
+  const admin = requireAdmin(req)
+  if (!db.integrations || typeof db.integrations !== 'object') db.integrations = { email: {}, sms: {} }
+  if (!db.integrations.email || typeof db.integrations.email !== 'object') db.integrations.email = {}
+  if (!db.integrations.sms || typeof db.integrations.sms !== 'object') db.integrations.sms = {}
+  const emailStored = db.integrations.email
+  const smsStored = db.integrations.sms
+  const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
+  const changedChannels = []
+  let emailChanged = false
+  let smsChanged = false
+
+  const emailPatch = body?.email && typeof body.email === 'object' ? body.email : null
+  if (emailPatch) {
+    if (has(emailPatch, 'apiKey')) {
+      if (emailPatch.apiKey === null) {
+        if (emailStored.apiKey) {
+          delete emailStored.apiKey
+          emailChanged = true
+        }
+      } else {
+        const apiKey = String(emailPatch.apiKey || '').trim()
+        if (apiKey) {
+          if (apiKey.length < 8 || apiKey.length > 300) throw new HttpError(400, 'Klucz API Resend ma nieprawidłową długość.')
+          if (emailStored.apiKey !== apiKey) {
+            emailStored.apiKey = apiKey
+            emailChanged = true
+          }
+        }
+      }
+    }
+    if (has(emailPatch, 'from')) {
+      if (emailPatch.from === null) {
+        if (emailStored.from) {
+          delete emailStored.from
+          emailChanged = true
+        }
+      } else {
+        const from = String(emailPatch.from || '').trim()
+        if (from) {
+          if (!validSenderAddress(from)) throw new HttpError(400, 'Podaj poprawny adres nadawcy, np. Orbit <no-reply@twojadomena.pl>.')
+          if (emailStored.from !== from) {
+            emailStored.from = from
+            emailChanged = true
+          }
+        }
+      }
+    }
+    if (emailChanged) changedChannels.push('email')
+  }
+
+  const smsPatch = body?.sms && typeof body.sms === 'object' ? body.sms : null
+  if (smsPatch) {
+    if (has(smsPatch, 'accountSid')) {
+      if (smsPatch.accountSid === null) {
+        if (smsStored.accountSid) {
+          delete smsStored.accountSid
+          smsChanged = true
+        }
+      } else {
+        const accountSid = String(smsPatch.accountSid || '').trim()
+        if (accountSid) {
+          if (!/^AC[0-9a-fA-F]{32}$/.test(accountSid)) throw new HttpError(400, 'Account SID Twilio powinien zaczynać się od „AC” i mieć 32 znaki szesnastkowe.')
+          if (smsStored.accountSid !== accountSid) {
+            smsStored.accountSid = accountSid
+            smsChanged = true
+          }
+        }
+      }
+    }
+    if (has(smsPatch, 'authToken')) {
+      if (smsPatch.authToken === null) {
+        if (smsStored.authToken) {
+          delete smsStored.authToken
+          smsChanged = true
+        }
+      } else {
+        const authToken = String(smsPatch.authToken || '').trim()
+        if (authToken) {
+          if (authToken.length < 16 || authToken.length > 200 || /\s/.test(authToken)) {
+            throw new HttpError(400, 'Auth Token Twilio ma nieprawidłowy format.')
+          }
+          if (smsStored.authToken !== authToken) {
+            smsStored.authToken = authToken
+            smsChanged = true
+          }
+        }
+      }
+    }
+    if (has(smsPatch, 'from')) {
+      if (smsPatch.from === null) {
+        if (smsStored.from) {
+          delete smsStored.from
+          smsChanged = true
+        }
+      } else {
+        const from = String(smsPatch.from || '').trim()
+        if (from) {
+          if (!validSmsFrom(from)) throw new HttpError(400, 'Podaj numer nadawcy SMS w formacie E.164 (np. +14155550123) lub nazwę nadawcy (max 11 znaków).')
+          if (smsStored.from !== from) {
+            smsStored.from = from
+            smsChanged = true
+          }
+        }
+      }
+    }
+    if (smsChanged) changedChannels.push('sms')
+  }
+
+  if (changedChannels.length) {
+    const info = publicIntegrations()
+    const cfg = integrationConfig()
+    if (emailChanged) {
+      addAudit(
+        admin,
+        'Zmieniono konfigurację e-maila',
+        `Dostawca: Resend · ${info.email.configured ? 'kanał aktywny' : 'kanał nieaktywny'} · nadawca: ${cfg.email.from}`,
+      )
+    }
+    if (smsChanged) {
+      addAudit(
+        admin,
+        'Zmieniono konfigurację SMS',
+        `Dostawca: Twilio · ${info.sms.configured ? 'kanał aktywny' : 'kanał nieaktywny'} · nadawca: ${cfg.sms.from || '—'}`,
+      )
+    }
+    saveDb()
+  }
+
+  const labels = changedChannels.map((channel) => (channel === 'email' ? 'e-mail' : 'SMS'))
+  sendJson(
+    res,
+    200,
+    authPayload(admin, {
+      integrations: publicIntegrations(),
+      message: labels.length ? `Zapisano konfigurację: ${labels.join(', ')}.` : 'Brak zmian do zapisania.',
+    }),
+  )
+})
+
+route('POST', '/api/admin/integrations/test', async ({ req, res, body }) => {
+  const admin = requireAdmin(req)
+  const channel = body.channel === 'sms' ? 'sms' : 'email'
+  const to = String(body.to || '').trim()
+  const cfg = integrationConfig()
+  const info = publicIntegrations()
+
+  if (channel === 'email') {
+    if (!EMAIL_RE.test(to)) throw new HttpError(400, 'Podaj poprawny adres e-mail do wysłania testu.')
+    if (!info.email.configured) throw new HttpError(400, 'Najpierw zapisz klucz API Resend w konfiguracji e-maila.')
+    try {
+      await sendEmail(cfg.email, {
+        to,
+        subject: 'Test konfiguracji e-maila Orbit',
+        text: `Cześć ${admin.name},\n\nTo jest testowa wiadomość z konfiguracji e-maila w Orbit. Jeśli ją widzisz, wysyłka działa poprawnie.\n\n— Orbit`,
+      })
+    } catch (error) {
+      throw new HttpError(502, `Nie udało się wysłać testowego e-maila. ${error.message || 'Sprawdź klucz API i adres nadawcy.'}`)
+    }
+    addAudit(admin, 'Test konfiguracji e-maila', `Wysłano testowy e-mail na ${maskEmail(to)}`)
+    saveDb()
+    sendJson(
+      res,
+      200,
+      authPayload(admin, {
+        integrations: publicIntegrations(),
+        message: `Testowy e-mail został wysłany na ${maskEmail(to)}. Sprawdź skrzynkę (także folder spam).`,
+      }),
+    )
+    return
+  }
+
+  if (phoneDigits(to).length < 9) throw new HttpError(400, 'Podaj poprawny numer telefonu do wysłania testu (min. 9 cyfr).')
+  if (!info.sms.configured) throw new HttpError(400, 'Najpierw uzupełnij Account SID, Auth Token i numer nadawcy Twilio.')
+  try {
+    await sendSms(cfg.sms, {
+      to,
+      body: 'Orbit: to jest testowa wiadomość SMS z konfiguracji panelu administratora. Jeśli ją widzisz, wysyłka działa poprawnie.',
+    })
+  } catch (error) {
+    throw new HttpError(502, `Nie udało się wysłać testowego SMS-a. ${error.message || 'Sprawdź dane konta Twilio i numer nadawcy.'}`)
+  }
+  const lastThree = phoneDigits(to).slice(-3)
+  addAudit(admin, 'Test konfiguracji SMS', `Wysłano testowy SMS na numer ••• ${lastThree}`)
+  saveDb()
+  sendJson(
+    res,
+    200,
+    authPayload(admin, {
+      integrations: publicIntegrations(),
+      message: `Testowy SMS został wysłany na numer kończący się ${lastThree}. Sprawdź telefon.`,
+    }),
+  )
 })
 
 // Połączenia

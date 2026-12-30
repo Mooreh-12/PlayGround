@@ -1031,6 +1031,41 @@ export default function App() {
     [applyPayload],
   )
 
+  const adminLoadIntegrations = useCallback(async () => {
+    try {
+      const data = await api('/admin/integrations')
+      return { ok: true, integrations: data.integrations }
+    } catch (err) {
+      return { ok: false, error: err.message }
+    }
+  }, [])
+
+  const adminSaveIntegrations = useCallback(
+    async (patch) => {
+      try {
+        const data = await api('/admin/integrations', { method: 'PATCH', body: patch })
+        applyPayload(data)
+        return { ok: true, integrations: data.integrations, message: data.message }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
+    },
+    [applyPayload],
+  )
+
+  const adminTestIntegration = useCallback(
+    async (channel, to) => {
+      try {
+        const data = await api('/admin/integrations/test', { method: 'POST', body: { channel, to } })
+        applyPayload(data)
+        return { ok: true, integrations: data.integrations, message: data.message }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
+    },
+    [applyPayload],
+  )
+
   const setActiveConversation = useCallback((id) => {
     setActiveConvId(id)
     setInfoOpen(false)
@@ -1224,6 +1259,9 @@ export default function App() {
                   onResolveReport={adminResolveReport}
                   onDeleteMessage={adminDeleteMessage}
                   onAddAudit={adminAddAudit}
+                  onLoadIntegrations={adminLoadIntegrations}
+                  onSaveIntegrations={adminSaveIntegrations}
+                  onTestIntegration={adminTestIntegration}
                   onToast={pushToast}
                 />
               ) : (

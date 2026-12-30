@@ -27,6 +27,7 @@ import {
   PhoneMissed,
   PhoneOutgoing,
   Search,
+  Settings2,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -39,6 +40,7 @@ import {
   X,
 } from 'lucide-react'
 import { Avatar, Badge, EmptyState, Modal, Toggle } from '../components/ui'
+import AdminIntegrations from './AdminIntegrations'
 import {
   cx,
   formatBytes,
@@ -62,6 +64,7 @@ const TABS = [
   { id: 'contacts', label: 'Kontakty', icon: Contact },
   { id: 'calls', label: 'Połączenia', icon: PhoneCall },
   { id: 'reports', label: 'Zgłoszenia', icon: Flag },
+  { id: 'integrations', label: 'E-mail i SMS', icon: Settings2 },
   { id: 'audit', label: 'Dziennik', icon: FileClock },
 ]
 
@@ -235,6 +238,9 @@ export default function AdminView({
   onResolveReport,
   onDeleteMessage,
   onAddAudit,
+  onLoadIntegrations,
+  onSaveIntegrations,
+  onTestIntegration,
   onToast,
 }) {
   const { users, conversations, messages, calls, reports, auditLog } = state
@@ -1246,6 +1252,15 @@ export default function AdminView({
             </div>
           )}
         </div>
+      )}
+
+      {tab === 'integrations' && (
+        <AdminIntegrations
+          onLoad={onLoadIntegrations}
+          onSave={onSaveIntegrations}
+          onTest={onTestIntegration}
+          onToast={onToast}
+        />
       )}
 
       {tab === 'audit' && (

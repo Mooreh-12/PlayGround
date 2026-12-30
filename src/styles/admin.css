@@ -2496,3 +2496,355 @@
     width: 100%;
   }
 }
+
+/* ══ Admin: integracje e-mail / SMS ═════════════════════════════════════ */
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+.form-alert.success {
+  background: rgba(67, 223, 162, 0.12);
+  color: #74f0c0;
+  border: 1px solid rgba(67, 223, 162, 0.28);
+}
+
+.form-alert.success > span:first-child {
+  background: var(--success);
+  color: #06261a;
+}
+
+[data-theme='light'] .form-alert.success {
+  color: var(--success);
+}
+
+.integrations-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.integration-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.integration-intro h2 {
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.integration-intro p {
+  margin-top: 4px;
+  max-width: 720px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+.integration-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--lime-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.integration-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--accent-text);
+}
+
+.integration-loading {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 34px 18px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.integrations-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.integration-card {
+  gap: 14px;
+}
+
+.integration-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.integration-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  flex-shrink: 0;
+}
+
+.integration-icon.email {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.integration-icon.sms {
+  background: var(--coral-soft);
+  color: var(--coral);
+}
+
+.integration-card-head h3 {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.integration-card-head p {
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.integration-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.integration-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.integration-state.is-on {
+  background: rgba(67, 223, 162, 0.13);
+  color: #62e7b5;
+  border: 1px solid rgba(67, 223, 162, 0.26);
+}
+
+.integration-state.is-off {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px solid rgba(255, 200, 87, 0.26);
+}
+
+[data-theme='light'] .integration-state.is-on {
+  color: var(--success);
+}
+
+.integration-source {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.integration-current {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.integration-current > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.integration-current span {
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+}
+
+.integration-current strong {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.integration-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.integration-stored {
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--text-3);
+}
+
+.integration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.integration-test {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+}
+
+.integration-test-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.integration-test-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.integration-test-row .field-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.integration-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.integration-guide {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.integration-guide h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--text);
+}
+
+.integration-guide h4 svg {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.integration-guide ol {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.integration-guide li::marker {
+  color: var(--text-3);
+  font-weight: 700;
+}
+
+.integration-guide a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent-text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.integration-guide a:hover {
+  text-decoration: underline;
+}
+
+.integration-guide code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--panel-3);
+  border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.integration-env {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+@media (max-width: 1040px) {
+  .integrations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .integration-intro {
+    flex-direction: column;
+  }
+
+  .integration-current {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .integration-test-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .integration-test-row .field-control {
+    width: 100%;
+  }
+
+  .integration-actions .btn {
+    flex: 1 1 auto;
+  }
+}
