@@ -188,7 +188,7 @@ export default {
       padHealVal: '<kbd>Y</kbd>',
       padBombVal: '<kbd>LB</kbd>',
       padCameraVal: 'Right stick (up/down) = zoom',
-      padMenuVal: '<kbd>Start</kbd> pause · <kbd>Back</kbd> map',
+      padMenuVal: '<kbd>Start</kbd> pause · <kbd>Back</kbd> map · <kbd>D-pad</kbd> menus · <kbd>A</kbd> select · <kbd>B</kbd> back',
       tip: '<b>Tip:</b> Almost everything on the island can be smashed. Attack crates, barrels, car wrecks and even totems — you will get materials for weapons and tower repairs. A red circle on the ground marks an area attack: step away before it closes.',
     },
     camp: {

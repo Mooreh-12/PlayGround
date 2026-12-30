@@ -188,7 +188,7 @@ export default {
       padHealVal: '<kbd>Y</kbd>',
       padBombVal: '<kbd>LB</kbd>',
       padCameraVal: 'Prawy drążek (góra/dół) = zoom',
-      padMenuVal: '<kbd>Start</kbd> pauza · <kbd>Back</kbd> mapa',
+      padMenuVal: '<kbd>Start</kbd> pauza · <kbd>Back</kbd> mapa · <kbd>Strzałki</kbd> menu · <kbd>A</kbd> wybór · <kbd>B</kbd> wstecz',
       tip: '<b>Wskazówka:</b> Prawie wszystko na wyspie można rozbić. Atakuj skrzynie, beczki, wraki aut, a nawet totemy — zdobędziesz surowce na broń i naprawę wież. Czerwony krąg na ziemi oznacza atak obszarowy: odejdź, zanim się zamknie.',
     },
     camp: {

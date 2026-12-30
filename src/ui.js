@@ -54,6 +54,10 @@ export class GameUI {
     this.baseMap = null;
     this.pathSamples = PATHS.map((p) => ({ ...p, samples: samplePath(p, 6) }));
     this._v = new THREE.Vector3();
+    this.padUIActive = false;
+    this.padFocusEl = null;
+    this.padFocusKey = null;
+    this._padModal = undefined;
 
     this.el = {
       body: document.body, loading: $('loading'), loadingText: $('loading-text'),
@@ -120,6 +124,7 @@ export class GameUI {
     this.lastPickup = null;
     if (this.game.state) { this.updateHUD(); this.updateQuestCard(); }
     if (this.game.modal === 'menu') this.renderMenu(true);
+    if (this.padUIActive) this.restorePadFocus();
   }
 
   fillIcons() {
@@ -139,6 +144,10 @@ export class GameUI {
   syncChrome() {
     this.el.touchUI.classList.toggle('hidden', !(this.hudShown && this.isTouch));
     const modal = this.game.modal;
+    if (modal !== this._padModal) {
+      this._padModal = modal;
+      this.clearPadFocus();
+    }
     document.body.classList.toggle('modal-open', !!modal && modal !== 'title');
   }
 
@@ -200,6 +209,10 @@ export class GameUI {
 
     this.bindTouch();
     window.addEventListener('resize', () => this.detectTouch());
+    window.addEventListener('pointerdown', () => {
+      this.padUIActive = false;
+      this.clearPadFocus();
+    }, true);
   }
 
   bindTouch() {
@@ -283,6 +296,7 @@ export class GameUI {
     this.hudShown = false;
     this.el.hud.classList.add('hidden');
     this.syncChrome();
+    if (this.padUIActive) this.padEnsureFocus();
   }
   hideTitle() { this.el.title.classList.add('hidden'); }
 
@@ -501,6 +515,7 @@ export class GameUI {
     this.el.menuBody.innerHTML = html;
     this.el.menuBody.scrollTop = scroll;
     if (tab.id === 'map') this.drawBigMap();
+    if (this.padUIActive) this.restorePadFocus();
   }
 
   menuEquip(s) {
@@ -674,7 +689,7 @@ export class GameUI {
     for (const n of NOTES) {
       if (s.notes[n.id]) {
         html += `<details class="jnote">
-          <summary><span class="item-ico">${icon('note')}</span><span><span class="jtitle">${this.esc(n.title)}</span><br><span class="jplace">${this.esc(n.place)}</span></span></summary>
+          <summary data-journal="${n.id}"><span class="item-ico">${icon('note')}</span><span><span class="jtitle">${this.esc(n.title)}</span><br><span class="jplace">${this.esc(n.place)}</span></span></summary>
           <div class="jtext">${this.esc(n.text)}</div>
         </details>`;
       } else {
@@ -772,6 +787,7 @@ export class GameUI {
     this.el.helpBody.innerHTML = this.helpHTML();
     this.el.helpOverlay.classList.remove('hidden');
     this.syncChrome();
+    if (this.padUIActive) this.padEnsureFocus();
   }
 
   closeHelp() {
@@ -785,6 +801,7 @@ export class GameUI {
       g.modal = null;
     }
     this.syncChrome();
+    if (this.padUIActive && g.modal === 'title') this.padEnsureFocus();
   }
 
   helpHTML() {
@@ -860,6 +877,7 @@ export class GameUI {
     g.audio.play('uiOpen');
     this.el.campOverlay.classList.remove('hidden');
     this.syncChrome();
+    if (this.padUIActive) this.padEnsureFocus();
   }
 
   closeCampfire() {
@@ -880,6 +898,7 @@ export class GameUI {
     g.audio.play('uiOpen');
     this.el.noteOverlay.classList.remove('hidden');
     this.syncChrome();
+    if (this.padUIActive) this.padEnsureFocus();
   }
 
   closeNote() {
@@ -901,6 +920,7 @@ export class GameUI {
     this.el.dialogue.classList.remove('hidden');
     this.renderDialogue();
     this.syncChrome();
+    if (this.padUIActive) this.padEnsureFocus();
   }
 
   renderDialogue() {
@@ -935,6 +955,7 @@ export class GameUI {
     g.modal = 'death';
     this.el.death.classList.remove('hidden');
     this.syncChrome();
+    if (this.padUIActive) this.padEnsureFocus();
   }
 
   hideDeath() {
@@ -948,6 +969,7 @@ export class GameUI {
     g.modal = 'ending';
     this.el.ending.classList.remove('hidden');
     this.syncChrome();
+    if (this.padUIActive) this.padEnsureFocus();
   }
 
   hideEnding() {
@@ -962,6 +984,261 @@ export class GameUI {
     this.dialog = null;
     this.promptLabel = null;
     this.el.prompt.classList.add('hidden');
+  }
+
+  // ---------------------------------------------------------------- gamepad UI navigation
+  padKeyFor(el) {
+    if (!el) return null;
+    if (el.id) return `#${el.id}`;
+    const esc = (v) => ((window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
+    for (const attr of ['data-tab', 'data-action', 'data-set-lang', 'data-equip', 'data-use', 'data-craft', 'data-skill', 'data-camp', 'data-journal']) {
+      if (el.hasAttribute(attr)) {
+        let sel = `${el.tagName.toLowerCase()}[${attr}="${esc(el.getAttribute(attr))}"]`;
+        if (el.hasAttribute('data-id')) sel += `[data-id="${esc(el.getAttribute('data-id'))}"]`;
+        return sel;
+      }
+    }
+    return null;
+  }
+
+  padFindByKey(key) {
+    if (!key) return null;
+    try { return document.querySelector(key); } catch { return null; }
+  }
+
+  padRootAndSelector() {
+    switch (this.game.modal) {
+      case 'title':
+        return { root: this.el.title, selector: '#btn-start, #btn-continue, #btn-howto, #title-lang .lang-btn', forceVisible: true };
+      case 'menu':
+        return { root: this.el.menuOverlay, selector: '#menu-close, #menu-tabs .tab-btn, #menu-body button:not([disabled]), #menu-body summary[data-journal]' };
+      case 'campfire':
+        return { root: this.el.campOverlay, selector: '#campfire-close, #campfire-body [data-camp]' };
+      case 'note':
+        return { root: this.el.noteOverlay, selector: '#note-close' };
+      case 'help':
+        return { root: this.el.helpOverlay, selector: '#help-close' };
+      case 'dialogue':
+        return { root: this.el.dialogue, selector: '#dlg-next' };
+      case 'death':
+        return { root: this.el.death, selector: '#btn-respawn' };
+      case 'ending':
+        return { root: this.el.ending, selector: '#btn-ending-continue' };
+      default:
+        return null;
+    }
+  }
+
+  padCandidates() {
+    const info = this.padRootAndSelector();
+    if (!info || !info.root) return [];
+    if (!info.forceVisible && info.root.classList.contains('hidden')) return [];
+    const seen = new Set();
+    const out = [];
+    for (const el of info.root.querySelectorAll(info.selector)) {
+      if (seen.has(el) || el.disabled) continue;
+      if (el.classList.contains('hidden') || el.closest('.hidden')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      if (getComputedStyle(el).visibility === 'hidden' || getComputedStyle(el).display === 'none') continue;
+      seen.add(el);
+      out.push(el);
+    }
+    return out;
+  }
+
+  padDefaultCandidate(cands) {
+    const modal = this.game.modal;
+    if (modal === 'menu') {
+      const active = this.el.menuTabs.querySelector('.tab-btn.active');
+      if (active && cands.includes(active)) return active;
+    } else if (modal === 'campfire') {
+      const rest = this.el.campBody.querySelector('[data-camp="rest"]');
+      if (rest && cands.includes(rest)) return rest;
+    } else if (modal === 'title') {
+      if (cands.includes(this.el.btnStart)) return this.el.btnStart;
+      const cont = document.getElementById('btn-continue');
+      if (cont && cands.includes(cont)) return cont;
+    }
+    return cands[0] || null;
+  }
+
+  clearPadFocus() {
+    if (this.padFocusEl) this.padFocusEl.classList.remove('pad-focus');
+    this.padFocusEl = null;
+    this.padFocusKey = null;
+  }
+
+  setPadFocus(el) {
+    if (this.padFocusEl && this.padFocusEl !== el) this.padFocusEl.classList.remove('pad-focus');
+    this.padFocusEl = el || null;
+    this.padFocusKey = el ? this.padKeyFor(el) : null;
+    if (!el) return;
+    el.classList.add('pad-focus');
+    try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* ignore */ }
+  }
+
+  restorePadFocus() {
+    if (!this.padUIActive) return;
+    const cands = this.padCandidates();
+    if (!cands.length) { this.clearPadFocus(); return; }
+    let el = (this.padFocusEl && cands.includes(this.padFocusEl)) ? this.padFocusEl : null;
+    if (!el && this.padFocusKey) {
+      const found = this.padFindByKey(this.padFocusKey);
+      if (found && cands.includes(found)) el = found;
+    }
+    if (!el) el = this.padDefaultCandidate(cands);
+    if (el) this.setPadFocus(el);
+    else this.clearPadFocus();
+  }
+
+  padEnsureFocus() {
+    this.padUIActive = true;
+    this.restorePadFocus();
+  }
+
+  padFindNext(cands, current, dir) {
+    const cur = current.getBoundingClientRect();
+    if (cur.width < 1 && cur.height < 1) return null;
+    const ccx = (cur.left + cur.right) / 2, ccy = (cur.top + cur.bottom) / 2;
+    // Prefer a control in the same row/column (overlapping), then a nearby
+    // diagonal within ~50 degrees. Never jump across the whole screen.
+    let bestFit = null, bestFitScore = Infinity;
+    let bestCone = null, bestConeScore = Infinity;
+    for (const el of cands) {
+      if (el === current) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      const dx = cx - ccx, dy = cy - ccy;
+      let primary = 0, secondary = 0, overlap = 0;
+      if (dir === 'left') {
+        if (dx >= -4) continue;
+        primary = -dx; secondary = Math.abs(dy);
+        overlap = Math.min(cur.bottom, r.bottom) - Math.max(cur.top, r.top);
+      } else if (dir === 'right') {
+        if (dx <= 4) continue;
+        primary = dx; secondary = Math.abs(dy);
+        overlap = Math.min(cur.bottom, r.bottom) - Math.max(cur.top, r.top);
+      } else if (dir === 'up') {
+        if (dy >= -4) continue;
+        primary = -dy; secondary = Math.abs(dx);
+        overlap = Math.min(cur.right, r.right) - Math.max(cur.left, r.left);
+      } else if (dir === 'down') {
+        if (dy <= 4) continue;
+        primary = dy; secondary = Math.abs(dx);
+        overlap = Math.min(cur.right, r.right) - Math.max(cur.left, r.left);
+      } else continue;
+      if (overlap > 0) {
+        const score = primary + secondary * 0.45;
+        if (score < bestFitScore) { bestFitScore = score; bestFit = el; }
+      } else if (secondary <= primary * 1.2) {
+        const score = primary + secondary * 1.6;
+        if (score < bestConeScore) { bestConeScore = score; bestCone = el; }
+      }
+    }
+    return bestFit || bestCone;
+  }
+
+  // Dedicated menu navigation: tab strip on top, scrollable body below.
+  // Left/right on tabs moves along the strip, up/down moves between the strip
+  // and the body, and navigation inside the body never jumps into the tabs
+  // unless pressing up at the top of the list.
+  padMenuNav(dir, cands, current) {
+    const tabs = cands.filter((el) => el.closest('#menu-tabs'));
+    const body = cands.filter((el) => el.closest('#menu-body'));
+    const close = this.el.menuClose && cands.includes(this.el.menuClose) ? this.el.menuClose : null;
+    const activeTab = tabs.find((el) => el.getAttribute('data-tab') === this.menuTab) || tabs[0] || null;
+    if (!current) {
+      const def = this.padDefaultCandidate(cands);
+      if (def) this.setPadFocus(def);
+      return true;
+    }
+    if (tabs.includes(current)) {
+      if (dir === 'up') {
+        if (close) this.setPadFocus(close);
+      } else if (dir === 'down') {
+        if (body.length) this.setPadFocus(body[0]);
+      } else {
+        const next = this.padFindNext(tabs, current, dir);
+        if (next) this.setPadFocus(next);
+      }
+      return true;
+    }
+    if (body.includes(current)) {
+      const next = this.padFindNext(body, current, dir);
+      if (next) { this.setPadFocus(next); return true; }
+      if (dir === 'up' && activeTab) this.setPadFocus(activeTab);
+      return true;
+    }
+    if (current === close) {
+      if (dir === 'down') {
+        if (activeTab) this.setPadFocus(activeTab);
+      } else if (dir === 'left' || dir === 'right') {
+        if (tabs.length) this.setPadFocus(activeTab || tabs[0]);
+      }
+      return true;
+    }
+    const next = this.padFindNext(cands, current, dir);
+    if (next) this.setPadFocus(next);
+    return true;
+  }
+
+  padNav(dir) {
+    this.padUIActive = true;
+    const cands = this.padCandidates();
+    if (!cands.length) { this.clearPadFocus(); return; }
+    let current = (this.padFocusEl && cands.includes(this.padFocusEl)) ? this.padFocusEl : null;
+    if (!current && this.padFocusKey) {
+      const found = this.padFindByKey(this.padFocusKey);
+      if (found && cands.includes(found)) current = found;
+    }
+    if (!current) {
+      const el = this.padDefaultCandidate(cands);
+      if (el) this.setPadFocus(el);
+      return;
+    }
+    if (this.padFocusEl !== current) this.setPadFocus(current);
+    if (this.game.modal === 'menu') {
+      this.padMenuNav(dir, cands, current);
+      return;
+    }
+    const next = this.padFindNext(cands, current, dir);
+    if (next) this.setPadFocus(next);
+  }
+
+  padActivate() {
+    this.padUIActive = true;
+    const modal = this.game.modal;
+    if (!modal) return;
+    const cands = this.padCandidates();
+    if (!cands.length) return;
+    let el = (this.padFocusEl && cands.includes(this.padFocusEl)) ? this.padFocusEl : null;
+    if (!el && this.padFocusKey) {
+      const found = this.padFindByKey(this.padFocusKey);
+      if (found && cands.includes(found)) el = found;
+    }
+    if (!el) el = this.padDefaultCandidate(cands);
+    if (!el) return;
+    if (this.padFocusEl !== el) this.setPadFocus(el);
+    el.click();
+    if (this.game.modal === modal) {
+      const now = this.padCandidates();
+      if (!now.includes(this.padFocusEl)) this.restorePadFocus();
+    }
+  }
+
+  padCycleTab(delta) {
+    if (this.game.modal !== 'menu') return;
+    this.padUIActive = true;
+    const idx = MENU_TABS.findIndex((tb) => tb.id === this.menuTab);
+    const next = MENU_TABS[(idx + delta + MENU_TABS.length) % MENU_TABS.length];
+    if (!next) return;
+    this.menuTab = next.id;
+    this.clearPadFocus();
+    this.padFocusKey = this.padKeyFor(this.el.menuTabs.querySelector(`[data-tab="${next.id}"]`) || null) || `button[data-tab="${next.id}"]`;
+    this.game.audio.play('ui');
+    this.renderMenu();
   }
 
   // ---------------------------------------------------------------- maps

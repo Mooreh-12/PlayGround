@@ -108,6 +108,8 @@ class Game {
     this.keys = new Set();
     this.pad = null;
     this.padPrev = [];
+    this.padNavDir = null;
+    this.padNavNext = 0;
     this.padPrevModal = false;
     this.dragId = null;
     this.dragMoved = 0;
@@ -643,12 +645,15 @@ class Game {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let pad = null;
     for (const p of pads) if (p && p.connected) { pad = p; break; }
-    if (!pad) { this.pad = null; this.padPrev = []; return; }
+    if (!pad) { this.pad = null; this.padPrev = []; this.padNavDir = null; return; }
     const dz = (v) => (Math.abs(v) < 0.22 ? 0 : (v - Math.sign(v) * 0.22) / 0.78);
     const ax = pad.axes;
     const lx = dz(ax[0] || 0), ly = dz(ax[1] || 0), rx = dz(ax[2] || 0), ry = dz(ax[3] || 0);
     const pressed = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed);
     const just = (i) => pressed(i) && !this.padPrev[i];
+    let anyInput = Math.abs(lx) > 0.45 || Math.abs(ly) > 0.45;
+    for (let i = 0; i < pad.buttons.length && !anyInput; i++) if (pressed(i)) anyInput = true;
+    if (anyInput) this.ui.padUIActive = true;
 
     if (this.state && !this.modal && this.state.hp > 0) {
       if (just(0)) this.doInteract();
@@ -660,15 +665,50 @@ class Game {
       if (just(8)) this.openMenu('map');
       // Right stick zooms the isometric view (vertical axis).
       if (ry) this.cam.zoom = clamp(this.cam.zoom + ry * 0.95 * dt, ZOOM_MIN, ZOOM_MAX);
-    } else if (this.state && this.modal) {
-      if (just(9) || just(1)) {
+    } else if (this.modal) {
+      // D-pad / left stick: move the selection around the active screen.
+      let dir = null;
+      const dpadJust = just(12) || just(13) || just(14) || just(15);
+      if (just(12)) dir = 'up';
+      else if (just(13)) dir = 'down';
+      else if (just(14)) dir = 'left';
+      else if (just(15)) dir = 'right';
+      if (!dir && (Math.abs(lx) > 0.5 || Math.abs(ly) > 0.5)) {
+        if (Math.abs(lx) >= Math.abs(ly)) dir = lx < 0 ? 'left' : 'right';
+        else dir = ly < 0 ? 'up' : 'down';
+      }
+      if (dir) {
+        const now = performance.now();
+        if (dir !== this.padNavDir) {
+          this.padNavDir = dir;
+          this.padNavNext = now + 380;
+          this.ui.padNav(dir);
+        } else if (dpadJust) {
+          this.ui.padNav(dir);
+          this.padNavNext = now + 380;
+        } else if (now >= this.padNavNext) {
+          this.ui.padNav(dir);
+          this.padNavNext = now + 130;
+        }
+      } else {
+        this.padNavDir = null;
+      }
+
+      // A / Cross activates the highlighted control.
+      if (just(0)) this.ui.padActivate();
+      // B / Circle and Start / Options close or go back.
+      if (just(1) || just(9)) {
         if (this.modal === 'menu') this.ui.closeMenu();
         else if (this.modal === 'campfire') this.ui.closeCampfire();
         else if (this.modal === 'note') this.ui.closeNote();
         else if (this.modal === 'help') this.ui.closeHelp();
         else if (this.modal === 'dialogue') this.ui.advanceDialogue();
       }
-      if (just(0) && this.modal === 'dialogue') this.ui.advanceDialogue();
+      // LB / RB switch menu tabs.
+      if (this.modal === 'menu') {
+        if (just(4)) this.ui.padCycleTab(-1);
+        if (just(5)) this.ui.padCycleTab(1);
+      }
     }
     for (let i = 0; i < pad.buttons.length; i++) this.padPrev[i] = pressed(i);
     this.pad = { lx, ly, rx, ry };
@@ -1906,6 +1946,7 @@ class Game {
     this.ui.el.menuOverlay.classList.remove('hidden');
     this.audio.play('uiOpen');
     this.ui.syncChrome();
+    if (this.ui.padUIActive) this.ui.padEnsureFocus();
   }
 
   setLanguage(code) {

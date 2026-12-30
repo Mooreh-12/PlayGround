@@ -32,6 +32,17 @@ html, body {
 }
 button { font-family: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+/* Controller / gamepad focus indicator (menus, title screen and overlays). */
+.pad-focus {
+  outline: 3px solid var(--amber) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(255, 178, 74, 0.2), 0 0 24px rgba(255, 178, 74, 0.55) !important;
+  scroll-margin: 10px 8px;
+  position: relative;
+  z-index: 2;
+}
+.tab-btn.pad-focus { outline-offset: 1px; }
+summary.pad-focus { border-radius: 10px; }
 .hidden { display: none !important; }
 svg.ico { width: 1em; height: 1em; display: block; flex: 0 0 auto; }
 kbd {

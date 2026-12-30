@@ -188,7 +188,7 @@ export default {
       padHealVal: '<kbd>Y</kbd>',
       padBombVal: '<kbd>LB</kbd>',
       padCameraVal: 'Joystick droit (haut/bas) = zoom',
-      padMenuVal: '<kbd>Start</kbd> pause · <kbd>Back</kbd> carte',
+      padMenuVal: '<kbd>Start</kbd> pause · <kbd>Back</kbd> carte · <kbd>Croix</kbd> menus · <kbd>A</kbd> valider · <kbd>B</kbd> retour',
       tip: '<b>Astuce :</b> Presque tout sur l\'île peut être brisé. Attaquez caisses, tonneaux, épaves de voitures et même totems — vous obtiendrez des matériaux pour les armes et la réparation des tours. Un cercle rouge au sol indique une attaque de zone : éloignez-vous avant qu\'il se referme.',
     },
     camp: {
