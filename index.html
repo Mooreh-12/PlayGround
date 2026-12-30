@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Puszkomat 100 000 000 — zbieraj puszki i butelki, rozwijaj złomiarza</title>
+  <meta name="description" content="Zbierz stertę 100 milionów puszek i butelek, zwracaj je do kaucjomatu, zdobywaj poziomy i wydawaj punkty na umiejętności. Gra 3D na telefon, komputer i pad.">
+  <meta name="theme-color" content="#10261f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./assets/fonts.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="Plac z ogromną stertą puszek i kaucjomatem" tabindex="-1"></canvas>
+    <div class="scene-vignette" aria-hidden="true"></div>
+
+    <!-- ── HUD ─────────────────────────────────────────── -->
+    <div id="hud">
+      <header class="topbar">
+        <button class="brand" id="levelChip" type="button" aria-label="Poziom i umiejętności" title="Poziom, doświadczenie i umiejętności">
+          <div class="brand-mark">
+            <span data-icon="recycle"></span>
+            <span class="brand-level" id="brandLevel">1</span>
+            <span class="brand-pts" id="brandPts" hidden>0</span>
+          </div>
+          <div class="brand-text">
+            <span class="brand-kicker">Misja</span>
+            <strong>PUSZKOMAT</strong>
+            <span class="brand-sub">100 mln puszek i butelek</span>
+            <span class="brand-xp"><i id="brandXpBar"></i></span>
+          </div>
+        </button>
+
+        <div class="hud-cards">
+          <div class="card card-money" id="cardMoney">
+            <div class="card-ico gold"><span data-icon="coin"></span></div>
+            <div class="card-main">
+              <span class="card-label">Gotówka</span>
+              <strong id="moneyValue">0,00 zł</strong>
+            </div>
+            <span class="chip-side" id="valueChip">0,50 zł/szt.</span>
+          </div>
+
+          <div class="card card-pile">
+            <div class="card-ico lime"><span data-icon="pile"></span></div>
+            <div class="card-main">
+              <div class="card-row"><span class="card-label">Sterta</span><span class="pile-pct" id="pilePercent">0%</span></div>
+              <strong id="pileValue">100 000 000</strong>
+              <div class="bar"><i id="pileBar"></i></div>
+            </div>
+          </div>
+
+          <div class="card card-pack" id="cardPack">
+            <div class="card-ico orange"><span data-icon="backpack"></span></div>
+            <div class="card-main">
+              <span class="card-label">Plecak <em id="packMix"></em></span>
+              <strong><span id="packValue">0</span><small id="packCap">/ 25</small></strong>
+              <div class="bar orange"><i id="packBar"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button class="icon-btn" id="soundBtn" type="button" aria-label="Dźwięk włączony" title="Dźwięk"><span data-icon="soundOn"></span></button>
+          <button class="icon-btn" id="fullscreenBtn" type="button" aria-label="Pełny ekran" title="Pełny ekran"><span data-icon="expand"></span></button>
+          <button class="icon-btn" id="helpBtn" type="button" aria-label="Jak grać" title="Jak grać"><span data-icon="help"></span></button>
+        </div>
+      </header>
+
+      <div class="status-stack">
+        <div id="objective" class="objective" role="status" aria-live="polite">
+          <span class="objective-ico" id="objectiveIcon" data-icon="target"></span>
+          <span id="objectiveText">Podejdź do sterty i zbierz puszki</span>
+        </div>
+        <div id="boostChip" class="boost-chip hidden">
+          <span data-icon="flame"></span>
+          <span id="boostChipText"></span>
+        </div>
+        <div id="autoChip" class="auto-chip hidden">
+          <span data-icon="bird"></span>
+          <span id="autoChipText">Gołębie: 0 szt./s</span>
+        </div>
+        <div id="padChip" class="pad-chip hidden">
+          <span data-icon="gamepad"></span>
+          <span>Pad: <b id="padName">Pad</b></span>
+        </div>
+        <div id="questChip" class="quest-chip hidden">
+          <span data-icon="contract"></span>
+          <span id="questChipText">Zlecenie</span>
+        </div>
+        <div id="powerChip" class="power-chip hidden">
+          <span data-icon="bolt"></span>
+          <span id="powerChipText"></span>
+        </div>
+      </div>
+
+      <div id="powerBar" class="power-bar hidden" role="group" aria-label="Moce specjalne"></div>
+
+      <div id="toasts" aria-live="polite"></div>
+      <div id="floatLayer" aria-hidden="true"></div>
+
+      <div id="desktopHints" class="desktop-hints">
+        <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> ruch
+        <i></i> przeciągnij myszą — kamera
+        <i></i> <kbd>U</kbd> sklep
+        <i></i> <kbd>H</kbd> pomoc
+        <i></i> <kbd>Pad</kbd> lewa gałka — ruch, A — sklep
+      </div>
+
+      <div id="joyZone" class="joy-zone" aria-hidden="true"></div>
+      <div id="joystick" class="joystick" aria-label="Joystick ruchu">
+        <div class="joy-ring"></div>
+        <div class="joy-knob" id="joyKnob"><span data-icon="move"></span></div>
+        <span class="joy-label">RUCH</span>
+      </div>
+
+      <button id="shopFab" class="shop-fab" type="button" aria-label="Otwórz sklep">
+        <span class="fab-ico" data-icon="shop"></span>
+        <span class="fab-text">Sklep</span>
+        <span class="fab-dot" id="fabDot" hidden></span>
+      </button>
+    </div>
+
+    <div id="shopBackdrop" class="shop-backdrop"></div>
+
+    <!-- ── SHOP ────────────────────────────────────────── -->
+    <aside id="shop" class="shop" aria-label="Sklep złomiarza" aria-hidden="true">
+      <div class="shop-handle" aria-hidden="true"></div>
+      <header class="shop-head">
+        <div class="shop-title">
+          <span class="shop-kicker">Ulepszaj · zbieraj · zarabiaj</span>
+          <h2>Sklep złomiarza</h2>
+        </div>
+        <div class="shop-balance">
+          <span>Stan konta</span>
+          <strong id="shopMoney">0,00 zł</strong>
+        </div>
+        <button id="shopClose" class="icon-btn shop-close" type="button" aria-label="Zamknij sklep"><span data-icon="close"></span></button>
+      </header>
+
+      <div class="shop-tabs" role="tablist" aria-label="Kategorie sklepu">
+        <button class="shop-tab-btn active" id="tabBtnUpgrades" data-tab="upgrades" role="tab" aria-selected="true" aria-controls="tab-upgrades" type="button">Ulepszenia</button>
+        <button class="shop-tab-btn" id="tabBtnGear" data-tab="gear" role="tab" aria-selected="false" aria-controls="tab-gear" type="button">Sprzęt <span class="tab-badge" id="gearBadge" hidden></span></button>
+        <button class="shop-tab-btn" id="tabBtnSkills" data-tab="skills" role="tab" aria-selected="false" aria-controls="tab-skills" type="button">Skille <span class="tab-badge" id="skillBadge" hidden>0</span></button>
+        <button class="shop-tab-btn" id="tabBtnMissions" data-tab="missions" role="tab" aria-selected="false" aria-controls="tab-missions" type="button">Misje <span class="tab-badge" id="missionBadge" hidden>0</span></button>
+        <button class="shop-tab-btn" id="tabBtnTrophies" data-tab="trophies" role="tab" aria-selected="false" aria-controls="tab-trophies" type="button">Trofea</button>
+        <button class="shop-tab-btn" id="tabBtnStats" data-tab="stats" role="tab" aria-selected="false" aria-controls="tab-stats" type="button">Staty</button>
+      </div>
+
+      <div class="shop-scroll" id="shopScroll">
+        <section id="tab-upgrades" class="shop-tab-panel" role="tabpanel" aria-labelledby="tabBtnUpgrades">
+          <div class="buy-mode-row">
+            <span class="buy-mode-label">Kupujesz:</span>
+            <div class="segmented" id="buyMode" role="group" aria-label="Ile poziomów kupić">
+              <button type="button" data-mode="one" class="active">x1</button>
+              <button type="button" data-mode="five">x5</button>
+              <button type="button" data-mode="max">MAX</button>
+            </div>
+            <span class="buy-hint" id="buyHint">Najbliższy poziom</span>
+          </div>
+          <div id="upgradeList" class="item-list"></div>
+        </section>
+
+        <section id="tab-gear" class="shop-tab-panel" role="tabpanel" aria-labelledby="tabBtnGear" hidden>
+          <p class="panel-lead">Jednorazowy sprzęt, który zostaje z Tobą do końca zmiany.</p>
+          <div id="gearList" class="item-list"></div>
+        </section>
+
+        <section id="tab-skills" class="shop-tab-panel" role="tabpanel" aria-labelledby="tabBtnSkills" hidden>
+          <div class="skill-hero">
+            <div class="level-ring"><span>Poziom</span><strong id="skillLevelBig">1</strong></div>
+            <div class="skill-hero-main">
+              <div class="skill-hero-row"><strong>Postęp poziomu</strong><span id="skillXpText">0 / 50 XP</span></div>
+              <div class="xp-track big"><i class="xp-fill" id="skillXpBar"></i></div>
+              <p class="skill-hero-note">Za każdy poziom dostajesz <b>1 punkt umiejętności</b>. Wydaj go na stałe ulepszenia poniżej.</p>
+            </div>
+            <div class="skill-points"><span>Punkty</span><strong id="skillPointsBig">0</strong></div>
+          </div>
+          <div id="skillList" class="item-list skill-list"></div>
+        </section>
+
+        <section id="tab-missions" class="shop-tab-panel" role="tabpanel" aria-labelledby="tabBtnMissions" hidden>
+          <p class="panel-lead">Zlecenia przyjmują się same i zaliczają automatycznie. Rozdziały fabuły odblokowują nowe moce specjalne.</p>
+          <div id="storyPanel" class="story-panel"></div>
+          <h4 class="panel-title">Aktywne zlecenia</h4>
+          <div id="questList" class="quest-list"></div>
+        </section>
+
+        <section id="tab-trophies" class="shop-tab-panel" role="tabpanel" aria-labelledby="tabBtnTrophies" hidden>
+          <p class="panel-lead" id="achSummary">Zdobyte trofea</p>
+          <div id="achievementList" class="achievement-list"></div>
+        </section>
+
+        <section id="tab-stats" class="shop-tab-panel" role="tabpanel" aria-labelledby="tabBtnStats" hidden>
+          <div class="stats-grid">
+            <div class="stat-box"><span>Poziom</span><strong id="statLevel">1</strong></div>
+            <div class="stat-box"><span>Wyrzucone sztuki</span><strong id="statDelivered">0</strong></div>
+            <div class="stat-box"><span>Zebrane razem</span><strong id="statCollected">0</strong></div>
+            <div class="stat-box"><span>Zarobione łącznie</span><strong id="statEarned">0,00 zł</strong></div>
+            <div class="stat-box"><span>Gołębie zebrały</span><strong id="statAuto">0</strong></div>
+            <div class="stat-box"><span>Butelki oddane</span><strong id="statBottles">0</strong></div>
+            <div class="stat-box"><span>Złote puszki</span><strong id="statGold">0</strong></div>
+            <div class="stat-box"><span>Udane zrzuty</span><strong id="statTrips">0</strong></div>
+            <div class="stat-box"><span>Czas gry</span><strong id="statTime">0 s</strong></div>
+            <div class="stat-box"><span>Ukończone zlecenia</span><strong id="statQuests">0</strong></div>
+            <div class="stat-box"><span>Skrzynki z dostawą</span><strong id="statCrates">0</strong></div>
+            <div class="stat-box"><span>Użyte moce</span><strong id="statPowers">0</strong></div>
+            <div class="stat-box"><span>Ulepszenia</span><strong id="statUpgrades">0</strong></div>
+          </div>
+          <div class="settings-panel">
+            <h4>Ustawienia</h4>
+            <button class="setting-row" id="qualityBtn" type="button">
+              <span class="setting-name"><span data-icon="sparkle"></span> Jakość grafiki</span>
+              <strong id="qualityValue">Auto</strong>
+            </button>
+            <button class="setting-row" id="soundBtn2" type="button">
+              <span class="setting-name"><span data-icon="soundOn"></span> Dźwięki</span>
+              <strong id="soundValue">Wł.</strong>
+            </button>
+            <button class="setting-row" id="fullscreenBtn2" type="button">
+              <span class="setting-name"><span data-icon="expand"></span> Pełny ekran</span>
+              <strong id="fullscreenValue">Włącz</strong>
+            </button>
+          </div>
+          <button class="danger-btn" id="resetBtn" type="button"><span data-icon="trash"></span> Rozpocznij od nowa</button>
+          <p class="save-note">Postęp zapisuje się automatycznie na tym urządzeniu. Gołębie zbiórki pracują także offline — 60% tempa, maksymalnie 4 godziny. Punkty umiejętności zdobywasz za każdy nowy poziom.</p>
+        </section>
+      </div>
+    </aside>
+
+    <div id="modalRoot"></div>
+
+    <!-- ── BOOT ────────────────────────────────────────── -->
+    <div id="boot" class="boot">
+      <div class="boot-inner">
+        <div class="boot-logo"><span data-icon="recycle"></span></div>
+        <strong>PUSZKOMAT</strong>
+        <span class="boot-sub" id="bootMsg">Rozpakowujemy 100 000 000 puszek…</span>
+        <div class="boot-bar"><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="noscript">Ta gra potrzebuje włączonego JavaScriptu i WebGL.</div>
+  </noscript>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
