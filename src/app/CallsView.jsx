@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
-  BellRing,
   CalendarDays,
   Clock3,
-  DoorOpen,
   Phone,
   PhoneCall,
   PhoneIncoming,
@@ -11,9 +9,7 @@ import {
   PhoneOutgoing,
   Plus,
   Search,
-  Sparkles,
   Video,
-  X,
 } from 'lucide-react'
 import { Avatar, EmptyState, Modal } from '../components/ui'
 import { cx, formatChatTime, formatDateLabel, formatDuration, formatTime, isSameDay, truncate } from '../lib/utils'
@@ -27,7 +23,7 @@ const FILTERS = [
 
 function displayUser(user) {
   if (!user) return { name: 'Nieznany', avatarTheme: 'linear-gradient(135deg,#7c8cff,#a05cff)' }
-  return user.id === 'u_orbit' ? { ...user, kind: 'brand' } : user
+  return user
 }
 
 function callDirection(call, userId) {
@@ -98,7 +94,6 @@ export default function CallsView({
   conversations,
   calls,
   onStartCall,
-  onSimulateIncomingCall,
   onStartCallWithUser,
   onOpenConversation,
 }) {
@@ -142,7 +137,7 @@ export default function CallsView({
     return { total: myCalls.length, minutes, missed, video, answered: answered.length }
   }, [myCalls, currentUser.id])
 
-  const demoContact = useMemo(() => {
+  const recentContact = useMemo(() => {
     const myConvs = conversations
       .filter((c) => c.participantIds.includes(currentUser.id) && c.type === 'dm')
       .sort((a, b) => b.updatedAt - a.updatedAt)
@@ -183,24 +178,28 @@ export default function CallsView({
 
         <div className="incoming-demo-card">
           <div className="incoming-demo-glow" />
-          <span className="demo-pill"><Sparkles size={13} /> Test na żywo</span>
+          <span className="demo-pill"><PhoneCall size={13} /> Szybkie połączenie</span>
           <div className="incoming-demo-body">
             <div className="incoming-demo-copy">
-              <h3>Sprawdź połączenie przychodzące</h3>
-              <p>Symulujemy dzwoniącego {demoContact ? <strong>{demoContact.name}</strong> : 'kontakt'}. Odbierz rozmowę, wycisz mikrofon lub nagraj wideo z kamery.</p>
+              <h3>{recentContact ? `Zadzwoń do ${recentContact.name}` : 'Rozpocznij rozmowę'}</h3>
+              <p>
+                {recentContact
+                  ? 'Wybierz połączenie głosowe lub wideo. Rozmówca odbierze połączenie w swoim Orbit.'
+                  : 'Gdy w Orbit pojawi się kolejna osoba, będziesz mógł zadzwonić do niej jednym kliknięciem.'}
+              </p>
             </div>
-            {demoContact && (
+            {recentContact && (
               <div className="incoming-demo-avatar">
                 <span className="ring-pulse p1" /><span className="ring-pulse p2" />
-                <Avatar user={displayUser(demoContact)} size={64} />
+                <Avatar user={displayUser(recentContact)} size={64} />
               </div>
             )}
           </div>
           <div className="incoming-demo-actions">
-            <button type="button" className="btn btn-dark" onClick={() => demoContact && onSimulateIncomingCall(demoContact.id, 'voice')}>
-              <BellRing size={16} /> Połączenie głosowe
+            <button type="button" className="btn btn-dark" disabled={!recentContact} onClick={() => recentContact && onStartCallWithUser(recentContact.id, 'voice')}>
+              <Phone size={16} /> Połączenie głosowe
             </button>
-            <button type="button" className="btn btn-lime" onClick={() => demoContact && onSimulateIncomingCall(demoContact.id, 'video')}>
+            <button type="button" className="btn btn-lime" disabled={!recentContact} onClick={() => recentContact && onStartCallWithUser(recentContact.id, 'video')}>
               <Video size={17} /> Rozmowa wideo
             </button>
           </div>

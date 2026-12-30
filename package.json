@@ -4,9 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "node server/dev.mjs",
     "build": "vite build --base ./",
-    "preview": "vite preview --host 0.0.0.0"
+    "start": "node server/index.mjs",
+    "preview": "node server/index.mjs"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.2.8",

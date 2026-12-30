@@ -26,11 +26,9 @@ import {
 } from 'lucide-react'
 import { Avatar, Toggle } from '../components/ui'
 import {
-  ADMIN_EMAIL,
   AVATAR_GRADIENTS,
   cx,
   formatFullDate,
-  isAdminEmail,
   readFileAsDataUrl,
 } from '../lib/utils'
 
@@ -69,7 +67,7 @@ export default function SettingsView({
   const [passError, setPassError] = useState('')
   const [passBusy, setPassBusy] = useState(false)
 
-  const isAdmin = isAdminEmail(currentUser.email)
+  const isAdmin = currentUser.role === 'admin'
   const permission = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
 
   useEffect(() => {
@@ -100,34 +98,38 @@ export default function SettingsView({
     setAvatarBusy(false)
   }
 
-  const saveProfile = (e) => {
+  const saveProfile = async (e) => {
     e.preventDefault()
     if (name.trim().length < 3) {
       setProfileError('Imię i nazwisko musi mieć co najmniej 3 znaki.')
       return
     }
     setProfileError('')
-    onUpdateProfile({
+    const res = await onUpdateProfile({
       name: name.trim(),
       about: about.trim(),
       phone: phone.trim(),
       avatarUrl,
       avatarTheme,
     })
+    if (res && res.ok === false) {
+      setProfileError(res.error || 'Nie udało się zapisać profilu.')
+      return
+    }
     onToast({ type: 'success', title: 'Profil zaktualizowany', body: 'Zmiany są już widoczne dla Twoich kontaktów.' })
   }
 
   const submitPassword = async (e) => {
     e.preventDefault()
     setPassError('')
-    if (curPass !== currentUser.password) return setPassError('Aktualne hasło jest nieprawidłowe.')
+    if (!curPass) return setPassError('Podaj aktualne hasło.')
     if (newPass.length < 8 || !/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/.test(newPass) || !/\d/.test(newPass)) {
       return setPassError('Nowe hasło musi mieć min. 8 znaków oraz zawierać literę i cyfrę.')
     }
     if (newPass !== confirmPass) return setPassError('Nowe hasła nie są identyczne.')
     if (newPass === curPass) return setPassError('Nowe hasło musi różnić się od aktualnego.')
     setPassBusy(true)
-    const res = onChangePassword(curPass, newPass)
+    const res = await onChangePassword(curPass, newPass)
     setPassBusy(false)
     if (!res.ok) {
       setPassError(res.error)
@@ -181,7 +183,7 @@ export default function SettingsView({
           {isAdmin && (
             <button type="button" className="settings-admin-link" onClick={onOpenAdmin}>
               <ShieldCheck size={18} />
-              <span><strong>Panel administratora</strong><small>Dostęp tylko dla {ADMIN_EMAIL}</small></span>
+              <span><strong>Panel administratora</strong><small>Zarządzanie społecznością Orbit</small></span>
               <ChevronRight size={16} />
             </button>
           )}
@@ -256,7 +258,7 @@ export default function SettingsView({
                 <label className="field">
                   <span className="field-label">Adres e-mail</span>
                   <span className="field-control is-disabled"><Mail size={17} /><input type="email" value={currentUser.email || 'Nie przypisano e-maila'} disabled /></span>
-                  <span className="field-hint">Adres e-mail służy do logowania i potwierdzenia konta. Kontakt z pomocą: <strong>{ADMIN_EMAIL}</strong>.</span>
+                  <span className="field-hint">Adres e-mail służy do logowania i potwierdzenia konta.</span>
                 </label>
                 {profileError && <div className="form-alert error"><span>!</span> {profileError}</div>}
                 <div className="settings-actions">
@@ -289,7 +291,7 @@ export default function SettingsView({
                     <ShieldCheck size={20} />
                     <div>
                       <strong>Uprawnienia administratora</strong>
-                      <p>Panel administracyjny jest dostępny wyłącznie dla konta <b>{ADMIN_EMAIL}</b>. Możesz przeglądać wiadomości, historię czatów, kontakty, połączenia i zgłoszenia.</p>
+                      <p>Masz uprawnienia administratora. Możesz przeglądać wiadomości, historię czatów, kontakty, połączenia i zgłoszenia.</p>
                     </div>
                     <button type="button" className="btn btn-dark btn-sm" onClick={onOpenAdmin}>Otwórz panel <ChevronRight size={15} /></button>
                   </div>
@@ -421,7 +423,7 @@ export default function SettingsView({
                 <div className="privacy-notes">
                   <div><span><Lock size={16} /></span><div><strong>Rozmowy chronione</strong><p>Wiadomości w Orbit są przypisane do Twojego konta i widoczne tylko dla uczestników rozmowy oraz administratora systemu.</p></div></div>
                   <div><span><ShieldCheck size={16} /></span><div><strong>Weryfikacja konta</strong><p>Nowe konta wymagają potwierdzenia adresu e-mail lub numeru telefonu kodem jednorazowym.</p></div></div>
-                  <div><span><UserCog size={16} /></span><div><strong>Administrator</strong><p>Panel administracyjny może otworzyć wyłącznie konto <b>{ADMIN_EMAIL}</b>. Pozostali użytkownicy nie widzą tej funkcji.</p></div></div>
+                  <div><span><UserCog size={16} /></span><div><strong>Administrator</strong><p>Panel administracyjny jest dostępny wyłącznie dla uprawnionych kont. Pozostali użytkownicy nie widzą tej funkcji ani danych innych osób.</p></div></div>
                 </div>
               </section>
             </>

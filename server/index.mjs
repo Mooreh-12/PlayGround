@@ -1,0 +1,1442 @@
+import { createServer } from 'node:http'
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, extname, join, normalize, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const DIST = join(ROOT, 'dist')
+const DATA_DIR = process.env.DATA_DIR ? resolve(process.env.DATA_DIR) : join(ROOT, 'data')
+const DB_FILE = join(DATA_DIR, 'db.json')
+const PORT = Number(process.env.PORT || 3000)
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'kubacwyl1@gmail.com').trim().toLowerCase()
+const SESSION_TTL = 30 * 24 * 60 * 60 * 1000
+const CODE_TTL = 15 * 60 * 1000
+const MAX_BODY = 14 * 1024 * 1024
+const AVATAR_GRADIENTS = [
+  'linear-gradient(135deg, #ff9a6c 0%, #ff5f7e 100%)',
+  'linear-gradient(135deg, #7c8cff 0%, #a05cff 100%)',
+  'linear-gradient(135deg, #35d6b2 0%, #0b9e9e 100%)',
+  'linear-gradient(135deg, #ffc247 0%, #ff7a3d 100%)',
+  'linear-gradient(135deg, #f277c6 0%, #a64bf4 100%)',
+  'linear-gradient(135deg, #4db8ff 0%, #3b5bff 100%)',
+  'linear-gradient(135deg, #a6e85c 0%, #27b36a 100%)',
+  'linear-gradient(135deg, #c3cad8 0%, #6f7b91 100%)',
+]
+
+// ── Baza danych (plik JSON) ────────────────────────────────────────────────
+function emptyDb() {
+  return {
+    version: 4,
+    users: [],
+    conversations: [],
+    messages: [],
+    conversationStates: [],
+    calls: [],
+    notifications: [],
+    reports: [],
+    auditLog: [],
+    sessions: {},
+    pending: {},
+    resetCodes: {},
+  }
+}
+
+function loadDb() {
+  try {
+    if (existsSync(DB_FILE)) {
+      const parsed = JSON.parse(readFileSync(DB_FILE, 'utf8'))
+      return { ...emptyDb(), ...parsed }
+    }
+  } catch (error) {
+    console.error('Nie udało się odczytać bazy danych, tworzę nową:', error.message)
+  }
+  return emptyDb()
+}
+
+mkdirSync(DATA_DIR, { recursive: true })
+let db = loadDb()
+
+function saveDb() {
+  const tmp = `${DB_FILE}.tmp`
+  writeFileSync(tmp, JSON.stringify(db), 'utf8')
+  renameSync(tmp, DB_FILE)
+}
+
+// ── Narzędzia ───────────────────────────────────────────────────────────────
+const uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${randomBytes(5).toString('hex')}`
+const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex')
+const normalizeEmail = (value = '') => String(value).trim().toLowerCase()
+const phoneDigits = (value = '') => String(value).replace(/\D/g, '')
+const normalizePhone = (value = '') => String(value).trim()
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex')
+  const hash = scryptSync(String(password), salt, 64).toString('hex')
+  return `${salt}:${hash}`
+}
+
+function verifyPassword(password, stored) {
+  try {
+    const [salt, hash] = String(stored).split(':')
+    if (!salt || !hash) return false
+    const candidate = scryptSync(String(password), salt, 64)
+    const expected = Buffer.from(hash, 'hex')
+    return candidate.length === expected.length && timingSafeEqual(candidate, expected)
+  } catch {
+    return false
+  }
+}
+
+function passwordProblem(password = '') {
+  if (String(password).length < 8) return 'Hasło musi mieć co najmniej 8 znaków.'
+  if (!/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/.test(password) || !/\d/.test(password)) return 'Hasło musi zawierać literę i cyfrę.'
+  return ''
+}
+
+function maskEmail(email = '') {
+  const [name, domain] = String(email).split('@')
+  if (!domain) return String(email)
+  return `${name.slice(0, Math.min(2, name.length))}${'•'.repeat(Math.max(3, name.length - 2))}@${domain}`
+}
+
+function maskPhone(phone = '') {
+  const digits = phoneDigits(phone)
+  if (digits.length < 5) return String(phone)
+  return `${String(phone).trim().slice(0, 3)} ••• ••• ${digits.slice(-3)}`
+}
+
+function parseCookies(header = '') {
+  const out = {}
+  for (const part of String(header).split(';')) {
+    const idx = part.indexOf('=')
+    if (idx === -1) continue
+    const key = part.slice(0, idx).trim()
+    const value = part.slice(idx + 1).trim()
+    if (key) out[key] = decodeURIComponent(value)
+  }
+  return out
+}
+
+function findUserByLogin(identifier = '') {
+  const q = String(identifier).trim().toLowerCase()
+  if (!q) return null
+  const digits = phoneDigits(q).slice(-9)
+  return (
+    db.users.find((u) => u.email && u.email.toLowerCase() === q) ||
+    (digits.length === 9 ? db.users.find((u) => u.phone && phoneDigits(u.phone).slice(-9) === digits) : null) ||
+    null
+  )
+}
+
+function identifierKey(method, email, phone) {
+  return method === 'phone' ? `phone:${phoneDigits(phone).slice(-9)}` : `email:${normalizeEmail(email)}`
+}
+
+function publicUser(user, full = false) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: full ? user.email || '' : '',
+    phone: full ? user.phone || '' : '',
+    role: user.role || 'user',
+    verified: Boolean(user.verified),
+    verifyMethod: user.verifyMethod || 'email',
+    status: user.status || 'active',
+    avatarTheme: user.avatarTheme || AVATAR_GRADIENTS[0],
+    avatarUrl: user.avatarUrl || null,
+    about: user.about || '',
+    showOnline: user.showOnline !== false,
+    lastSeen: user.lastSeen || 0,
+    createdAt: user.createdAt || 0,
+  }
+}
+
+function stateFor(user) {
+  const isAdmin = user.role === 'admin'
+  const myConvIds = new Set(
+    db.conversations.filter((c) => c.participantIds.includes(user.id)).map((c) => c.id),
+  )
+  const conversations = isAdmin ? db.conversations : db.conversations.filter((c) => myConvIds.has(c.id))
+  const messages = isAdmin ? db.messages : db.messages.filter((m) => myConvIds.has(m.conversationId))
+  const users = db.users.map((u) => {
+    const full = isAdmin || u.id === user.id
+    const entry = publicUser(u, full)
+    if (u.id !== user.id) entry.role = 'user'
+    return entry
+  })
+  const calls = isAdmin
+    ? db.calls
+    : db.calls.filter(
+        (c) =>
+          myConvIds.has(c.conversationId) ||
+          c.callerId === user.id ||
+          (c.calleeIds || []).includes(user.id),
+      )
+  return {
+    version: 4,
+    users,
+    conversations,
+    messages,
+    conversationStates: isAdmin ? db.conversationStates : db.conversationStates.filter((s) => s.userId === user.id),
+    calls,
+    notifications: db.notifications.filter((n) => n.userId === user.id),
+    reports: isAdmin ? db.reports : [],
+    auditLog: isAdmin ? db.auditLog : [],
+  }
+}
+
+function authPayload(user, extra = {}) {
+  return { ok: true, me: publicUser(user, true), state: stateFor(user), ...extra }
+}
+
+function upsertConvState(userId, conversationId, patch = {}) {
+  const idx = db.conversationStates.findIndex((s) => s.userId === userId && s.conversationId === conversationId)
+  if (idx === -1) {
+    db.conversationStates.push({
+      userId,
+      conversationId,
+      pinned: false,
+      muted: false,
+      archived: false,
+      lastReadAt: 0,
+      ...patch,
+    })
+  } else {
+    db.conversationStates[idx] = { ...db.conversationStates[idx], ...patch }
+  }
+}
+
+function convStateOf(userId, conversationId) {
+  return db.conversationStates.find((s) => s.userId === userId && s.conversationId === conversationId)
+}
+
+function previewTextOfMessage(m) {
+  if (!m) return ''
+  if (m.type === 'image') return m.text || '📷 Zdjęcie'
+  if (m.type === 'file') return `📎 ${m.attachment?.name || 'Plik'}`
+  if (m.type === 'voice') return '🎤 Wiadomość głosowa'
+  if (m.type === 'call') return m.text || '📞 Połączenie'
+  return m.text || ''
+}
+
+function sendEvent(userId, event, data) {
+  const clients = sseClients.get(userId)
+  if (!clients) return
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+  for (const res of clients) {
+    try { res.write(payload) } catch { /* połączenie już zamknięte */ }
+  }
+}
+
+function broadcastState(userIds) {
+  const ids = userIds ? [...new Set(userIds)] : db.users.map((u) => u.id)
+  for (const id of ids) sendEvent(id, 'state:changed', {})
+}
+
+function broadcastPresence(user) {
+  const data = { userId: user.id, lastSeen: user.lastSeen, showOnline: user.showOnline !== false }
+  for (const id of sseClients.keys()) sendEvent(id, 'presence', data)
+}
+
+function createSession(userId) {
+  const token = randomBytes(32).toString('hex')
+  db.sessions[hashToken(token)] = { userId, createdAt: Date.now(), expiresAt: Date.now() + SESSION_TTL }
+  return token
+}
+
+function sessionCookie(token, maxAgeSeconds = Math.floor(SESSION_TTL / 1000)) {
+  return `orbit_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSeconds}`
+}
+
+function destroySession(req) {
+  const token = parseCookies(req.headers.cookie || '').orbit_session
+  if (!token) return
+  const key = hashToken(token)
+  if (db.sessions[key]) {
+    delete db.sessions[key]
+    saveDb()
+  }
+}
+
+const touchMap = new Map()
+
+function authenticate(req) {
+  const token = parseCookies(req.headers.cookie || '').orbit_session
+  if (!token) return null
+  const key = hashToken(token)
+  const session = db.sessions[key]
+  if (!session) return null
+  if (session.expiresAt < Date.now()) {
+    delete db.sessions[key]
+    saveDb()
+    return null
+  }
+  const user = db.users.find((u) => u.id === session.userId)
+  if (!user || user.status === 'blocked') return null
+  const lastTouch = touchMap.get(user.id) || 0
+  if (Date.now() - lastTouch > 15000) {
+    touchMap.set(user.id, Date.now())
+    user.lastSeen = Date.now()
+  }
+  return user
+}
+
+// ── SSE ─────────────────────────────────────────────────────────────────────
+const sseClients = new Map()
+
+function addSseClient(user, res) {
+  let set = sseClients.get(user.id)
+  if (!set) {
+    set = new Set()
+    sseClients.set(user.id, set)
+  }
+  set.add(res)
+  user.lastSeen = Date.now()
+  saveDb()
+  broadcastPresence(user)
+}
+
+function removeSseClient(userId, res) {
+  const set = sseClients.get(userId)
+  if (!set) return
+  set.delete(res)
+  if (set.size === 0) {
+    sseClients.delete(userId)
+    const user = db.users.find((u) => u.id === userId)
+    if (user) {
+      user.lastSeen = Date.now() - 4 * 60 * 1000
+      saveDb()
+      broadcastPresence(user)
+    }
+  }
+}
+
+// ── Weryfikacja e-mail / SMS ───────────────────────────────────────────────
+async function deliverCode(pending, code) {
+  if (pending.method === 'email' && process.env.RESEND_API_KEY && pending.email) {
+    const from = process.env.MAIL_FROM || 'Orbit <onboarding@resend.dev>'
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [pending.email],
+        subject: `Twój kod weryfikacyjny Orbit: ${code}`,
+        text: `Cześć ${pending.name},\n\nTwój kod weryfikacyjny Orbit to: ${code}\n\nKod jest ważny przez 15 minut. Jeśli to nie Ty, zignoruj tę wiadomość.`,
+      }),
+    })
+    if (!response.ok) throw new HttpError(502, 'Nie udało się wysłać e-maila z kodem weryfikacyjnym.')
+    return { delivered: true }
+  }
+  if (
+    pending.method === 'phone' &&
+    process.env.TWILIO_ACCOUNT_SID &&
+    process.env.TWILIO_AUTH_TOKEN &&
+    process.env.TWILIO_FROM &&
+    pending.phone
+  ) {
+    const sid = process.env.TWILIO_ACCOUNT_SID
+    const body = new URLSearchParams({
+      To: pending.phone,
+      From: process.env.TWILIO_FROM,
+      Body: `Orbit: Twój kod weryfikacyjny to ${code}. Kod jest ważny 15 minut.`,
+    })
+    const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body,
+    })
+    if (!response.ok) throw new HttpError(502, 'Nie udało się wysłać SMS-a z kodem weryfikacyjnym.')
+    return { delivered: true }
+  }
+  return { delivered: false }
+}
+
+// ── HTTP helpers ────────────────────────────────────────────────────────────
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
+}
+
+function sendJson(res, status, data, headers = {}) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    ...headers,
+  })
+  res.end(JSON.stringify(data))
+}
+
+function readJson(req) {
+  return new Promise((resolveBody, rejectBody) => {
+    let size = 0
+    const chunks = []
+    req.on('data', (chunk) => {
+      size += chunk.length
+      if (size > MAX_BODY) {
+        rejectBody(new HttpError(413, 'Przesłane dane są zbyt duże.'))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      if (!chunks.length) return resolveBody({})
+      try {
+        resolveBody(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+      } catch {
+        rejectBody(new HttpError(400, 'Nieprawidłowy format danych.'))
+      }
+    })
+    req.on('error', () => rejectBody(new HttpError(400, 'Nie udało się odczytać danych.')))
+  })
+}
+
+function requireUser(req) {
+  const user = authenticate(req)
+  if (!user) throw new HttpError(401, 'Sesja wygasła. Zaloguj się ponownie.')
+  return user
+}
+
+function requireAdmin(req) {
+  const user = requireUser(req)
+  if (user.role !== 'admin') throw new HttpError(403, 'Brak wymaganych uprawnień.')
+  return user
+}
+
+function getConversationForUser(user, conversationId) {
+  const conv = db.conversations.find((c) => c.id === conversationId)
+  if (!conv || !conv.participantIds.includes(user.id)) throw new HttpError(404, 'Nie znaleziono rozmowy.')
+  return conv
+}
+
+function findOrCreateDm(user, targetId) {
+  const target = db.users.find((u) => u.id === targetId)
+  if (!target || target.id === user.id) throw new HttpError(400, 'Nie można rozpocząć rozmowy z tym użytkownikiem.')
+  if (target.status !== 'active') throw new HttpError(403, 'To konto zostało zablokowane.')
+  const existing = db.conversations.find(
+    (c) =>
+      c.type === 'dm' &&
+      c.participantIds.length === 2 &&
+      c.participantIds.includes(user.id) &&
+      c.participantIds.includes(targetId),
+  )
+  if (existing) return existing
+  const now = Date.now()
+  const conv = {
+    id: uid('conv'),
+    type: 'dm',
+    participantIds: [user.id, targetId],
+    createdAt: now,
+    updatedAt: now,
+  }
+  db.conversations.push(conv)
+  upsertConvState(user.id, conv.id, { lastReadAt: now })
+  upsertConvState(targetId, conv.id, { lastReadAt: 0 })
+  return conv
+}
+
+function createNotification(userId, data) {
+  db.notifications.push({
+    id: uid('n'),
+    userId,
+    type: data.type || 'message',
+    title: data.title || 'Orbit',
+    body: data.body || '',
+    conversationId: data.conversationId || null,
+    actorId: data.actorId || null,
+    createdAt: Date.now(),
+    read: false,
+  })
+}
+
+function addAudit(admin, action, detail) {
+  const entry = { id: uid('a'), adminId: admin.id, action, detail, createdAt: Date.now() }
+  db.auditLog.unshift(entry)
+  return entry
+}
+
+// ── Połączenia ──────────────────────────────────────────────────────────────
+const activeCalls = new Map()
+
+function publicCall(call) {
+  return {
+    id: call.id,
+    conversationId: call.conversationId,
+    callerId: call.callerId,
+    calleeIds: call.calleeIds,
+    type: call.type,
+    status: call.answeredAt ? 'answered' : 'ringing',
+    startedAt: call.startedAt,
+    answeredAt: call.answeredAt || null,
+  }
+}
+
+function callParticipants(call) {
+  return [...new Set([call.callerId, ...call.calleeIds])]
+}
+
+function finalizeCall(call, outcome) {
+  if (!activeCalls.has(call.id)) return null
+  activeCalls.delete(call.id)
+  if (call.timer) clearTimeout(call.timer)
+  const now = Date.now()
+  const status = call.answeredAt ? 'answered' : outcome
+  const duration = call.answeredAt ? Math.max(0, Math.floor((now - call.answeredAt) / 1000)) : 0
+  const isVideo = call.type === 'video'
+  const mediaWord = isVideo ? 'Rozmowa wideo' : 'Połączenie głosowe'
+  const label =
+    status === 'answered'
+      ? `${isVideo ? '📹' : '📞'} ${mediaWord} · ${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`
+      : status === 'missed'
+        ? `${isVideo ? '📹' : '📞'} Nieodebrane połączenie ${isVideo ? 'wideo' : 'głosowe'}`
+        : status === 'declined'
+          ? `${isVideo ? '📹' : '📞'} Połączenie odrzucone`
+          : `${isVideo ? '📹' : '📞'} Połączenie anulowane`
+  const record = {
+    id: call.id,
+    conversationId: call.conversationId,
+    callerId: call.callerId,
+    calleeIds: call.calleeIds,
+    type: call.type,
+    status,
+    startedAt: call.startedAt,
+    duration,
+  }
+  db.calls.push(record)
+  const conv = db.conversations.find((c) => c.id === call.conversationId)
+  if (conv) {
+    conv.updatedAt = now
+    const callMsg = {
+      id: uid('m'),
+      conversationId: conv.id,
+      senderId: call.callerId,
+      createdAt: now,
+      type: 'call',
+      text: label,
+      status: 'read',
+      call: { type: call.type, status, duration },
+    }
+    db.messages.push(callMsg)
+    if (status === 'missed') {
+      for (const calleeId of call.calleeIds) {
+        if (calleeId === call.callerId) continue
+        createNotification(calleeId, {
+          type: 'call',
+          title: 'Nieodebrane połączenie',
+          body: `${isVideo ? 'Rozmowa wideo' : 'Połączenie głosowe'} od ${db.users.find((u) => u.id === call.callerId)?.name || 'użytkownika'}`,
+          conversationId: conv.id,
+          actorId: call.callerId,
+        })
+      }
+    }
+  }
+  saveDb()
+  const endedPayload = { callId: call.id, call: record, status, duration, conversationId: call.conversationId }
+  for (const id of callParticipants(call)) sendEvent(id, 'call:ended', endedPayload)
+  broadcastState(callParticipants(call))
+  return record
+}
+
+// ── Routing API ─────────────────────────────────────────────────────────────
+const routes = []
+function route(method, pattern, handler) {
+  const keys = []
+  const regex = new RegExp(
+    '^' +
+      pattern.replace(/:[A-Za-z]+/g, (match) => {
+        keys.push(match.slice(1))
+        return '([^/]+)'
+      }) +
+      '$',
+  )
+  routes.push({ method, regex, keys, handler })
+}
+
+// Konfiguracja publiczna klienta
+route('GET', '/api/config', async ({ res }) => {
+  let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }]
+  if (process.env.ICE_SERVERS) {
+    try {
+      const parsed = JSON.parse(process.env.ICE_SERVERS)
+      if (Array.isArray(parsed) && parsed.length) iceServers = parsed
+    } catch {
+      /* nieprawidłowy JSON — używamy domyślnego STUN */
+    }
+  }
+  sendJson(res, 200, { ok: true, iceServers })
+})
+
+// Autoryzacja
+route('POST', '/api/auth/register', async ({ req, res, body }) => {
+  const method = body.method === 'phone' ? 'phone' : 'email'
+  const name = String(body.name || '').trim()
+  const email = method === 'email' ? normalizeEmail(body.email) : ''
+  const phone = method === 'phone' ? normalizePhone(body.phone) : ''
+  const password = String(body.password || '')
+  if (name.length < 3) throw new HttpError(400, 'Podaj imię i nazwisko (min. 3 znaki).')
+  if (method === 'email' && !EMAIL_RE.test(email)) throw new HttpError(400, 'Podaj poprawny adres e-mail.')
+  if (method === 'phone' && phoneDigits(phone).length < 9) throw new HttpError(400, 'Podaj poprawny numer telefonu (min. 9 cyfr).')
+  const pwProblem = passwordProblem(password)
+  if (pwProblem) throw new HttpError(400, pwProblem)
+
+  if (method === 'email') {
+    if (db.users.some((u) => u.email && u.email.toLowerCase() === email)) {
+      throw new HttpError(409, 'Konto z tym adresem e-mail już istnieje. Zaloguj się lub odzyskaj hasło.')
+    }
+  } else {
+    const digits = phoneDigits(phone).slice(-9)
+    if (db.users.some((u) => u.phone && phoneDigits(u.phone).slice(-9) === digits)) {
+      throw new HttpError(409, 'Konto z tym numerem telefonu już istnieje. Zaloguj się lub odzyskaj hasło.')
+    }
+  }
+
+  const key = identifierKey(method, email, phone)
+  const code = String(randomInt(0, 1000000)).padStart(6, '0')
+  const pending = {
+    name,
+    method,
+    email,
+    phone,
+    passwordHash: hashPassword(password),
+    code,
+    attempts: 0,
+    createdAt: Date.now(),
+    expiresAt: Date.now() + CODE_TTL,
+  }
+  const delivery = await deliverCode(pending, code)
+  db.pending[key] = pending
+  saveDb()
+  sendJson(res, 200, {
+    ok: true,
+    pending: {
+      identifier: key,
+      method,
+      targetMasked: method === 'email' ? maskEmail(email) : maskPhone(phone),
+      devCode: delivery.delivered ? null : code,
+    },
+  })
+})
+
+route('POST', '/api/auth/resend', async ({ res, body }) => {
+  const key = String(body.identifier || '')
+  const pending = db.pending[key]
+  if (!pending) throw new HttpError(404, 'Rejestracja wygasła. Wypełnij formularz ponownie.')
+  if (pending.expiresAt < Date.now()) {
+    delete db.pending[key]
+    saveDb()
+    throw new HttpError(410, 'Kod wygasł. Wypełnij formularz rejestracji ponownie.')
+  }
+  const code = String(randomInt(0, 1000000)).padStart(6, '0')
+  const delivery = await deliverCode(pending, code)
+  pending.code = code
+  pending.attempts = 0
+  pending.expiresAt = Date.now() + CODE_TTL
+  saveDb()
+  sendJson(res, 200, {
+    ok: true,
+    pending: {
+      identifier: key,
+      method: pending.method,
+      targetMasked: pending.method === 'email' ? maskEmail(pending.email) : maskPhone(pending.phone),
+      devCode: delivery.delivered ? null : code,
+    },
+  })
+})
+
+route('POST', '/api/auth/verify', async ({ req, res, body }) => {
+  const key = String(body.identifier || '')
+  const code = String(body.code || '').replace(/\D/g, '')
+  const pending = db.pending[key]
+  if (!pending) throw new HttpError(404, 'Rejestracja wygasła. Wypełnij formularz ponownie.')
+  if (pending.expiresAt < Date.now()) {
+    delete db.pending[key]
+    saveDb()
+    throw new HttpError(410, 'Kod wygasł. Wypełnij formularz rejestracji ponownie.')
+  }
+  if (pending.attempts >= 5) {
+    delete db.pending[key]
+    saveDb()
+    throw new HttpError(429, 'Zbyt wiele nieudanych prób. Poproś o nowy kod.')
+  }
+  if (pending.method === 'email') {
+    if (db.users.some((u) => u.email && u.email.toLowerCase() === pending.email)) {
+      delete db.pending[key]
+      saveDb()
+      throw new HttpError(409, 'Konto z tym adresem e-mail już istnieje.')
+    }
+  } else if (db.users.some((u) => u.phone && phoneDigits(u.phone).slice(-9) === phoneDigits(pending.phone).slice(-9))) {
+    delete db.pending[key]
+    saveDb()
+    throw new HttpError(409, 'Konto z tym numerem telefonu już istnieje.')
+  }
+  if (code.length !== 6 || code !== pending.code) {
+    pending.attempts += 1
+    saveDb()
+    throw new HttpError(400, 'Kod jest nieprawidłowy. Sprawdź cyfry i spróbuj ponownie.')
+  }
+
+  const now = Date.now()
+  const isPrivileged = pending.method === 'email' && pending.email === ADMIN_EMAIL
+  const user = {
+    id: uid('u'),
+    name: pending.name,
+    email: pending.email,
+    phone: pending.phone,
+    passwordHash: pending.passwordHash,
+    role: isPrivileged ? 'admin' : 'user',
+    verified: true,
+    verifyMethod: pending.method,
+    status: 'active',
+    avatarTheme: AVATAR_GRADIENTS[randomInt(0, AVATAR_GRADIENTS.length)],
+    avatarUrl: null,
+    about: 'Cześć! Jestem w Orbit 👋',
+    showOnline: true,
+    lastSeen: now,
+    createdAt: now,
+  }
+  db.users.push(user)
+
+  const savedConv = {
+    id: uid('conv'),
+    type: 'saved',
+    participantIds: [user.id],
+    createdAt: now,
+    updatedAt: now,
+  }
+  db.conversations.push(savedConv)
+  upsertConvState(user.id, savedConv.id, { lastReadAt: now })
+  createNotification(user.id, {
+    type: 'system',
+    title: 'Witaj w Orbit!',
+    body: 'Twoje konto zostało potwierdzone i jest gotowe do rozmów.',
+  })
+  delete db.pending[key]
+  const token = createSession(user.id)
+  saveDb()
+  broadcastState()
+  sendJson(res, 200, { ok: true, user: publicUser(user, true) }, { 'Set-Cookie': sessionCookie(token) })
+})
+
+route('POST', '/api/auth/login', async ({ req, res, body }) => {
+  const identifier = String(body.identifier || '').trim()
+  const password = String(body.password || '')
+  if (!identifier || !password) throw new HttpError(400, 'Podaj dane logowania.')
+  const user = findUserByLogin(identifier)
+  if (!user) throw new HttpError(404, 'Nie znaleziono konta z podanym e-mailem lub numerem telefonu.')
+  if (user.status === 'blocked') throw new HttpError(403, 'To konto zostało zablokowane przez administratora.')
+  if (!user.verified) throw new HttpError(403, 'Konto nie zostało jeszcze potwierdzone.')
+  if (!verifyPassword(password, user.passwordHash)) throw new HttpError(401, 'Nieprawidłowe hasło. Sprawdź je i spróbuj ponownie.')
+  user.lastSeen = Date.now()
+  const token = createSession(user.id)
+  saveDb()
+  broadcastPresence(user)
+  sendJson(res, 200, authPayload(user), { 'Set-Cookie': sessionCookie(token) })
+})
+
+route('POST', '/api/auth/logout', async ({ req, res }) => {
+  const token = parseCookies(req.headers.cookie || '').orbit_session
+  const session = token ? db.sessions[hashToken(token)] : null
+  const user = session ? db.users.find((u) => u.id === session.userId) : null
+  destroySession(req)
+  if (user) {
+    user.lastSeen = Date.now() - 4 * 60 * 1000
+    saveDb()
+    broadcastPresence(user)
+  }
+  sendJson(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) })
+})
+
+route('POST', '/api/auth/reset/request', async ({ res, body }) => {
+  const identifier = String(body.identifier || '').trim()
+  const user = findUserByLogin(identifier)
+  if (!user) throw new HttpError(404, 'Nie znaleziono konta z podanym e-mailem lub numerem telefonu.')
+  const code = String(randomInt(0, 1000000)).padStart(6, '0')
+  const record = { userId: user.id, code, attempts: 0, expiresAt: Date.now() + CODE_TTL }
+  const delivery = await deliverCode({ method: user.email ? 'email' : 'phone', email: user.email, phone: user.phone, name: user.name }, code)
+  db.resetCodes[user.id] = record
+  saveDb()
+  sendJson(res, 200, {
+    ok: true,
+    resetId: user.id,
+    targetMasked: user.email ? maskEmail(user.email) : maskPhone(user.phone),
+    devCode: delivery.delivered ? null : code,
+  })
+})
+
+route('POST', '/api/auth/reset/confirm', async ({ res, body }) => {
+  const resetId = String(body.resetId || '')
+  const code = String(body.code || '').replace(/\D/g, '')
+  const password = String(body.password || '')
+  const record = db.resetCodes[resetId]
+  if (!record) throw new HttpError(404, 'Nie znaleziono aktywnego kodu resetującego.')
+  if (record.expiresAt < Date.now()) {
+    delete db.resetCodes[resetId]
+    saveDb()
+    throw new HttpError(410, 'Kod resetujący wygasł. Poproś o nowy.')
+  }
+  if (record.attempts >= 5) {
+    delete db.resetCodes[resetId]
+    saveDb()
+    throw new HttpError(429, 'Zbyt wiele nieudanych prób. Poproś o nowy kod.')
+  }
+  if (code !== record.code) {
+    record.attempts += 1
+    saveDb()
+    throw new HttpError(400, 'Nieprawidłowy kod resetujący.')
+  }
+  const pwProblem = passwordProblem(password)
+  if (pwProblem) throw new HttpError(400, pwProblem)
+  const user = db.users.find((u) => u.id === record.userId)
+  if (!user) throw new HttpError(404, 'Nie znaleziono konta.')
+  user.passwordHash = hashPassword(password)
+  for (const [key, session] of Object.entries(db.sessions)) {
+    if (session.userId === user.id) delete db.sessions[key]
+  }
+  delete db.resetCodes[resetId]
+  saveDb()
+  sendJson(res, 200, { ok: true })
+})
+
+// Stan
+route('GET', '/api/state', async ({ req, res }) => {
+  const user = requireUser(req)
+  sendJson(res, 200, authPayload(user))
+})
+
+// Rozmowy
+route('POST', '/api/conversations', async ({ req, res, body }) => {
+  const user = requireUser(req)
+  const type = body.type === 'group' ? 'group' : 'dm'
+  if (type === 'dm') {
+    const targetId = body.participantIds?.[0]
+    const conv = findOrCreateDm(user, targetId)
+    saveDb()
+    broadcastState(conv.participantIds)
+    sendJson(res, 200, authPayload(user, { conversationId: conv.id }))
+    return
+  }
+  const name = String(body.name || '').trim()
+  if (name.length < 3) throw new HttpError(400, 'Nazwa grupy musi mieć co najmniej 3 znaki.')
+  const requested = Array.isArray(body.participantIds) ? body.participantIds : []
+  const members = [...new Set(requested)].filter((id) => id !== user.id && db.users.some((u) => u.id === id && u.status === 'active'))
+  if (!members.length) throw new HttpError(400, 'Wybierz co najmniej jedną osobę do nowej grupy.')
+  const now = Date.now()
+  const conv = {
+    id: uid('conv'),
+    type: 'group',
+    name,
+    participantIds: [user.id, ...members],
+    avatarTheme: AVATAR_GRADIENTS[randomInt(0, AVATAR_GRADIENTS.length)],
+    about: 'Nowa grupa w Orbit',
+    createdAt: now,
+    updatedAt: now,
+  }
+  db.conversations.push(conv)
+  for (const pid of conv.participantIds) {
+    upsertConvState(pid, conv.id, { lastReadAt: pid === user.id ? now : 0 })
+  }
+  saveDb()
+  broadcastState(conv.participantIds)
+  sendJson(res, 200, authPayload(user, { conversationId: conv.id }))
+})
+
+route('POST', '/api/conversations/:id/read', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const conv = getConversationForUser(user, params.id)
+  const now = Date.now()
+  upsertConvState(user.id, conv.id, { lastReadAt: now })
+  for (const n of db.notifications) {
+    if (n.userId === user.id && n.conversationId === conv.id && !n.read) n.read = true
+  }
+  let changed = false
+  for (const m of db.messages) {
+    if (m.conversationId === conv.id && m.senderId !== user.id && m.status !== 'read') {
+      m.status = 'read'
+      changed = true
+    }
+  }
+  saveDb()
+  if (changed) broadcastState(conv.participantIds)
+  sendJson(res, 200, authPayload(user))
+})
+
+route('POST', '/api/conversations/:id/flags', async ({ req, res, params, body }) => {
+  const user = requireUser(req)
+  const conv = getConversationForUser(user, params.id)
+  const flag = String(body.flag || '')
+  if (!['pinned', 'muted', 'archived'].includes(flag)) throw new HttpError(400, 'Nieprawidłowa opcja rozmowy.')
+  const current = convStateOf(user.id, conv.id)
+  upsertConvState(user.id, conv.id, { [flag]: !(current ? current[flag] : false) })
+  saveDb()
+  sendJson(res, 200, authPayload(user))
+})
+
+// Wiadomości
+route('POST', '/api/messages', async ({ req, res, body }) => {
+  const user = requireUser(req)
+  const conv = getConversationForUser(user, String(body.conversationId || ''))
+  const type = ['text', 'image', 'file', 'voice'].includes(body.type) ? body.type : 'text'
+  const text = String(body.text || '').slice(0, 8000)
+  if (type === 'text' && !text.trim()) throw new HttpError(400, 'Wiadomość nie może być pusta.')
+  let attachment = null
+  if (body.attachment) {
+    attachment = {
+      name: String(body.attachment.name || 'załącznik').slice(0, 180),
+      size: Number(body.attachment.size) || 0,
+      mime: String(body.attachment.mime || 'application/octet-stream').slice(0, 120),
+      dataUrl: String(body.attachment.dataUrl || ''),
+      duration: body.attachment.duration ? Number(body.attachment.duration) || null : undefined,
+    }
+    if (attachment.dataUrl.length > 4 * 1024 * 1024) throw new HttpError(413, 'Załącznik jest zbyt duży.')
+  }
+  if (conv.type === 'dm') {
+    const otherId = conv.participantIds.find((id) => id !== user.id)
+    const other = db.users.find((u) => u.id === otherId)
+    if (other?.status === 'blocked') throw new HttpError(403, 'To konto zostało zablokowane przez administratora.')
+  }
+  const now = Date.now()
+  const msg = {
+    id: uid('m'),
+    conversationId: conv.id,
+    senderId: user.id,
+    createdAt: now,
+    type,
+    text,
+    status: conv.type === 'saved' ? 'read' : 'sent',
+    replyTo: body.replyTo
+      ? {
+          id: String(body.replyTo.id || ''),
+          senderName: String(body.replyTo.senderName || '').slice(0, 120),
+          text: String(body.replyTo.text || '').slice(0, 500),
+        }
+      : null,
+    attachment,
+    reactions: [],
+  }
+  db.messages.push(msg)
+  conv.updatedAt = now
+  upsertConvState(user.id, conv.id, { lastReadAt: now })
+  const bodyPreview = previewTextOfMessage(msg)
+  const recipients = conv.participantIds.filter((id) => id !== user.id)
+  for (const rid of recipients) {
+    if (!db.users.some((u) => u.id === rid)) continue
+    createNotification(rid, {
+      type: 'message',
+      title: conv.type === 'group' ? conv.name : user.name,
+      body: conv.type === 'group' ? `${user.name.split(' ')[0]}: ${bodyPreview}` : bodyPreview,
+      conversationId: conv.id,
+      actorId: user.id,
+    })
+  }
+  saveDb()
+  for (const rid of recipients) {
+    sendEvent(rid, 'message', {
+      message: msg,
+      conversation: conv,
+      actor: publicUser(user, false),
+    })
+  }
+  broadcastState(conv.participantIds)
+  sendJson(res, 200, authPayload(user, { message: msg }))
+})
+
+route('PATCH', '/api/messages/:id', async ({ req, res, params, body }) => {
+  const user = requireUser(req)
+  const msg = db.messages.find((m) => m.id === params.id)
+  if (!msg || msg.deleted) throw new HttpError(404, 'Nie znaleziono wiadomości.')
+  if (msg.senderId !== user.id) throw new HttpError(403, 'Możesz edytować tylko własne wiadomości.')
+  if (msg.type !== 'text') throw new HttpError(400, 'Tej wiadomości nie można edytować.')
+  const text = String(body.text || '').trim()
+  if (!text) throw new HttpError(400, 'Wiadomość nie może być pusta.')
+  msg.text = text.slice(0, 8000)
+  msg.editedAt = Date.now()
+  saveDb()
+  const conv = db.conversations.find((c) => c.id === msg.conversationId)
+  if (conv) broadcastState(conv.participantIds)
+  sendJson(res, 200, authPayload(user))
+})
+
+route('DELETE', '/api/messages/:id', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const msg = db.messages.find((m) => m.id === params.id)
+  if (!msg) throw new HttpError(404, 'Nie znaleziono wiadomości.')
+  if (msg.senderId !== user.id) throw new HttpError(403, 'Możesz usuwać tylko własne wiadomości.')
+  msg.deleted = true
+  msg.text = ''
+  msg.attachment = null
+  msg.replyTo = null
+  msg.reactions = []
+  saveDb()
+  const conv = db.conversations.find((c) => c.id === msg.conversationId)
+  if (conv) broadcastState(conv.participantIds)
+  sendJson(res, 200, authPayload(user))
+})
+
+route('POST', '/api/messages/:id/reactions', async ({ req, res, params, body }) => {
+  const user = requireUser(req)
+  const msg = db.messages.find((m) => m.id === params.id)
+  if (!msg || msg.deleted) throw new HttpError(404, 'Nie znaleziono wiadomości.')
+  const conv = getConversationForUser(user, msg.conversationId)
+  const emoji = String(body.emoji || '').trim().slice(0, 12)
+  if (!emoji) throw new HttpError(400, 'Nieprawidłowa reakcja.')
+  const reactions = msg.reactions || []
+  const existing = reactions.find((r) => r.emoji === emoji)
+  if (existing) {
+    const mine = existing.users.includes(user.id)
+    existing.users = mine ? existing.users.filter((id) => id !== user.id) : [...existing.users, user.id]
+  } else {
+    reactions.push({ emoji, users: [user.id] })
+  }
+  msg.reactions = reactions.filter((r) => r.users.length > 0)
+  saveDb()
+  broadcastState(conv.participantIds)
+  sendJson(res, 200, authPayload(user))
+})
+
+route('POST', '/api/typing', async ({ req, res, body }) => {
+  const user = requireUser(req)
+  const conv = getConversationForUser(user, String(body.conversationId || ''))
+  for (const pid of conv.participantIds) {
+    if (pid === user.id) continue
+    sendEvent(pid, 'typing', { conversationId: conv.id, userId: user.id, isTyping: Boolean(body.isTyping) })
+  }
+  sendJson(res, 200, { ok: true })
+})
+
+// Profil
+route('PATCH', '/api/profile', async ({ req, res, body }) => {
+  const user = requireUser(req)
+  const patch = body.patch && typeof body.patch === 'object' ? body.patch : body
+  if (patch.name !== undefined) {
+    const name = String(patch.name).trim()
+    if (name.length < 3) throw new HttpError(400, 'Imię i nazwisko musi mieć co najmniej 3 znaki.')
+    user.name = name.slice(0, 80)
+  }
+  if (patch.about !== undefined) user.about = String(patch.about).trim().slice(0, 140)
+  if (patch.phone !== undefined) {
+    const phone = normalizePhone(patch.phone)
+    if (phone && phoneDigits(phone).length < 9) throw new HttpError(400, 'Numer telefonu jest nieprawidłowy.')
+    if (phone) {
+      const digits = phoneDigits(phone).slice(-9)
+      const duplicate = db.users.some((u) => u.id !== user.id && u.phone && phoneDigits(u.phone).slice(-9) === digits)
+      if (duplicate) throw new HttpError(409, 'Ten numer telefonu jest już przypisany do innego konta.')
+    }
+    user.phone = phone
+  }
+  if (patch.avatarUrl !== undefined) {
+    const url = patch.avatarUrl === null ? null : String(patch.avatarUrl)
+    if (url && (!url.startsWith('data:image/') || url.length > 2.5 * 1024 * 1024)) {
+      throw new HttpError(400, 'Nieprawidłowy plik zdjęcia profilowego.')
+    }
+    user.avatarUrl = url
+  }
+  if (patch.avatarTheme !== undefined) {
+    const theme = String(patch.avatarTheme)
+    if (!AVATAR_GRADIENTS.includes(theme)) throw new HttpError(400, 'Nieprawidłowy motyw awatara.')
+    user.avatarTheme = theme
+  }
+  if (patch.showOnline !== undefined) user.showOnline = Boolean(patch.showOnline)
+  saveDb()
+  broadcastState([user.id])
+  sendJson(res, 200, authPayload(user))
+})
+
+route('POST', '/api/profile/password', async ({ req, res, body }) => {
+  const user = requireUser(req)
+  const currentPassword = String(body.currentPassword || '')
+  const newPassword = String(body.newPassword || '')
+  if (!verifyPassword(currentPassword, user.passwordHash)) throw new HttpError(400, 'Aktualne hasło jest nieprawidłowe.')
+  const pwProblem = passwordProblem(newPassword)
+  if (pwProblem) throw new HttpError(400, pwProblem)
+  if (newPassword === currentPassword) throw new HttpError(400, 'Nowe hasło musi różnić się od aktualnego.')
+  user.passwordHash = hashPassword(newPassword)
+  saveDb()
+  sendJson(res, 200, authPayload(user))
+})
+
+// Powiadomienia
+route('POST', '/api/notifications/read-all', async ({ req, res }) => {
+  const user = requireUser(req)
+  for (const n of db.notifications) {
+    if (n.userId === user.id) n.read = true
+  }
+  saveDb()
+  sendJson(res, 200, authPayload(user))
+})
+
+route('POST', '/api/notifications/:id/read', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const notif = db.notifications.find((n) => n.id === params.id && n.userId === user.id)
+  if (notif) {
+    notif.read = true
+    saveDb()
+  }
+  sendJson(res, 200, authPayload(user))
+})
+
+// Zgłoszenia
+route('POST', '/api/reports', async ({ req, res, body }) => {
+  const user = requireUser(req)
+  const targetId = String(body.targetUserId || '')
+  const target = db.users.find((u) => u.id === targetId)
+  if (!target) throw new HttpError(404, 'Nie znaleziono zgłaszanego użytkownika.')
+  const now = Date.now()
+  const report = {
+    id: uid('r'),
+    reporterId: user.id,
+    targetUserId: targetId,
+    messageId: body.messageId ? String(body.messageId) : null,
+    conversationId: body.conversationId ? String(body.conversationId) : null,
+    reason: String(body.reason || 'Inne naruszenie zasad').slice(0, 160),
+    details: String(body.details || 'Brak dodatkowego opisu.').slice(0, 2000),
+    severity:
+      body.reason === 'Podejrzane źródło / próba oszustwa' || body.reason === 'Nękanie lub obraźliwe treści'
+        ? 'high'
+        : 'medium',
+    status: 'open',
+    createdAt: now,
+    resolvedAt: null,
+    resolution: '',
+  }
+  db.reports.unshift(report)
+  const admins = db.users.filter((u) => u.role === 'admin')
+  for (const admin of admins) {
+    const notif = {
+      id: uid('n'),
+      userId: admin.id,
+      type: 'report',
+      title: 'Nowe zgłoszenie użytkownika',
+      body: `${user.name} zgłosił(a) ${target.name}: ${report.reason}`,
+      conversationId: report.conversationId,
+      actorId: user.id,
+      createdAt: now,
+      read: false,
+    }
+    db.notifications.push(notif)
+    sendEvent(admin.id, 'notification', notif)
+  }
+  saveDb()
+  broadcastState(admins.map((a) => a.id))
+  sendJson(res, 200, authPayload(user))
+})
+
+// Panel administratora
+route('POST', '/api/admin/users/:id/toggle-block', async ({ req, res, params }) => {
+  const admin = requireAdmin(req)
+  const target = db.users.find((u) => u.id === params.id)
+  if (!target) throw new HttpError(404, 'Nie znaleziono użytkownika.')
+  if (target.id === admin.id || target.role === 'admin') throw new HttpError(403, 'Nie można zablokować tego konta.')
+  target.status = target.status === 'active' ? 'blocked' : 'active'
+  const wasBlocked = target.status === 'blocked'
+  if (wasBlocked) {
+    for (const [key, session] of Object.entries(db.sessions)) {
+      if (session.userId === target.id) delete db.sessions[key]
+    }
+    sendEvent(target.id, 'session:revoked', { reason: 'Twoje konto zostało zablokowane przez administratora.' })
+  } else {
+    target.lastSeen = Date.now()
+  }
+  addAudit(admin, wasBlocked ? 'Zablokowano użytkownika' : 'Odblokowano użytkownika', `${target.name} (${target.email || target.phone || target.id})`)
+  saveDb()
+  broadcastState()
+  sendJson(res, 200, authPayload(admin, { message: wasBlocked ? `${target.name} nie może teraz korzystać z Orbit.` : `${target.name} może ponownie korzystać z Orbit.`, status: target.status }))
+})
+
+route('POST', '/api/admin/reports/:id/resolve', async ({ req, res, params, body }) => {
+  const admin = requireAdmin(req)
+  const report = db.reports.find((r) => r.id === params.id)
+  if (!report || report.status === 'resolved') throw new HttpError(404, 'Nie znaleziono otwartego zgłoszenia.')
+  const target = db.users.find((u) => u.id === report.targetUserId)
+  const resolution = String(body.resolution || '').trim().slice(0, 1000) || 'Zgłoszenie rozpatrzone.'
+  report.status = 'resolved'
+  report.resolvedAt = Date.now()
+  report.resolution = resolution
+  addAudit(admin, 'Rozpatrzono zgłoszenie', `Zgłoszenie ${report.id} (${report.reason}) — ${target?.name || 'nieznany użytkownik'}: ${resolution.slice(0, 140)}`)
+  saveDb()
+  broadcastState([admin.id])
+  sendJson(res, 200, authPayload(admin))
+})
+
+route('DELETE', '/api/admin/messages/:id', async ({ req, res, params }) => {
+  const admin = requireAdmin(req)
+  const msg = db.messages.find((m) => m.id === params.id)
+  if (!msg) throw new HttpError(404, 'Nie znaleziono wiadomości.')
+  if (!msg.deleted) {
+    const sender = db.users.find((u) => u.id === msg.senderId)
+    const conv = db.conversations.find((c) => c.id === msg.conversationId)
+    const convName = conv
+      ? conv.type === 'group'
+        ? conv.name
+        : conv.type === 'saved'
+          ? 'Wiadomości zapisane'
+          : conv.participantIds.map((id) => db.users.find((u) => u.id === id)?.name || '?').join(' ↔ ')
+      : 'rozmowa'
+    addAudit(admin, 'Usunięto wiadomość (moderacja)', `Nadawca: ${sender?.name || 'nieznany'} · ${convName}: ${String(msg.text || msg.attachment?.name || 'załącznik').slice(0, 120)}`)
+    msg.deleted = true
+    msg.text = ''
+    msg.attachment = null
+    msg.replyTo = null
+    msg.reactions = []
+  }
+  saveDb()
+  broadcastState()
+  sendJson(res, 200, authPayload(admin))
+})
+
+route('POST', '/api/admin/audit', async ({ req, res, body }) => {
+  const admin = requireAdmin(req)
+  const action = String(body.action || '').trim().slice(0, 160)
+  const detail = String(body.detail || '').trim().slice(0, 500)
+  if (action) addAudit(admin, action, detail)
+  saveDb()
+  sendJson(res, 200, authPayload(admin))
+})
+
+// Połączenia
+route('POST', '/api/calls/start', async ({ req, res, body }) => {
+  const user = requireUser(req)
+  const conv = getConversationForUser(user, String(body.conversationId || ''))
+  if (conv.type === 'saved') throw new HttpError(400, 'Nie można dzwonić do zapisanych wiadomości.')
+  const type = body.type === 'video' ? 'video' : 'voice'
+  for (const active of activeCalls.values()) {
+    if (active.conversationId === conv.id && callParticipants(active).includes(user.id)) {
+      throw new HttpError(409, 'W tej rozmowie trwa już połączenie.')
+    }
+  }
+  const calleeIds = conv.participantIds.filter((id) => id !== user.id)
+  if (!calleeIds.length) throw new HttpError(400, 'Brak uczestników do połączenia.')
+  if (conv.type === 'dm') {
+    const other = db.users.find((u) => u.id === calleeIds[0])
+    if (!other || other.status !== 'active' || other.id === user.id) throw new HttpError(403, 'Nie można zadzwonić do tego użytkownika.')
+  }
+  const call = {
+    id: uid('call'),
+    conversationId: conv.id,
+    callerId: user.id,
+    calleeIds,
+    type,
+    startedAt: Date.now(),
+    answeredAt: null,
+    timer: null,
+  }
+  call.timer = setTimeout(() => {
+    const existing = activeCalls.get(call.id)
+    if (existing && !existing.answeredAt) finalizeCall(existing, 'missed')
+  }, 45000)
+  call.timer.unref?.()
+  activeCalls.set(call.id, call)
+  const payload = { call: publicCall(call), conversation: conv, caller: publicUser(user, false) }
+  for (const calleeId of calleeIds) sendEvent(calleeId, 'call:incoming', payload)
+  sendJson(res, 200, { ok: true, call: publicCall(call), conversation: conv })
+})
+
+route('POST', '/api/calls/:id/accept', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const call = activeCalls.get(params.id)
+  if (!call) throw new HttpError(404, 'Połączenie nie jest już dostępne.')
+  if (!call.calleeIds.includes(user.id) || call.callerId === user.id) throw new HttpError(403, 'Nie możesz odebrać tego połączenia.')
+  if (!call.answeredAt) {
+    call.answeredAt = Date.now()
+    if (call.timer) clearTimeout(call.timer)
+  }
+  const all = callParticipants(call)
+  for (const id of all) sendEvent(id, 'call:accepted', { call: publicCall(call), byUserId: user.id })
+  sendJson(res, 200, { ok: true, call: publicCall(call) })
+})
+
+route('POST', '/api/calls/:id/decline', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const call = activeCalls.get(params.id)
+  if (!call) return sendJson(res, 200, { ok: true })
+  if (!call.calleeIds.includes(user.id)) throw new HttpError(403, 'Nie możesz odrzucić tego połączenia.')
+  finalizeCall(call, call.answeredAt ? 'answered' : 'declined')
+  sendJson(res, 200, { ok: true })
+})
+
+route('POST', '/api/calls/:id/cancel', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const call = activeCalls.get(params.id)
+  if (!call) return sendJson(res, 200, { ok: true })
+  if (call.callerId !== user.id) throw new HttpError(403, 'Nie możesz anulować tego połączenia.')
+  finalizeCall(call, call.answeredAt ? 'answered' : 'cancelled')
+  sendJson(res, 200, { ok: true })
+})
+
+route('POST', '/api/calls/:id/end', async ({ req, res, params }) => {
+  const user = requireUser(req)
+  const call = activeCalls.get(params.id)
+  if (!call) return sendJson(res, 200, { ok: true })
+  if (!callParticipants(call).includes(user.id)) throw new HttpError(403, 'Nie należysz do tego połączenia.')
+  const outcome = call.answeredAt ? 'answered' : user.id === call.callerId ? 'cancelled' : 'declined'
+  finalizeCall(call, outcome)
+  sendJson(res, 200, { ok: true })
+})
+
+route('POST', '/api/calls/:id/signal', async ({ req, res, params, body }) => {
+  const user = requireUser(req)
+  const call = activeCalls.get(params.id)
+  if (!call) return sendJson(res, 200, { ok: true, ignored: true })
+  if (!callParticipants(call).includes(user.id)) throw new HttpError(403, 'Nie należysz do tego połączenia.')
+  const targets = body.targetUserId
+    ? [String(body.targetUserId)].filter((id) => callParticipants(call).includes(id) && id !== user.id)
+    : callParticipants(call).filter((id) => id !== user.id)
+  for (const target of targets) {
+    sendEvent(target, 'call:signal', { callId: call.id, fromUserId: user.id, signal: body.signal })
+  }
+  sendJson(res, 200, { ok: true })
+})
+
+// ── Serwer HTTP ─────────────────────────────────────────────────────────────
+async function handleApi(req, res, url) {
+  const method = req.method || 'GET'
+  for (const r of routes) {
+    if (r.method !== method) continue
+    const match = url.pathname.match(r.regex)
+    if (!match) continue
+    const params = {}
+    r.keys.forEach((key, i) => {
+      params[key] = decodeURIComponent(match[i + 1])
+    })
+    let body = {}
+    if (method !== 'GET' && method !== 'HEAD') body = await readJson(req)
+    await r.handler({ req, res, params, body, url })
+    return true
+  }
+  return false
+}
+
+function serveStatic(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405)
+    res.end('Method not allowed')
+    return
+  }
+  let pathname
+  try {
+    pathname = decodeURIComponent(url.pathname)
+  } catch {
+    res.writeHead(400)
+    res.end('Bad request')
+    return
+  }
+  let file = resolve(DIST, '.' + normalize(pathname))
+  if (file !== DIST && !file.startsWith(DIST + '/')) {
+    res.writeHead(403)
+    res.end('Forbidden')
+    return
+  }
+  try {
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
+    if (!existsSync(file)) {
+      // SPA fallback dla ścieżek bez rozszerzenia
+      if (!extname(pathname)) file = join(DIST, 'index.html')
+      else {
+        res.writeHead(404)
+        res.end('Not found')
+        return
+      }
+    }
+    const content = readFileSync(file)
+    res.writeHead(200, {
+      'Content-Type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
+      'Cache-Control': extname(file) === '.html' ? 'no-cache' : 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    res.end(req.method === 'HEAD' ? undefined : content)
+  } catch {
+    res.writeHead(404)
+    res.end('Not found')
+  }
+}
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
+  try {
+    if (url.pathname === '/api/events') {
+      const user = authenticate(req)
+      if (!user) {
+        sendJson(res, 401, { ok: false, error: 'Brak sesji.' })
+        return
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      })
+      res.write(': connected\n\n')
+      res.write(`event: ready\ndata: ${JSON.stringify({ userId: user.id })}\n\n`)
+      addSseClient(user, res)
+      const heartbeat = setInterval(() => {
+        try { res.write(': keepalive\n\n') } catch { /* ignore */ }
+      }, 20000)
+      req.on('close', () => {
+        clearInterval(heartbeat)
+        removeSseClient(user.id, res)
+      })
+      return
+    }
+    if (url.pathname.startsWith('/api/')) {
+      const handled = await handleApi(req, res, url)
+      if (!handled) sendJson(res, 404, { ok: false, error: 'Nie znaleziono endpointu.' })
+      return
+    }
+    serveStatic(req, res, url)
+  } catch (error) {
+    if (res.headersSent) {
+      try { res.end() } catch { /* ignore */ }
+      return
+    }
+    if (error instanceof HttpError) {
+      sendJson(res, error.status, { ok: false, error: error.message })
+    } else {
+      console.error('Błąd serwera:', error)
+      sendJson(res, 500, { ok: false, error: 'Wystąpił błąd serwera. Spróbuj ponownie.' })
+    }
+  }
+})
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Orbit server listening on http://0.0.0.0:${PORT}`)
+})
+
+function shutdown() {
+  for (const set of sseClients.values()) {
+    for (const res of set) {
+      try { res.end() } catch { /* ignore */ }
+    }
+  }
+  server.close(() => process.exit(0))
+  setTimeout(() => process.exit(0), 1500).unref()
+}
+process.on('SIGTERM', shutdown)
+process.on('SIGINT', shutdown)

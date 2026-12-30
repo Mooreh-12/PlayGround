@@ -23,16 +23,7 @@ import {
   Video,
 } from 'lucide-react'
 import { Avatar, Logo, Modal } from '../components/ui'
-import {
-  ADMIN_EMAIL,
-  DEMO_ACCOUNTS,
-  cx,
-  isAdminEmail,
-  maskEmail,
-  maskPhone,
-  phoneDigits,
-  playTone,
-} from '../lib/utils'
+import { cx, maskEmail, maskPhone, phoneDigits, playTone } from '../lib/utils'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
@@ -51,29 +42,21 @@ function passwordProblem(pw = '') {
   return ''
 }
 
-function findAccountByLogin(users, identifier) {
-  const q = String(identifier || '').trim().toLowerCase()
-  const digits = phoneDigits(q).slice(-9)
-  if (!q) return null
-  return (
-    users.find((u) => u.email && u.email.toLowerCase() === q) ||
-    users.find((u) => digits.length === 9 && phoneDigits(u.phone).slice(-9) === digits) ||
-    null
-  )
-}
-
 function CodeInput({ digits, setDigits, inputRefs, onComplete, error, disabled }) {
   return (
-    <div className={cx('code-row', error && 'has-error')} onPaste={(e) => {
-      const text = e.clipboardData?.getData('text') || ''
-      const clean = text.replace(/\D/g, '').slice(0, 6)
-      if (!clean) return
-      e.preventDefault()
-      const next = Array.from({ length: 6 }, (_, i) => clean[i] || '')
-      setDigits(next)
-      const focusIdx = Math.min(clean.length, 5)
-      inputRefs.current[focusIdx]?.focus()
-    }}>
+    <div
+      className={cx('code-row', error && 'has-error')}
+      onPaste={(e) => {
+        const text = e.clipboardData?.getData('text') || ''
+        const clean = text.replace(/\D/g, '').slice(0, 6)
+        if (!clean) return
+        e.preventDefault()
+        const next = Array.from({ length: 6 }, (_, i) => clean[i] || '')
+        setDigits(next)
+        const focusIdx = Math.min(clean.length, 5)
+        inputRefs.current[focusIdx]?.focus()
+      }}
+    >
       {digits.map((digit, i) => (
         <input
           key={i}
@@ -146,30 +129,43 @@ function HeroStage() {
             <span>online</span>
           </div>
           <div className="mock-head-actions">
-            <span><Phone size={15} /></span>
-            <span><Video size={15} /></span>
+            <span>
+              <Phone size={15} />
+            </span>
+            <span>
+              <Video size={15} />
+            </span>
           </div>
         </div>
         <div className="mock-chat-body">
           <div className="mock-bubble in">Hej! Widziałeś już nowy ekran połączeń wideo? 🎥</div>
           <div className="mock-bubble out">
             Właśnie testuję. Wygląda świetnie!
-            <span className="mock-read"><Check size={11} /><Check size={11} /></span>
+            <span className="mock-read">
+              <Check size={11} />
+              <Check size={11} />
+            </span>
           </div>
           <div className="mock-bubble in">To zrobimy dziś szybką rozmowę?</div>
           <div className="mock-typing">
-            <span /><span /><span />
+            <span />
+            <span />
+            <span />
           </div>
         </div>
         <div className="mock-composer">
           <span>Napisz wiadomość…</span>
-          <span className="mock-send"><ArrowRight size={15} /></span>
+          <span className="mock-send">
+            <ArrowRight size={15} />
+          </span>
         </div>
       </div>
 
       <div className="mock-call-card">
         <div className="mock-call-top">
-          <span className="live-pill"><span className="live-dot" /> Połączenie wideo</span>
+          <span className="live-pill">
+            <span className="live-dot" /> Połączenie wideo
+          </span>
           <span className="mock-call-time">02:14</span>
         </div>
         <div className="mock-call-avatar">
@@ -185,21 +181,31 @@ function HeroStage() {
         </div>
         <div className="mock-call-name">Jakub Wyl</div>
         <div className="mock-call-controls">
-          <span className="mock-ctrl"><Phone size={16} /></span>
-          <span className="mock-ctrl"><Video size={16} /></span>
-          <span className="mock-ctrl danger"><Phone size={16} /></span>
+          <span className="mock-ctrl">
+            <Phone size={16} />
+          </span>
+          <span className="mock-ctrl">
+            <Video size={16} />
+          </span>
+          <span className="mock-ctrl danger">
+            <Phone size={16} />
+          </span>
         </div>
       </div>
 
       <div className="floating-chip chip-notif">
-        <span className="chip-icon"><Bell size={16} /></span>
+        <span className="chip-icon">
+          <Bell size={16} />
+        </span>
         <span>
           <strong>Nowa wiadomość</strong>
           <small>Zespół Projektowy · teraz</small>
         </span>
       </div>
       <div className="floating-chip chip-verified">
-        <span className="chip-icon green"><ShieldCheck size={16} /></span>
+        <span className="chip-icon green">
+          <ShieldCheck size={16} />
+        </span>
         <span>
           <strong>Konto zweryfikowane</strong>
           <small>E-mail lub telefon · potwierdzone</small>
@@ -209,7 +215,14 @@ function HeroStage() {
   )
 }
 
-export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPassword }) {
+export default function AuthScreen({
+  onLogin,
+  onRegisterStart,
+  onVerifyRegistration,
+  onResendCode,
+  onResetRequest,
+  onResetConfirm,
+}) {
   const [mode, setMode] = useState('login')
   const [loginId, setLoginId] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
@@ -232,6 +245,7 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
   const [codeDigits, setCodeDigits] = useState(['', '', '', '', '', ''])
   const [codeError, setCodeError] = useState('')
   const [resendLeft, setResendLeft] = useState(30)
+  const [resendBusy, setResendBusy] = useState(false)
   const [verifyBusy, setVerifyBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [activatedUser, setActivatedUser] = useState(null)
@@ -240,12 +254,12 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
   const [resetOpen, setResetOpen] = useState(false)
   const [resetStep, setResetStep] = useState('identify')
   const [resetIdentifier, setResetIdentifier] = useState('')
-  const [resetCode, setResetCode] = useState('')
+  const [resetAccount, setResetAccount] = useState(null)
   const [resetCodeInput, setResetCodeInput] = useState('')
   const [resetPassword, setResetPassword] = useState('')
   const [resetConfirm, setResetConfirm] = useState('')
   const [resetError, setResetError] = useState('')
-  const [resetAccount, setResetAccount] = useState(null)
+  const [resetBusy, setResetBusy] = useState(false)
 
   const strength = useMemo(() => passwordScore(regPassword), [regPassword])
 
@@ -262,10 +276,10 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
     setCodeError('')
   }
 
-  const submitLogin = async (e, override) => {
+  const submitLogin = async (e) => {
     e?.preventDefault()
-    const identifier = override?.identifier ?? loginId
-    const password = override?.password ?? loginPassword
+    const identifier = loginId
+    const password = loginPassword
     if (!identifier.trim()) return setLoginError('Podaj adres e-mail lub numer telefonu.')
     if (!password) return setLoginError('Podaj hasło.')
     setLoginError('')
@@ -275,27 +289,16 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
     if (!res.ok) setLoginError(res.error)
   }
 
-  const quickLogin = async (account) => {
-    setLoginBusy(true)
-    setLoginError('')
-    const res = await onLogin(account.email, account.password)
-    setLoginBusy(false)
-    if (!res.ok) setLoginError(res.error)
-  }
-
-  const submitRegister = (e) => {
+  const submitRegister = async (e) => {
     e.preventDefault()
     const errors = {}
     if (regName.trim().length < 3) errors.name = 'Podaj imię i nazwisko (min. 3 znaki).'
     if (regMethod === 'email') {
       const email = regEmail.trim().toLowerCase()
       if (!EMAIL_RE.test(email)) errors.email = 'Podaj poprawny adres e-mail.'
-      else if (isAdminEmail(email)) errors.email = 'Ten adres jest zarezerwowany dla konta administratora.'
-      else if (users.some((u) => u.email && u.email.toLowerCase() === email)) errors.email = 'Konto z tym adresem e-mail już istnieje.'
     } else {
       const digits = phoneDigits(regPhone)
       if (digits.length < 9) errors.phone = 'Podaj poprawny numer telefonu (min. 9 cyfr).'
-      else if (users.some((u) => u.phone && phoneDigits(u.phone).slice(-9) === digits.slice(-9))) errors.phone = 'Konto z tym numerem telefonu już istnieje.'
     }
     const pwProblem = passwordProblem(regPassword)
     if (pwProblem) errors.password = pwProblem
@@ -304,14 +307,26 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
     setRegErrors(errors)
     if (Object.keys(errors).length) return
 
-    const code = String(Math.floor(100000 + Math.random() * 900000))
-    setPending({
+    setRegBusy(true)
+    const res = await onRegisterStart({
       name: regName.trim(),
       method: regMethod,
       email: regMethod === 'email' ? regEmail.trim().toLowerCase() : '',
       phone: regMethod === 'phone' ? regPhone.trim() : '',
       password: regPassword,
-      code,
+    })
+    setRegBusy(false)
+    if (!res.ok) {
+      setRegErrors({ form: res.error })
+      return
+    }
+    setPending({
+      ...res.pending,
+      name: regName.trim(),
+      method: regMethod,
+      email: regMethod === 'email' ? regEmail.trim().toLowerCase() : '',
+      phone: regMethod === 'phone' ? regPhone.trim() : '',
+      password: regPassword,
     })
     setCodeDigits(['', '', '', '', '', ''])
     setCodeError('')
@@ -327,25 +342,14 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
       setCodeError('Wpisz wszystkie 6 cyfr kodu.')
       return
     }
-    if (entered !== pending.code) {
-      setCodeError('Kod jest nieprawidłowy. Sprawdź cyfry i spróbuj ponownie.')
-      setCodeDigits(['', '', '', '', '', ''])
-      inputRefs.current[0]?.focus()
-      return
-    }
     setCodeError('')
     setVerifyBusy(true)
-    const res = await onRegisterUser({
-      name: pending.name,
-      email: pending.email,
-      phone: pending.phone,
-      password: pending.password,
-      method: pending.method,
-      verified: true,
-    })
+    const res = await onVerifyRegistration(pending.identifier, entered)
     setVerifyBusy(false)
     if (!res.ok) {
       setCodeError(res.error)
+      setCodeDigits(['', '', '', '', '', ''])
+      inputRefs.current[0]?.focus()
       return
     }
     setActivatedUser(res.user)
@@ -353,10 +357,23 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
     playTone('connect')
   }
 
-  const resendCode = () => {
-    if (!pending || resendLeft > 0) return
-    const code = String(Math.floor(100000 + Math.random() * 900000))
-    setPending({ ...pending, code })
+  const resendCode = async () => {
+    if (!pending || resendLeft > 0 || resendBusy) return
+    setResendBusy(true)
+    const res = await onResendCode(pending.identifier)
+    setResendBusy(false)
+    if (!res.ok) {
+      setCodeError(res.error)
+      return
+    }
+    setPending((prev) => ({
+      ...prev,
+      ...res.pending,
+      name: prev.name,
+      password: prev.password,
+      email: prev.email,
+      phone: prev.phone,
+    }))
     setCodeDigits(['', '', '', '', '', ''])
     setCodeError('')
     setResendLeft(30)
@@ -364,8 +381,9 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
   }
 
   const copyCode = async () => {
+    if (!pending?.devCode) return
     try {
-      await navigator.clipboard.writeText(pending.code)
+      await navigator.clipboard.writeText(pending.devCode)
     } catch {
       /* clipboard może być niedostępny */
     }
@@ -373,9 +391,9 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
     setTimeout(() => setCopied(false), 1800)
   }
 
-  const fillDemoCode = () => {
-    if (!pending) return
-    setCodeDigits(pending.code.split(''))
+  const fillCode = () => {
+    if (!pending?.devCode) return
+    setCodeDigits(pending.devCode.split(''))
     setCodeError('')
     inputRefs.current[5]?.focus()
   }
@@ -385,30 +403,35 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
     setResetStep('identify')
     setResetIdentifier(loginId)
     setResetError('')
-    setResetCode('')
     setResetCodeInput('')
     setResetPassword('')
     setResetConfirm('')
     setResetAccount(null)
   }
 
-  const submitResetIdentify = (e) => {
+  const submitResetIdentify = async (e) => {
     e.preventDefault()
-    const account = findAccountByLogin(users, resetIdentifier)
-    if (!account) {
-      setResetError('Nie znaleziono konta z podanym e-mailem lub numerem telefonu.')
+    if (!resetIdentifier.trim()) {
+      setResetError('Podaj adres e-mail lub numer telefonu.')
       return
     }
-    setResetAccount(account)
-    setResetCode(String(Math.floor(100000 + Math.random() * 900000)))
     setResetError('')
+    setResetBusy(true)
+    const res = await onResetRequest(resetIdentifier.trim())
+    setResetBusy(false)
+    if (!res.ok) {
+      setResetError(res.error)
+      return
+    }
+    setResetAccount(res)
     setResetStep('reset')
   }
 
-  const submitResetPassword = (e) => {
+  const submitResetPassword = async (e) => {
     e.preventDefault()
-    if (resetCodeInput.trim() !== resetCode) {
-      setResetError('Nieprawidłowy kod resetujący.')
+    if (!resetAccount) return
+    if (resetCodeInput.trim().length !== 6) {
+      setResetError('Wpisz 6-cyfrowy kod resetujący.')
       return
     }
     const problem = passwordProblem(resetPassword)
@@ -420,49 +443,69 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
       setResetError('Hasła nie są identyczne.')
       return
     }
-    const res = onResetPassword(resetAccount.id, resetPassword)
+    setResetError('')
+    setResetBusy(true)
+    const res = await onResetConfirm(resetAccount.resetId, resetCodeInput.trim(), resetPassword)
+    setResetBusy(false)
     if (!res.ok) {
       setResetError(res.error)
       return
     }
-    setResetError('')
     setResetStep('done')
-    setLoginId(resetAccount.email || resetAccount.phone)
+    setLoginId(resetIdentifier.trim())
     setLoginPassword('')
   }
 
-  const verifyTarget = pending
-    ? pending.method === 'email'
-      ? maskEmail(pending.email)
-      : maskPhone(pending.phone)
-    : ''
+  const verifyTarget = pending?.targetMasked || (pending?.method === 'email' ? maskEmail(pending?.email) : maskPhone(pending?.phone))
 
   return (
     <div className="auth-shell">
       <aside className="auth-hero">
         <div className="auth-hero-top">
           <Logo size={38} subtitle />
-          <span className="auth-secure-pill"><ShieldCheck size={14} /> Prywatność w standardzie</span>
+          <span className="auth-secure-pill">
+            <ShieldCheck size={14} /> Prywatność w standardzie
+          </span>
         </div>
         <div className="auth-hero-copy">
-          <span className="eyebrow"><Sparkles size={14} /> Nowy wymiar komunikacji</span>
+          <span className="eyebrow">
+            <Sparkles size={14} /> Nowy wymiar komunikacji
+          </span>
           <h1>
             Rozmowy, które są
             <br />
             <em>bliżej</em> ludzi.
           </h1>
           <p>
-            Czat, połączenia głosowe i wideo w jednym miejscu. Bez zbędnych kroków, z pełną kontrolą nad tym, kto może Cię odwiedzić.
+            Czat, połączenia głosowe i wideo w jednym miejscu. Bez zbędnych kroków, z pełną kontrolą nad tym, kto może Cię
+            odwiedzić.
           </p>
           <ul className="hero-features">
-            <li><span><MessageCircle size={16} /></span> Czaty prywatne i grupowe</li>
-            <li><span><Video size={16} /></span> Rozmowy wideo HD</li>
-            <li><span><PhoneCall size={16} /></span> Połączenia głosowe i powiadomienia</li>
+            <li>
+              <span>
+                <MessageCircle size={16} />
+              </span>{' '}
+              Czaty prywatne i grupowe
+            </li>
+            <li>
+              <span>
+                <Video size={16} />
+              </span>{' '}
+              Rozmowy wideo HD
+            </li>
+            <li>
+              <span>
+                <PhoneCall size={16} />
+              </span>{' '}
+              Połączenia głosowe i powiadomienia
+            </li>
           </ul>
         </div>
         <HeroStage />
         <div className="auth-hero-foot">
-          <span><ShieldCheck size={14} /> Potwierdzenie konta e-mail lub SMS</span>
+          <span>
+            <ShieldCheck size={14} /> Potwierdzenie konta e-mail lub SMS
+          </span>
           <span>© {new Date().getFullYear()} Orbit</span>
         </div>
       </aside>
@@ -470,15 +513,21 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
       <main className="auth-panel">
         <div className="auth-mobile-brand">
           <Logo size={34} />
-          <span className="auth-secure-pill"><ShieldCheck size={13} /> Bezpiecznie</span>
+          <span className="auth-secure-pill">
+            <ShieldCheck size={13} /> Bezpiecznie
+          </span>
         </div>
 
         <div className="auth-card">
           {mode === 'login' && (
             <>
               <div className="auth-tabs" role="tablist">
-                <button type="button" role="tab" aria-selected="true" className="is-active" onClick={() => switchMode('login')}>Zaloguj się</button>
-                <button type="button" role="tab" aria-selected="false" onClick={() => switchMode('register')}>Utwórz konto</button>
+                <button type="button" role="tab" aria-selected="true" className="is-active" onClick={() => switchMode('login')}>
+                  Zaloguj się
+                </button>
+                <button type="button" role="tab" aria-selected="false" onClick={() => switchMode('register')}>
+                  Utwórz konto
+                </button>
               </div>
               <header className="auth-head">
                 <span className="auth-kicker">Witaj z powrotem</span>
@@ -500,7 +549,7 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                     <input
                       type="text"
                       autoComplete="username"
-                      placeholder="np. kubacwyl1@gmail.com"
+                      placeholder="np. twoj@email.pl"
                       value={loginId}
                       onChange={(e) => setLoginId(e.target.value)}
                     />
@@ -509,7 +558,9 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                 <label className="field">
                   <span className="field-label-row">
                     <span className="field-label">Hasło</span>
-                    <button type="button" className="link-btn" onClick={openReset}>Nie pamiętasz hasła?</button>
+                    <button type="button" className="link-btn" onClick={openReset}>
+                      Nie pamiętasz hasła?
+                    </button>
                   </span>
                   <span className="field-control">
                     <Lock size={17} />
@@ -520,7 +571,12 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                     />
-                    <button type="button" className="field-action" aria-label={showLoginPassword ? 'Ukryj hasło' : 'Pokaż hasło'} onClick={() => setShowLoginPassword((v) => !v)}>
+                    <button
+                      type="button"
+                      className="field-action"
+                      aria-label={showLoginPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+                      onClick={() => setShowLoginPassword((v) => !v)}
+                    >
                       {showLoginPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                     </button>
                   </span>
@@ -531,24 +587,9 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                 </button>
               </form>
 
-              <div className="demo-divider"><span>Szybkie wejście — konta demo</span></div>
-              <div className="demo-accounts">
-                {DEMO_ACCOUNTS.map((acc) => {
-                  const user = users.find((u) => u.id === acc.id)
-                  return (
-                    <button key={acc.id} type="button" className="demo-account" onClick={() => quickLogin(acc)} disabled={loginBusy}>
-                      <Avatar user={user || { name: acc.name, avatarTheme: acc.id === 'u_admin' ? 'linear-gradient(135deg,#4db8ff,#3b5bff)' : 'linear-gradient(135deg,#ff9a6c,#ff5f7e)' }} size={38} />
-                      <span className="demo-account-copy">
-                        <strong>{acc.name} <em>{acc.roleLabel}</em></strong>
-                        <small>{acc.email} · hasło: {acc.password}</small>
-                      </span>
-                      <ArrowRight size={16} />
-                    </button>
-                  )
-                })}
-              </div>
               <p className="demo-note">
-                <ShieldCheck size={14} /> Panel administratora jest dostępny wyłącznie dla konta <strong>{ADMIN_EMAIL}</strong>.
+                <ShieldCheck size={14} /> Nie masz jeszcze konta? Utwórz je w zakładce „Utwórz konto”. Potwierdzisz je kodem
+                e-mail lub SMS.
               </p>
             </>
           )}
@@ -556,8 +597,12 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
           {mode === 'register' && (
             <>
               <div className="auth-tabs" role="tablist">
-                <button type="button" role="tab" aria-selected="false" onClick={() => switchMode('login')}>Zaloguj się</button>
-                <button type="button" role="tab" aria-selected="true" className="is-active" onClick={() => switchMode('register')}>Utwórz konto</button>
+                <button type="button" role="tab" aria-selected="false" onClick={() => switchMode('login')}>
+                  Zaloguj się
+                </button>
+                <button type="button" role="tab" aria-selected="true" className="is-active" onClick={() => switchMode('register')}>
+                  Utwórz konto
+                </button>
               </div>
               <header className="auth-head">
                 <span className="auth-kicker">Dołącz do Orbit</span>
@@ -566,24 +611,64 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
               </header>
 
               <div className="method-switch" role="tablist" aria-label="Metoda rejestracji">
-                <button type="button" role="tab" aria-selected={regMethod === 'email'} className={cx(regMethod === 'email' && 'is-active')} onClick={() => { setRegMethod('email'); setRegErrors({}) }}>
-                  <span className="method-icon"><Mail size={18} /></span>
-                  <span><strong>E-mail</strong><small>Kod na skrzynkę</small></span>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={regMethod === 'email'}
+                  className={cx(regMethod === 'email' && 'is-active')}
+                  onClick={() => {
+                    setRegMethod('email')
+                    setRegErrors({})
+                  }}
+                >
+                  <span className="method-icon">
+                    <Mail size={18} />
+                  </span>
+                  <span>
+                    <strong>E-mail</strong>
+                    <small>Kod na skrzynkę</small>
+                  </span>
                   {regMethod === 'email' && <Check size={16} className="method-check" />}
                 </button>
-                <button type="button" role="tab" aria-selected={regMethod === 'phone'} className={cx(regMethod === 'phone' && 'is-active')} onClick={() => { setRegMethod('phone'); setRegErrors({}) }}>
-                  <span className="method-icon"><Smartphone size={18} /></span>
-                  <span><strong>Telefon</strong><small>Kod SMS</small></span>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={regMethod === 'phone'}
+                  className={cx(regMethod === 'phone' && 'is-active')}
+                  onClick={() => {
+                    setRegMethod('phone')
+                    setRegErrors({})
+                  }}
+                >
+                  <span className="method-icon">
+                    <Smartphone size={18} />
+                  </span>
+                  <span>
+                    <strong>Telefon</strong>
+                    <small>Kod SMS</small>
+                  </span>
                   {regMethod === 'phone' && <Check size={16} className="method-check" />}
                 </button>
               </div>
+
+              {regErrors.form && (
+                <div className="form-alert error" role="alert">
+                  <span>!</span> {regErrors.form}
+                </div>
+              )}
 
               <form className="auth-form compact" onSubmit={submitRegister} noValidate>
                 <label className={cx('field', regErrors.name && 'has-error')}>
                   <span className="field-label">Imię i nazwisko</span>
                   <span className="field-control">
                     <User size={17} />
-                    <input type="text" autoComplete="name" placeholder="np. Ola Wiśniewska" value={regName} onChange={(e) => setRegName(e.target.value)} />
+                    <input
+                      type="text"
+                      autoComplete="name"
+                      placeholder="np. Ola Wiśniewska"
+                      value={regName}
+                      onChange={(e) => setRegName(e.target.value)}
+                    />
                   </span>
                   {regErrors.name && <span className="field-error">{regErrors.name}</span>}
                 </label>
@@ -593,7 +678,13 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                     <span className="field-label">Adres e-mail</span>
                     <span className="field-control">
                       <Mail size={17} />
-                      <input type="email" autoComplete="email" placeholder="twoj@email.pl" value={regEmail} onChange={(e) => setRegEmail(e.target.value)} />
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        placeholder="twoj@email.pl"
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value)}
+                      />
                     </span>
                     {regErrors.email && <span className="field-error">{regErrors.email}</span>}
                   </label>
@@ -602,7 +693,13 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                     <span className="field-label">Numer telefonu</span>
                     <span className="field-control">
                       <Phone size={17} />
-                      <input type="tel" autoComplete="tel" placeholder="+48 601 234 567" value={regPhone} onChange={(e) => setRegPhone(e.target.value)} />
+                      <input
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="+48 601 234 567"
+                        value={regPhone}
+                        onChange={(e) => setRegPhone(e.target.value)}
+                      />
                     </span>
                     {regErrors.phone && <span className="field-error">{regErrors.phone}</span>}
                   </label>
@@ -612,15 +709,28 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                   <span className="field-label">Hasło</span>
                   <span className="field-control">
                     <Lock size={17} />
-                    <input type={showRegPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Min. 8 znaków, litera i cyfra" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} />
-                    <button type="button" className="field-action" aria-label={showRegPassword ? 'Ukryj hasło' : 'Pokaż hasło'} onClick={() => setShowRegPassword((v) => !v)}>
+                    <input
+                      type={showRegPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      placeholder="Min. 8 znaków, litera i cyfra"
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="field-action"
+                      aria-label={showRegPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+                      onClick={() => setShowRegPassword((v) => !v)}
+                    >
                       {showRegPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                     </button>
                   </span>
                   {regPassword && (
                     <span className="strength">
                       <span className="strength-bars">
-                        {[1, 2, 3, 4].map((n) => <i key={n} className={cx(n <= strength && 'on', n <= strength && `s${strength}`)} />)}
+                        {[1, 2, 3, 4].map((n) => (
+                          <i key={n} className={cx(n <= strength && 'on', n <= strength && `s${strength}`)} />
+                        ))}
                       </span>
                       <small>{['Bardzo słabe', 'Słabe', 'Dobre', 'Mocne', 'Bardzo mocne'][strength]}</small>
                     </span>
@@ -632,32 +742,49 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                   <span className="field-label">Powtórz hasło</span>
                   <span className="field-control">
                     <KeyRound size={17} />
-                    <input type={showRegPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Wpisz hasło ponownie" value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)} />
+                    <input
+                      type={showRegPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      placeholder="Wpisz hasło ponownie"
+                      value={regConfirm}
+                      onChange={(e) => setRegConfirm(e.target.value)}
+                    />
                   </span>
                   {regErrors.confirm && <span className="field-error">{regErrors.confirm}</span>}
                 </label>
 
                 <label className={cx('check-field', regErrors.consent && 'has-error')}>
                   <input type="checkbox" checked={regConsent} onChange={(e) => setRegConsent(e.target.checked)} />
-                  <span className="custom-check"><Check size={12} /></span>
-                  <span>Akceptuję <u>regulamin</u> oraz <u>politykę prywatności</u> Orbit.</span>
+                  <span className="custom-check">
+                    <Check size={12} />
+                  </span>
+                  <span>
+                    Akceptuję <u>regulamin</u> oraz <u>politykę prywatności</u> Orbit.
+                  </span>
                 </label>
                 {regErrors.consent && <span className="field-error standalone">{regErrors.consent}</span>}
 
                 <button type="submit" className="btn btn-primary btn-lg auth-submit" disabled={regBusy}>
-                  Wyślij kod i utwórz konto
+                  {regBusy ? 'Wysyłanie kodu…' : 'Wyślij kod i utwórz konto'}
                   <ArrowRight size={18} />
                 </button>
               </form>
               <p className="form-footnote">
-                <ShieldCheck size={14} /> Adres <strong>{ADMIN_EMAIL}</strong> jest zarezerwowany dla administratora systemu.
+                <ShieldCheck size={14} /> Konto pozostanie nieaktywne do momentu potwierdzenia kodem e-mail lub SMS.
               </p>
             </>
           )}
 
           {mode === 'verify' && pending && (
             <>
-              <button type="button" className="text-back" onClick={() => { setMode('register'); setCodeError('') }}>
+              <button
+                type="button"
+                className="text-back"
+                onClick={() => {
+                  setMode('register')
+                  setCodeError('')
+                }}
+              >
                 <ArrowLeft size={16} /> Zmień dane rejestracji
               </button>
               <header className="auth-head verify-head">
@@ -665,44 +792,70 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
                 <span className="auth-kicker">Weryfikacja konta</span>
                 <h2>Potwierdź swoją tożsamość</h2>
                 <p>
-                  Wysłaliśmy 6-cyfrowy kod {pending.method === 'email' ? 'na adres' : 'SMS na numer'}{' '}
+                  {pending.devCode
+                    ? 'Wpisz 6-cyfrowy kod weryfikacyjny dla '
+                    : `Wysłaliśmy 6-cyfrowy kod ${pending.method === 'email' ? 'na adres' : 'SMS na numer'} `}
                   <strong>{verifyTarget}</strong>.
                 </p>
               </header>
 
-              <div className="demo-code-panel">
-                <div>
-                  <span className="demo-code-label"><Sparkles size={14} /> Kod demonstracyjny</span>
-                  <strong className="demo-code">{pending.code.slice(0, 3)} {pending.code.slice(3)}</strong>
-                  <small>W wersji demo kod pokazujemy na ekranie. W produkcji trafiłby do Twojej skrzynki lub telefonu.</small>
+              {pending.devCode && (
+                <div className="demo-code-panel">
+                  <div>
+                    <span className="demo-code-label">
+                      <KeyRound size={14} /> Kod weryfikacyjny
+                    </span>
+                    <strong className="demo-code">
+                      {pending.devCode.slice(0, 3)} {pending.devCode.slice(3)}
+                    </strong>
+                    <small>
+                      {pending.method === 'email'
+                        ? 'Wysyłka e-mail nie jest skonfigurowana w tym środowisku, dlatego kod jest dostępny tutaj. Po podłączeniu bramki trafi na Twoją skrzynkę.'
+                        : 'Wysyłka SMS nie jest skonfigurowana w tym środowisku, dlatego kod jest dostępny tutaj. Po podłączeniu bramki trafi na Twój telefon.'}
+                    </small>
+                  </div>
+                  <div className="demo-code-actions">
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={copyCode}>
+                      {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Skopiowano' : 'Kopiuj'}
+                    </button>
+                    <button type="button" className="btn btn-dark btn-sm" onClick={fillCode}>
+                      Użyj kodu
+                    </button>
+                  </div>
                 </div>
-                <div className="demo-code-actions">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={copyCode}>
-                    {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Skopiowano' : 'Kopiuj'}
-                  </button>
-                  <button type="button" className="btn btn-dark btn-sm" onClick={fillDemoCode}>Użyj kodu</button>
-                </div>
-              </div>
+              )}
 
               <CodeInput
                 digits={codeDigits}
-                setDigits={(next) => { setCodeDigits(next); setCodeError('') }}
+                setDigits={(next) => {
+                  setCodeDigits(next)
+                  setCodeError('')
+                }}
                 inputRefs={inputRefs}
                 onComplete={(full) => verifyCode(full)}
                 error={codeError}
                 disabled={verifyBusy}
               />
-              {codeError && <div className="form-alert error" role="alert"><span>!</span> {codeError}</div>}
+              {codeError && (
+                <div className="form-alert error" role="alert">
+                  <span>!</span> {codeError}
+                </div>
+              )}
 
-              <button type="button" className="btn btn-primary btn-lg auth-submit" onClick={() => verifyCode()} disabled={verifyBusy || codeDigits.join('').length !== 6}>
+              <button
+                type="button"
+                className="btn btn-primary btn-lg auth-submit"
+                onClick={() => verifyCode()}
+                disabled={verifyBusy || codeDigits.join('').length !== 6}
+              >
                 {verifyBusy ? 'Aktywowanie konta…' : 'Potwierdź i aktywuj konto'}
                 <ShieldCheck size={18} />
               </button>
 
               <div className="resend-row">
                 <span>Nie otrzymałeś kodu?</span>
-                <button type="button" className="link-btn" onClick={resendCode} disabled={resendLeft > 0}>
-                  <RefreshCw size={14} /> {resendLeft > 0 ? `Wyślij ponownie za ${resendLeft} s` : 'Wyślij kod ponownie'}
+                <button type="button" className="link-btn" onClick={resendCode} disabled={resendLeft > 0 || resendBusy}>
+                  <RefreshCw size={14} /> {resendLeft > 0 ? `Wyślij ponownie za ${resendLeft} s` : resendBusy ? 'Wysyłanie…' : 'Wyślij kod ponownie'}
                 </button>
               </div>
               <p className="form-footnote centered">Konto pozostanie nieaktywne do momentu poprawnego wpisania kodu.</p>
@@ -714,25 +867,55 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
               <div className="activated-visual">
                 <span className="activated-ring r1" />
                 <span className="activated-ring r2" />
-                <span className="activated-check"><CheckCircle2 size={42} /></span>
-                <i className="confetti c1" /><i className="confetti c2" /><i className="confetti c3" /><i className="confetti c4" /><i className="confetti c5" /><i className="confetti c6" />
+                <span className="activated-check">
+                  <CheckCircle2 size={42} />
+                </span>
+                <i className="confetti c1" />
+                <i className="confetti c2" />
+                <i className="confetti c3" />
+                <i className="confetti c4" />
+                <i className="confetti c5" />
+                <i className="confetti c6" />
               </div>
               <span className="auth-kicker">Wszystko gotowe</span>
               <h2>Konto zostało aktywowane!</h2>
               <p className="activated-copy">
-                Witaj w Orbit, <strong>{activatedUser.name.split(' ')[0]}</strong>! {pending?.method === 'phone' ? 'Twój numer telefonu został potwierdzony' : 'Twój adres e-mail został potwierdzony'}, a konto jest w pełni aktywne.
+                Witaj w Orbit, <strong>{activatedUser.name.split(' ')[0]}</strong>!{' '}
+                {pending?.method === 'phone' ? 'Twój numer telefonu został potwierdzony' : 'Twój adres e-mail został potwierdzony'},
+                a konto jest w pełni aktywne.
               </p>
               <div className="activated-summary">
-                <div><span>Konto</span><strong>{activatedUser.name}</strong></div>
-                <div><span>Metoda</span><strong>{pending?.method === 'phone' ? 'Telefon (SMS)' : 'E-mail'}</strong></div>
-                <div><span>Status</span><strong className="status-ok"><Check size={14} /> Aktywne</strong></div>
+                <div>
+                  <span>Konto</span>
+                  <strong>{activatedUser.name}</strong>
+                </div>
+                <div>
+                  <span>Metoda</span>
+                  <strong>{pending?.method === 'phone' ? 'Telefon (SMS)' : 'E-mail'}</strong>
+                </div>
+                <div>
+                  <span>Status</span>
+                  <strong className="status-ok">
+                    <Check size={14} /> Aktywne
+                  </strong>
+                </div>
               </div>
               <div className="activated-features">
-                <span><MessageCircle size={15} /> Czaty i grupy</span>
-                <span><Video size={15} /> Wideo i połączenia</span>
-                <span><Bell size={15} /> Powiadomienia</span>
+                <span>
+                  <MessageCircle size={15} /> Czaty i grupy
+                </span>
+                <span>
+                  <Video size={15} /> Wideo i połączenia
+                </span>
+                <span>
+                  <Bell size={15} /> Powiadomienia
+                </span>
               </div>
-              <button type="button" className="btn btn-primary btn-lg auth-submit" onClick={() => onLogin(activatedUser.email || activatedUser.phone, pending.password)}>
+              <button
+                type="button"
+                className="btn btn-primary btn-lg auth-submit"
+                onClick={() => onLogin(activatedUser.email || activatedUser.phone, pending?.password || '')}
+              >
                 Otwórz Orbit <ArrowRight size={18} />
               </button>
             </div>
@@ -740,7 +923,9 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
         </div>
 
         <footer className="auth-panel-foot">
-          <span><ShieldCheck size={13} /> Twoje dane są bezpieczne</span>
+          <span>
+            <ShieldCheck size={13} /> Twoje dane są bezpieczne
+          </span>
           <span>·</span>
           <span>Pomoc</span>
           <span>·</span>
@@ -748,59 +933,115 @@ export default function AuthScreen({ users, onLogin, onRegisterUser, onResetPass
         </footer>
       </main>
 
-      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="Odzyskiwanie hasła" subtitle="Potwierdź konto kodem i ustaw nowe hasło." size="sm">
+      <Modal
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        title="Odzyskiwanie hasła"
+        subtitle="Potwierdź konto kodem i ustaw nowe hasło."
+        size="sm"
+      >
         {resetStep === 'identify' && (
           <form className="auth-form compact" onSubmit={submitResetIdentify}>
             <label className="field">
               <span className="field-label">E-mail lub numer telefonu</span>
               <span className="field-control">
                 <AtSign size={17} />
-                <input type="text" placeholder="np. anna.kowalska@example.com" value={resetIdentifier} onChange={(e) => setResetIdentifier(e.target.value)} autoFocus />
+                <input
+                  type="text"
+                  placeholder="np. twoj@email.pl"
+                  value={resetIdentifier}
+                  onChange={(e) => setResetIdentifier(e.target.value)}
+                  autoFocus
+                />
               </span>
             </label>
-            {resetError && <div className="form-alert error"><span>!</span> {resetError}</div>}
-            <button type="submit" className="btn btn-primary btn-lg auth-submit">Wyślij kod resetujący <ArrowRight size={17} /></button>
+            {resetError && (
+              <div className="form-alert error">
+                <span>!</span> {resetError}
+              </div>
+            )}
+            <button type="submit" className="btn btn-primary btn-lg auth-submit" disabled={resetBusy}>
+              {resetBusy ? 'Wysyłanie kodu…' : 'Wyślij kod resetujący'} <ArrowRight size={17} />
+            </button>
           </form>
         )}
-        {resetStep === 'reset' && (
+        {resetStep === 'reset' && resetAccount && (
           <form className="auth-form compact" onSubmit={submitResetPassword}>
-            <div className="demo-code-panel inline">
-              <div>
-                <span className="demo-code-label"><Sparkles size={14} /> Kod resetujący (demo)</span>
-                <strong className="demo-code">{resetCode.slice(0, 3)} {resetCode.slice(3)}</strong>
+            {resetAccount.devCode && (
+              <div className="demo-code-panel inline">
+                <div>
+                  <span className="demo-code-label">
+                    <KeyRound size={14} /> Kod resetujący
+                  </span>
+                  <strong className="demo-code">
+                    {resetAccount.devCode.slice(0, 3)} {resetAccount.devCode.slice(3)}
+                  </strong>
+                  <small>Wysyłka e-mail/SMS nie jest skonfigurowana w tym środowisku — kod jest dostępny tutaj.</small>
+                </div>
               </div>
-            </div>
+            )}
+            <p className="form-footnote">
+              Kod wysłano dla <strong>{resetAccount.targetMasked}</strong>.
+            </p>
             <label className="field">
               <span className="field-label">Kod z wiadomości</span>
               <span className="field-control">
                 <KeyRound size={17} />
-                <input type="text" inputMode="numeric" maxLength={6} placeholder="6 cyfr" value={resetCodeInput} onChange={(e) => setResetCodeInput(e.target.value.replace(/\D/g, ''))} autoFocus />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="6 cyfr"
+                  value={resetCodeInput}
+                  onChange={(e) => setResetCodeInput(e.target.value.replace(/\D/g, ''))}
+                  autoFocus
+                />
               </span>
             </label>
             <label className="field">
               <span className="field-label">Nowe hasło</span>
               <span className="field-control">
                 <Lock size={17} />
-                <input type="password" placeholder="Min. 8 znaków, litera i cyfra" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} />
+                <input
+                  type="password"
+                  placeholder="Min. 8 znaków, litera i cyfra"
+                  value={resetPassword}
+                  onChange={(e) => setResetPassword(e.target.value)}
+                />
               </span>
             </label>
             <label className="field">
               <span className="field-label">Powtórz nowe hasło</span>
               <span className="field-control">
                 <Lock size={17} />
-                <input type="password" placeholder="Wpisz hasło ponownie" value={resetConfirm} onChange={(e) => setResetConfirm(e.target.value)} />
+                <input
+                  type="password"
+                  placeholder="Wpisz hasło ponownie"
+                  value={resetConfirm}
+                  onChange={(e) => setResetConfirm(e.target.value)}
+                />
               </span>
             </label>
-            {resetError && <div className="form-alert error"><span>!</span> {resetError}</div>}
-            <button type="submit" className="btn btn-primary btn-lg auth-submit">Zmień hasło <Check size={17} /></button>
+            {resetError && (
+              <div className="form-alert error">
+                <span>!</span> {resetError}
+              </div>
+            )}
+            <button type="submit" className="btn btn-primary btn-lg auth-submit" disabled={resetBusy}>
+              {resetBusy ? 'Zapisywanie…' : 'Zmień hasło'} <Check size={17} />
+            </button>
           </form>
         )}
         {resetStep === 'done' && (
           <div className="reset-done">
-            <span className="verify-icon success"><CheckCircle2 size={28} /></span>
+            <span className="verify-icon success">
+              <CheckCircle2 size={28} />
+            </span>
             <h3>Hasło zostało zmienione</h3>
             <p>Możesz teraz zalogować się do swojego konta nowym hasłem.</p>
-            <button type="button" className="btn btn-primary btn-lg auth-submit" onClick={() => setResetOpen(false)}>Wróć do logowania</button>
+            <button type="button" className="btn btn-primary btn-lg auth-submit" onClick={() => setResetOpen(false)}>
+              Wróć do logowania
+            </button>
           </div>
         )}
       </Modal>

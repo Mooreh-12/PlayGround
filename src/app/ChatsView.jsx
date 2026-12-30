@@ -73,7 +73,6 @@ function conversationAvatar(conv, users, currentUser) {
   }
   const otherId = conv.participantIds.find((id) => id !== currentUser.id)
   const other = users.find((u) => u.id === otherId)
-  if (other?.id === 'u_orbit') return { ...other, kind: 'brand' }
   return other || { name: 'Rozmowa', avatarTheme: 'linear-gradient(135deg,#7c8cff,#a05cff)' }
 }
 
@@ -455,7 +454,7 @@ function ChatInfoPanel({
           </div>
         </section>
 
-        {other && other.id !== 'u_orbit' && (
+        {other && (
           <section className="info-section">
             <button type="button" className="report-link" onClick={() => onReport(null)}>
               <Flag size={16} /> Zgłoś użytkownika
@@ -486,6 +485,7 @@ export default function ChatsView({
   onCreateConversation,
   onStartCall,
   onReportUser,
+  onTyping,
   onToast,
   soundEnabled,
 }) {
@@ -675,6 +675,7 @@ export default function ChatsView({
   // Sprzątanie nagrywania przy zmianie rozmowy / odmontowaniu
   useEffect(() => {
     return () => {
+      if (typingIdleRef.current) clearTimeout(typingIdleRef.current)
       if (recordTimerRef.current) clearInterval(recordTimerRef.current)
       if (recorderRef.current?.state === 'recording') {
         recordCancelRef.current = true
@@ -710,22 +711,26 @@ export default function ChatsView({
     onSelectConversation(id)
   }
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!activeConversation) return
     const text = draft.trim()
     if (!text) return
     if (editing) {
-      onEditMessage(editing.id, text)
+      const ok = await onEditMessage(editing.id, text)
+      if (ok === false) return
       setEditing(null)
       setDraft('')
       if (textareaRef.current) textareaRef.current.style.height = 'auto'
       return
     }
-    onSendMessage(activeConversation.id, {
+    if (typingIdleRef.current) clearTimeout(typingIdleRef.current)
+    onTyping?.(activeConversation.id, false)
+    const sent = await onSendMessage(activeConversation.id, {
       type: 'text',
       text,
       replyTo: replyTo ? { id: replyTo.id, senderName: replyTo.senderId === currentUser.id ? 'Ty' : users.find((u) => u.id === replyTo.senderId)?.name || 'Użytkownik', text: replyTo.deleted ? 'Wiadomość usunięta' : messagePreview(replyTo, users), } : null,
     })
+    if (!sent) return
     setDraft('')
     setReplyTo(null)
     setEmojiOpen(false)
@@ -734,6 +739,8 @@ export default function ChatsView({
       textareaRef.current.focus()
     }
   }
+
+  const typingIdleRef = useRef(null)
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -751,6 +758,11 @@ export default function ChatsView({
   const handleDraftChange = (e) => {
     setDraft(e.target.value)
     resizeTextarea()
+    if (onTyping && activeConversationId) {
+      onTyping(activeConversationId, Boolean(e.target.value.trim()))
+      if (typingIdleRef.current) clearTimeout(typingIdleRef.current)
+      typingIdleRef.current = setTimeout(() => onTyping(activeConversationId, false), 2200)
+    }
   }
 
   const handlePickEmoji = (emoji) => {
@@ -765,7 +777,7 @@ export default function ChatsView({
     if (!file || !activeConversation) return
     const limit = kind === 'image' ? 1.5 * 1024 * 1024 : 1.2 * 1024 * 1024
     if (file.size > limit) {
-      onToast({ type: 'error', title: 'Plik jest za duży', body: `Maksymalny rozmiar w wersji demo to ${kind === 'image' ? '1,5 MB' : '1,2 MB'}.` })
+      onToast({ type: 'error', title: 'Plik jest za duży', body: `Maksymalny rozmiar załącznika to ${kind === 'image' ? '1,5 MB' : '1,2 MB'}.` })
       return
     }
     try {
@@ -808,7 +820,7 @@ export default function ChatsView({
         if (recordCancelRef.current) return
         const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
         if (blob.size > 1.2 * 1024 * 1024) {
-          onToast({ type: 'error', title: 'Nagranie jest za długie', body: 'W wersji demo Limit wynosi około 1 MB.' })
+          onToast({ type: 'error', title: 'Nagranie jest za długie', body: 'Maksymalny rozmiar wiadomości głosowej to około 1 MB.' })
           return
         }
         const dataUrl = await readFileAsDataUrl(blob)
@@ -902,14 +914,18 @@ export default function ChatsView({
       (c) => c.type === 'dm' && c.participantIds.length === 2 && c.participantIds.includes(currentUser.id) && c.participantIds.includes(userId),
     )
 
-  const startDm = (userId) => {
+  const startDm = async (userId) => {
     const existing = findExistingDm(userId)
-    const id = existing ? existing.id : onCreateConversation('dm', { participantIds: [userId] })
     setNewChatOpen(false)
+    if (existing) {
+      onSelectConversation(existing.id)
+      return
+    }
+    const id = await onCreateConversation('dm', { participantIds: [userId] })
     if (id) onSelectConversation(id)
   }
 
-  const createGroup = () => {
+  const createGroup = async () => {
     if (groupName.trim().length < 3) {
       onToast({ type: 'error', title: 'Podaj nazwę grupy', body: 'Nazwa grupy musi mieć co najmniej 3 znaki.' })
       return
@@ -918,9 +934,13 @@ export default function ChatsView({
       onToast({ type: 'error', title: 'Dodaj uczestników', body: 'Wybierz co najmniej jedną osobę do nowej grupy.' })
       return
     }
-    const id = onCreateConversation('group', { participantIds: groupMembers, name: groupName.trim() })
     setNewChatOpen(false)
-    if (id) onSelectConversation(id)
+    const id = await onCreateConversation('group', { participantIds: groupMembers, name: groupName.trim() })
+    if (id) {
+      setGroupName('')
+      setGroupMembers([])
+      onSelectConversation(id)
+    }
   }
 
   const toggleGroupMember = (id) => {
@@ -1008,7 +1028,7 @@ export default function ChatsView({
                   <Avatar
                     user={avatar}
                     size={52}
-                    showStatus={conv.type === 'dm' && other && other.id !== 'u_orbit'}
+                    showStatus={conv.type === 'dm' && Boolean(other)}
                     presence={other && formatLastSeen(other) === 'online' ? 'online' : 'offline'}
                   />
                   <span className="conv-main">
@@ -1063,7 +1083,7 @@ export default function ChatsView({
                   <Avatar
                     user={activeAvatar}
                     size={44}
-                    showStatus={activeConversation.type === 'dm' && activeOther && activeOther.id !== 'u_orbit'}
+                    showStatus={activeConversation.type === 'dm' && Boolean(activeOther)}
                     presence={activeOther && formatLastSeen(activeOther) === 'online' ? 'online' : 'offline'}
                   />
                   <span className="chat-peer-copy">
@@ -1351,7 +1371,7 @@ export default function ChatsView({
                 const existing = findExistingDm(u.id)
                 return (
                   <button key={u.id} type="button" className="person-row" onClick={() => startDm(u.id)}>
-                    <Avatar user={u.id === 'u_orbit' ? { ...u, kind: 'brand' } : u} size={44} showStatus presence={formatLastSeen(u) === 'online' ? 'online' : 'offline'} />
+                    <Avatar user={u} size={44} showStatus presence={formatLastSeen(u) === 'online' ? 'online' : 'offline'} />
                     <span className="person-copy">
                       <strong>{u.name} {u.role === 'admin' && <em className="role-chip">Admin</em>}{u.role === 'official' && <em className="role-chip verified">Oficjalny</em>}</strong>
                       <small>{u.about || u.email || u.phone}</small>
@@ -1381,7 +1401,7 @@ export default function ChatsView({
                 return (
                   <button key={u.id} type="button" className={cx('person-row selectable', checked && 'is-selected')} onClick={() => toggleGroupMember(u.id)}>
                     <span className={cx('pick-check', checked && 'on')}>{checked && <Check size={14} />}</span>
-                    <Avatar user={u.id === 'u_orbit' ? { ...u, kind: 'brand' } : u} size={40} />
+                    <Avatar user={u} size={40} />
                     <span className="person-copy">
                       <strong>{u.name}</strong>
                       <small>{u.about || u.email || u.phone}</small>

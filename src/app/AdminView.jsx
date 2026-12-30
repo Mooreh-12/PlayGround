@@ -40,7 +40,6 @@ import {
 } from 'lucide-react'
 import { Avatar, Badge, EmptyState, Modal, Toggle } from '../components/ui'
 import {
-  ADMIN_EMAIL,
   cx,
   formatBytes,
   formatChatTime,
@@ -51,7 +50,6 @@ import {
   formatLastSeen,
   formatShortDate,
   formatTime,
-  isAdminEmail,
   isSameDay,
   truncate,
 } from '../lib/utils'
@@ -69,7 +67,7 @@ const TABS = [
 
 function displayUser(user) {
   if (!user) return { name: 'Nieznany użytkownik', avatarTheme: 'linear-gradient(135deg,#6f7b91,#3c4557)' }
-  return user.id === 'u_orbit' ? { ...user, kind: 'brand' } : user
+  return user
 }
 
 function convTitle(conv, users) {
@@ -240,7 +238,7 @@ export default function AdminView({
   onToast,
 }) {
   const { users, conversations, messages, calls, reports, auditLog } = state
-  const isAdmin = isAdminEmail(currentUser.email)
+  const isAdmin = currentUser.role === 'admin'
   const [tab, setTab] = useState('overview')
 
   const [userQuery, setUserQuery] = useState('')
@@ -597,7 +595,7 @@ export default function AdminView({
         <div className="denied-card">
           <span className="denied-icon"><ShieldAlert size={38} /></span>
           <h1>Brak dostępu</h1>
-          <p>Panel administracyjny jest dostępny wyłącznie dla konta <strong>{ADMIN_EMAIL}</strong>. Twoje konto nie ma wymaganych uprawnień.</p>
+          <p>Panel administracyjny jest dostępny wyłącznie dla uprawnionych kont. Twoje konto nie ma wymaganych uprawnień.</p>
         </div>
       </div>
     )
@@ -615,7 +613,7 @@ export default function AdminView({
           </div>
         </div>
         <div className="admin-head-right">
-          <span className="admin-only-pill"><ShieldCheck size={14} /> Dostęp tylko dla {ADMIN_EMAIL}</span>
+          <span className="admin-only-pill"><ShieldCheck size={14} /> Dostęp administratora</span>
           <button type="button" className="btn btn-dark btn-sm" onClick={exportFullBackup}><DatabaseBackup size={16} /> Kopia zapasowa</button>
         </div>
       </header>
@@ -1262,7 +1260,7 @@ export default function AdminView({
             </div>
             <div className="audit-access-note">
               <ShieldCheck size={18} />
-              <span>Dostęp do panelu i dziennika mają wyłącznie konta z adresem <strong>{ADMIN_EMAIL}</strong>. Pozostali użytkownicy nie widzą zakładki administracyjnej.</span>
+              <span>Dostęp do panelu i dziennika mają wyłącznie konta z uprawnieniami administratora. Pozostali użytkownicy nie widzą zakładki administracyjnej ani danych innych osób.</span>
             </div>
             <div className="audit-timeline">
               {sortedAudit.map((a) => {
@@ -1276,7 +1274,7 @@ export default function AdminView({
                         <time>{formatFullDate(a.createdAt)}</time>
                       </div>
                       <p>{a.detail}</p>
-                      <span className="audit-row-by"><Avatar user={displayUser(admin)} size={20} /> {admin?.name || 'Administrator'} · {admin?.email || ADMIN_EMAIL}</span>
+                      <span className="audit-row-by"><Avatar user={displayUser(admin)} size={20} /> {admin?.name || 'Administrator'}{admin?.email ? ` · ${admin.email}` : ''}</span>
                     </div>
                   </div>
                 )

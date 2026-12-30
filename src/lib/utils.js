@@ -1,5 +1,3 @@
-export const ADMIN_EMAIL = 'kubacwyl1@gmail.com'
-
 export const cx = (...parts) => parts.filter(Boolean).join(' ')
 
 export const uid = (prefix = 'id') =>
@@ -21,10 +19,6 @@ export function initials(name = '') {
   if (!parts.length) return '?'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-}
-
-export function isAdminEmail(email) {
-  return String(email || '').trim().toLowerCase() === ADMIN_EMAIL
 }
 
 const DAY = 86400000
@@ -235,21 +229,3 @@ export function svgDataUrl(svg) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg.replace(/\s+/g, ' ').trim())}`
 }
 
-export const DEMO_ACCOUNTS = [
-  {
-    id: 'u_admin',
-    name: 'Jakub Wyl',
-    email: ADMIN_EMAIL,
-    password: 'Admin123!',
-    roleLabel: 'Administrator',
-    desc: 'Pełny dostęp do panelu administratora',
-  },
-  {
-    id: 'u_anna',
-    name: 'Anna Kowalska',
-    email: 'anna.kowalska@example.com',
-    password: 'Demo1234!',
-    roleLabel: 'Użytkownik',
-    desc: 'Zaloguj się, aby sprawdzić zwykłe konto',
-  },
-]

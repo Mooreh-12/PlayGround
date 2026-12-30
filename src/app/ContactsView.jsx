@@ -16,7 +16,7 @@ import { cx, formatCount, formatLastSeen } from '../lib/utils'
 
 function displayUser(user) {
   if (!user) return null
-  return user.id === 'u_orbit' ? { ...user, kind: 'brand' } : user
+  return user
 }
 
 export default function ContactsView({
@@ -94,11 +94,11 @@ export default function ContactsView({
   }
 
   const copyInvite = async () => {
-    const link = `https://orbit.app/zaproszenie/${currentUser.id.slice(2)}`
+    const link = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : ''
     try { await navigator.clipboard.writeText(link) } catch { /* ignore */ }
     setCopied(true)
     setTimeout(() => setCopied(false), 2200)
-    onToast({ type: 'success', title: 'Link zaproszenia skopiowany', body: 'Wyślij go znajomemu — po rejestracji pojawi się w Twoich kontaktach.' })
+    onToast({ type: 'success', title: 'Link do Orbit skopiowany', body: 'Wyślij go znajomemu — gdy założy konto, pojawi się na liście kontaktów.' })
   }
 
   const startChat = (userId) => {
@@ -208,10 +208,10 @@ export default function ContactsView({
         </>
       )}
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Dodaj kontakt" subtitle="Znajdź osobę w Orbit po imieniu, e-mailu lub numerze telefonu." size="md">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Dodaj kontakt" subtitle="Znajdź osobę w Orbit po imieniu lub nazwisku." size="md">
         <div className="modal-search">
           <Search size={17} />
-          <input type="text" placeholder="np. anna, e-mail lub numer telefonu…" value={addQuery} onChange={(e) => setAddQuery(e.target.value)} autoFocus />
+          <input type="text" placeholder="np. Anna Kowalska…" value={addQuery} onChange={(e) => setAddQuery(e.target.value)} autoFocus />
         </div>
         <div className="people-list">
           {addResults.length === 0 ? (
