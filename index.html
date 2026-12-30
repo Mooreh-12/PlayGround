@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>WYSPA ŚWIT — gra przetrwania</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1a1f'/%3E%3Ccircle cx='32' cy='36' r='16' fill='%23ffb24a'/%3E%3Cpath d='M6 46h52v6H6z' fill='%2348d7cb'/%3E%3C/svg%3E" />
-  <script type="module" crossorigin src="./assets/index-DN_eoOPU.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CxQ3fxvl.css">
+  <script type="module" crossorigin src="./assets/index-DnRv6D_m.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CPRjFhuX.css">
 </head>
 <body>
   <div id="app">
-    <canvas id="scene" aria-label="Świat gry Wyspa Świt"></canvas>
+    <canvas id="scene" aria-label="Świat gry Wyspa Świt" data-i18n-aria="ui.canvasAria"></canvas>
     <div id="vignette"></div>
     <div id="floaters" aria-hidden="true"></div>
 
@@ -23,7 +23,7 @@
     <div id="hud" class="hidden">
       <div class="hud-left">
         <div class="stats-card">
-          <div class="lvl-badge"><span class="lvl-cap">POZ.</span><b id="hud-level">1</b></div>
+          <div class="lvl-badge"><span class="lvl-cap" data-i18n="ui.hud.levelCap">POZ.</span><b id="hud-level">1</b></div>
           <div class="bars">
             <div class="bar hp"><i id="bar-hp"></i><span id="txt-hp">100 / 100</span></div>
             <div class="bar sta"><i id="bar-sta"></i></div>
@@ -31,8 +31,8 @@
           </div>
         </div>
         <div class="quest-card">
-          <div class="q-label"><span data-icon="quest"></span> Główne zadanie</div>
-          <div class="q-title" id="q-title">Przebudzenie</div>
+          <div class="q-label"><span data-icon="quest"></span> <span data-i18n="ui.hud.mainQuest">Główne zadanie</span></div>
+          <div class="q-title" id="q-title" data-i18n="ui.hud.questStarter">Przebudzenie</div>
           <div class="q-steps" id="q-steps"></div>
           <div class="q-side hidden" id="q-side"></div>
         </div>
@@ -40,44 +40,44 @@
 
       <div class="hud-right">
         <div class="hud-buttons">
-          <button class="icon-btn" id="btn-bag" aria-label="Ekwipunek" data-icon="bag"></button>
-          <button class="icon-btn" id="btn-map" aria-label="Mapa" data-icon="map"></button>
-          <button class="icon-btn" id="btn-sound" aria-label="Dźwięk" data-icon="soundOn"></button>
-          <button class="icon-btn" id="btn-pause" aria-label="Menu" data-icon="menu"></button>
+          <button class="icon-btn" id="btn-bag" aria-label="Ekwipunek" data-i18n-aria="ui.hud.bag" data-icon="bag"></button>
+          <button class="icon-btn" id="btn-map" aria-label="Mapa" data-i18n-aria="ui.hud.map" data-icon="map"></button>
+          <button class="icon-btn" id="btn-sound" aria-label="Dźwięk" data-i18n-aria="ui.hud.sound" data-icon="soundOn"></button>
+          <button class="icon-btn" id="btn-pause" aria-label="Menu" data-i18n-aria="ui.hud.menu" data-icon="menu"></button>
         </div>
-        <canvas id="minimap" width="200" height="200" aria-label="Mini mapa"></canvas>
+        <canvas id="minimap" width="200" height="200" aria-label="Mini mapa" data-i18n-aria="ui.hud.minimap"></canvas>
       </div>
 
       <div id="boss-bar" class="hidden">
-        <div class="boss-name" id="boss-name">Namiestnik Świtu</div>
+        <div class="boss-name" id="boss-name" data-i18n="ui.hud.bossName">Namiestnik Świtu</div>
         <div class="boss-track"><i id="boss-fill"></i></div>
         <div class="boss-hp" id="boss-hp">950 / 950</div>
       </div>
 
       <div id="hotbar">
-        <button class="quick-btn" id="quick-heal" aria-label="Ulecz się">
+        <button class="quick-btn" id="quick-heal" aria-label="Ulecz się" data-i18n-aria="ui.hud.heal">
           <kbd>Q</kbd><span class="quick-ico" id="quick-heal-ico" data-icon="apteczka"></span>
-          <span class="quick-name" id="quick-heal-name">Apteczka</span><b id="quick-heal-count">0</b>
+          <span class="quick-name" id="quick-heal-name" data-i18n="ui.hud.quickHeal">Apteczka</span><b id="quick-heal-count">0</b>
         </button>
-        <button class="quick-btn" id="quick-bomb" aria-label="Rzuć petardę">
+        <button class="quick-btn" id="quick-bomb" aria-label="Rzuć petardę" data-i18n-aria="ui.hud.bomb">
           <kbd>R</kbd><span class="quick-ico" data-icon="firecracker"></span>
-          <span class="quick-name">Petarda</span><b id="quick-bomb-count">0</b>
+          <span class="quick-name" data-i18n="ui.hud.quickBomb">Petarda</span><b id="quick-bomb-count">0</b>
         </button>
       </div>
 
-      <div id="desktop-hints">WASD – ruch · J / LPM – atak · Spacja – unik · E – interakcja · Q – leczenie · R – petarda · Z/X – zoom · Tab – ekwipunek · M – mapa</div>
-      <div id="interact-prompt" class="hidden"><kbd>E</kbd><span id="prompt-text">Interakcja</span></div>
+      <div id="desktop-hints" data-i18n="ui.hud.desktopHints">WASD – ruch · J / LPM – atak · Spacja – unik · E – interakcja · Q – leczenie · R – petarda · Z/X – zoom · Tab – ekwipunek · M – mapa</div>
+      <div id="interact-prompt" class="hidden"><kbd>E</kbd><span id="prompt-text" data-i18n="ui.hud.interact">Interakcja</span></div>
     </div>
 
     <!-- ===================== TOUCH CONTROLS ===================== -->
     <div id="touch-ui" class="hidden">
-      <div id="joystick" aria-label="Drążek ruchu"><div id="joystick-ring"></div><div id="joystick-knob"></div></div>
+      <div id="joystick" aria-label="Drążek ruchu" data-i18n-aria="ui.hud.joystick"><div id="joystick-ring"></div><div id="joystick-knob"></div></div>
       <div class="touch-buttons">
-        <button class="tbtn t-attack" id="t-attack" aria-label="Atak" data-icon="attack"></button>
-        <button class="tbtn t-dodge" id="t-dodge" aria-label="Unik" data-icon="dodge"></button>
-        <button class="tbtn t-interact" id="t-interact" aria-label="Interakcja" data-icon="interact"></button>
-        <button class="tbtn t-heal" id="t-heal" aria-label="Ulecz się" data-icon="heal"></button>
-        <button class="tbtn t-bomb" id="t-bomb" aria-label="Petarda" data-icon="bomb"></button>
+        <button class="tbtn t-attack" id="t-attack" aria-label="Atak" data-i18n-aria="ui.hud.attack" data-icon="attack"></button>
+        <button class="tbtn t-dodge" id="t-dodge" aria-label="Unik" data-i18n-aria="ui.hud.dodge" data-icon="dodge"></button>
+        <button class="tbtn t-interact" id="t-interact" aria-label="Interakcja" data-i18n-aria="ui.hud.touchInteract" data-icon="interact"></button>
+        <button class="tbtn t-heal" id="t-heal" aria-label="Ulecz się" data-i18n-aria="ui.hud.touchHeal" data-icon="heal"></button>
+        <button class="tbtn t-bomb" id="t-bomb" aria-label="Petarda" data-i18n-aria="ui.hud.touchBomb" data-icon="bomb"></button>
       </div>
     </div>
 
@@ -87,20 +87,21 @@
     <!-- ===================== TITLE ===================== -->
     <div id="title-screen" class="hidden">
       <div class="title-wrap">
-        <div class="title-kicker"><i></i> Oryginalna gra przetrwania</div>
+        <div class="title-kicker"><i></i> <span data-i18n="ui.title.kicker">Oryginalna gra przetrwania</span></div>
         <h1 class="title-logo">WYSPA<br><em>ŚWIT</em></h1>
-        <p class="title-tag">Wieczny świt. Trzy wieże. Jedno echo, które może go wreszcie zagłuszyć. Rozbierz wyspę, złom wszystko i dociągnij zmierzch.</p>
+        <p class="title-tag" data-i18n="ui.title.tag">Wieczny świt. Trzy wieże. Jedno echo, które może go wreszcie zagłuszyć. Rozbierz wyspę, złom wszystko i dociągnij zmierzch.</p>
         <div class="title-features">
-          <div class="feat"><span data-icon="attack"></span><b>Rozbieraj wszystko</b><i>Skrzynie, auta, wieże, totemy</i></div>
-          <div class="feat"><span data-icon="scrap"></span><b>Rzemiosło i poziomy</b><i>5 broni, petardy, umiejętności</i></div>
-          <div class="feat"><span data-icon="shield"></span><b>Trzy wieże i boss</b><i>Fabuła, sekrety, bursztyny</i></div>
+          <div class="feat"><span data-icon="attack"></span><b data-i18n="ui.title.feat1Title">Rozbieraj wszystko</b><i data-i18n="ui.title.feat1Sub">Skrzynie, auta, wieże, totemy</i></div>
+          <div class="feat"><span data-icon="scrap"></span><b data-i18n="ui.title.feat2Title">Rzemiosło i poziomy</b><i data-i18n="ui.title.feat2Sub">5 broni, petardy, umiejętności</i></div>
+          <div class="feat"><span data-icon="shield"></span><b data-i18n="ui.title.feat3Title">Trzy wieże i boss</b><i data-i18n="ui.title.feat3Sub">Fabuła, sekrety, bursztyny</i></div>
         </div>
         <div class="title-actions">
-          <button id="btn-start" class="btn primary" aria-label="Start">GRAJ</button>
-          <button id="btn-continue" class="btn ghost hidden">Kontynuuj</button>
-          <button id="btn-howto" class="btn ghost">Sterowanie</button>
+          <button id="btn-start" class="btn primary" aria-label="Start" data-i18n="ui.title.play">GRAJ</button>
+          <button id="btn-continue" class="btn ghost hidden" data-i18n="ui.title.continue">Kontynuuj</button>
+          <button id="btn-howto" class="btn ghost" data-i18n="ui.title.howto">Sterowanie</button>
         </div>
-        <div class="title-foot">Telefon, tablet i komputer · Dotyk, klawiatura i pad · Zapis automatyczny w przeglądarce</div>
+        <div class="title-lang" id="title-lang" aria-label="Język"></div>
+        <div class="title-foot" data-i18n="ui.title.foot">Telefon, tablet i komputer · Dotyk, klawiatura i pad · Zapis automatyczny w przeglądarce</div>
       </div>
     </div>
 
@@ -109,7 +110,7 @@
       <div class="loading-box">
         <div class="loading-logo">WYSPA <em>ŚWIT</em></div>
         <div class="spinner"></div>
-        <div class="loading-text" id="loading-text">Budzenie wyspy…</div>
+        <div class="loading-text" id="loading-text" data-i18n="ui.loading.wake">Budzenie wyspy…</div>
       </div>
     </div>
 
@@ -118,7 +119,7 @@
       <div class="sheet">
         <div class="sheet-head">
           <div><div class="sheet-title" id="menu-title">EKWIPUNEK</div><div class="sheet-sub" id="menu-sub"></div></div>
-          <button class="icon-btn" id="menu-close" aria-label="Zamknij" data-icon="close"></button>
+          <button class="icon-btn" id="menu-close" aria-label="Zamknij" data-i18n-aria="ui.common.close" data-icon="close"></button>
         </div>
         <div class="menu-tabs" id="menu-tabs"></div>
         <div class="menu-body" id="menu-body"></div>
@@ -129,7 +130,7 @@
       <div class="sheet sheet-sm">
         <div class="sheet-head">
           <div><div class="sheet-title" id="campfire-title">Ognisko</div><div class="sheet-sub" id="campfire-sub"></div></div>
-          <button class="icon-btn" id="campfire-close" aria-label="Zamknij" data-icon="close"></button>
+          <button class="icon-btn" id="campfire-close" aria-label="Zamknij" data-i18n-aria="ui.common.close" data-icon="close"></button>
         </div>
         <div class="menu-body" id="campfire-body"></div>
       </div>
@@ -141,15 +142,15 @@
         <h2 class="note-title" id="note-title"></h2>
         <div class="note-rule"></div>
         <div class="note-text" id="note-text"></div>
-        <div class="note-foot"><button class="btn small primary" id="note-close">Zamknij</button></div>
+        <div class="note-foot"><button class="btn small primary" id="note-close" data-i18n="ui.common.close">Zamknij</button></div>
       </div>
     </div>
 
     <div id="help-overlay" class="overlay hidden">
       <div class="sheet sheet-sm">
         <div class="sheet-head">
-          <div><div class="sheet-title">STEROWANIE</div><div class="sheet-sub">Dotyk · klawiatura i mysz · pad</div></div>
-          <button class="icon-btn" id="help-close" aria-label="Zamknij" data-icon="close"></button>
+          <div><div class="sheet-title" data-i18n="ui.help.title">STEROWANIE</div><div class="sheet-sub" data-i18n="ui.help.sub">Dotyk · klawiatura i mysz · pad</div></div>
+          <button class="icon-btn" id="help-close" aria-label="Zamknij" data-i18n-aria="ui.common.close" data-icon="close"></button>
         </div>
         <div class="menu-body" id="help-body"></div>
       </div>
@@ -161,27 +162,27 @@
         <div class="dlg-main">
           <div class="dlg-name" id="dlg-name">Barnaba</div>
           <div class="dlg-text" id="dlg-text"></div>
-          <div class="dlg-foot"><div class="dlg-dots" id="dlg-dots"></div><button class="btn small primary" id="dlg-next">Dalej</button></div>
+          <div class="dlg-foot"><div class="dlg-dots" id="dlg-dots"></div><button class="btn small primary" id="dlg-next" data-i18n="ui.dialogue.next">Dalej</button></div>
         </div>
       </div>
     </div>
 
     <div id="death-overlay" class="overlay hidden">
       <div class="death-card">
-        <div class="death-kicker">Wyspa cię nie puściła</div>
-        <h2 class="death-title">CIEMNOŚĆ</h2>
-        <p class="death-text" id="death-stats">Padłeś na wiecznym świtem. Ognisko w obozie wciąż płonie.</p>
-        <button class="btn primary" id="btn-respawn">Odrodź się</button>
+        <div class="death-kicker" data-i18n="ui.death.kicker">Wyspa cię nie puściła</div>
+        <h2 class="death-title" data-i18n="ui.death.title">CIEMNOŚĆ</h2>
+        <p class="death-text" id="death-stats" data-i18n="ui.death.text">Padłeś na wiecznym świtem. Ognisko w obozie wciąż płonie.</p>
+        <button class="btn primary" id="btn-respawn" data-i18n="ui.death.respawn">Odrodź się</button>
       </div>
     </div>
 
     <div id="ending-overlay" class="overlay hidden">
       <div class="ending-card">
-        <div class="ending-kicker">Namiestnik pokonany</div>
-        <h2 class="ending-title">NOWY ŚWIT</h2>
-        <p class="ending-text">Sygnał trzech wież rozlał się po wyspie. Bariera zniknęła, a nad Świątynią po raz pierwszy od czterystu dni coś się poruszyło — chłodny wiatr i zapowiedź prawdziwej nocy. Wyspa może wreszcie odetchnąć. Zostały jeszcze pamiętniki, bursztyny i miejsca, których nie zdążyłaś rozebrać.</p>
+        <div class="ending-kicker" data-i18n="ui.ending.kicker">Namiestnik pokonany</div>
+        <h2 class="ending-title" data-i18n="ui.ending.title">NOWY ŚWIT</h2>
+        <p class="ending-text" data-i18n="ui.ending.text">Sygnał trzech wież rozlał się po wyspie. Bariera zniknęła, a nad Świątynią po raz pierwszy od czterystu dni coś się poruszyło — chłodny wiatr i zapowiedź prawdziwej nocy. Wyspa może wreszcie odetchnąć. Zostały jeszcze pamiętniki, bursztyny i miejsca, których nie zdążyłaś rozebrać.</p>
         <div class="ending-stats" id="ending-stats"></div>
-        <button class="btn primary" id="btn-ending-continue">Kontynuuj eksplorację</button>
+        <button class="btn primary" id="btn-ending-continue" data-i18n="ui.ending.continue">Kontynuuj eksplorację</button>
       </div>
     </div>
   </div>
