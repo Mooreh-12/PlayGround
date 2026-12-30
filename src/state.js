@@ -58,7 +58,7 @@ export function createInitialState(now = Date.now()) {
     quests: { active: [null, null, null], completed: 0, nextId: 1 },
     powers: [],
     achievements: [],
-    settings: { sound: true, quality: 'auto' },
+    settings: { sound: true, quality: 'auto', orientation: 'auto' },
     droneTimer: 0,
     crateTimer: 35,
     lastSeen: now,
@@ -140,6 +140,7 @@ export function normalizeState(raw, now = Date.now()) {
   if (raw.settings && typeof raw.settings === 'object') {
     base.settings.sound = raw.settings.sound !== false;
     base.settings.quality = ['auto', 'high', 'low'].includes(raw.settings.quality) ? raw.settings.quality : 'auto';
+    base.settings.orientation = ['auto', 'landscape', 'portrait'].includes(raw.settings.orientation) ? raw.settings.orientation : 'auto';
   }
   base.droneTimer = base.gear.drone ? 16 : 0;
   base.lastSeen = Number.isFinite(Number(raw.lastSeen)) ? Number(raw.lastSeen) : now;

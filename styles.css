@@ -797,6 +797,8 @@ body.touch-ui .shop-fab { bottom: calc(16px + env(safe-area-inset-bottom)); }
   .joystick { width: 116px; height: 116px; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); }
   .joy-knob { width: 52px; height: 52px; margin: -26px 0 0 -26px; font-size: 21px; }
   .shop-fab { height: 50px; font-size: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .shop-tabs { padding: 4px 10px 9px; gap: 4px; }
+  .shop-tab-btn { padding: 8px 6px; font-size: 11px; }
   .shop-head { padding-top: 8px; padding-bottom: 8px; }
   .shop-handle { display: none; }
   .modal-card { max-height: calc(100dvh - 16px); padding: 13px 16px 12px; }
@@ -806,6 +808,13 @@ body.touch-ui .shop-fab { bottom: calc(16px + env(safe-area-inset-bottom)); }
   .modal-rules { gap: 6px; }
   .modal-actions { margin-top: 9px; flex-direction: row; }
   .btn-primary, .btn-secondary { padding: 9px 12px; font-size: 14px; }
+}
+
+/* Landscape phones narrower than 780px: keep the 2-row topbar clear of overlays */
+@media (max-width: 780px) and (orientation: landscape) {
+  .status-stack { top: calc(124px + env(safe-area-inset-top)); max-width: min(420px, 56vw); }
+  #toasts { top: calc(218px + env(safe-area-inset-top)); }
+  .shop { height: min(90dvh, 780px); }
 }
 
 /* Touch devices in landscape wider than 780px */

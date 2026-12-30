@@ -1,0 +1,6 @@
+/home/runner/work/PlayGround/PlayGround/android/build/classes/pl/puszkomat/game/R.class
+/home/runner/work/PlayGround/PlayGround/android/build/classes/pl/puszkomat/game/MainActivity$Bridge.class
+/home/runner/work/PlayGround/PlayGround/android/build/classes/pl/puszkomat/game/MainActivity.class
+/home/runner/work/PlayGround/PlayGround/android/build/classes/pl/puszkomat/game/R$mipmap.class
+/home/runner/work/PlayGround/PlayGround/android/build/classes/pl/puszkomat/game/MainActivity$LocalAssetClient.class
+/home/runner/work/PlayGround/PlayGround/android/build/classes/pl/puszkomat/game/R$style.class

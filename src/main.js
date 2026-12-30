@@ -660,6 +660,57 @@ function init() {
     return state.settings.quality;
   }
 
+  const ORIENTATION_ORDER = ['auto', 'landscape', 'portrait'];
+  const ORIENTATION_LABEL = { auto: 'Auto', landscape: 'Poziomo', portrait: 'Pionowo' };
+
+  async function applyOrientation() {
+    const mode = state.settings.orientation || 'auto';
+    let applied = true;
+    try {
+      if (window.PuszkomatAndroid && typeof window.PuszkomatAndroid.setOrientation === 'function') {
+        window.PuszkomatAndroid.setOrientation(mode);
+      } else if (typeof screen !== 'undefined' && screen.orientation) {
+        if (mode === 'auto') {
+          if (typeof screen.orientation.unlock === 'function') screen.orientation.unlock();
+        } else if (typeof screen.orientation.lock === 'function') {
+          await screen.orientation.lock(mode);
+        } else {
+          applied = false;
+        }
+      } else {
+        applied = false;
+      }
+    } catch {
+      applied = false;
+    }
+    setTimeout(() => {
+      try { world.resize(); ui.syncLayout(); } catch { /* boot in progress */ }
+    }, 160);
+    return applied;
+  }
+
+  function cycleOrientation() {
+    const cur = state.settings.orientation || 'auto';
+    const next = ORIENTATION_ORDER[(ORIENTATION_ORDER.indexOf(cur) + 1) % ORIENTATION_ORDER.length];
+    state.settings.orientation = next;
+    ui.updateSettings();
+    persist();
+    applyOrientation().then((applied) => {
+      const label = ORIENTATION_LABEL[next] || 'Auto';
+      const note = next !== 'auto' && !applied
+        ? ' — włącz pełny ekran, aby zablokować obrót.'
+        : next === 'auto' ? ' — gra obraca się z urządzeniem.' : '';
+      ui.toast(`Orientacja: <b>${label}</b>${note}`, { iconName: 'rotate', tone: 'info', duration: 2800 });
+    });
+    return next;
+  }
+
+  function handleBack() {
+    if (ui.modalOpen) { ui.closeTop(); return true; }
+    if (ui.shopOpen) { ui.closeShop(); return true; }
+    return false;
+  }
+
   async function toggleFullscreen() {
     const doc = document;
     const root = document.documentElement;
@@ -750,6 +801,7 @@ function init() {
     },
     toggleSound,
     cycleQuality,
+    cycleOrientation,
     toggleFullscreen,
     resetGame,
     activatePower,
@@ -773,6 +825,9 @@ function init() {
     trackQuest('bottle', bootOffline.bottles || 0);
     checkAllAchievements();
   }
+
+  // Apply the saved screen orientation preference (auto respects device rotation).
+  applyOrientation();
 
   // ── Sound unlock on the first user gesture ──────────────
   window.addEventListener('pointerdown', () => sound.unlock(), { passive: true });
@@ -1018,7 +1073,7 @@ function init() {
   window.addEventListener('orientationchange', () => setTimeout(() => world.resize(), 120));
   document.addEventListener('fullscreenchange', () => {
     ui.updateSettings();
-    setTimeout(() => { world.resize(); ui.syncLayout(); }, 120);
+    setTimeout(() => { applyOrientation(); world.resize(); ui.syncLayout(); }, 120);
   });
 
   function offlineCatchUp(showModalIfLong) {
@@ -1488,9 +1543,12 @@ function init() {
       getState: () => state,
       getStats: () => stats,
       actions,
+      ui,
       world,
       player,
       teleport(x, z) { player.x = x; player.z = z; player.vx = 0; player.vz = 0; },
+      applyOrientation,
+      handleBack,
       startBoost(id) {
         const def = BOOSTS.find((b) => b.id === id);
         if (def) { boost.active = null; startBoost(def); }

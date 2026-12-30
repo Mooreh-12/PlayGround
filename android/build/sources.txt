@@ -1,0 +1,2 @@
+/home/runner/work/PlayGround/PlayGround/android/java/pl/puszkomat/game/MainActivity.java
+/home/runner/work/PlayGround/PlayGround/android/build/gen/pl/puszkomat/game/R.java
