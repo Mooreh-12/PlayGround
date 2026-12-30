@@ -3,8 +3,30 @@ import pl from './locales/pl.js';
 import en from './locales/en.js';
 import fr from './locales/fr.js';
 import ru from './locales/ru.js';
+import plEx from './locales/pl_expansion.js';
+import enEx from './locales/en_expansion.js';
+import frEx from './locales/fr_expansion.js';
+import ruEx from './locales/ru_expansion.js';
 
-export const LOCALES = { pl, en, fr, ru };
+function mergeLocale(base, extra) {
+  const out = Array.isArray(base) ? base.slice() : { ...base };
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return out;
+  for (const [key, value] of Object.entries(extra)) {
+    if (value && typeof value === 'object' && !Array.isArray(value) && out[key] && typeof out[key] === 'object' && !Array.isArray(out[key])) {
+      out[key] = mergeLocale(out[key], value);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+const plMerged = mergeLocale(pl, plEx);
+const enMerged = mergeLocale(en, enEx);
+const frMerged = mergeLocale(fr, frEx);
+const ruMerged = mergeLocale(ru, ruEx);
+
+export const LOCALES = { pl: plMerged, en: enMerged, fr: frMerged, ru: ruMerged };
 export const LANG_ORDER = ['pl', 'en', 'fr', 'ru'];
 export const LANG_LABELS = { pl: 'Polski', en: 'English', fr: 'Français', ru: 'Русский' };
 export const LANG_SHORT = { pl: 'PL', en: 'EN', fr: 'FR', ru: 'RU' };
