@@ -27,8 +27,8 @@ fi
   echo "Android build-tools not found in $BT" >&2; exit 1;
 }
 
-VERSION_NAME="${VERSION_NAME:-1.0.0}"
-VERSION_CODE="${VERSION_CODE:-1}"
+VERSION_NAME="${VERSION_NAME:-1.0.1}"
+VERSION_CODE="${VERSION_CODE:-2}"
 OUT_DIR="$ROOT/dist"
 OUT_APK="$OUT_DIR/Puszkomat-100M-${VERSION_NAME}.apk"
 BUILD="$ANDROID_DIR/build"
