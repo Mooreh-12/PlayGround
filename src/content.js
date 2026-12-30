@@ -3,7 +3,7 @@
 //  Wszystko po polsku, bez zależności od DOM i Three.js.
 // ─────────────────────────────────────────────────────────────
 import {
-  TOTAL_CANS, GEAR_KEYS, roundMoney, applyXp, formatInt, formatMoneyCompact,
+  TOTAL_CANS, GEAR_KEYS, RELIC_KEYS, roundMoney, applyXp, formatInt, formatMoneyCompact,
 } from './config.js';
 import {
   localizeFields, getLocalizedDialogue, formatQuestDesc, formatChapterReq,
@@ -35,6 +35,30 @@ export const POWERS = [
     cooldown: 110, duration: 14,
     desc: 'Na 14 s gołębie pracują 4× szybciej.',
     fx: { autoMult: 4 },
+  },
+  {
+    id: 'tornado', name: 'Tornado puszek', short: 'Tornado', icon: 'wind', tone: 'cyan',
+    cooldown: 95, duration: 9,
+    desc: 'Na 9 s magnes wciąga wszystko w promieniu ×4,2 i tempie ×3,4.',
+    fx: { radiusMult: 4.2, pickupMult: 3.4 },
+  },
+  {
+    id: 'festyn', name: 'Festyn osiedlowy', short: 'Festyn', icon: 'flame', tone: 'orange',
+    cooldown: 140, duration: 16,
+    desc: 'Na 16 s zwroty są warte +80%, szansa na złoto +12 pkt proc., a gołębie pędzą 3× szybciej.',
+    fx: { valueMult: 1.8, goldAdd: 0.12, autoMult: 3 },
+  },
+  {
+    id: 'licytacja', name: 'Wielka licytacja', short: 'Aukcja', icon: 'tag', tone: 'yellow',
+    cooldown: 130, duration: 0,
+    desc: 'Natychmiast sprzedaje plecak i cały wózek z bonusem +110% wartości.',
+    fx: { instantMult: 2.1, instantCart: true },
+  },
+  {
+    id: 'korona', name: 'Korona placu', short: 'Korona', icon: 'crown', tone: 'yellow',
+    cooldown: 180, duration: 15,
+    desc: 'Na 15 s gołębie pracują 10× szybciej, zwroty są warte +100%, a szansa na złoto +20 pkt proc.',
+    fx: { autoMult: 10, valueMult: 2, goldAdd: 0.2 },
   },
 ];
 
@@ -179,6 +203,66 @@ export const STORY_CHAPTERS = [
     ],
   },
   {
+    id: 'muzeumZlotu', title: 'Muzeum Złomu', subtitle: 'Skarbiec pamiątek z dostaw', icon: 'book', tone: 'cyan',
+    req: (s, st) => {
+      const cur = Math.min((s.stats.totalDelivered || 0), 28000000);
+      const relics = Math.min((s.relics || []).length, 3);
+      const lvlOk = s.level >= 42;
+      return {
+        current: cur, target: 28000000,
+        text: `Oddaj 28 000 000 szt. (${formatInt(cur)}/28000000), zdobądź poziom 42 (masz ${s.level}) i znajdź 3 pamiątki (${relics}/3)`,
+        done: (s.stats.totalDelivered || 0) >= 28000000 && lvlOk && (s.relics || []).length >= 3,
+      };
+    },
+    reward: { money: 8000000, sp: 2, unlockPower: 'tornado' },
+    dialogue: [
+      { who: 'Babcia Halina', text: 'Młody, widzę, że zbierasz nie tylko puszki. W skrzynkach dostawczych są prawdziwe skarby z osiedla!' },
+      { who: 'Ty', text: 'Kapsle, klucze, stare radio... Założyłem Muzeum Złomu. Będzie gdzie je pokazać.' },
+      { who: 'Pan Heniek', text: 'To ja dorzucę gablotę z magazynu. I wiatrak, żeby kurz nie osiadał na eksponatach.' },
+      { who: 'Babcia Halina', text: 'A ja przyniosę lornetkę. Każdy eksponat trzeba obejrzeć z bliska. I z drugiego piętra.' },
+    ],
+  },
+  {
+    id: 'nocnaZmiana', title: 'Nocna zmiana', subtitle: 'Gdy plac nie śpi', icon: 'clock', tone: 'cyan',
+    req: (s, st) => {
+      const cur = Math.min((s.stats.totalDelivered || 0), 32000000);
+      const lvlOk = s.level >= 46;
+      const cratesOk = (s.stats.cratesOpened || 0) >= 20;
+      return {
+        current: cur, target: 32000000,
+        text: `Oddaj 32 000 000 szt. (${formatInt(cur)}/32000000), zdobądź poziom 46 (masz ${s.level}) i odbierz 20 skrzynek (masz ${formatInt(s.stats.cratesOpened || 0)})`,
+        done: (s.stats.totalDelivered || 0) >= 32000000 && lvlOk && cratesOk,
+      };
+    },
+    reward: { money: 12000000, sp: 3, unlockPower: 'festyn' },
+    dialogue: [
+      { who: 'Narrator', text: 'Nad osiedlem zapalają się latarnie. Na placu ktoś rozstawia stragany, a zapach kiełbasy miesza się z wonią puszek.' },
+      { who: 'Pan Heniek', text: 'Nocna zmiana to najlepszy czas na festyn! Ludzie wracają z pracy, a ty masz gotowy towar.' },
+      { who: 'Sęp', text: 'Festyn? Beze mnie? Ja tu organizuję wszystko od lat! No dobrze, wezmę udział... jako ochrona.' },
+      { who: 'Ty', text: 'Niech będzie. Wystawiamy puszkę na licytację i sprawdzamy, kto wytrzyma do rana.' },
+    ],
+  },
+  {
+    id: 'wielkaAukcja', title: 'Wielka aukcja', subtitle: 'Kto da więcej za legendarny kapsel?', icon: 'tag', tone: 'yellow',
+    req: (s, st) => {
+      const cur = Math.min((s.stats.totalDelivered || 0), 45000000);
+      const relicsOk = (s.relics || []).length >= 6;
+      const lvlOk = s.level >= 50;
+      return {
+        current: cur, target: 45000000,
+        text: `Oddaj 45 000 000 szt. (${formatInt(cur)}/45000000), zdobądź poziom 50 (masz ${s.level}) i zebranych 6 pamiątek (masz ${(s.relics || []).length})`,
+        done: (s.stats.totalDelivered || 0) >= 45000000 && lvlOk && relicsOk,
+      };
+    },
+    reward: { money: 20000000, sp: 3, unlockPower: 'licytacja' },
+    dialogue: [
+      { who: 'Prezes ZWROTPOL', text: 'Dzień dobry. W imieniu zarządu chciałbym zorganizować aukcję charytatywną. Na licytację trafi pańska kolekcja.' },
+      { who: 'Ty', text: 'Moja kolekcja? Chyba nie wszystkie eksponaty... A zresztą, licytujmy. Ale stawkę zaczynamy od miliona.' },
+      { who: 'Babcia Halina', text: 'Milion?! Ja za kapsel po oranżadzie dam dwa! I wiadro ogórków w bonusie.' },
+      { who: 'Sęp', text: 'A ja mam znajomych kolekcjonerów. Zobaczymy, czyj portfel jest grubszy!' },
+    ],
+  },
+  {
     id: 'krolPuszek', title: 'Król puszek', subtitle: 'Plac należy do Ciebie', icon: 'crown', tone: 'yellow',
     req: (s, st) => {
       const cur = Math.min((s.stats.totalDelivered || 0), TOTAL_CANS);
@@ -188,7 +272,7 @@ export const STORY_CHAPTERS = [
         done: (s.stats.totalDelivered || 0) >= TOTAL_CANS && s.remaining <= 0,
       };
     },
-    reward: { money: 50000000, sp: 5 },
+    reward: { money: 50000000, sp: 5, unlockPower: 'korona' },
     dialogue: [
       { who: 'Narrator', text: 'Ostatnia puszka ląduje w kaucjomacie. Plac jest czysty pierwszy raz od czterdziestu lat.' },
       { who: 'Pan Heniek', text: 'No i po robocie. Kto by pomyślał, że ktoś tyle wytrzyma. Dostaniesz klucze do magazynku i do kaucjomatu.' },
@@ -225,7 +309,7 @@ export const STORY_LENGTH = STORY_CHAPTERS.length;
 const QUEST_ROTATION = [
   'deliver', 'bottles', 'earn', 'cans', 'power', 'deliver', 'gold', 'trips',
   'tool', 'cart', 'cans', 'earn', 'upgrade', 'bottles', 'crate', 'gear',
-  'deliver', 'gold', 'earn', 'tool',
+  'relic', 'spend', 'deliver', 'gold', 'earn', 'tool',
 ];
 
 function niceTarget(n) {
@@ -333,6 +417,27 @@ export const QUEST_TEMPLATES = [
     reward: (s, st, t) => {
       const cap = st.capacity || 25;
       return questReward(st, Math.max(120, st.avgValue * cap * 2 + st.autoIncome * 12) * t, Math.max(60, st.avgXp * cap * 0.7) * t);
+    },
+  },
+  {
+    id: 'relic', title: 'Skarb z dostawy', icon: 'book', tone: 'yellow', event: 'relic',
+    desc: (t) => `Znajdź ${formatInt(t)} pamiątkę w skrzynkach z dostawą (Muzeum Złomu)`,
+    target: (s) => {
+      const found = s.stats.relicsFound || 0;
+      return Math.max(1, Math.min(3, 1 + Math.floor(found / 5) % 3));
+    },
+    reward: (s, st, t) => {
+      const cap = st.capacity || 25;
+      return questReward(st, Math.max(180, st.avgValue * cap * 2.5 + st.autoIncome * 30) * t, Math.max(80, st.avgXp * cap * 0.8) * t);
+    },
+  },
+  {
+    id: 'spend', title: 'Inwestycja w plac', icon: 'shop', tone: 'orange', event: 'spend',
+    desc: (t) => `Wydaj ${formatMoneyCompact(t)} na ulepszenia i sprzęt`,
+    target: (s, st) => niceTarget(Math.max(40, ((s.stats.spendTotal || 0) + 50) * 0.15)),
+    reward: (s, st, t) => {
+      const eq = t / Math.max(0.5, st.avgValue);
+      return questReward(st, t * 0.18, eq * st.avgXp * 0.12);
     },
   },
 ];
@@ -465,6 +570,16 @@ export const ACHIEVEMENTS = [
   { id: 'storyAll', name: 'Kronikarz placu', icon: 'book', tone: 'yellow', desc: 'Ukończ całą fabułę', target: STORY_LENGTH, metric: (s) => s.story?.chapter || 0, reward: { money: 10000000, sp: 2 } },
   { id: 'halfPile', name: 'Pół sterty za nami', icon: 'stats', tone: 'cyan', desc: 'Oddaj 50 000 000 sztuk', target: 5e7, metric: (s) => s.stats.totalDelivered || 0, reward: { money: 2000000, sp: 2 } },
   { id: 'fullPile', name: 'Król puszek', icon: 'crown', tone: 'yellow', desc: 'Opróżnij całą stertę', target: 1e8, metric: (s) => s.stats.totalDelivered || 0, reward: { money: 10000000, sp: 3 } },
+  { id: 'relic1', name: 'Pierwszy eksponat', icon: 'book', tone: 'cyan', desc: 'Znajdź pierwszą pamiątkę w skrzynce z dostawą', target: 1, metric: (s) => (s.relics || []).length, reward: { money: 50000, sp: 1 } },
+  { id: 'relic5', name: 'Kurator muzeum', icon: 'medal', tone: 'yellow', desc: 'Zbierz 5 różnych pamiątek', target: 5, metric: (s) => (s.relics || []).length, reward: { money: 500000, sp: 1 } },
+  { id: 'relicAll', name: 'Muzeum Złomu', icon: 'crown', tone: 'yellow', desc: 'Zbierz wszystkie pamiątki', target: RELIC_KEYS.length, metric: (s) => (s.relics || []).length, reward: { money: 25000000, sp: 4 } },
+  { id: 'renovation1', name: 'Nowy początek', icon: 'star', tone: 'yellow', desc: 'Przeprowadź pierwszą renowację placu', target: 1, metric: (s) => s.prestige?.renovations || 0, reward: { money: 250000, sp: 2 } },
+  { id: 'renovation5', name: 'Architekt Złomowej', icon: 'crown', tone: 'yellow', desc: 'Przeprowadź 5 renowacji placu', target: 5, metric: (s) => s.prestige?.renovations || 0, reward: { money: 5000000, sp: 4 } },
+  { id: 'level100', name: 'Setka', icon: 'trophy', tone: 'yellow', desc: 'Osiągnij poziom 100', target: 100, metric: (s) => s.level, reward: { money: 5000000, sp: 3 } },
+  { id: 'crates50', name: 'Stały bywalec dostaw', icon: 'box', tone: 'yellow', desc: 'Odbierz 50 skrzynek z dostawą', target: 50, metric: (s) => s.stats.cratesOpened || 0, reward: { money: 3000000, sp: 1 } },
+  { id: 'powers200', name: 'Elektrownia jądrowa', icon: 'bolt', tone: 'orange', desc: 'Użyj mocy specjalnych 200 razy', target: 200, metric: (s) => s.stats.powerUses || 0, reward: { money: 5000000, sp: 2 } },
+  { id: 'boosts20', name: 'Łowca okazji', icon: 'flame', tone: 'orange', desc: 'Skorzystaj z 20 wydarzeń na placu', target: 20, metric: (s) => s.stats.boostsSeen || 0, reward: { money: 2000000, sp: 1 } },
+  { id: 'spend10m', name: 'Inwestor', icon: 'shop', tone: 'green', desc: 'Wydaj 10 000 000 zł na ulepszenia i sprzęt', target: 1e7, metric: (s) => s.stats.spendTotal || 0, reward: { money: 3000000, sp: 2 } },
 ];
 
 ACHIEVEMENTS.forEach((def) => localizeFields(def, 'achievements', def.id, ['name', 'desc']));

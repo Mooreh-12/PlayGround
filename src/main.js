@@ -4,12 +4,12 @@
 // ─────────────────────────────────────────────────────────────
 import {
   TOTAL_CANS, PILE, MACHINE, ZONE, YARD, PLAYER_START,
-  UPGRADE_MAP, GEAR_MAP, SKILL_MAP, BOOSTS,
+  UPGRADE_MAP, GEAR_MAP, SKILL_MAP, BOOSTS, RELIC_MAP,
   deriveStats, applyXp, formatMoney, formatMoneyCompact, formatInt, roundMoney,
 } from './config.js';
 import {
   loadState, saveState, resetGameState, buyUpgrade, buyGear, buySkill,
-  computeOffline, applyOffline,
+  computeOffline, applyOffline, rollRelic, renovationRequirement, performRenovation,
 } from './state.js';
 import {
   POWERS, POWER_MAP, powerUnlocked, STORY_CHAPTERS, STORY_LENGTH,
@@ -87,6 +87,7 @@ function init() {
   world.setPrice(stats.canValue, stats.bottleValue);
   world.setGoldenChance(stats.goldenChance);
   world.setPileRemaining(state.remaining);
+  if (typeof world.setRelics === 'function') world.setRelics(state.relics || []);
 
   // Offline earnings are computed once, on load, before anything else.
   const bootNow = Date.now();
@@ -139,8 +140,10 @@ function init() {
     moveX: 0, moveY: 0, prev: [], announced: false, soundUnlocked: false,
     navDir: null, navNextAt: 0, scrollDir: 0, scrollNextAt: 0, menuActive: false,
     muteIndex: null, muteWasDown: false, lastMuteAt: 0,
+    r3Down: false, r3HoldStart: 0, r3LongFired: false, r3Cycle: 0,
   };
   // Gameplay shortcuts: 1=A/Cross, 2=B/Circle, 3=LT/L2, 4=RT/R2.
+  // Powers 5-8 use R3 (tap = first ready, hold = next ready) or keys 5-8.
   const PAD_POWER_BUTTONS = [0, 1, 6, 7];
 
   // ── Input state (needed by actions / UI callbacks) ──────
@@ -148,11 +151,11 @@ function init() {
   const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   function powerShortcutIndex(e) {
     const code = e.code || '';
-    const m = /^(?:Digit|Numpad)([1-4])$/.exec(code);
+    const m = /^(?:Digit|Numpad)([1-8])$/.exec(code);
     if (m) return Number(m[1]) - 1;
     // Fallback for WebViews / layouts where e.code is missing.
     const key = e.key || '';
-    if (/^[1-4]$/.test(key)) return Number(key) - 1;
+    if (/^[1-8]$/.test(key)) return Number(key) - 1;
     return -1;
   }
   const joystickEl = document.getElementById('joystick');
@@ -267,6 +270,16 @@ function init() {
       if (b.stat && b.mult) s[b.stat] = (s[b.stat] || 0) * b.mult;
       if (b.stat && b.add) s[b.stat] = (s[b.stat] || 0) + b.add;
       if (b.radiusStat && b.radiusMult) s[b.radiusStat] = (s[b.radiusStat] || 0) * b.radiusMult;
+      if (b.multStats) {
+        for (const [key, mult] of Object.entries(b.multStats)) s[key] = (s[key] || 0) * mult;
+      }
+      if (b.valueMult) s.itemValueMult = (s.itemValueMult || 1) * b.valueMult;
+      if (b.crateRewardMult) s.crateRewardMult = (s.crateRewardMult || 1) * b.crateRewardMult;
+      if (b.autoMult) {
+        s.autoRate *= b.autoMult;
+        s.autoIncome *= b.autoMult;
+      }
+      if (b.stat === 'autoRate' && b.mult) s.autoIncome = (s.autoIncome || 0) * b.mult;
     }
     const fx = activePower?.fx;
     if (fx) {
@@ -293,6 +306,7 @@ function init() {
     Object.assign(stats, deriveStats(state));
     world.setPrice(stats.canValue, stats.bottleValue);
     world.setGoldenChance(getRunStats().goldenChance);
+    if (typeof world.setRelics === 'function') world.setRelics(state.relics || []);
   }
 
   function persist() {
@@ -627,7 +641,9 @@ function init() {
 
   // ── Boosty (losowe wydarzenia na placu) ─────────────────
   function startBoost(def) {
-    boost.active = { def, endsAt: elapsed + def.duration };
+    const dur = def.duration * (stats.boostDurationMult || 1);
+    boost.active = { def, endsAt: elapsed + dur };
+    state.stats.boostsSeen = (state.stats.boostsSeen || 0) + 1;
     world.setGoldenChance(getRunStats().goldenChance);
     sound.whoosh();
     ui.toast(def.intro, { iconName: def.icon, tone: 'info', duration: 3800 });
@@ -647,7 +663,7 @@ function init() {
     if (!boost.active && elapsed >= nextEventAt && state.remaining > 0) {
       const def = BOOSTS[(Math.random() * BOOSTS.length) | 0];
       startBoost(def);
-      nextEventAt = elapsed + 42 + Math.random() * 28;
+      nextEventAt = elapsed + (42 + Math.random() * 28) * (stats.boostIntervalMult || 1);
     }
   }
 
@@ -1444,9 +1460,7 @@ function init() {
     let mx = rx * ix + fx * iz, mz = rz * ix + fz * iz;
     const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
-    const speedStat = (boost.active?.def?.stat === 'speed' && boost.active.def.mult)
-      ? stats.speed * boost.active.def.mult
-      : stats.speed;
+    const speedStat = getRunStats().speed;
     const tvx = mx * speedStat, tvz = mz * speedStat;
     player.vx = dampN(player.vx, tvx, ml > 0.02 ? 12 : 15, dt);
     player.vz = dampN(player.vz, tvz, ml > 0.02 ? 12 : 15, dt);

@@ -261,6 +261,26 @@ export const GEAR = [
     desc: '+20% nagród ze zleceń i +10% doświadczenia',
     flavor: 'Pieczątka za każdą wizytę w kaucjomacie. Dziesiąta pieczątka smakuje jak kebab.',
   },
+  {
+    id: 'compressor', name: 'Prasa do puszek', icon: 'robot', tone: 'orange', cost: 180000,
+    desc: '+30% pojemności plecaka',
+    flavor: 'Puszka wchodzi cała, wychodzi płaska jak naleśnik. Miejsce samo się robi.',
+  },
+  {
+    id: 'radio', name: 'Radio osiedlowe', icon: 'radio', tone: 'pink', cost: 650000,
+    desc: 'Wzmocnienia trwają 50% dłużej i pojawiają się 30% częściej',
+    flavor: 'Pan Heniek puszcza przez nie komunikaty, pogodę i swoje ulubione przeboje z lat 80.',
+  },
+  {
+    id: 'relicRadar', name: 'Wykrywacz pamiątek', icon: 'target', tone: 'cyan', cost: 2200000,
+    desc: '+25% szansy na pamiątkę ze skrzynki i +15% nagród ze skrzynek',
+    flavor: 'Piszczy przy każdym kapslu, kluczu i innym skarbie ukrytym w dostawie.',
+  },
+  {
+    id: 'truck', name: 'Złomowóz', icon: 'cart', tone: 'green', cost: 9000000,
+    desc: '+50% pojemności wózka i +20% wydajności gołębi',
+    flavor: 'W końcu wózek, który nie skrzypi głośniej niż cała ekipa gołębi.',
+  },
 ];
 
 // ── Drzewko umiejętności (punkty za poziomy) ─────────────────
@@ -492,6 +512,32 @@ export const SKILLS = [
     desc: 'Moce działają dłużej i mocniej.',
     effect: (r) => `+${r * 2}% czasu trwania mocy`,
   },
+  // Muzeum i wydarzenia
+  {
+    id: 'relicHunter', name: 'Łowca pamiątek', icon: 'map', tone: 'cyan', maxRank: 20, cat: 'Muzeum i wydarzenia',
+    desc: 'Wiesz, gdzie w skrzynkach dostawczych ukrywają się osiedlowe skarby.',
+    effect: (r) => `+${r * 8}% szansy na pamiątkę`,
+  },
+  {
+    id: 'hype', name: 'Król promocji', icon: 'flame', tone: 'orange', maxRank: 10, cat: 'Muzeum i wydarzenia',
+    desc: 'Każda okazja na placu trwa dłużej, gdy umiesz ją odpowiednio nagłośnić.',
+    effect: (r) => `+${r * 5}% czasu trwania wzmocnień`,
+  },
+  {
+    id: 'curator', name: 'Kustosz muzeum', icon: 'book', tone: 'yellow', maxRank: 20, cat: 'Muzeum i wydarzenia',
+    desc: 'Opisujesz każdą pamiątkę w katalogu i sprzedajesz zwroty z większą dumą.',
+    effect: (r) => `+${r * 2}% wartości zwrotów`,
+  },
+  {
+    id: 'crateMagnet', name: 'Magnes na skrzynki', icon: 'box', tone: 'green', maxRank: 20, cat: 'Muzeum i wydarzenia',
+    desc: 'Dostawcy zapamiętali Twój adres i dorzucają coraz więcej do skrzynek.',
+    effect: (r) => `+${r * 3}% nagród ze skrzynek`,
+  },
+  {
+    id: 'starpower', name: 'Siła gwiazd', icon: 'star', tone: 'yellow', maxRank: 10, cat: 'Muzeum i wydarzenia',
+    desc: 'Każda renowacja placu wzmacnia Twoje gwiazdy jeszcze bardziej.',
+    effect: (r) => `+${r * 10}% premii z gwiazd renowacji`,
+  },
 ];
 
 // ── Losowe wydarzenia / wzmocnienia na placu ─────────────────
@@ -517,6 +563,50 @@ export const BOOSTS = [
     desc: '+6 pkt proc. szansy na złote puszki', stat: 'goldenChance', add: 0.06,
     intro: 'Złota godzina na placu! Przez 20 s <b>dużo więcej złotych puszek</b> w stercie.',
   },
+  {
+    id: 'targ', name: 'Pchli targ', icon: 'tag', duration: 28,
+    desc: '+35% wartości zwrotów', valueMult: 1.35,
+    intro: 'Pchli targ rozłożył się obok placu! Przez 28 s zwroty są warte <b>+35%</b>.',
+  },
+  {
+    id: 'kurierzy', name: 'Fala kurierów', icon: 'bird', duration: 24,
+    desc: 'Gołębie pracują 2,5× szybciej', stat: 'autoRate', mult: 2.5,
+    intro: 'Na Złomową wpadła fala kurierów! Gołębie pędzą <b>2,5× szybciej</b> przez 24 s.',
+  },
+  {
+    id: 'skrzynki', name: 'Dostawa hurtowa', icon: 'box', duration: 30,
+    desc: 'Skrzynki z dostawą dają 2,5× więcej', crateRewardMult: 2.5,
+    intro: 'Hurtowa dostawa na plac! Przez 30 s skrzynki dają <b>2,5× więcej</b> gotówki i XP.',
+  },
+  {
+    id: 'rowery', name: 'Dzień rowerowy', icon: 'boot', duration: 26,
+    desc: '+30% szybkości i tempa zbierania', multStats: { speed: 1.3, pickupRate: 1.3, bottleRate: 1.3 },
+    intro: 'Osiedle przesiądło się na rowery! Przez 26 s <b>+30% szybkości i zbierania</b>.',
+  },
+  {
+    id: 'zorza', name: 'Zorza nad Złomową', icon: 'sparkle', duration: 22,
+    desc: '+8 pkt proc. szansy na złoto i +20% wartości', stat: 'goldenChance', add: 0.08, valueMult: 1.2,
+    intro: 'Nad placem rozbłysła zorza! Przez 22 s <b>więcej złotych puszek i +20% wartości</b>.',
+  },
+];
+
+// ── Muzeum Złomu: pamiątki ze skrzynek z dostawą ────────────
+// Każda pamiątka daje niewielki, stały bonus do wybranej statystyki.
+export const RELICS = [
+  { id: 'kapsel', name: 'Kapsel po oranżadzie', icon: 'coin', tone: 'yellow', rarity: 'common', weight: 22, bonus: { value: 0.015 }, desc: '+1,5% wartości zwrotów.', lore: 'Pachnie jeszcze bąbelkami z lat dziewięćdziesiątych.' },
+  { id: 'srubka', name: 'Śrubka z PRL', icon: 'wrench', tone: 'cyan', rarity: 'common', weight: 22, bonus: { pickup: 0.02 }, desc: '+2% tempa zbierania.', lore: 'Pasuje do wszystkiego, co skrzypi na placu.' },
+  { id: 'pet', name: 'Szkło po mleku', icon: 'bottle', tone: 'green', rarity: 'common', weight: 22, bonus: { deposit: 0.02 }, desc: '+2% tempa kaucjomatu.', lore: 'Grube szkło, które przetrwało trzy przeprowadzki.' },
+  { id: 'gumka', name: 'Gumka recepturka', icon: 'box', tone: 'orange', rarity: 'common', weight: 20, bonus: { capacity: 0.015 }, desc: '+1,5% pojemności plecaka.', lore: 'Podtrzymuje plecak, wózek i cały ten interes.' },
+  { id: 'moneta', name: 'Moneta z kaucji', icon: 'coin', tone: 'yellow', rarity: 'common', weight: 18, bonus: { gold: 0.02 }, desc: '+2% szansy na złotą puszkę.', lore: 'Ktoś wrzucił ją do kaucjomatu i już nie odebrał.' },
+  { id: 'lornetka', name: 'Lornetka Babci Haliny', icon: 'glasses', tone: 'cyan', rarity: 'uncommon', weight: 11, bonus: { gold: 0.04 }, desc: '+4% szansy na złotą puszkę.', lore: 'Z drugiego piętra widzi każdy błysk w stercie.' },
+  { id: 'klucz', name: 'Klucz do magazynku', icon: 'key', tone: 'orange', rarity: 'uncommon', weight: 11, bonus: { speed: 0.025 }, desc: '+2,5% szybkości ruchu.', lore: 'Pan Heniek twierdzi, że otwiera też drzwi do lepszych czasów.' },
+  { id: 'zegarek', name: 'Zegarek Pana Heńka', icon: 'clock', tone: 'yellow', rarity: 'uncommon', weight: 10, bonus: { xp: 0.03 }, desc: '+3% doświadczenia.', lore: 'Spóźnia się tylko pięć minut dziennie. Na okrągło.' },
+  { id: 'radio', name: 'Stare radio tranzystorowe', icon: 'radio', tone: 'pink', rarity: 'uncommon', weight: 9, bonus: { auto: 0.03 }, desc: '+3% wydajności gołębi.', lore: 'Gra tylko jedną stację: Radio Złomowa 100,0 FM.' },
+  { id: 'magnes', name: 'Magnes z lodówki', icon: 'magnet', tone: 'cyan', rarity: 'rare', weight: 4.5, bonus: { pickup: 0.04, radius: 0.025 }, desc: '+4% tempa zbierania i +2,5% zasięgu.', lore: 'Przytrzymywał kiedyś listę zakupów i rachunek za prąd.' },
+  { id: 'notes', name: 'Notes Sępa', icon: 'book', tone: 'green', rarity: 'rare', weight: 4, bonus: { quest: 0.04 }, desc: '+4% nagród ze zleceń.', lore: 'Same przekreślone nazwiska i jedno wielkie „ZEMSTA”.' },
+  { id: 'medal', name: 'Medal mistrza zrzutu', icon: 'medal', tone: 'yellow', rarity: 'rare', weight: 3.5, bonus: { crate: 0.06 }, desc: '+6% nagród ze skrzynek.', lore: 'Dawniej nagroda w konkursie na najszybszy zrzut puszek.' },
+  { id: 'zlotyKlucz', name: 'Złoty klucz kaucjomatu', icon: 'key', tone: 'yellow', rarity: 'epic', weight: 1.4, bonus: { value: 0.05, deposit: 0.04 }, desc: '+5% wartości i +4% tempa kaucjomatu.', lore: 'Otwiera awaryjny podajnik ZWROTPOL MEGA. Podobno.' },
+  { id: 'korona', name: 'Miniaturowa korona placu', icon: 'crown', tone: 'yellow', rarity: 'legendary', weight: 0.4, bonus: { value: 0.04, xp: 0.08, auto: 0.06 }, desc: '+4% wartości, +8% XP i +6% wydajności gołębi.', lore: 'Należy do tego, kto pierwszy opróżni całą stertę.' },
 ];
 
 const BASE_SPEAKER_LINES = [
@@ -586,19 +676,26 @@ function installBoostLocalization(def) {
   localizeFields(def, 'boosts', def.id, ['name', 'desc', 'intro']);
 }
 
+function installRelicLocalization(def) {
+  localizeFields(def, 'relics', def.id, ['name', 'desc', 'lore']);
+}
+
 UPGRADES.forEach(installUpgradeLocalization);
 GEAR.forEach(installGearLocalization);
 SKILLS.forEach(installSkillLocalization);
 BOOSTS.forEach(installBoostLocalization);
+RELICS.forEach(installRelicLocalization);
 
 export const UPGRADE_MAP = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 export const GEAR_MAP = Object.fromEntries(GEAR.map((g) => [g.id, g]));
 export const SKILL_MAP = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 export const BOOST_MAP = Object.fromEntries(BOOSTS.map((b) => [b.id, b]));
+export const RELIC_MAP = Object.fromEntries(RELICS.map((r) => [r.id, r]));
 
 export const UPGRADE_KEYS = UPGRADES.map((u) => u.id);
 export const GEAR_KEYS = GEAR.map((g) => g.id);
 export const SKILL_KEYS = SKILLS.map((s) => s.id);
+export const RELIC_KEYS = RELICS.map((r) => r.id);
 
 // Nazwa aktualnego „narzędzia” / tieru dla ulepszenia (Kaucja Mać vibe)
 export function tierForLevel(def, level) {
@@ -681,6 +778,36 @@ export function deriveStats(state) {
   const cartRush = rk('cartRush');
   const cartRangeSkill = rk('cartRange');
   const dronePilot = rk('dronePilot');
+  const relicHunter = rk('relicHunter');
+  const hype = rk('hype');
+  const curator = rk('curator');
+  const crateMagnet = rk('crateMagnet');
+  const starpower = rk('starpower');
+
+  const relicTotal = (key) => {
+    let sum = 0;
+    for (const id of state.relics || []) sum += RELIC_MAP[id]?.bonus?.[key] || 0;
+    return sum;
+  };
+  const relicValue = relicTotal('value');
+  const relicXp = relicTotal('xp');
+  const relicAuto = relicTotal('auto');
+  const relicPickup = relicTotal('pickup');
+  const relicRadius = relicTotal('radius');
+  const relicSpeed = relicTotal('speed');
+  const relicCapacity = relicTotal('capacity');
+  const relicGold = relicTotal('gold');
+  const relicDeposit = relicTotal('deposit');
+  const relicCrate = relicTotal('crate');
+  const relicQuest = relicTotal('quest');
+  const relicOffline = relicTotal('offline');
+
+  const stars = Math.max(0, Math.floor(Number(state.prestige?.stars) || 0));
+  const starBonusBase = 1 + 0.10 * starpower;
+  const starValueMult = 1 + 0.25 * stars * starBonusBase;
+  const starXpMult = 1 + 0.20 * stars * starBonusBase;
+  const starAutoMult = 1 + 0.15 * stars * starBonusBase;
+  const starCapMult = 1 + 0.10 * stars * starBonusBase;
 
   const glovesLvl = lv('gloves');
   const radarLvl = lv('radar');
@@ -699,47 +826,51 @@ export function deriveStats(state) {
   const gripMult = (1 + 0.03 * ironGrip) * handsMult * (1 + 0.02 * magnetOil);
 
   const capacity = Math.round(
-    (25 + 15 * (lv('capacity') - 1)) * (g.turboPack ? 1.5 : 1) * (1 + 0.12 * bigBag) * (1 + 0.02 * efficientPack),
+    (25 + 15 * (lv('capacity') - 1)) * (g.turboPack ? 1.5 : 1) * (g.compressor ? 1.3 : 1)
+    * (1 + 0.12 * bigBag) * (1 + 0.02 * efficientPack) * (1 + relicCapacity) * starCapMult,
   );
-  const magnetRadius = (2.4 + 0.3 * (lv('magnet') - 1)) * (g.megaMagnet ? 1.35 : 1) * reachMult;
+  const magnetRadius = (2.4 + 0.3 * (lv('magnet') - 1)) * (g.megaMagnet ? 1.35 : 1) * reachMult
+    * (1 + relicRadius);
   const canRadius = magnetRadius * (1 + 0.05 * canCatch);
   const bottleRadius = magnetRadius * 0.82 * (1 + 0.06 * bottleCatch);
   const speed = (6.0 + 0.5 * (lv('speed') - 1)) * (g.rubberWheels ? 1.2 : 1) * (g.exoFrame ? 1.35 : 1)
-    * (1 + 0.06 * sprinter) * (1 + 0.02 * stamina);
+    * (1 + 0.06 * sprinter) * (1 + 0.02 * stamina) * (1 + relicSpeed);
 
   const valueBaseMult = (g.premium ? 1.25 : 1) * (g.sortingTable ? 1.2 : 1) * (g.koncesja ? 1.3 : 1)
     * (1 + 0.06 * valueSense) * (1 + 0.07 * haggler) * (1 + 0.02 * scrapSense) * (1 + 0.015 * tipJar)
-    * (1 + 0.02 * bottleExpert);
+    * (1 + 0.02 * bottleExpert) * (1 + 0.02 * curator) * (1 + relicValue) * starValueMult;
   const canValue = 0.5 * Math.pow(1.12, lv('value') - 1) * valueBaseMult;
   const bottleValue = canValue * BOTTLE_VALUE_FACTOR;
 
   const depositRate = (60 + 25 * (lv('deposit') - 1)) * (g.expressTape ? 2.5 : 1) * (g.autoLine ? 1.5 : 1)
-    * (1 + 0.12 * swiftDeposit) * (1 + 0.04 * depositTurbo);
+    * (1 + 0.12 * swiftDeposit) * (1 + 0.04 * depositTurbo) * (1 + relicDeposit);
 
   const autoMult = (g.pigeonTower ? 2 : 1) * (g.autoLine ? 1.4 : 1) * (g.koncesja ? 1.5 : 1)
-    * (1 + 0.15 * pigeonBoss) * (1 + 0.04 * pigeonFeed);
+    * (1 + 0.15 * pigeonBoss) * (1 + 0.04 * pigeonFeed) * (1 + relicAuto) * starAutoMult;
   const autoBase = lv('auto') <= 0 ? 0 : lv('auto') * 0.8 * Math.pow(1.22, lv('auto') - 1);
   const autoRate = autoBase * autoMult;
   const helperCount = lv('auto') <= 0 ? 0 : Math.min(6, 1 + Math.floor((lv('auto') - 1) / 3));
 
   const pickupRate = (9 + 2 * (lv('magnet') - 1)) * (g.megaMagnet ? 1.3 : 1) * (g.exoFrame ? 1.25 : 1)
-    * (1 + 0.18 * canCatch) * (1 + 0.08 * (glovesLvl - 1)) * gripMult;
+    * (1 + 0.18 * canCatch) * (1 + 0.08 * (glovesLvl - 1)) * gripMult * (1 + relicPickup);
   const bottleRate = (3.2 + 0.5 * (lv('magnet') - 1)) * (g.megaMagnet ? 1.25 : 1)
-    * (1 + 0.35 * bottleCatch) * (1 + 0.10 * (glovesLvl - 1)) * gripMult;
+    * (1 + 0.35 * bottleCatch) * (1 + 0.10 * (glovesLvl - 1)) * gripMult * (1 + relicPickup);
 
   const goldenChance = Math.min(
     0.25,
     (0.028 + 0.012 * goldenEye + 0.004 * (radarLvl - 1) + 0.0015 * goldenTouch + 0.001 * goldRefiner)
       * (g.goldenGloves ? 1.5 : 1) * (g.titanShovel ? 1.2 : 1)
-      * (1 + 0.10 * luckyFind) * (1 + 0.04 * magpie),
+      * (1 + 0.10 * luckyFind) * (1 + 0.04 * magpie) * (1 + relicGold),
   );
 
   const xpMult = (1 + 0.08 * (manualLvl - 1)) * (1 + 0.10 * scholar) * (g.mentor ? 1.35 : 1)
-    * (g.loyaltyCard ? 1.1 : 1) * (1 + 0.03 * xpBrain) * (1 + 0.04 * recyclingPro);
+    * (g.loyaltyCard ? 1.1 : 1) * (1 + 0.03 * xpBrain) * (1 + 0.04 * recyclingPro)
+    * (1 + relicXp) * starXpMult;
   const questRewardMult = (1 + 0.08 * charisma) * (g.mentor ? 1.25 : 1) * (g.autoLine ? 1.25 : 1)
-    * (g.loyaltyCard ? 1.2 : 1) * (1 + 0.04 * questPro);
+    * (g.loyaltyCard ? 1.2 : 1) * (1 + 0.04 * questPro) * (1 + relicQuest);
   const achievementRewardMult = 1 + 0.05 * achiever;
-  const offlineEfficiency = Math.min(0.98, OFFLINE_EFFICIENCY * (1 + 0.08 * nightShift) * (1 + 0.015 * offlineMaster));
+  const offlineEfficiency = Math.min(0.98, OFFLINE_EFFICIENCY * (1 + 0.08 * nightShift) * (1 + 0.015 * offlineMaster)
+    * (1 + relicOffline));
   const powerCooldownMult = Math.max(
     0.15,
     (g.superCap ? 0.65 : 1) * (1 / (1 + 0.06 * (batteryLvl - 1))) * (1 - 0.06 * powerSurge) * (1 - Math.min(0.3, 0.015 * powerEcho)),
@@ -764,8 +895,12 @@ export function deriveStats(state) {
 
   const droneInterval = 16 * (1 - Math.min(0.55, 0.022 * dronePilot));
   const droneThreshold = Math.max(0.15, 0.35 - 0.006 * dronePilot);
-  const crateRewardMult = 1 + 0.05 * crateLuck;
+  const crateRewardMult = (1 + 0.05 * crateLuck) * (1 + 0.03 * crateMagnet) * (1 + relicCrate)
+    * (g.relicRadar ? 1.15 : 1);
   const crateCooldownMult = 1 - Math.min(0.3, 0.015 * crateLuck);
+  const crateRelicChance = Math.min(0.9, 0.32 * (g.relicRadar ? 1.25 : 1) * (1 + 0.08 * relicHunter));
+  const boostDurationMult = (g.radio ? 1.5 : 1) * (1 + 0.05 * hype);
+  const boostIntervalMult = g.radio ? (1 / 1.3) : 1;
   const upgradeDiscount = Math.min(0.2, 0.01 * frugal);
   const gearDiscountMult = Math.min(0.18, 0.012 * gearDiscount);
 
@@ -784,7 +919,9 @@ export function deriveStats(state) {
     shovelRate, vacuumRate,
     cartCapacity, cartLoadRate, cartUnloadRate, cartRange,
     droneInterval, droneThreshold,
-    crateRewardMult, crateCooldownMult,
+    crateRewardMult, crateCooldownMult, crateRelicChance,
+    boostDurationMult, boostIntervalMult,
+    stars, starValueMult, starXpMult, starAutoMult, starCapMult,
     upgradeDiscount, gearDiscount: gearDiscountMult,
   };
 }

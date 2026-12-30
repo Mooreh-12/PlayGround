@@ -1,6 +1,6 @@
 import {
-  TOTAL_CANS, SAVE_KEY, UPGRADE_KEYS, GEAR_KEYS, SKILL_KEYS,
-  UPGRADE_MAP, GEAR_MAP, SKILL_MAP,
+  TOTAL_CANS, SAVE_KEY, UPGRADE_KEYS, GEAR_KEYS, SKILL_KEYS, RELIC_KEYS,
+  UPGRADE_MAP, GEAR_MAP, SKILL_MAP, RELIC_MAP, RELICS,
   deriveStats, upgradeCost, roundMoney, applyXp,
   OFFLINE_CAP_SECONDS, OFFLINE_EFFICIENCY, XP_CAN, XP_BOTTLE, XP_GOLD,
 } from './config.js';
@@ -8,9 +8,11 @@ import {
   POWER_KEYS, STORY_LENGTH, QUEST_TEMPLATE_MAP, ACHIEVEMENTS,
 } from './content.js';
 
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 const POWER_KEY_SET = new Set(POWER_KEYS);
+const RELIC_KEY_SET = new Set(RELIC_KEYS);
 const ACHIEVEMENT_IDS = new Set(ACHIEVEMENTS.map((a) => a.id));
+export const RENOVATION_BASE_DELIVERED = 1_000_000;
 
 function freshLevels() {
   const levels = {};
@@ -53,10 +55,13 @@ export function createInitialState(now = Date.now()) {
       lifetimeEarned: 0, trips: 0, playSeconds: 0, offlineEarned: 0, bestBatch: 0,
       questsDone: 0, upgradesBought: 0, powerUses: 0, cratesOpened: 0, crateEarned: 0,
       cartDelivered: 0, toolCollected: 0, gearBought: 0, powersActivated: 0,
+      relicsFound: 0, spendTotal: 0, boostsSeen: 0,
     },
     story: { chapter: 0 },
     quests: { active: [null, null, null], completed: 0, nextId: 1 },
     powers: [],
+    relics: [],
+    prestige: { stars: 0, renovations: 0 },
     achievements: [],
     settings: { sound: true, quality: 'auto', orientation: 'auto' },
     droneTimer: 0,
@@ -135,6 +140,11 @@ export function normalizeState(raw, now = Date.now()) {
   if (Array.isArray(raw.achievements)) {
     for (const id of raw.achievements) if (ACHIEVEMENT_IDS.has(id) && !base.achievements.includes(id)) base.achievements.push(id);
   }
+  if (Array.isArray(raw.relics)) {
+    for (const id of raw.relics) if (RELIC_KEY_SET.has(id) && !base.relics.includes(id)) base.relics.push(id);
+  }
+  base.prestige.stars = Math.floor(clampNum(raw.prestige?.stars, 0, 1e6, 0));
+  base.prestige.renovations = Math.floor(clampNum(raw.prestige?.renovations, 0, 1e6, 0));
   base.crateTimer = clampNum(raw.crateTimer, 5, 120, 35);
 
   if (raw.settings && typeof raw.settings === 'object') {
@@ -271,6 +281,77 @@ export function buySkill(state, id) {
   state.skillPoints -= 1;
   state.skills[id] = rank + 1;
   return { ok: true, id, from: rank, to: rank + 1 };
+}
+
+// ── Muzeum Złomu: pamiątki ze skrzynek ──────────────────────
+// Unowned relics are weighted higher so the collection fills up, but
+// duplicates still happen and are converted into a museum donation.
+export function rollRelic(state, rng = Math.random) {
+  const owned = new Set(state.relics || []);
+  let total = 0;
+  const weights = RELICS.map((def) => {
+    const w = (Number(def.weight) || 1) * (owned.has(def.id) ? 1 : 1.75);
+    total += w;
+    return w;
+  });
+  let roll = rng() * total;
+  for (let i = 0; i < RELICS.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) {
+      const def = RELICS[i];
+      const duplicate = owned.has(def.id);
+      if (!duplicate) state.relics.push(def.id);
+      return { def, duplicate };
+    }
+  }
+  const def = RELICS[RELIC_KEYS.length - 1];
+  const duplicate = owned.has(def.id);
+  if (!duplicate) state.relics.push(def.id);
+  return { def, duplicate };
+}
+
+export function relicById(id) {
+  return RELIC_MAP[id] || null;
+}
+
+// ── Renowacja placu (prestiż: gwiazdy na stałe) ─────────────
+export function renovationRequirement(state) {
+  const stars = Math.max(0, Math.floor(Number(state.prestige?.stars) || 0));
+  const renovations = Math.max(0, Math.floor(Number(state.prestige?.renovations) || 0));
+  const required = (stars + 1) * RENOVATION_BASE_DELIVERED;
+  const delivered = Number(state.stats?.totalDelivered) || 0;
+  const reward = 1 + Math.floor(stars / 3);
+  return {
+    stars, renovations, required, delivered, reward,
+    progress: Math.min(delivered, required),
+    can: delivered >= required,
+  };
+}
+
+export function performRenovation(state) {
+  const req = renovationRequirement(state);
+  if (!req.can) return { ok: false, reason: 'requirement', requirement: req };
+  const keep = {
+    stats: state.stats,
+    achievements: state.achievements,
+    relics: state.relics,
+    settings: state.settings,
+    prestige: state.prestige,
+    createdAt: state.createdAt,
+  };
+  const fresh = createInitialState(Date.now());
+  fresh.stats = keep.stats;
+  fresh.achievements = keep.achievements;
+  fresh.relics = keep.relics;
+  fresh.settings = keep.settings;
+  fresh.prestige = {
+    stars: req.stars + req.reward,
+    renovations: req.renovations + 1,
+  };
+  fresh.createdAt = keep.createdAt;
+  fresh.lastSeen = Date.now();
+  Object.assign(state, fresh);
+  return { ok: true, stars: req.reward, totalStars: state.prestige.stars, renovations: state.prestige.renovations };
 }
 
 export function computeOffline(state, stats, now = Date.now()) {

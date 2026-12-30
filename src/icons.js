@@ -50,6 +50,10 @@ const P = {
   grabber: '<path d="M4 20 13 11M13 11l3.2-3.2M16.8 3.5 20.5 7.2M18.2 6.5l-4.8 4.4M9.5 14.5 6.3 17.7"/><path d="m16.8 3.5 3.7 3.7-2.2 2.2-3.7-3.7zM9.5 14.5l-.7 3.4-2.7-.7"/>',
   wind: '<path d="M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8a2.5 2.5 0 1 1-2.5 2.5"/>',
   rotate: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 5.5h3M11 19h2M3.5 9A8 8 0 0 0 5 15.5M20.5 15A8 8 0 0 0 19 8.5M2 12.5 3.5 9 6.5 10.5M22 11.5 20.5 15 17.5 13.5"/>',
+  key: '<circle cx="7.5" cy="12" r="4"/><path d="M11.5 12H21M17.5 12v3.2M14 12v2.4"/><circle cx="7.5" cy="12" r="1" fill="currentColor"/>',
+  glasses: '<circle cx="7" cy="13" r="4"/><circle cx="17" cy="13" r="4"/><path d="M11 13h2M3 11.5 4.5 7h2.2M21 11.5 19.5 7h-2.2"/>',
+  radio: '<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M7 7l10-4M7 13h4M7 16.5h4"/><circle cx="16" cy="14" r="2.5"/><path d="M16 12v2M16 14l1.5 1"/>',
+  medal: '<circle cx="12" cy="14.5" r="5"/><path d="m12 12 .9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3L12 12ZM8 3l2 5M16 3l-2 5M9 8h6"/>',
 };
 
 export function icon(name, cls = '') {
