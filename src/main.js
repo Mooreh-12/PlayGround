@@ -19,7 +19,9 @@ import { AudioEngine } from './audio.js';
 import { t, tf, setLang } from './i18n.js';
 
 const MUTE_KEY = 'wyspa_swit_muted_v1';
+const LANDSCAPE_KEY = 'wyspa_swit_landscape_v1';
 const SAVE_VERSION = 2;
+const AUTOSAVE_INTERVAL = 10;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 const fmtTime = (sec) => {
@@ -111,6 +113,10 @@ class Game {
     this.padNavDir = null;
     this.padNavNext = 0;
     this.padPrevModal = false;
+    this.padConnected = false;
+    this._nativeFullscreen = true;
+    this.landscapePreferred = false;
+    try { this.landscapePreferred = localStorage.getItem(LANDSCAPE_KEY) === '1'; } catch { /* ignore */ }
     this.dragId = null;
     this.dragMoved = 0;
     this.dragX = 0;
@@ -202,9 +208,14 @@ class Game {
     this.onResize();
     window.addEventListener('resize', this.onResize);
     window.addEventListener('beforeunload', () => { if (this.state && this.state.hp > 0) this.saveGame(false); });
+    window.addEventListener('pagehide', () => { if (this.state && this.state.hp > 0) this.saveGame(false); });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.state && this.state.hp > 0 && !this.modal) this.saveGame(false);
+      if (document.hidden && this.state && this.state.hp > 0) this.saveGame(false);
     });
+    document.addEventListener('fullscreenchange', () => this.ui.updateSystemState(true));
+    document.addEventListener('webkitfullscreenchange', () => this.ui.updateSystemState(true));
+    window.addEventListener('gamepadconnected', () => this.syncPadConnection());
+    window.addEventListener('gamepaddisconnected', () => this.syncPadConnection());
 
     // Warm up shaders before revealing the title.
     this.updateCamera(0.016);
@@ -215,6 +226,9 @@ class Game {
     this.modal = 'title';
     this.ui.showTitle();
     this.ui.syncChrome();
+    this.initSystemPreferences();
+    this.syncPadConnection();
+    this.ui.updateSystemState();
 
     this.lastT = performance.now();
     const loop = (now) => {
@@ -365,6 +379,138 @@ class Game {
       this.audio.play('pickup', { pitch: 3 });
       this.ui.toast(t('ui.msg.saved'), 'check', 'green', 2000);
     }
+  }
+
+  // ===================================================================
+  //  FULLSCREEN, ORIENTATION & GAMEPAD CONNECTION
+  // ===================================================================
+  initSystemPreferences() {
+    const bridge = window.AndroidGame;
+    if (bridge && typeof bridge.isFullscreen === 'function') {
+      try { this._nativeFullscreen = !!bridge.isFullscreen(); } catch { /* ignore */ }
+    }
+    if (this.landscapePreferred) {
+      if (bridge && typeof bridge.setLandscape === 'function') {
+        try { bridge.setLandscape(true); } catch { /* ignore */ }
+      } else {
+        this.applyOrientation(true);
+      }
+    }
+  }
+
+  fullscreenActive() {
+    const bridge = window.AndroidGame;
+    if (bridge && typeof bridge.isFullscreen === 'function') {
+      try { return !!bridge.isFullscreen(); } catch { return this._nativeFullscreen; }
+    }
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  async enterFullscreen() {
+    const bridge = window.AndroidGame;
+    if (bridge && typeof bridge.setFullscreen === 'function') {
+      bridge.setFullscreen(true);
+      this._nativeFullscreen = true;
+      this.ui.updateSystemState(true);
+      return true;
+    }
+    if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) return false;
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+      else await req.call(el);
+      this.ui.updateSystemState(true);
+      return true;
+    } catch { return false; }
+  }
+
+  async exitFullscreen() {
+    const bridge = window.AndroidGame;
+    if (bridge && typeof bridge.setFullscreen === 'function') {
+      bridge.setFullscreen(false);
+      this._nativeFullscreen = false;
+      this.ui.updateSystemState(true);
+      return;
+    }
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!exit || !(document.fullscreenElement || document.webkitFullscreenElement)) return;
+    try { await exit.call(document); } catch { /* ignore */ }
+    this.ui.updateSystemState(true);
+  }
+
+  async toggleFullscreen() {
+    this.audio.init();
+    if (!this.audio.muted) this.audio.play('ui');
+    if (this.fullscreenActive()) {
+      await this.exitFullscreen();
+    } else {
+      const ok = await this.enterFullscreen();
+      if (!ok) this.ui.toast(t('ui.msg.fullscreenFail'), 'fullscreen', 'red', 3200);
+    }
+    this.ui.updateSystemState(true);
+  }
+
+  toggleLandscape() {
+    this.audio.init();
+    if (!this.audio.muted) this.audio.play('ui');
+    this.landscapePreferred = !this.landscapePreferred;
+    try { localStorage.setItem(LANDSCAPE_KEY, this.landscapePreferred ? '1' : '0'); } catch { /* ignore */ }
+    this.applyOrientation();
+    this.ui.updateSystemState(true);
+    this.ui.toast(
+      t(this.landscapePreferred ? 'ui.msg.landscapeOn' : 'ui.msg.landscapeOff'),
+      'rotate',
+      this.landscapePreferred ? 'green' : '',
+      2200,
+    );
+  }
+
+  async applyOrientation(silent = false) {
+    const bridge = window.AndroidGame;
+    if (bridge && typeof bridge.setLandscape === 'function') {
+      try { bridge.setLandscape(this.landscapePreferred); } catch { /* ignore */ }
+      return;
+    }
+    const so = window.screen && window.screen.orientation;
+    if (!this.landscapePreferred) {
+      if (so && so.unlock) { try { so.unlock(); } catch { /* ignore */ } }
+      return;
+    }
+    if (!so || typeof so.lock !== 'function') {
+      if (!silent) this.ui.toast(t('ui.msg.landscapeUnsupported'), 'rotate', 'red', 3400);
+      return;
+    }
+    try {
+      await so.lock('landscape');
+      return;
+    } catch { /* usually requires fullscreen on mobile browsers */ }
+    const mobile = this.ui.isTouch || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    if (mobile && !this.fullscreenActive()) {
+      try {
+        if (await this.enterFullscreen()) {
+          await so.lock('landscape');
+          return;
+        }
+      } catch { /* fall through */ }
+    }
+    if (!silent) this.ui.toast(t('ui.msg.landscapeUnsupported'), 'rotate', 'red', 3400);
+  }
+
+  syncPadConnection() {
+    let connected = false;
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const p of pads) if (p && p.connected) { connected = true; break; }
+    } catch { /* ignore */ }
+    this.setPadConnected(connected);
+  }
+
+  setPadConnected(connected) {
+    if (this.padConnected === connected) return;
+    this.padConnected = connected;
+    if (this.ui) this.ui.setGamepadConnected(connected);
   }
 
   applyWorldState() {
@@ -590,6 +736,10 @@ class Game {
     this.keys.add(code);
 
     const ui = this.ui;
+    if (code === 'KeyF' && !e.repeat) {
+      this.toggleFullscreen();
+      return;
+    }
     if (code === 'Escape') {
       switch (this.modal) {
         case 'menu': ui.closeMenu(); break;
@@ -645,7 +795,14 @@ class Game {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let pad = null;
     for (const p of pads) if (p && p.connected) { pad = p; break; }
-    if (!pad) { this.pad = null; this.padPrev = []; this.padNavDir = null; return; }
+    if (!pad) {
+      this.setPadConnected(false);
+      this.pad = null;
+      this.padPrev = [];
+      this.padNavDir = null;
+      return;
+    }
+    this.setPadConnected(true);
     const dz = (v) => (Math.abs(v) < 0.22 ? 0 : (v - Math.sign(v) * 0.22) / 0.78);
     const ax = pad.axes;
     const lx = dz(ax[0] || 0), ly = dz(ax[1] || 0), rx = dz(ax[2] || 0), ry = dz(ax[3] || 0);
@@ -661,8 +818,10 @@ class Game {
       if (just(2) || just(7) || pressed(7)) this.tryAttack();
       if (just(3)) this.tryHeal();
       if (just(4)) this.tryBomb();
-      if (just(9)) this.openMenu('more');
       if (just(8)) this.openMenu('map');
+      if (just(9)) this.openMenu('more');
+      if (just(10)) this.openMenu('eq');
+      if (just(11)) this.toggleFullscreen();
       // Right stick zooms the isometric view (vertical axis).
       if (ry) this.cam.zoom = clamp(this.cam.zoom + ry * 0.95 * dt, ZOOM_MIN, ZOOM_MAX);
     } else if (this.modal) {
@@ -694,6 +853,9 @@ class Game {
         this.padNavDir = null;
       }
 
+      // Right stick scrolls the active list / screen content.
+      if (Math.abs(rx) > 0.02 || Math.abs(ry) > 0.02) this.ui.padScroll(rx, ry, dt);
+
       // A / Cross activates the highlighted control.
       if (just(0)) this.ui.padActivate();
       // B / Circle and Start / Options close or go back.
@@ -709,9 +871,12 @@ class Game {
         if (just(4)) this.ui.padCycleTab(-1);
         if (just(5)) this.ui.padCycleTab(1);
       }
+      if (just(11)) this.toggleFullscreen();
     }
     for (let i = 0; i < pad.buttons.length; i++) this.padPrev[i] = pressed(i);
-    this.pad = { lx, ly, rx, ry };
+    const dx = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
+    const dy = (pressed(12) ? 1 : 0) - (pressed(13) ? 1 : 0);
+    this.pad = { lx, ly, rx, ry, dx, dy };
   }
 
   getMoveAxes() {
@@ -722,7 +887,7 @@ class Game {
     if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
     if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
     if (this.input.joyActive) { mx += this.input.joyX; my += this.input.joyY; }
-    if (this.pad) { mx += this.pad.lx; my += -this.pad.ly; }
+    if (this.pad) { mx += this.pad.lx + this.pad.dx; my += -this.pad.ly + this.pad.dy; }
     const len = Math.hypot(mx, my);
     if (len > 1) { mx /= len; my /= len; }
     return { mx, my, len: Math.min(1, len) };
@@ -982,9 +1147,9 @@ class Game {
     }
     if (s.hp > this.maxHp()) s.hp = this.maxHp();
 
-    // Autosave every ~12 seconds of play.
+    // Autosave every ~10 seconds of play.
     this.saveAcc += dt;
-    if (this.saveAcc >= 12) this.saveGame(false);
+    if (this.saveAcc >= AUTOSAVE_INTERVAL) this.saveGame(false);
 
     // Delayed ending after the boss falls.
     if (this.endTimer >= 0) {
