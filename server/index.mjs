@@ -57,6 +57,15 @@ function loadDb() {
         sms: { ...(merged.integrations?.sms || {}) },
       }
       if (!Array.isArray(merged.games)) merged.games = []
+      merged.games = merged.games
+        .filter(
+          (g) =>
+            g &&
+            ['tictactoe', 'rps', 'guess'].includes(g.type) &&
+            typeof g.challengerId === 'string' &&
+            typeof g.opponentId === 'string',
+        )
+        .map((g) => ({ picks: {}, guesses: [], range: { min: 1, max: 100 }, ...g }))
       return merged
     }
   } catch (error) {
@@ -1562,7 +1571,9 @@ route('POST', '/api/admin/integrations/test', async ({ req, res, body }) => {
 const GAME_TYPES = {
   tictactoe: 'Kółko i krzyżyk',
   rps: 'Kamień, papier, nożyce',
+  guess: 'Zgadnij liczbę',
 }
+const GUESS_MAX_ATTEMPTS = 30
 const TTT_LINES = [
   [0, 1, 2],
   [3, 4, 5],
@@ -1585,6 +1596,9 @@ function newGameRecord(type, challengerId, opponentId, { active = false, turnId 
     status: active ? 'active' : 'pending',
     board: Array(9).fill(null),
     picks: {},
+    guesses: [],
+    secret: type === 'guess' ? randomInt(1, 101) : null,
+    range: { min: 1, max: 100 },
     turnId,
     winnerId: null,
     result: '',
@@ -1594,6 +1608,10 @@ function newGameRecord(type, challengerId, opponentId, { active = false, turnId 
 }
 
 function gameForViewer(game, viewerId) {
+  if (game.type === 'guess') {
+    const { secret, ...safe } = game
+    return game.status === 'finished' ? { ...safe, secret } : safe
+  }
   if (game.type === 'rps' && game.status === 'active') {
     const myPick = game.picks?.[viewerId] || null
     const opponentId = game.challengerId === viewerId ? game.opponentId : game.challengerId
@@ -1696,7 +1714,7 @@ function finishGame(game) {
 
 route('POST', '/api/games', async ({ req, res, body }) => {
   const user = requireUser(req)
-  const type = body.type === 'rps' ? 'rps' : 'tictactoe'
+  const type = ['rps', 'guess'].includes(body.type) ? body.type : 'tictactoe'
   const opponent = db.users.find((u) => u.id === String(body.opponentId || ''))
   if (!opponent || opponent.id === user.id) throw new HttpError(404, 'Nie znaleziono kontaktu do gry.')
   if (opponent.role === 'admin' && user.role !== 'admin') throw new HttpError(404, 'Nie znaleziono kontaktu do gry.')
@@ -1737,12 +1755,12 @@ route('POST', '/api/games/:id/accept', async ({ req, res, params }) => {
   if (game.opponentId !== user.id) throw new HttpError(403, 'Tylko zaproszony gracz może przyjąć zaproszenie.')
   if (game.status !== 'pending') throw new HttpError(400, 'To zaproszenie nie jest już aktywne.')
   game.status = 'active'
-  game.turnId = game.type === 'tictactoe' ? game.challengerId : null
+  game.turnId = game.type === 'tictactoe' || game.type === 'guess' ? game.challengerId : null
   game.updatedAt = Date.now()
   const challenger = db.users.find((u) => u.id === game.challengerId)
   notifyGame(game.challengerId, {
     title: 'Zaproszenie przyjęte',
-    body: `${user.name} przyjął(-ęła) zaproszenie do gry „${GAME_TYPES[game.type]}”.${game.type === 'tictactoe' ? ' Twój ruch!' : ''}`,
+    body: `${user.name} przyjął(-ęła) zaproszenie do gry „${GAME_TYPES[game.type]}”.${game.type === 'tictactoe' || game.type === 'guess' ? ' Twój ruch!' : ''}`,
     actorId: user.id,
     gameId: game.id,
   })
@@ -1849,6 +1867,65 @@ route('POST', '/api/games/:id/rps', async ({ req, res, params, body }) => {
   sendJson(res, 200, authPayload(user, { message: opponentPick ? 'Runda rozstrzygnięta.' : 'Wybór zapisany. Czekamy na przeciwnika.' }))
 })
 
+route('POST', '/api/games/:id/guess', async ({ req, res, params, body }) => {
+  const user = requireUser(req)
+  const game = getGameForUser(user, params.id)
+  if (game.type !== 'guess') throw new HttpError(400, 'Ta gra nie polega na zgadywaniu liczby.')
+  if (game.status !== 'active') throw new HttpError(400, 'Gra nie jest aktywna.')
+  if (game.turnId !== user.id) throw new HttpError(409, 'To nie jest Twój ruch.')
+  const value = Number(body.number)
+  if (!Number.isInteger(value) || value < 1 || value > 100) {
+    throw new HttpError(400, 'Podaj liczbę całkowitą od 1 do 100.')
+  }
+  if (game.guesses.some((g) => g.value === value)) {
+    throw new HttpError(409, 'Ta liczba została już sprawdzona w tej grze.')
+  }
+  const opponentId = game.challengerId === user.id ? game.opponentId : game.challengerId
+  let hint = 'correct'
+  if (value < game.secret) {
+    hint = 'higher'
+    game.range.min = Math.max(game.range.min, value + 1)
+  } else if (value > game.secret) {
+    hint = 'lower'
+    game.range.max = Math.min(game.range.max, value - 1)
+  }
+  game.guesses.push({ userId: user.id, value, hint, at: Date.now() })
+  game.updatedAt = Date.now()
+
+  if (hint === 'correct') {
+    game.winnerId = user.id
+    finishGame(game)
+  } else if (game.guesses.length >= GUESS_MAX_ATTEMPTS) {
+    game.winnerId = null
+    finishGame(game)
+  } else {
+    game.turnId = opponentId
+    const word = hint === 'higher' ? 'Za mało! Szukaj większej liczby.' : 'Za dużo! Szukaj mniejszej liczby.'
+    notifyGame(opponentId, {
+      title: 'Twój ruch w grze „Zgadnij liczbę”',
+      body: `${user.name} sprawdził(a) liczbę ${value}. ${word} Zakres: ${game.range.min}–${game.range.max}.`,
+      actorId: user.id,
+      gameId: game.id,
+    })
+    broadcastState([game.challengerId, game.opponentId])
+  }
+  saveDb()
+  const feedback =
+    hint === 'correct'
+      ? `Trafiłeś(-aś)! Liczba ${value} była poprawna.`
+      : hint === 'higher'
+        ? `${value} to za mało — szukaj większej liczby.`
+        : `${value} to za dużo — szukaj mniejszej liczby.`
+  sendJson(
+    res,
+    200,
+    authPayload(user, {
+      message: hint === 'correct' || game.status === 'finished' ? 'Gra zakończona.' : 'Ruch zapisany.',
+      feedback,
+    }),
+  )
+})
+
 route('POST', '/api/games/:id/rematch', async ({ req, res, params }) => {
   const user = requireUser(req)
   const previous = getGameForUser(user, params.id)
@@ -1857,9 +1934,9 @@ route('POST', '/api/games/:id/rematch', async ({ req, res, params }) => {
   }
   const opponentId = previous.challengerId === user.id ? previous.opponentId : previous.challengerId
   const type = previous.type
-  const game = newGameRecord(opponentId, user.id, {
+  const game = newGameRecord(type, opponentId, user.id, {
     active: true,
-    turnId: type === 'tictactoe' ? opponentId : null,
+    turnId: type === 'tictactoe' || type === 'guess' ? opponentId : null,
   })
   db.games.push(game)
   notifyGame(opponentId, {

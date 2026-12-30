@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   Clock3,
   Gamepad2,
@@ -7,6 +9,7 @@ import {
   RotateCcw,
   Send,
   Swords,
+  Target,
   Trash2,
   Trophy,
   Users,
@@ -33,7 +36,21 @@ const GAME_META = {
     desc: 'Obaj gracze ukrywają wybór do ostatniej chwili. Kamień łamie nożyce, nożyce tną papier, papier owija kamień.',
     rules: ['Wybierz figurę po cichu — przeciwnik nie widzi wyboru.', 'Gdy oboje wybierzecie, wynik rozstrzyga się automatycznie.', 'Remis oznacza brak punktu — zagrajcie rewanż!'],
   },
+  guess: {
+    label: 'Zgadnij liczbę',
+    short: '1–100',
+    icon: Target,
+    color: 'teal',
+    desc: 'Na zmianę zgadujecie ukrytą liczbę od 1 do 100. Każdy strzał zawęża zakres i daje podpowiedź.',
+    rules: [
+      'Zaproszony gracz zaczyna — wpisuje liczbę od 1 do 100.',
+      'Po strzale dostajecie podpowiedź „za mało” lub „za dużo” i zawężony zakres.',
+      'Kto trafi, wygrywa. Po 30 nieudanych próbach gra kończy się remisem.',
+    ],
+  },
 }
+
+const GUESS_MAX_ATTEMPTS = 30
 
 const RPS_OPTIONS = [
   { id: 'rock', emoji: '✊', label: 'Kamień' },
@@ -41,6 +58,14 @@ const RPS_OPTIONS = [
   { id: 'scissors', emoji: '✌️', label: 'Nożyce' },
 ]
 const RPS_EMOJI = { rock: '🪨', paper: '📄', scissors: '✂️' }
+
+function plural(n, one, few, many) {
+  const mod10 = n % 10
+  const mod100 = n % 100
+  if (mod10 === 1 && mod100 !== 11) return one
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+  return many
+}
 
 function otherPlayerOf(game, meId, userById) {
   const id = game.challengerId === meId ? game.opponentId : game.challengerId
@@ -131,6 +156,104 @@ function RpsPicker({ game, meId, busy, onPick }) {
   )
 }
 
+function GuessGame({ game, meId, userById, busy, onGuess }) {
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+  const myTurn = game.status === 'active' && game.turnId === meId
+  const range = game.range || { min: 1, max: 100 }
+  const guesses = game.guesses || []
+  const recent = [...guesses].reverse()
+  const opponentId = game.challengerId === meId ? game.opponentId : game.challengerId
+  const opponentName = userById.get(opponentId)?.name || 'Rywal'
+
+  const submit = async (event) => {
+    event.preventDefault()
+    const number = Number(value)
+    if (!value || !Number.isInteger(number) || number < 1 || number > 100) {
+      setError('Podaj liczbę całkowitą od 1 do 100.')
+      return
+    }
+    if (number < range.min || number > range.max) {
+      setError(`Liczba spoza aktualnego zakresu ${range.min}–${range.max}.`)
+      return
+    }
+    if (guesses.some((g) => g.value === number)) {
+      setError('Ta liczba została już sprawdzona w tej grze.')
+      return
+    }
+    setError('')
+    const result = await onGuess(number)
+    if (result?.ok !== false) setValue('')
+  }
+
+  return (
+    <div className="guess-game">
+      <div className="guess-range">
+        <div>
+          <span>Szukany zakres</span>
+          <strong>{range.min} – {range.max}</strong>
+        </div>
+        <small>{guesses.length} / {GUESS_MAX_ATTEMPTS} prób</small>
+      </div>
+
+      {myTurn ? (
+        <form className="guess-form" onSubmit={submit}>
+          <div className="guess-input-wrap">
+            <input
+              type="number"
+              min="1"
+              max="100"
+              inputMode="numeric"
+              value={value}
+              onChange={(event) => {
+                setValue(event.target.value)
+                if (error) setError('')
+              }}
+              placeholder={`${range.min}–${range.max}`}
+              aria-label="Twoja liczba"
+            />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !value}>
+              <Target size={14} /> {busy ? 'Sprawdzam…' : 'Zgadnij'}
+            </button>
+          </div>
+          {error && <p className="guess-error">{error}</p>}
+        </form>
+      ) : (
+        <p className="guess-wait">
+          <Clock3 size={14} /> Ruch należy do <strong>{opponentName}</strong> — poczekaj na strzał.
+        </p>
+      )}
+
+      {recent.length > 0 && (
+        <div className="guess-history">
+          {recent.slice(0, 5).map((item) => {
+            const isMine = item.userId === meId
+            return (
+              <div key={`${item.value}-${item.at}`} className={cx('guess-row', `hint-${item.hint}`)}>
+                <span className="guess-actor">{isMine ? 'Ty' : (userById.get(item.userId)?.name || 'Rywal')}</span>
+                <strong>{item.value}</strong>
+                <span className="guess-hint">
+                  {item.hint === 'correct' ? (
+                    <>🎯 Trafione!</>
+                  ) : item.hint === 'higher' ? (
+                    <><ArrowUp size={12} /> Za mało</>
+                  ) : (
+                    <><ArrowDown size={12} /> Za dużo</>
+                  )}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {game.status === 'finished' && game.secret && (
+        <p className="guess-secret">Szukana liczba to <strong>{game.secret}</strong>.</p>
+      )}
+    </div>
+  )
+}
+
 export default function GamesView({
   currentUser,
   users,
@@ -185,7 +308,9 @@ export default function GamesView({
     const wins = finished.filter((g) => g.winnerId === currentUser.id).length
     const losses = finished.filter((g) => g.winnerId && g.winnerId !== currentUser.id).length
     const draws = finished.filter((g) => !g.winnerId).length
-    const myTurn = active.filter((g) => g.type === 'tictactoe' && g.turnId === currentUser.id).length
+    const myTurn = active.filter(
+      (g) => (g.type === 'tictactoe' || g.type === 'guess') && g.turnId === currentUser.id,
+    ).length
     return { wins, losses, draws, played: finished.length, active: active.length, myTurn }
   }, [games, currentUser.id])
 
@@ -220,6 +345,7 @@ export default function GamesView({
       { id: 'draw', icon: '🤝', label: 'Fair play', desc: 'Zakończ grę remisem', done: stats.draws >= 1 },
       { id: 'social', icon: '🌟', label: 'Towarzyski', desc: 'Rozegraj 5 gier', done: stats.played >= 5 },
       { id: 'rps', icon: '✊', label: 'Mistrz RPS', desc: 'Wygraj w kamień, papier, nożyce', done: games.some((g) => g.type === 'rps' && g.winnerId === currentUser.id) },
+      { id: 'guess', icon: '🎯', label: 'Snajper', desc: 'Wygraj w zgadywanie liczby', done: games.some((g) => g.type === 'guess' && g.winnerId === currentUser.id) },
     ],
     [stats, games, currentUser.id],
   )
@@ -235,7 +361,7 @@ export default function GamesView({
   const runAction = async (key, fn) => {
     setBusy(key)
     try {
-      await fn()
+      return await fn()
     } finally {
       setBusy('')
     }
@@ -269,17 +395,17 @@ export default function GamesView({
     const typeMeta = GAME_META[game.type] || GAME_META.tictactoe
     const TypeIcon = typeMeta.icon
     const opponent = otherPlayerOf(game, currentUser.id, userById)
-    const myTurn = game.status === 'active' && (game.type === 'tictactoe' ? game.turnId === currentUser.id : !game.myPick)
-    const statusLabel =
-      game.type === 'tictactoe'
-        ? game.turnId === currentUser.id
-          ? 'Twój ruch'
-          : `Ruch: ${opponent.name.split(' ')[0]}`
-        : game.myPick
-          ? game.opponentPicked
-            ? 'Rozstrzyganie…'
-            : 'Czekasz na rywala'
-          : 'Twój wybór'
+    const isTurnGame = game.type === 'tictactoe' || game.type === 'guess'
+    const myTurn = game.status === 'active' && (isTurnGame ? game.turnId === currentUser.id : !game.myPick)
+    const statusLabel = isTurnGame
+      ? game.turnId === currentUser.id
+        ? 'Twój ruch'
+        : `Ruch: ${opponent.name.split(' ')[0]}`
+      : game.myPick
+        ? game.opponentPicked
+          ? 'Rozstrzyganie…'
+          : 'Czekasz na rywala'
+        : 'Twój wybór'
     return (
       <article key={game.id} className={cx('game-card', `type-${game.type}`, myTurn && 'is-my-turn')}>
         <div className="game-card-head">
@@ -314,6 +440,16 @@ export default function GamesView({
               runAction(`${game.id}:move`, () => onGameAction(game.id, 'move', { index }))
             }
           />
+        ) : game.type === 'guess' ? (
+          <GuessGame
+            game={game}
+            meId={currentUser.id}
+            userById={userById}
+            busy={busy === `${game.id}:guess`}
+            onGuess={(number) =>
+              runAction(`${game.id}:guess`, () => onGameAction(game.id, 'guess', { number }))
+            }
+          />
         ) : (
           <RpsPicker
             game={game}
@@ -331,7 +467,11 @@ export default function GamesView({
               ? myTurn
                 ? 'Kliknij wolne pole, aby wykonać ruch.'
                 : 'Poczekaj na ruch przeciwnika — plansza zaktualizuje się sama.'
-              : 'Wybory są ukryte do momentu, gdy oboje zagracie.'}
+              : game.type === 'guess'
+                ? myTurn
+                  ? 'Wpisz liczbę z aktualnego zakresu i sprawdź podpowiedź.'
+                  : 'Poczekaj, aż przeciwnik odda strzał — podpowiedź pojawi się tutaj.'
+                : 'Wybory są ukryte do momentu, gdy oboje zagracie.'}
           </span>
           <button
             type="button"
@@ -536,7 +676,10 @@ export default function GamesView({
                               <> · Ty {RPS_EMOJI[myPick]} vs {RPS_EMOJI[oppPick]}</>
                             )}
                             {game.type === 'tictactoe' && game.status === 'finished' && (
-                              <> · {game.board.filter(Boolean).length} {game.board.filter(Boolean).length === 1 ? 'ruch' : 'ruchów'}</>
+                              <> · {game.board.filter(Boolean).length} {plural(game.board.filter(Boolean).length, 'ruch', 'ruchy', 'ruchów')}</>
+                            )}
+                            {game.type === 'guess' && game.status === 'finished' && (
+                              <> · {game.guesses?.length || 0} {plural(game.guesses?.length || 0, 'strzał', 'strzały', 'strzałów')}{game.secret ? ` · liczba ${game.secret}` : ''}</>
                             )}
                             {h2h && ` · bilans ${h2h.wins}:${h2h.losses}:${h2h.draws}`}
                           </span>

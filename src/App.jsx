@@ -1103,7 +1103,7 @@ export default function App() {
             ? await api(`/games/${gameId}`, { method: 'DELETE' })
             : await api(`/games/${gameId}/${action}`, { method: 'POST', body: body || {} })
         applyPayload(data)
-        return { ok: true, message: data.message }
+        return { ok: true, message: data.message, feedback: data.feedback }
       } catch (err) {
         pushToast({ type: 'error', title: 'Akcja w grze nie powiodła się', body: err.message })
         return { ok: false, error: err.message }
