@@ -44,9 +44,9 @@ body.pad-nav :focus, .pad-focus {
   outline: 3px solid #4fa8ff !important;
   outline-offset: 3px !important;
   box-shadow: 0 0 0 5px rgba(79, 168, 255, .28) !important;
-  position: relative;
-  z-index: 2;
 }
+/* Absolutely positioned controls (like the shop FAB) must keep their position
+   when focused; the pad focus ring above only changes outline and shadow. */
 .ico { width: 1em; height: 1em; display: block; flex: none; }
 [data-icon] { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
 .hidden { display: none !important; }
