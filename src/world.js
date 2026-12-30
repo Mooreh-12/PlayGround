@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { M, cg, mergeParts, beamPart, vertexMat, buildBarnabaModel } from './models.js';
 import { CAMPFIRES, TOWER_DEFS, NOTES, AMBER_SPOTS, regionAt } from './data.js';
+import { t } from './i18n.js';
 import { getPropGeos } from './propModels.js';
 
 // =====================================================================
@@ -146,26 +147,31 @@ export const PROP_LAYOUT = [
   ...AMBER_SPOTS.map((a, i) => p('amber', a.x, a.z, i * 0.7, { special: 'amber' })),
 ];
 
+const prop = (id, def) => ({
+  ...def,
+  get label() { return t(`content.props.${id}`); },
+});
+
 export const PROP_DEFS = {
-  crate: { label: 'Skrzynia', hp: 24, xp: 6, radius: 0.58, solid: true, loot: { wood: [1, 2], scrap: [1, 2], canned: [0, 1] } },
-  barrel: { label: 'Beczka', hp: 20, xp: 5, radius: 0.42, solid: true, loot: { wood: [1, 1], scrap: [0, 2], cloth: [0, 1] } },
-  fence: { label: 'Parkan', hp: 18, xp: 4, radius: 0.55, solid: true, loot: { wood: [2, 2] } },
-  table: { label: 'Stół', hp: 22, xp: 5, radius: 0.65, solid: true, loot: { wood: [2, 3], scrap: [0, 1] } },
-  chair: { label: 'Krzesło', hp: 14, xp: 3, radius: 0.38, solid: true, loot: { wood: [1, 1] } },
-  mailbox: { label: 'Skrzynka pocztowa', hp: 16, xp: 5, radius: 0.38, solid: true, loot: { scrap: [1, 1], electronics: [0, 1], cloth: [0, 1] } },
-  trash: { label: 'Kosz', hp: 12, xp: 3, radius: 0.38, solid: true, loot: { scrap: [0, 1], canned: [0, 1], cloth: [0, 1] } },
-  sign: { label: 'Drewniany znak', hp: 14, xp: 4, radius: 0.4, solid: true, loot: { wood: [1, 2], scrap: [0, 1] } },
-  vending: { label: 'Automat', hp: 50, xp: 15, radius: 0.75, solid: true, loot: { scrap: [2, 3], electronics: [1, 2], canned: [0, 1] } },
-  tv: { label: 'Telewizor', hp: 24, xp: 8, radius: 0.55, solid: true, loot: { scrap: [1, 2], electronics: [1, 1] } },
-  computer: { label: 'Komputer', hp: 34, xp: 11, radius: 0.6, solid: true, loot: { scrap: [1, 2], electronics: [2, 2] } },
-  car: { label: 'Wrak auta', hp: 76, xp: 28, radius: 1.55, solid: true, loot: { scrap: [4, 6], electronics: [1, 1], cloth: [0, 1], canned: [0, 1] } },
-  grave: { label: 'Nagrobek', hp: 42, xp: 11, radius: 0.5, solid: true, loot: { relic: [0, 1], scrap: [0, 1] } },
-  bush: { label: 'Krzak', hp: 8, xp: 3, radius: 0.4, solid: false, loot: { herbs: [1, 2], wood: [0, 1] } },
-  mushroom: { label: 'Grzyby', hp: 5, xp: 3, radius: 0.3, solid: false, loot: { mushroom: [2, 2] } },
-  amber: { label: 'Bursztynowy głaz', hp: 38, xp: 22, radius: 0.6, solid: true, loot: { amber: [1, 1], scrap: [0, 1] } },
-  crystal: { label: 'Kryształowa żyła', hp: 32, xp: 20, radius: 0.55, solid: true, loot: { crystal: [2, 2], scrap: [0, 1] } },
-  totem: { label: 'Totem bagienny', hp: 50, xp: 22, radius: 0.55, solid: true, loot: { crystal: [1, 1], relic: [1, 1], wood: [1, 2] } },
-  chest: { label: 'Skrzynia skarbów', hp: 44, xp: 24, radius: 0.65, solid: true, loot: { crystal: [1, 1], relic: [1, 2], electronics: [1, 1], canned: [1, 1], apteczka: [0, 1], scrap: [2, 3] } },
+  crate: prop('crate', { hp: 24, xp: 6, radius: 0.58, solid: true, loot: { wood: [1, 2], scrap: [1, 2], canned: [0, 1] } }),
+  barrel: prop('barrel', { hp: 20, xp: 5, radius: 0.42, solid: true, loot: { wood: [1, 1], scrap: [0, 2], cloth: [0, 1] } }),
+  fence: prop('fence', { hp: 18, xp: 4, radius: 0.55, solid: true, loot: { wood: [2, 2] } }),
+  table: prop('table', { hp: 22, xp: 5, radius: 0.65, solid: true, loot: { wood: [2, 3], scrap: [0, 1] } }),
+  chair: prop('chair', { hp: 14, xp: 3, radius: 0.38, solid: true, loot: { wood: [1, 1] } }),
+  mailbox: prop('mailbox', { hp: 16, xp: 5, radius: 0.38, solid: true, loot: { scrap: [1, 1], electronics: [0, 1], cloth: [0, 1] } }),
+  trash: prop('trash', { hp: 12, xp: 3, radius: 0.38, solid: true, loot: { scrap: [0, 1], canned: [0, 1], cloth: [0, 1] } }),
+  sign: prop('sign', { hp: 14, xp: 4, radius: 0.4, solid: true, loot: { wood: [1, 2], scrap: [0, 1] } }),
+  vending: prop('vending', { hp: 50, xp: 15, radius: 0.75, solid: true, loot: { scrap: [2, 3], electronics: [1, 2], canned: [0, 1] } }),
+  tv: prop('tv', { hp: 24, xp: 8, radius: 0.55, solid: true, loot: { scrap: [1, 2], electronics: [1, 1] } }),
+  computer: prop('computer', { hp: 34, xp: 11, radius: 0.6, solid: true, loot: { scrap: [1, 2], electronics: [2, 2] } }),
+  car: prop('car', { hp: 76, xp: 28, radius: 1.55, solid: true, loot: { scrap: [4, 6], electronics: [1, 1], cloth: [0, 1], canned: [0, 1] } }),
+  grave: prop('grave', { hp: 42, xp: 11, radius: 0.5, solid: true, loot: { relic: [0, 1], scrap: [0, 1] } }),
+  bush: prop('bush', { hp: 8, xp: 3, radius: 0.4, solid: false, loot: { herbs: [1, 2], wood: [0, 1] } }),
+  mushroom: prop('mushroom', { hp: 5, xp: 3, radius: 0.3, solid: false, loot: { mushroom: [2, 2] } }),
+  amber: prop('amber', { hp: 38, xp: 22, radius: 0.6, solid: true, loot: { amber: [1, 1], scrap: [0, 1] } }),
+  crystal: prop('crystal', { hp: 32, xp: 20, radius: 0.55, solid: true, loot: { crystal: [2, 2], scrap: [0, 1] } }),
+  totem: prop('totem', { hp: 50, xp: 22, radius: 0.55, solid: true, loot: { crystal: [1, 1], relic: [1, 1], wood: [1, 2] } }),
+  chest: prop('chest', { hp: 44, xp: 24, radius: 0.65, solid: true, loot: { crystal: [1, 1], relic: [1, 2], electronics: [1, 1], canned: [1, 1], apteczka: [0, 1], scrap: [2, 3] } }),
 };
 
 // =====================================================================
@@ -303,6 +309,9 @@ export class World {
     this.towerOn = { city: false, forest: false, bog: false };
     this.mats = new Map();
     this.basicMats = new Map();
+    this.staticBatches = new Map();
+    this.staticVertexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, flatShading: true });
+    this._staticFinalized = false;
     this.rectExclusions = [];
     this.circleExclusions = [];
     this.mapData = { paths: PATHS, buildings: [], towers: TOWER_DEFS, campfires: CAMPFIRES, notes: NOTES, fishing: [] };
@@ -324,18 +333,24 @@ export class World {
     this.buildBarrier();
     this.buildScatter();
     this.buildAtmosphere();
+    this.finalizeStatic();
   }
 
   // ---------- materials & primitives ----------
   mat(color, opts = {}) {
     const key = `${color}|${opts.rough ?? 0.94}|${opts.metal ?? 0}|${opts.emissive ?? 0}|${opts.ei ?? 1}|${opts.opacity ?? 1}|${opts.flat ?? 1}`;
     if (!this.mats.has(key)) {
-      this.mats.set(key, new THREE.MeshStandardMaterial({
-        color, roughness: opts.rough ?? 0.94, metalness: opts.metal ?? 0,
+      const rough = opts.rough ?? 0.94, metal = opts.metal ?? 0, opacity = opts.opacity ?? 1;
+      const m = new THREE.MeshStandardMaterial({
+        color, roughness: rough, metalness: metal,
         emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.ei ?? 1,
-        transparent: (opts.opacity ?? 1) < 1, opacity: opts.opacity ?? 1,
+        transparent: opacity < 1, opacity,
         flatShading: opts.flat ?? true, side: opts.side ?? THREE.FrontSide,
-      }));
+      });
+      // Plain matte colours can share one vertex-coloured static batch.
+      m.userData.plainStatic = rough === 0.94 && metal === 0 && !opts.emissive && opacity === 1
+        && (opts.flat ?? true) === true && (opts.side ?? THREE.FrontSide) === THREE.FrontSide;
+      this.mats.set(key, m);
     }
     return this.mats.get(key);
   }
@@ -352,7 +367,40 @@ export class World {
     return this.basicMats.get(key);
   }
 
-  addMesh(geo, material, x, y, z, { cast = true, receive = true, parent = this.root, rot = null } = {}) {
+  addMesh(geo, material, x, y, z, { cast = true, receive = true, parent = this.root, rot = null, dynamic = false } = {}) {
+    // Static meshes built into the root are baked into one draw call per material.
+    if (parent === this.root && !dynamic && !this._staticFinalized) {
+      const g = geo.index ? geo.toNonIndexed() : geo;
+      if (g !== geo) geo.dispose();
+      const rx = rot ? rot[0] || 0 : 0;
+      const ry = rot ? rot[1] || 0 : 0;
+      const rz = rot ? rot[2] || 0 : 0;
+      const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz));
+      m.setPosition(x, y, z);
+      g.applyMatrix4(m);
+      const plain = !!(material.userData && material.userData.plainStatic);
+      // Materials are untextured, so only position + normal (+ baked colour) are needed.
+      for (const name of Object.keys(g.attributes)) {
+        if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+      }
+      if (plain) {
+        const col = material.color;
+        const n = g.attributes.position.count;
+        const colors = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      }
+      const key = plain ? `v|${cast ? 1 : 0}|${receive ? 1 : 0}` : `${material.uuid}|${cast ? 1 : 0}|${receive ? 1 : 0}`;
+      let batch = this.staticBatches.get(key);
+      if (!batch) {
+        batch = { material: plain ? this.staticVertexMat : material, cast, receive, geos: [] };
+        this.staticBatches.set(key, batch);
+      }
+      batch.geos.push(g);
+      return null;
+    }
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(x, y, z);
     if (rot) mesh.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
@@ -360,6 +408,26 @@ export class World {
     mesh.receiveShadow = receive;
     parent.add(mesh);
     return mesh;
+  }
+
+  finalizeStatic() {
+    this._staticFinalized = true;
+    let count = 0;
+    for (const batch of this.staticBatches.values()) {
+      const geos = batch.geos;
+      if (!geos.length) continue;
+      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      if (geos.length > 1) geos.forEach((g) => g.dispose());
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, batch.material);
+      mesh.castShadow = batch.cast;
+      mesh.receiveShadow = batch.receive;
+      mesh.matrixAutoUpdate = false;
+      this.root.add(mesh);
+      count++;
+    }
+    this.staticBatches.clear();
+    this.staticMeshCount = count;
   }
 
   addBox(x, z, w, h, d, color, { dy = 0, rotY = 0, matOpts = {}, collider = false, cast = true, receive = true, parent = this.root } = {}) {
@@ -383,7 +451,7 @@ export class World {
 
   // ---------- terrain, water, roads ----------
   buildTerrain() {
-    const size = 198, seg = this.lowPower ? 108 : 140;
+    const size = 198, seg = this.lowPower ? 96 : 140;
     const geo = new THREE.PlaneGeometry(size, size, seg, seg);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
@@ -520,7 +588,7 @@ export class World {
 World.prototype.buildAtmosphere = function () {
   const scene = this.scene;
   scene.background = new THREE.Color(0xbfe0dd);
-  scene.fog = new THREE.Fog(0xcfe6df, 64, 185);
+  scene.fog = new THREE.Fog(0xcfe6df, 150, 255);
 
   const hemi = new THREE.HemisphereLight(0xeaf7f2, 0x5d6b55, 1.3);
   scene.add(hemi);
@@ -534,12 +602,14 @@ World.prototype.buildAtmosphere = function () {
   sun.shadow.mapSize.set(sm, sm);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 150;
-  sun.shadow.camera.left = -36;
-  sun.shadow.camera.right = 36;
-  sun.shadow.camera.top = 36;
-  sun.shadow.camera.bottom = -36;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.045;
+  // Tighter shadow frustum around the player gives crisper shadows with the iso camera.
+  const ext = this.lowPower ? 26 : 32;
+  sun.shadow.camera.left = -ext;
+  sun.shadow.camera.right = ext;
+  sun.shadow.camera.top = ext;
+  sun.shadow.camera.bottom = -ext;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.04;
   scene.add(sun);
   scene.add(sun.target);
   this.sun = sun;
@@ -593,7 +663,7 @@ World.prototype.buildAtmosphere = function () {
   }
 
   // Fireflies over the marsh, forest and lake (animated in update()).
-  const ffCount = this.lowPower ? 38 : 64;
+  const ffCount = this.lowPower ? 30 : 64;
   const ffPos = new Float32Array(ffCount * 3);
   this.fireflies = [];
   const frng = mulberry32(5521);
@@ -671,21 +741,27 @@ World.prototype.update = function (dt, px = 0, pz = 0) {
     this.flag.rotation.z = Math.sin(t * 2.3) * 0.03;
   }
 
+  // Point lights are expensive in forward rendering, so only lights near the
+  // player are kept in the scene. Far/inactive emitters still animate their emissive meshes.
   // campfires
   for (let i = 0; i < this.campfires.length; i++) {
     const cf = this.campfires[i];
+    const cfLit = !!cf.active && (cf.x - px) * (cf.x - px) + (cf.z - pz) * (cf.z - pz) < 24 * 24;
+    if (cf.light.visible !== cfLit) cf.light.visible = cfLit;
     if (!cf.active) continue;
     const ph = i * 1.9;
     const fl = 0.86 + 0.16 * Math.sin(t * 9.2 + ph) + 0.07 * Math.sin(t * 15.7 + ph * 2);
     cf.flames.scale.set(0.94 + 0.1 * Math.sin(t * 7 + ph), fl, 0.94 + 0.1 * Math.cos(t * 8 + ph));
     cf.flames.rotation.y = t * 0.55 + ph;
-    cf.light.intensity = 20 + 5 * Math.sin(t * 10 + ph);
+    if (cfLit) cf.light.intensity = 20 + 5 * Math.sin(t * 10 + ph);
   }
 
   // towers
   for (let i = 0; i < this.towers.length; i++) {
     const tw = this.towers[i];
     const ph = i * 2.1;
+    const twLit = !!tw.active && (tw.x - px) * (tw.x - px) + (tw.z - pz) * (tw.z - pz) < 32 * 32;
+    if (tw.light.visible !== twLit) tw.light.visible = twLit;
     tw.beacon.scale.setScalar(0.9 + 0.16 * Math.sin(t * 2.6 + ph));
     if (tw.active) {
       tw.beam.rotation.y = t * 0.55;
@@ -693,9 +769,7 @@ World.prototype.update = function (dt, px = 0, pz = 0) {
       const k = 1 + 0.07 * Math.sin(t * 2.8 + ph);
       tw.ring.scale.setScalar(k);
       tw.ringMat.opacity = 0.45 + 0.18 * Math.sin(t * 2.8 + ph);
-      tw.light.intensity = 11 + 4 * Math.sin(t * 3 + ph);
-    } else {
-      tw.light.intensity = 0;
+      if (twLit) tw.light.intensity = 11 + 4 * Math.sin(t * 3 + ph);
     }
   }
 
@@ -722,9 +796,11 @@ World.prototype.update = function (dt, px = 0, pz = 0) {
 
   // temple dressing
   if (this.braziers) {
+    const templeLit = (px - TEMPLE.x) * (px - TEMPLE.x) + (pz - TEMPLE.z) * (pz - TEMPLE.z) < 34 * 34;
     for (const b of this.braziers) {
+      if (b.light.visible !== templeLit) b.light.visible = templeLit;
       b.flame.scale.set(0.9 + 0.1 * Math.sin(t * 8 + b.phase), 0.9 + 0.2 * Math.sin(t * 10 + b.phase * 2), 0.9 + 0.1 * Math.cos(t * 7 + b.phase));
-      b.light.intensity = 13 + 4 * Math.sin(t * 9 + b.phase);
+      if (templeLit) b.light.intensity = 13 + 4 * Math.sin(t * 9 + b.phase);
     }
   }
   if (this.echoCrystal) {
@@ -883,7 +959,7 @@ World.prototype.buildCityArch = function () {
   this.addMesh(new THREE.BoxGeometry(4.6, 0.14, 0.18), this.mat(0x66523f), 41.4, gy + 2.3, 9.6, { rot: [0, -0.7, -0.11] });
   // roof corner remnants
   this.addBox(35.5, 6.45, 1.6, 0.16, 2.4, 0x777066, { dy: 2.1, rotY: 0.04 });
-  this.mapData.buildings.push({ x: 39.5, z: 8.75, w: 9.4, d: 5.9, name: 'Dworzec' });
+  this.mapData.buildings.push({ x: 39.5, z: 8.75, w: 9.4, d: 5.9, get name() { return t('content.buildings.station'); } });
   this.rectExclusions.push({ x0: 34.2, x1: 44.8, z0: 5.2, z1: 12.3 });
 
   // --- Ruin: Apteka ---
@@ -906,7 +982,7 @@ World.prototype.buildCityArch = function () {
   this.addMesh(new THREE.BoxGeometry(0.3, 1.15, 0.16), gcross, sx, sg + 3.4, sz, { rot: [0, 0.45, 0] });
   this.addMesh(new THREE.BoxGeometry(0.95, 0.3, 0.16), gcross, sx, sg + 3.4, sz, { rot: [0, 0.45, 0] });
   this.addCircleCollider(sx, sz, 0.22);
-  this.mapData.buildings.push({ x: 56.5, z: 25, w: 7.4, d: 6.4, name: 'Apteka' });
+  this.mapData.buildings.push({ x: 56.5, z: 25, w: 7.4, d: 6.4, get name() { return t('content.buildings.pharmacy'); } });
   this.rectExclusions.push({ x0: 52.1, x1: 60.8, z0: 21.2, z1: 28.8 });
 
   // --- Café terrace low walls ---
@@ -955,7 +1031,7 @@ World.prototype.buildForestArch = function () {
   this.addBox(cx - 1.8, 41.1, 1.4, 0.13, 2.4, 0x8a6450, { dy: 2.38, rotY: 0.05 });
   // window on the back wall
   this.addBox(cx + 0.6, 40.7, 0.95, 0.66, 0.06, 0x213c49, { dy: 1.15, cast: false, matOpts: { rough: 0.35, emissive: 0x1d4654, ei: 0.45 } });
-  this.mapData.buildings.push({ x: cx, z: cz, w: 5.4, d: 5.2, name: 'Chata leśnika' });
+  this.mapData.buildings.push({ x: cx, z: cz, w: 5.4, d: 5.2, get name() { return t('content.buildings.forester'); } });
   this.rectExclusions.push({ x0: -56.2, x1: -46.6, z0: 39.1, z1: 47.0 });
   this.circleExclusions.push({ x: -42, z: 38, r: 4.4 });
 };
@@ -1166,9 +1242,9 @@ World.prototype.buildTempleArch = function () {
     const by = heightAt(bx, bz);
     this.addMesh(new THREE.CylinderGeometry(0.35, 0.55, 0.9, 7), this.mat(0x777064), bx, by + 0.45, bz);
     this.addMesh(new THREE.CylinderGeometry(0.62, 0.38, 0.3, 8), this.mat(0x5d574e), bx, by + 1.03, bz);
-    const flame = this.addMesh(new THREE.ConeGeometry(0.3, 0.9, 5), this.basic(0x8ff9e9, { opacity: 0.9 }), bx, by + 1.55, bz, { cast: false });
+    const flame = this.addMesh(new THREE.ConeGeometry(0.3, 0.9, 5), this.basic(0x8ff9e9, { opacity: 0.9 }), bx, by + 1.55, bz, { cast: false, dynamic: true });
     const light = new THREE.PointLight(0x6ff5e2, 16, 12, 2);
-    light.position.set(bx, by + 1.8, bz); this.root.add(light);
+    light.position.set(bx, by + 1.8, bz); light.visible = false; this.root.add(light);
     this.braziers.push({ flame, light, ox: bx, oz: bz, oy: by, phase: side });
     this.addCircleCollider(bx, bz, 0.55);
   }
@@ -1211,7 +1287,8 @@ World.prototype.buildProps = function () {
     group.rotation.y = cfg.rot || 0;
     const set = getPropGeos(cfg.kind, cfg.variant || 0);
     const body = new THREE.Mesh(set.geo, vertexMat);
-    body.castShadow = true;
+    // Small destructible props skip the shadow pass on mobile-class devices.
+    body.castShadow = !this.lowPower;
     group.add(body);
     if (set.glowGeo) {
       if (!glowMats.has(set.glowColor)) glowMats.set(set.glowColor, new THREE.MeshBasicMaterial({ color: set.glowColor }));
@@ -1262,20 +1339,22 @@ World.prototype.buildCampfires = function () {
     const gy = heightAt(def.x, def.z);
     const group = new THREE.Group();
     group.position.set(def.x, gy, def.z);
-    // ring of stones
+    // Ring of stones + crossed logs baked into one vertex-coloured mesh (one draw call per campfire).
+    const parts = [];
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
-      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), this.mat(i % 2 ? 0x898880 : 0x74736d));
-      stone.position.set(Math.cos(a) * 0.82, 0.11, Math.sin(a) * 0.82);
-      stone.scale.set(1, 0.7, 0.9); stone.rotation.y = a; stone.castShadow = true; stone.receiveShadow = true; group.add(stone);
+      parts.push(cg(new THREE.DodecahedronGeometry(0.22, 0),
+        i % 2 ? 0x898880 : 0x74736d,
+        M(Math.cos(a) * 0.82, 0.11, Math.sin(a) * 0.82, 0, a, 0, 1, 0.7, 0.9)));
     }
-    // logs
     for (let i = 0; i < 4; i++) {
-      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 1.05, 6), this.mat(0x5a3c2b));
-      log.position.set(0, 0.17 + i * 0.075, 0);
-      log.rotation.set(0, (i * Math.PI) / 4, Math.PI / 2 - 0.18);
-      log.castShadow = true; group.add(log);
+      parts.push(cg(new THREE.CylinderGeometry(0.085, 0.105, 1.05, 6),
+        0x5a3c2b,
+        M(0, 0.17 + i * 0.075, 0, 0, (i * Math.PI) / 4, Math.PI / 2 - 0.18)));
     }
+    const base = new THREE.Mesh(mergeParts(parts), vertexMat);
+    base.castShadow = true; base.receiveShadow = true;
+    group.add(base);
     const flames = new THREE.Group();
     const outer = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.95, 5), this.basic(0xff8d3a, { opacity: 0.9 }));
     outer.position.y = 0.7; flames.add(outer);
@@ -1288,7 +1367,10 @@ World.prototype.buildCampfires = function () {
     light.position.set(0, 1.35, 0);
     group.add(light);
     this.root.add(group);
-    const cf = { id: def.id, name: def.name, x: def.x, z: def.z, y: gy, group, flames, light, active: false, radius: 2.35 };
+    const cf = {
+      id: def.id, get name() { return def.name; }, x: def.x, z: def.z, y: gy,
+      group, flames, light, active: false, radius: 2.35,
+    };
     this.addCircleCollider(def.x, def.z, 0.82);
     this.campfires.push(cf);
     this.circleExclusions.push({ x: def.x, z: def.z, r: 2.4 });
@@ -1387,11 +1469,15 @@ World.prototype.buildTowers = function () {
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.08, 40), ringMat);
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.19; ring.visible = false; group.add(ring);
     const light = new THREE.PointLight(0x66f5e8, 0, 14, 2);
-    light.position.set(0, 6.8, 0); group.add(light);
+    light.position.set(0, 6.8, 0); light.visible = false; group.add(light);
     this.root.add(group);
     this.addCircleCollider(def.x, def.z, 1.38);
     this.circleExclusions.push({ x: def.x, z: def.z, r: 5.7 });
-    const tower = { id: def.id, name: def.name, region: def.region, x: def.x, z: def.z, y: gy, group, beam, beamMat, ring, ringMat, beacon, beaconMat, screenMat, light, active: false, radius: 3.45 };
+    const tower = {
+      id: def.id, get name() { return def.name; }, get region() { return def.region; },
+      x: def.x, z: def.z, y: gy, group, beam, beamMat, ring, ringMat, beacon, beaconMat,
+      screenMat, light, active: false, radius: 3.45,
+    };
     this.towers.push(tower);
     this.setTowerActive(def.id, false);
   }
@@ -1472,15 +1558,19 @@ World.prototype.buildNotes = function () {
     const halo = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.3, 18), new THREE.MeshBasicMaterial({ color: 0xffd15c, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, fog: false }));
     halo.rotation.x = -Math.PI / 2; halo.position.y = 2.15; group.add(halo);
     this.root.add(group);
-    this.notes.push({ ...def, y: gy, group, diamond, halo, collected: false, radius: 2.15, baseY: 2.15 });
+    this.notes.push({
+      id: def.id, x: def.x, z: def.z,
+      get title() { return def.title; }, get place() { return def.place; }, get text() { return def.text; },
+      y: gy, group, diamond, halo, collected: false, radius: 2.15, baseY: 2.15,
+    });
     this.circleExclusions.push({ x: def.x, z: def.z, r: 1.6 });
   }
 };
 
 World.prototype.buildFishingSpots = function () {
   const defs = [
-    { id: 'lake', name: 'Łowisko nad jeziorem', spot: this.shore.lake },
-    { id: 'beach', name: 'Brzeg morza', spot: this.shore.beach },
+    { id: 'lake', spot: this.shore.lake },
+    { id: 'beach', spot: this.shore.beach },
   ];
   for (const d of defs) {
     const { x, z } = d.spot;
@@ -1494,9 +1584,9 @@ World.prototype.buildFishingSpots = function () {
       rings.push(ring);
     }
     this.root.add(group);
-    const spot = { ...d, x, z, y: 0.2, group, rings, cooldown: 0, radius: 2.9 };
+    const spot = { id: d.id, get name() { return t(`content.fishing.${d.id}`); }, x, z, y: 0.2, group, rings, cooldown: 0, radius: 2.9 };
     this.fishing.push(spot);
-    this.mapData.fishing.push({ id: d.id, name: d.name, x, z });
+    this.mapData.fishing.push({ id: d.id, get name() { return t(`content.fishing.${d.id}`); }, x, z });
     this.circleExclusions.push({ x, z, r: 2.2 });
   }
 };
