@@ -2,6 +2,11 @@
 //  PUSZKOMAT 100 000 000 — konfiguracja świata, ekonomii i tekstów
 //  Inspiracja: Kaucja Mać (parking, butelkomat, narzędzia, gołębie, skille)
 // ─────────────────────────────────────────────────────────────
+import {
+  roundMoney, formatInt, formatNumber, formatMoney, formatMoneyCompact, formatMoneyWhole,
+  formatDuration, formatUpgradeValue, formatSkillEffect,
+  getContentEntry, getContentField, localizeFields, getSpeakerLines,
+} from './i18n.js';
 
 export const TOTAL_CANS = 100_000_000;
 export const SAVE_KEY = 'puszkomat_100m_save_v1';
@@ -514,7 +519,7 @@ export const BOOSTS = [
   },
 ];
 
-export const SPEAKER_LINES = [
+const BASE_SPEAKER_LINES = [
   'Głośnik sklepu: Ktoś wrzucił do kaucjomatu słoik po ogórkach. Wiemy, kim jesteś!',
   'Głośnik sklepu: Promocja na Turbo Colę — puszki prawie same wpadają do torby.',
   'Głośnik sklepu: Pan Heniek prosi o nieparkowanie wózka na strefie zwrotów.',
@@ -527,6 +532,65 @@ export const SPEAKER_LINES = [
   'Głośnik sklepu: Konkurs na największą stertę puszek rozstrzygnięty. Prowadzisz o 99 milionów.',
 ];
 
+// Localized, live view over the current-language speaker lines.
+export const SPEAKER_LINES = new Proxy(BASE_SPEAKER_LINES, {
+  get(target, prop) {
+    const lines = getSpeakerLines(target);
+    if (prop === 'length') return lines.length;
+    if (typeof prop === 'string' && /^\d+$/.test(prop)) return lines[Number(prop)];
+    const value = Reflect.get(lines, prop, lines);
+    return typeof value === 'function' ? value.bind(lines) : value;
+  },
+});
+
+// ── Localization of data definitions (live getters) ─────────
+function installUpgradeLocalization(def) {
+  const id = def.id;
+  const originalFormat = def.format;
+  const originalMaxLabel = def.maxLabel;
+  const originalTiers = def.tiers;
+  localizeFields(def, 'upgrades', id, ['name', 'tagline']);
+  Object.defineProperty(def, 'tiers', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return getContentField('upgrades', id, 'tiers', originalTiers);
+    },
+  });
+  const hasTemplate = (v) => {
+    const entry = getContentEntry('upgrades', id);
+    return !!entry && (typeof entry.format === 'string' || (Number(v) <= 0 && typeof entry.formatZero === 'string'));
+  };
+  def.format = (v) => (hasTemplate(v) ? formatUpgradeValue(id, v) : originalFormat(v));
+  if (typeof originalMaxLabel === 'function') {
+    def.maxLabel = (v) => (hasTemplate(v) ? formatUpgradeValue(id, v) : originalMaxLabel(v));
+  }
+}
+
+function installGearLocalization(def) {
+  localizeFields(def, 'gear', def.id, ['name', 'desc', 'flavor']);
+}
+
+function installSkillLocalization(def) {
+  const id = def.id;
+  const originalEffect = def.effect;
+  localizeFields(def, 'skills', id, ['name', 'cat', 'desc']);
+  def.effect = (r) => {
+    const entry = getContentEntry('skills', id);
+    if (entry && typeof entry.effect === 'string' && entry.effect.trim()) return formatSkillEffect(id, r);
+    return originalEffect(r);
+  };
+}
+
+function installBoostLocalization(def) {
+  localizeFields(def, 'boosts', def.id, ['name', 'desc', 'intro']);
+}
+
+UPGRADES.forEach(installUpgradeLocalization);
+GEAR.forEach(installGearLocalization);
+SKILLS.forEach(installSkillLocalization);
+BOOSTS.forEach(installBoostLocalization);
+
 export const UPGRADE_MAP = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 export const GEAR_MAP = Object.fromEntries(GEAR.map((g) => [g.id, g]));
 export const SKILL_MAP = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
@@ -535,10 +599,6 @@ export const BOOST_MAP = Object.fromEntries(BOOSTS.map((b) => [b.id, b]));
 export const UPGRADE_KEYS = UPGRADES.map((u) => u.id);
 export const GEAR_KEYS = GEAR.map((g) => g.id);
 export const SKILL_KEYS = SKILLS.map((s) => s.id);
-
-export function roundMoney(n) {
-  return Math.round(n * 100) / 100;
-}
 
 // Nazwa aktualnego „narzędzia” / tieru dla ulepszenia (Kaucja Mać vibe)
 export function tierForLevel(def, level) {
@@ -757,49 +817,8 @@ export function idealCanCount(state) {
   return TOTAL_CANS - state.remaining;
 }
 
-// ── Formatting (Polish) ──────────────────────────────────────
-let nf0, nf1, nf2, nfCompact;
-try {
-  nf0 = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
-  nf1 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  nf2 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  nfCompact = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-} catch {
-  nf0 = { format: (n) => String(Math.round(n)) };
-  nf1 = { format: (n) => Number(n).toFixed(1).replace('.', ',') };
-  nf2 = { format: (n) => Number(n).toFixed(2).replace('.', ',') };
-  nfCompact = nf2;
-}
-
-export function formatInt(n) {
-  return nf0.format(Math.max(0, Math.round(n))).replace(/\u00A0|\u202F/g, ' ');
-}
-
-export function formatNumber(n, decimals = 1) {
-  try {
-    const nf = decimals === 1 ? nf1 : new Intl.NumberFormat('pl-PL', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-    return nf.format(n).replace(/\u00A0|\u202F/g, ' ');
-  } catch {
-    return Number(n).toFixed(decimals).replace('.', ',');
-  }
-}
-
-export function formatMoney(n) {
-  return `${nf2.format(roundMoney(n)).replace(/\u00A0|\u202F/g, ' ')} zł`;
-}
-
-export function formatMoneyCompact(n) {
-  const v = Math.max(0, n);
-  if (v >= 1e9) return `${nfCompact.format(v / 1e9).replace(/\u00A0|\u202F/g, ' ')} mld zł`;
-  if (v >= 1e6) return `${nfCompact.format(v / 1e6).replace(/\u00A0|\u202F/g, ' ')} mln zł`;
-  return formatMoney(v);
-}
-
-export function formatDuration(seconds) {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (h > 0) return `${h} godz. ${m} min`;
-  if (m > 0) return `${m} min ${s % 60} s`;
-  return `${s} s`;
-}
+// ── Formatting (language-aware, sourced from i18n.js) ────────
+export {
+  roundMoney, formatInt, formatNumber, formatMoney, formatMoneyCompact, formatMoneyWhole,
+  formatDuration, formatUpgradeValue, formatSkillEffect,
+};

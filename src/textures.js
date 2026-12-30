@@ -1,5 +1,16 @@
 // Procedural canvas textures — zero image downloads, crisp on any DPI.
 import * as THREE from '../vendor/three.bundle.min.js';
+import { getMachineText, interpolate } from './i18n.js';
+
+function fitText(ctx, text, maxWidth, { size, min = 12, weight = 700, family = 'Fredoka, Arial Black, sans-serif' }) {
+  let fs = size;
+  ctx.font = `${weight} ${fs}px ${family}`;
+  while (ctx.measureText(text).width > maxWidth && fs > min) {
+    fs -= 2;
+    ctx.font = `${weight} ${fs}px ${family}`;
+  }
+  return fs;
+}
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -278,8 +289,10 @@ export function makeFrontPanelTexture() {
   ctx.restore();
   // top band
   ctx.fillStyle = '#0f3d2f'; ctx.fillRect(0, 0, W, 72);
-  ctx.fillStyle = '#ffd23f'; ctx.font = '700 23px Fredoka, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('EKO · ZWROT · PUSZEK I BUTELEK', W / 2, 37);
+  ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const band = getMachineText('frontBand', 'EKO · ZWROT · PUSZEK I BUTELEK');
+  fitText(ctx, band, W - 44, { size: 23, min: 13, weight: 700, family: 'Fredoka, Arial, sans-serif' });
+  ctx.fillText(band, W / 2, 37);
   for (let i = 0; i < 12; i++) {
     ctx.fillStyle = i % 2 ? '#1f9b63' : '#ffd23f';
     ctx.beginPath(); ctx.arc(31 + i * 49, 72, 7, 0, Math.PI); ctx.fill();
@@ -298,8 +311,10 @@ export function makeFrontPanelTexture() {
   ctx.strokeStyle = '#0e372b'; ctx.lineWidth = 6; roundRect(ctx, 128, 316, 344, 150, 28); ctx.stroke();
   // bottom band
   ctx.fillStyle = '#0f3d2f'; ctx.fillRect(0, 494, W, 56);
-  ctx.fillStyle = '#fbf1d8'; ctx.font = '800 19px Nunito, Arial, sans-serif';
-  ctx.fillText('ZWROTPOL MEGA · SAMOOBSŁUGOWY · 24 H · EKO', W / 2, 523);
+  ctx.fillStyle = '#fbf1d8';
+  const bottomBand = getMachineText('frontBottom', 'ZWROTPOL MEGA · SAMOOBSŁUGOWY · 24 H · EKO');
+  fitText(ctx, bottomBand, W - 60, { size: 19, min: 11, weight: 800, family: 'Nunito, Arial, sans-serif' });
+  ctx.fillText(bottomBand, W / 2, 523);
   // corner accents
   ctx.fillStyle = '#ffd23f';
   for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) { ctx.beginPath(); ctx.arc(x, y, 18, 0, 7); ctx.fill(); }
@@ -311,8 +326,10 @@ export function makeTopperTexture() {
   const W = 640, H = 120; const c = makeCanvas(W, H); const ctx = c.getContext('2d');
   ctx.fillStyle = '#0c2f26'; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; roundRect(ctx, 13, 13, W - 26, H - 26, 22); ctx.stroke();
-  ctx.fillStyle = '#ffd23f'; ctx.font = '700 66px Fredoka, Arial Black, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('KAUCJOMAT', W / 2, H / 2 + 3);
+  ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const topperLabel = getMachineText('topper', 'KAUCJOMAT');
+  fitText(ctx, topperLabel, W - 130, { size: 66, min: 28, weight: 700, family: 'Fredoka, Arial Black, sans-serif' });
+  ctx.fillText(topperLabel, W / 2, H / 2 + 3);
   // little bulbs
   for (const x of [40, W - 40]) {
     ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.arc(x, H / 2, 8, 0, 7); ctx.fill();
@@ -329,11 +346,17 @@ export function makeSideDecalTexture() {
   ctx.strokeStyle = '#0e372b'; ctx.lineWidth = 7; ctx.stroke();
   ctx.fillStyle = '#1f9b63'; ctx.font = '700 88px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('♻', W / 2, 116);
-  ctx.fillStyle = '#fbf1d8'; ctx.font = '700 34px Fredoka, Arial, sans-serif';
-  ctx.fillText('100% EKO', W / 2, 228);
-  ctx.font = '700 19px Nunito, Arial, sans-serif'; ctx.fillStyle = '#d5f7e0';
-  ctx.fillText('PUSZKA ZNÓW JEST', W / 2, 262);
-  ctx.fillText('PUSZKĄ', W / 2, 286);
+  ctx.fillStyle = '#fbf1d8';
+  const decalEco = getMachineText('decalEco', '100% EKO');
+  fitText(ctx, decalEco, W - 26, { size: 34, min: 16, weight: 700, family: 'Fredoka, Arial, sans-serif' });
+  ctx.fillText(decalEco, W / 2, 228);
+  ctx.fillStyle = '#d5f7e0';
+  const decalLine1 = getMachineText('decalLine1', 'PUSZKA ZNÓW JEST');
+  const decalLine2 = getMachineText('decalLine2', 'PUSZKĄ');
+  fitText(ctx, decalLine1, W - 22, { size: 19, min: 11, weight: 700, family: 'Nunito, Arial, sans-serif' });
+  ctx.fillText(decalLine1, W / 2, 262);
+  fitText(ctx, decalLine2, W - 22, { size: 19, min: 11, weight: 700, family: 'Nunito, Arial, sans-serif' });
+  ctx.fillText(decalLine2, W / 2, 286);
   return toTexture(c, { wrap: false, anisotropy: 8 });
 }
 
@@ -344,10 +367,11 @@ export function drawPriceBanner(canvas, value, friendly, bottleFriendly = null) 
   ctx.strokeStyle = '#0e372b'; ctx.lineWidth = 6; roundRect(ctx, 5, 5, W - 10, H - 10, 22); ctx.stroke();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0e372b';
-  const main = bottleFriendly ? `${friendly} puszka · ${bottleFriendly} butelka` : `${friendly} / puszka`;
-  let fs = 58;
-  ctx.font = `700 ${fs}px Fredoka, Arial Black, sans-serif`;
-  while (ctx.measureText(main).width > W - 56 && fs > 24) { fs -= 2; ctx.font = `700 ${fs}px Fredoka, Arial Black, sans-serif`; }
+  const template = bottleFriendly
+    ? getMachineText('priceBanner', '{friendly} puszka · {bottle} butelka')
+    : getMachineText('priceSingle', '{friendly} / puszka');
+  const main = interpolate(template, { friendly, bottle: bottleFriendly || '' });
+  fitText(ctx, main, W - 56, { size: 58, min: 18, weight: 700, family: 'Fredoka, Arial Black, sans-serif' });
   ctx.fillText(main, W / 2, H / 2 + 4);
 }
 
@@ -363,18 +387,22 @@ export function drawScreenTexture(canvas, mode, sub = '') {
   ctx.fillStyle = mode === 'deposit' ? amber : green;
   ctx.beginPath(); ctx.arc(40, 40, 10, 0, 7); ctx.fill();
   // header label
-  ctx.fillStyle = green; ctx.font = '700 24px Fredoka, Arial, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('ZWROTPOL MEGA ONLINE', 62, 41);
+  ctx.fillStyle = green; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const header = getMachineText('screenOnline', 'ZWROTPOL MEGA ONLINE');
+  fitText(ctx, header, W - 82, { size: 24, min: 13, weight: 700, family: 'Fredoka, Arial, sans-serif' });
+  ctx.fillText(header, 62, 41);
   // main text
   ctx.textAlign = 'center';
   ctx.fillStyle = mode === 'deposit' ? amber : '#c8ffd9';
-  const big = mode === 'deposit' ? 'PRZYJMUJĘ ZWROTY' : 'GOTOWY DO ZWROTU';
-  let fs = 46; ctx.font = `700 ${fs}px Fredoka, Arial Black, sans-serif`;
-  while (ctx.measureText(big).width > W - 60 && fs > 24) { fs -= 2; ctx.font = `700 ${fs}px Fredoka, Arial Black, sans-serif`; }
+  const big = getMachineText(mode === 'deposit' ? 'screenDeposit' : 'screenIdle',
+    mode === 'deposit' ? 'PRZYJMUJĘ ZWROTY' : 'GOTOWY DO ZWROTU');
+  fitText(ctx, big, W - 60, { size: 46, min: 20, weight: 700, family: 'Fredoka, Arial Black, sans-serif' });
   ctx.fillText(big, W / 2, 92);
-  if (sub) {
-    ctx.fillStyle = 'rgba(200,255,217,0.75)'; ctx.font = '700 20px Nunito, Arial, sans-serif';
-    ctx.fillText(sub, W / 2, 130);
+  const subText = sub || getMachineText(mode === 'deposit' ? 'screenSubDeposit' : 'screenSubIdle', '');
+  if (subText) {
+    ctx.fillStyle = 'rgba(200,255,217,0.75)';
+    fitText(ctx, subText, W - 60, { size: 20, min: 11, weight: 700, family: 'Nunito, Arial, sans-serif' });
+    ctx.fillText(subText, W / 2, 130);
   }
   // corner brackets
   ctx.strokeStyle = green; ctx.lineWidth = 4;

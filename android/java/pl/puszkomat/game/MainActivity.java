@@ -8,7 +8,14 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -38,6 +45,7 @@ public class MainActivity extends Activity {
     private static final String START_URL = ORIGIN + "/index.html";
 
     private WebView webView;
+    private volatile boolean fullscreen = true;
 
     private static class Bridge {
         private final MainActivity activity;
@@ -60,13 +68,34 @@ public class MainActivity extends Activity {
         public String getVersion() {
             return "1.0.0";
         }
+
+        @JavascriptInterface
+        public boolean isFullscreen() {
+            return activity.fullscreen;
+        }
+
+        @JavascriptInterface
+        public boolean setFullscreen(final boolean enabled) {
+            activity.fullscreen = enabled;
+            activity.runOnUiThread(() -> activity.applySystemUi());
+            return enabled;
+        }
+
+        @JavascriptInterface
+        public boolean toggleFullscreen() {
+            final boolean next = !activity.fullscreen;
+            activity.fullscreen = next;
+            activity.runOnUiThread(() -> activity.applySystemUi());
+            return next;
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        enterImmersive();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        applySystemUi();
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0e2a21"));
@@ -76,6 +105,9 @@ public class MainActivity extends Activity {
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+        webView.requestFocus();
 
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -126,29 +158,74 @@ public class MainActivity extends Activity {
         }
     }
 
+    @SuppressWarnings("deprecation")
+    private void applySystemUi() {
+        if (fullscreen) enterImmersive(); else showSystemBars();
+    }
+
+    @SuppressWarnings("deprecation")
     private void enterImmersive() {
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(Color.TRANSPARENT);
-        View decor = getWindow().getDecorView();
-        decor.setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = window.getAttributes();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            } else {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
+            window.setAttributes(lp);
+        }
+        View decor = window.getDecorView();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            decor.setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void showSystemBars() {
+        Window window = getWindow();
+        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        View decor = window.getDecorView();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(true);
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT);
+            }
+        } else {
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        }
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) enterImmersive();
+        if (hasFocus && fullscreen) enterImmersive();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        enterImmersive();
+        applySystemUi();
         if (webView != null) {
             webView.onResume();
             webView.resumeTimers();
@@ -185,7 +262,7 @@ public class MainActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        enterImmersive();
+        applySystemUi();
         if (webView != null) {
             final WebView view = webView;
             view.post(() -> {
@@ -210,6 +287,66 @@ public class MainActivity extends Activity {
                 value -> {
                     if (!"true".equals(value)) moveTaskToBack(true);
                 });
+    }
+
+    // PS4 DualShock / DualSense touchpads are exposed by Android as pointer
+    // devices. Ignore all pointer events coming from a controller so the
+    // touchpad cannot move a cursor, click UI, scroll or pan the game while
+    // the Gamepad API handles buttons and sticks smoothly.
+    private static boolean isSonyController(InputDevice device) {
+        if (device == null) return false;
+        String name = device.getName();
+        if (name == null) return false;
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.contains("dualshock") || n.contains("dualsense")
+                || n.contains("ps4") || n.contains("ps5")
+                || n.contains("wireless controller")
+                || n.contains("sony interactive entertainment");
+    }
+
+    private static boolean isGamepadDevice(InputDevice device) {
+        if (device == null) return false;
+        if (isSonyController(device)) return true;
+        int sources = device.getSources();
+        return (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    private static boolean isControllerPointerEvent(MotionEvent event) {
+        if (event == null || !isGamepadDevice(event.getDevice())) return false;
+        int sourceClass = event.getSource() & InputDevice.SOURCE_CLASS_MASK;
+        return sourceClass == InputDevice.SOURCE_CLASS_POINTER
+                || sourceClass == InputDevice.SOURCE_CLASS_POSITION
+                || sourceClass == InputDevice.SOURCE_CLASS_TRACKBALL;
+    }
+
+    private static boolean isGamepadKeyEvent(KeyEvent event) {
+        if (event == null) return false;
+        int source = event.getSource();
+        return isGamepadDevice(event.getDevice())
+                || (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (isControllerPointerEvent(event)) return true;
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (isControllerPointerEvent(event)) return true;
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        // The game polls the Gamepad API itself. Consuming controller key
+        // events prevents WebView from scrolling, moving DOM focus, triggering
+        // focused buttons or treating Circle/Back as a second time.
+        if (isGamepadKeyEvent(event)) return true;
+        return super.dispatchKeyEvent(event);
     }
 
     private class LocalAssetClient extends WebViewClient {
