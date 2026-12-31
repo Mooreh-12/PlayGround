@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#070b12">
+  <meta name="description" content="Korona Cieni — izometryczna gra fabularna fantasy. Sześć krain, pięć pieczęci, trzy przeznaczenia.">
+  <title>Korona Cieni — izometryczna opowieść fantasy</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b12'/%3E%3Cpath d='M12 44 17 22l10 10 5-16 5 16 10-10 5 22z' fill='%23ffd166' stroke='%237ee8e0' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=11">
+</head>
+<body>
+  <div id="app" data-scene="title">
+    <canvas id="game" aria-label="Świat gry Korona Cieni"></canvas>
+
+    <!-- ── HUD ─────────────────────────────────────────────── -->
+    <div id="hud" class="hidden" aria-live="off">
+      <div class="hud-top-left">
+        <div id="hud-zone" class="hud-zone">
+          <span id="hud-chapter" class="hud-chapter">Prolog</span>
+          <strong id="hud-zone-name" class="hud-zone-name">Popielna Przystań</strong>
+        </div>
+        <div id="hud-objective" class="hud-objective">
+          <span class="obj-mark">◆</span><span id="hud-objective-text">Wejdź przez portal do Zapomnianej Krypty</span>
+        </div>
+        <div id="hud-instance" class="hud-instance hidden">
+          <span class="inst-dot"></span><span id="hud-instance-text">Instancja</span>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <div id="hud-echo" class="hud-echo" title="Zebrane echa przeszłości">
+          <span class="echo-glyph">✦</span><span id="hud-echo-count">0/17</span>
+        </div>
+        <button class="hud-btn" data-open="inventory" title="Ekwipunek (I)"><span class="hud-btn-glyph">⚔</span><span class="hud-btn-label">Ekwipunek</span><kbd>I</kbd></button>
+        <button class="hud-btn" data-open="hero" title="Bohater (C)"><span class="hud-btn-glyph">❖</span><span class="hud-btn-label">Bohater</span><kbd>C</kbd></button>
+        <button class="hud-btn" data-open="journal" title="Kronika (L)"><span class="hud-btn-glyph">✧</span><span class="hud-btn-label">Kronika</span><kbd>L</kbd></button>
+        <button class="hud-btn" data-open="map" title="Mapa (M)"><span class="hud-btn-glyph">◈</span><span class="hud-btn-label">Mapa</span><kbd>M</kbd></button>
+        <button class="hud-btn" data-open="settings" title="Opcje (Esc)"><span class="hud-btn-glyph">⚙</span><span class="hud-btn-label">Opcje</span></button>
+      </div>
+
+      <div id="boss-bar" class="boss-bar hidden">
+        <div class="boss-head">
+          <span id="boss-epithet" class="boss-epithet"></span>
+          <strong id="boss-name" class="boss-name"></strong>
+          <span id="boss-phase" class="boss-phase">Faza I</span>
+        </div>
+        <div class="boss-track"><div id="boss-fill" class="boss-fill"></div><div id="boss-chip" class="boss-chip"></div></div>
+      </div>
+
+      <div class="hud-bottom-left">
+        <div class="vitals-panel">
+          <div class="vitals-portrait"><span>A</span><i class="portrait-glow"></i></div>
+          <div class="vitals-main">
+            <div class="vitals-row">
+              <span id="hud-level" class="hud-level">Poziom 1</span>
+              <strong class="hud-name">Aiden</strong>
+              <span class="vitals-spacer"></span>
+              <span id="hud-gold" class="hud-gold"><i>◈</i> 30</span>
+            </div>
+            <div class="bar hp-bar"><i id="hud-hp-fill" class="bar-fill"></i><span id="hud-hp-text" class="bar-text">114 / 114</span></div>
+            <div class="bar mp-bar"><i id="hud-mp-fill" class="bar-fill"></i><span id="hud-mp-text" class="bar-text">80 / 80</span></div>
+            <div class="bar xp-bar"><i id="hud-xp-fill" class="bar-fill"></i><span id="hud-xp-text" class="bar-text">0 / 70 PD</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="skill-bar" class="skill-bar">
+        <button class="skill-btn" data-skill="0" title="Ogniste Cięcie (Q)">
+          <span class="skill-key">Q</span><span class="skill-glyph">✹</span><span class="skill-name">Ogniste Cięcie</span><span class="skill-cost">15</span><span class="skill-cd"></span><span class="skill-lock">2</span>
+        </button>
+        <button class="skill-btn" data-skill="1" title="Krąg Iskry (E)">
+          <span class="skill-key">E</span><span class="skill-glyph">✺</span><span class="skill-name">Krąg Iskry</span><span class="skill-cost">24</span><span class="skill-cd"></span><span class="skill-lock">2</span>
+        </button>
+        <button class="skill-btn" data-skill="2" title="Sąd Popiołów (R)">
+          <span class="skill-key">R</span><span class="skill-glyph">☄</span><span class="skill-name">Sąd Popiołów</span><span class="skill-cost">42</span><span class="skill-cd"></span><span class="skill-lock">4</span>
+        </button>
+        <button class="skill-btn potion-btn" data-action="potion" title="Wypij miksturę (1)">
+          <span class="skill-key">1</span><span class="skill-glyph">♥</span><span class="skill-name">Mikstura</span><span class="skill-cost" id="hud-potion-count">3</span><span class="skill-cd"></span>
+        </button>
+      </div>
+
+      <div id="touch-controls" class="touch-controls">
+        <div id="joystick" class="joystick" aria-label="Ruch"><div id="joystick-knob" class="joystick-knob"></div></div>
+        <div class="touch-actions">
+          <button id="touch-interact" class="touch-btn touch-interact" aria-label="Interakcja">F</button>
+          <button id="touch-potion" class="touch-btn touch-potion" aria-label="Mikstura">♥</button>
+          <button id="touch-dodge" class="touch-btn touch-dodge" aria-label="Unik">➤</button>
+          <button id="touch-attack" class="touch-btn touch-attack" aria-label="Atakuj">⚔</button>
+        </div>
+      </div>
+      <div id="danger-vignette" class="danger-vignette"></div>
+    </div>
+
+    <!-- ── Klikalne miasteczko ──────────────────────────────── -->
+    <div id="town-screen" class="town-screen hidden">
+      <header class="town-top">
+        <div class="town-brand">
+          <span class="town-kicker">POPIELNA PRZYSTAŃ</span>
+          <strong class="town-title">Miasteczko</strong>
+          <span id="town-sub" class="town-sub">Ostatnie światło przed nocą</span>
+        </div>
+        <div class="town-stats">
+          <span class="town-stat"><i>❖</i><b id="town-level">Poziom 1</b></span>
+          <span class="town-stat"><i>◈</i><b id="town-gold">30</b></span>
+          <span class="town-stat"><i>✦</i><b id="town-echo">0/17</b></span>
+          <span class="town-stat town-stat-hp"><i>♥</i><b id="town-hp">114 / 114</b></span>
+        </div>
+        <nav class="town-nav" aria-label="Menu miasteczka">
+          <button type="button" data-town-nav="inventory"><span>⚔</span>Ekwipunek</button>
+          <button type="button" data-town-nav="hero"><span>❖</span>Bohater</button>
+          <button type="button" data-town-nav="journal"><span>✧</span>Kronika</button>
+          <button type="button" data-town-nav="map"><span>◈</span>Mapa</button>
+          <button type="button" data-town-nav="settings"><span>⚙</span>Opcje</button>
+        </nav>
+      </header>
+      <div class="town-stage">
+        <canvas id="town-canvas" aria-label="Popielna Przystań — klikalne miasteczko"></canvas>
+        <div id="town-hotspots" class="town-hotspots"></div>
+        <div class="town-objective"><span>◆</span><b id="town-objective-text"></b></div>
+      </div>
+      <footer class="town-bottom">
+        <div class="town-hint"><kbd>LPM</kbd> Kliknij budynek, postać lub Bramę Wypraw. Lochy są instancjami — każda wyprawa zaczyna się od nowa.</div>
+        <div id="town-quick" class="town-quick"></div>
+      </footer>
+    </div>
+
+    <div id="interact-prompt" class="interact-prompt hidden">
+      <kbd>F</kbd><span id="interact-text">Otwórz skrzynię</span>
+    </div>
+
+    <div id="toasts" class="toasts"></div>
+
+    <div id="zone-banner" class="zone-banner hidden">
+      <div class="zb-ornament"></div>
+      <div id="zb-chapter" class="zb-chapter"></div>
+      <h2 id="zb-name" class="zb-name"></h2>
+      <p id="zb-tagline" class="zb-tagline"></p>
+    </div>
+
+    <!-- ── Title ───────────────────────────────────────────── -->
+    <div id="title-screen" class="overlay title-screen">
+      <div class="title-left">
+        <div class="title-kicker"><span></span>KRONIKA AETHERII<span></span></div>
+        <h1 class="title-logo">Korona <em>Cieni</em></h1>
+        <p class="title-tagline">Sześć krain. Pięć pieczęci. Trzy przeznaczenia.</p>
+        <p class="title-desc">Wciel się w Aidena, ostatniego Niosącego Iskrę. W klikalnym miasteczku Popielna Przystań wybieraj wyprawy, ekwipunek i sojuszników, a potem wkraczaj do instancjonowanych lochów: Krypty, Kniei, Kuźni, Cytadeli i Katedry Cieni, zanim Długa Noc pochłonie resztę świata.</p>
+        <div class="title-actions">
+          <button id="btn-continue" class="btn btn-primary">
+            <span class="btn-sub">Wczytaj zapis</span>
+            <span class="btn-main">Kontynuuj kronikę</span>
+            <span id="continue-info" class="btn-extra"></span>
+          </button>
+          <button id="btn-new" class="btn btn-primary">
+            <span class="btn-sub">Od początku</span>
+            <span class="btn-main" id="btn-new-label">Nowa wyprawa</span>
+          </button>
+          <button id="btn-how" class="btn btn-ghost">Sterowanie i zasady</button>
+        </div>
+        <div id="how-to" class="title-help hidden">
+          <div><kbd>Miasto</kbd> — kliknij budynki: karczmę, kuźnię, kaplicę, stragan i Bramę Wypraw</div>
+          <div><kbd>Lochy</kbd> — instancje: każda wyprawa ma nowych wrogów, skrzynie i łupy</div>
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / strzałki — ruch w lochu</div>
+          <div><kbd>LPM</kbd> — atak w stronę kursora</div>
+          <div><kbd>Spacja</kbd> / <kbd>Shift</kbd> — unik</div>
+          <div><kbd>Q</kbd> <kbd>E</kbd> <kbd>R</kbd> — umiejętności Iskry</div>
+          <div><kbd>1</kbd> — mikstura lecznicza</div>
+          <div><kbd>F</kbd> — skrzynia, echo, kapliczka, portal powrotny</div>
+          <div><kbd>I</kbd> <kbd>C</kbd> <kbd>L</kbd> <kbd>M</kbd> — ekwipunek, bohater, kronika, mapa</div>
+          <div><kbd>Esc</kbd> — pauza i opcje</div>
+          <p>Prolog jest dubbingowany (polski lektor z syntezy mowy). Na telefonie i tablecie użyj menu miasteczka oraz drążka i przycisków w lochu. Gra zapisuje się automatycznie w tej przeglądarce.</p>
+        </div>
+      </div>
+      <div class="title-foot">
+        <span>◆ Pełna polska opowieść fantasy</span><span>◆ Klikalne miasteczko i lochy-instancje</span><span>◆ Dubbing prologu</span><span>◆ Zapis lokalny</span>
+      </div>
+    </div>
+
+    <!-- ── Prologue ────────────────────────────────────────── -->
+    <div id="prologue-screen" class="overlay prologue-screen hidden">
+      <div class="prologue-card">
+        <div class="prologue-top">
+          <span id="prologue-kicker" class="prologue-kicker"></span>
+          <div id="prologue-dots" class="prologue-dots"></div>
+        </div>
+        <h2 id="prologue-title" class="prologue-title"></h2>
+        <p id="prologue-text" class="prologue-text"></p>
+        <div class="prologue-voice">
+          <button id="prologue-voice" type="button" class="voice-toggle" aria-pressed="true"><span class="voice-ico">🔊</span><span id="prologue-voice-label">Dubbing: wł.</span></button>
+          <button id="prologue-listen" type="button" class="voice-replay"><span>▶</span> Odsłuchaj rozdział</button>
+          <span id="prologue-voice-status" class="voice-status" aria-live="polite"></span>
+        </div>
+        <div class="prologue-actions">
+          <button id="prologue-skip" class="btn btn-ghost btn-small">Pomiń prolog</button>
+          <button id="prologue-next" class="btn btn-primary">Dalej <span class="arrow">→</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Dialogue ────────────────────────────────────────── -->
+    <div id="dialogue-layer" class="overlay dialogue-layer hidden">
+      <div id="dialogue-box" class="dialogue-box">
+        <div class="dialogue-portrait" id="dialogue-portrait"><span id="dialogue-sigil">A</span></div>
+        <div class="dialogue-main">
+          <div class="dialogue-head">
+            <div class="dialogue-who"><strong id="dialogue-name"></strong><span id="dialogue-role"></span></div>
+            <span id="dialogue-hint" class="dialogue-hint">Kliknij lub Enter ▸</span>
+          </div>
+          <div id="dialogue-text" class="dialogue-text"></div>
+          <div id="dialogue-choices" class="dialogue-choices"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Panels ──────────────────────────────────────────── -->
+    <div id="panel-layer" class="overlay panel-layer hidden">
+      <div class="panel-window" role="dialog" aria-modal="true">
+        <div class="panel-head">
+          <div class="panel-title"><span id="panel-kicker">KRONIKA</span><h2 id="panel-heading">Ekwipunek</h2></div>
+          <div id="panel-tabs" class="panel-tabs">
+            <button class="panel-tab" data-tab="dungeons">Wyprawy</button>
+            <button class="panel-tab" data-tab="inventory">Ekwipunek</button>
+            <button class="panel-tab" data-tab="hero">Bohater</button>
+            <button class="panel-tab" data-tab="journal">Kronika</button>
+            <button class="panel-tab" data-tab="map">Mapa</button>
+            <button class="panel-tab" data-tab="settings">Opcje</button>
+          </div>
+          <button id="panel-close" class="icon-btn" aria-label="Zamknij panel">✕</button>
+        </div>
+        <div id="panel-body" class="panel-body"></div>
+      </div>
+    </div>
+
+    <!-- ── Death ───────────────────────────────────────────── -->
+    <div id="death-screen" class="overlay death-screen hidden">
+      <div class="death-card">
+        <div class="death-rune">✦</div>
+        <div class="death-kicker">KONIEC WĘDRÓWKI?</div>
+        <h2>Iskra gaśnie...</h2>
+        <p>Noc na chwilę cię pochłania. Ale Popielna Przystań wciąż pamięta twoje imię, a kapliczka czeka, by przywrócić cię do życia. Cena: część zebranego złota.</p>
+        <button id="death-respawn" class="btn btn-primary">Powstań w kapliczce</button>
+      </div>
+    </div>
+
+    <!-- ── Ending ──────────────────────────────────────────── -->
+    <div id="ending-screen" class="overlay ending-screen hidden">
+      <div class="ending-card">
+        <div id="ending-kicker" class="ending-kicker"></div>
+        <h2 id="ending-title" class="ending-title"></h2>
+        <div class="ending-ornament"><span></span>✦<span></span></div>
+        <p id="ending-text" class="ending-text"></p>
+        <blockquote id="ending-quote" class="ending-quote"></blockquote>
+        <div id="ending-stats" class="ending-stats"></div>
+        <div class="ending-actions">
+          <button id="ending-title-btn" class="btn">Powrót do tytułu</button>
+          <button id="ending-new-btn" class="btn btn-primary">Nowa wyprawa</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="fade" class="fade"></div>
+  </div>
+
+  <script src="src/data_world.js?v=11"></script>
+  <script src="src/data_items.js?v=11"></script>
+  <script src="src/data_story.js?v=11"></script>
+  <script src="src/audio.js?v=11"></script>
+  <script src="src/art_core.js?v=11"></script>
+  <script src="src/art_props.js?v=11"></script>
+  <script src="src/art_actors.js?v=11"></script>
+  <script src="src/art_boss.js?v=11"></script>
+  <script src="src/art_fx.js?v=11"></script>
+  <script src="src/art_town.js?v=11"></script>
+  <script src="src/game_core.js?v=11"></script>
+  <script src="src/game_play.js?v=11"></script>
+  <script src="src/ui.js?v=11"></script>
+  <script src="src/main.js?v=11"></script>
+</body>
+</html>
