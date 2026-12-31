@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07120f"><title>APEX / Night Circuit</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">A</span><span>APEX<span class="brand-sub">RACING CLUB</span></span></a><div class="top-meta"><span class="live-dot"></span> SEZON 04 <i></i> POLSKA</div><button class="sound-btn" id="soundBtn" aria-label="Dźwięk">♫ <span>DŹWIĘK</span></button></header>
+    <section class="hero" id="hero">
+      <div class="hero-copy"><div class="eyebrow"><span>01</span> WYBIERZ SWÓJ TOR</div><h1>NOC<br><em>NA PEŁNYM</em><br>GAZIE<span class="period">.</span></h1><p class="intro">Światła zgasły. Miasto należy do Ciebie.<br>Wskakuj za kółko i walcz o każdy metr.</p>
+        <div class="track-select"><button class="track-arrow" id="prevTrack" aria-label="Poprzedni tor">←</button><div><span class="track-label">AKTUALNY TOR</span><strong id="trackName">NEON HARBOR</strong><span class="track-location" id="trackLocation">GDYNIA · 3,2 KM</span></div><button class="track-arrow" id="nextTrack" aria-label="Następny tor">→</button></div>
+        <div class="actions"><button class="primary" id="raceBtn">RUSZAJ <span>→</span></button><button class="secondary" id="onlineBtn"><span class="online-icon">◎</span> GRAJ ONLINE</button></div>
+        <div class="hint"><span>⌨</span> WASD / STRZAŁKI <b>·</b> SPACJA — NITRO</div>
+      </div>
+      <div class="scene"><div class="scene-tag"><span>TRASA / 01</span><b>NEON HARBOR</b></div><canvas id="preview" aria-label="Podgląd trasy"></canvas><div class="scene-bottom"><span>53°25' N&nbsp; 18°34' E</span><span class="weather">☾ &nbsp;12°C&nbsp; · &nbsp;SUCHO</span></div><div class="vertical-label">NIGHT RUN SERIES&nbsp; — &nbsp;2025</div></div>
+    </section>
+    <section class="garage"><div class="garage-head"><div><div class="eyebrow"><span>02</span> TWÓJ GARAŻ</div><h2>WYBIERZ <em>MASZYNĘ</em></h2></div><div class="garage-note">KAŻDE AUTO MA SWÓJ<br>WŁASNY CHARAKTER.</div></div><div class="cars" id="cars"></div></section>
+    <footer><span>APEX RACING CLUB <b>© 2025</b></span><span>NO RULES. JUST THE ROAD.</span><span>WERSJA 1.0 <b>●</b></span></footer>
+  </main>
+  <div class="game-overlay hidden" id="gameOverlay"><div class="race-hud"><button id="backBtn">← MENU</button><span id="hudTrack">NEON HARBOR</span><span id="position">1<span>/2</span></span></div><canvas id="game"></canvas><div class="race-footer"><span>OKRĄŻENIE <b id="lap">1 / 3</b></span><span class="speed"><b id="speed">000</b> <small>KM/H</small></span><span>CZAS <b id="timer">00:00.000</b></span><div class="nitro"><span>NITRO</span><div><i id="nitroFill"></i></div></div></div><div class="countdown hidden" id="countdown">3</div><div class="finish hidden" id="finish"><span>WYŚCIG ZAKOŃCZONY</span><h2 id="finishTitle">META!</h2><button id="againBtn">JESZCZE RAZ →</button></div><div class="mobile-controls"><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button><button data-key="ArrowDown">↓</button><button data-key="ArrowUp">↑</button><button data-key="Space">NITRO</button></div></div>
+  <div class="modal-backdrop hidden" id="onlineModal"><div class="modal"><button class="close" id="closeModal">×</button><span class="eyebrow"><span>ONLINE</span> POŁĄCZENIE P2P</span><h2>RZUĆ <em>WYZWANIE.</em></h2><p>Połączcie się bezpośrednio przez przeglądarkę. Gospodarz tworzy zaproszenie i wysyła je drugiemu graczowi.</p><div class="online-actions"><button class="primary" id="hostBtn">UTWÓRZ POKÓJ →</button><button class="secondary" id="joinBtn">DOŁĄCZ DO POKOJU</button></div><div class="signal hidden" id="signal"><label id="signalLabel">TWOJE ZAPROSZENIE</label><textarea id="signalText" readonly></textarea><button class="secondary" id="copyBtn">KOPIUJ KOD</button><label id="answerLabel" class="hidden">KOD OD DRUGIEGO GRACZA</label><textarea id="answerText" class="hidden" placeholder="Wklej kod odpowiedzi..."></textarea><button class="primary hidden" id="submitAnswer">POŁĄCZ →</button></div><p class="online-status" id="onlineStatus">Połączenie wymaga wymiany krótkiego kodu zaproszenia.</p></div></div>
+  <script src="app.js"></script>
+</body></html>
