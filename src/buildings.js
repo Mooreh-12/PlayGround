@@ -327,8 +327,10 @@ function apartment(scene, cfg) {
 
 export function buildBuildings(scene) {
   // ── Pierzeja północna (od strony kamery: lewa → prawa) ──
+  // Dwa duże lokale w jednej, murowanej północnej pierzei.
+  // Znajdują się na osi patrzenia zza lady i są odwrócone ku targowemu placowi.
   apartment(scene, {
-    x: -10.2, z: -18.15, w: 13.4, d: 8.2, floors: 4, cols: 7, seed: 11,
+    x: -8.3, z: -17.9, w: 14.6, d: 8.6, floors: 4, cols: 7, seed: 11,
     color: '#a8a49b', stairCol: 2, balconyCols: [1, 4],
     groundSigns: [{
       text: 'BAR MLECZNY', sub: 'ZUPA • PLACEK • NABIAŁ', bg: '#f0e3c8', fg: '#9e2f29',
@@ -337,7 +339,7 @@ export function buildBuildings(scene) {
   })
 
   apartment(scene, {
-    x: 5.7, z: -18.15, w: 17.4, d: 8.2, floors: 5, cols: 9, seed: 23,
+    x: 8.3, z: -17.9, w: 17.6, d: 8.6, floors: 5, cols: 9, seed: 23,
     color: '#b9aa8d', stairCol: 4, balconyCols: [2, 5, 7],
     groundSigns: [{
       text: 'PEWEX', sub: 'TOWARY Z IMPORTU', bg: '#204f8c', fg: '#f8eed9', subColor: '#ffd766',
