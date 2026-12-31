@@ -46,6 +46,16 @@ export class World {
     this._desPos = new THREE.Vector3()
     this._desLook = new THREE.Vector3()
 
+    // Obrót kamery zza lady. Pozycja gracza i kamera pozostają nieruchome;
+    // użytkownik obraca tylko kierunek spojrzenia w ograniczonym zakresie.
+    this.cameraYaw = 0
+    this.cameraPitch = 0
+    this._cameraDragging = false
+    this._cameraPointerId = null
+    this._cameraLastX = 0
+    this._cameraLastY = 0
+    this._bindCameraControls()
+
     this.player = { x: 0.35, z: 1.32, yaw: 0, phase: 0 }
     this.officerState = { mode: 'patrol', pathIndex: 0, returnIndex: 3, x: OFFICER_PATH[0].x, z: OFFICER_PATH[0].z, yaw: 0 }
     this.strollers = []
@@ -73,6 +83,54 @@ export class World {
     this._onResize = () => this.resize()
     window.addEventListener('resize', this._onResize)
     this.resize()
+  }
+
+  _bindCameraControls() {
+    const canvas = this.canvas
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+
+    const isBlockedTarget = (target) => {
+      if (!(target instanceof Element)) return false
+      return !!target.closest('#hud, #overlay, .screen, .joystick, button, input, select, textarea')
+    }
+
+    this._cameraPointerDown = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      if (isBlockedTarget(e.target)) return
+      // Nie pozwalamy przeciągać kamerą z ekranami tytułu, milicji i nakładkami.
+      if (this._cameraMode === 'title' || this._cameraMode === 'inspect') return
+      this._cameraDragging = true
+      this._cameraPointerId = e.pointerId
+      this._cameraLastX = e.clientX
+      this._cameraLastY = e.clientY
+      try { canvas.setPointerCapture(e.pointerId) } catch {}
+      canvas.style.cursor = 'grabbing'
+    }
+
+    this._cameraPointerMove = (e) => {
+      if (!this._cameraDragging || this._cameraPointerId !== e.pointerId) return
+      if (isBlockedTarget(e.target)) return
+      const dx = e.clientX - this._cameraLastX
+      const dy = e.clientY - this._cameraLastY
+      this._cameraLastX = e.clientX
+      this._cameraLastY = e.clientY
+      const sensitivity = e.pointerType === 'touch' ? 0.0042 : 0.0032
+      this.cameraYaw = clamp(this.cameraYaw - dx * sensitivity, -0.62, 0.62)
+      this.cameraPitch = clamp(this.cameraPitch - dy * sensitivity, -0.22, 0.16)
+    }
+
+    this._cameraPointerUp = (e) => {
+      if (this._cameraPointerId !== e.pointerId) return
+      this._cameraDragging = false
+      this._cameraPointerId = null
+      canvas.style.cursor = ''
+    }
+
+    canvas.addEventListener('pointerdown', this._cameraPointerDown)
+    canvas.addEventListener('pointermove', this._cameraPointerMove)
+    canvas.addEventListener('pointerup', this._cameraPointerUp)
+    canvas.addEventListener('pointercancel', this._cameraPointerUp)
+    canvas.addEventListener('lostpointercapture', this._cameraPointerUp)
   }
 
   _build() {
@@ -247,6 +305,11 @@ export class World {
   update(dt, params) {
     this.elapsed += dt
     const mode = params.mode || 'title'
+    this._cameraMode = mode
+    if (mode === 'title' || mode === 'inspect') {
+      this.cameraYaw *= Math.exp(-dt * 8)
+      this.cameraPitch *= Math.exp(-dt * 8)
+    }
     const playing = mode === 'play'
     const ambient = playing || mode === 'title'
     if (ambient) this.time += dt
@@ -469,6 +532,20 @@ export class World {
         dl.set(p.x * 0.42, 1.55, p.z + 11.4)
         fov = 54
       }
+
+      // Tylko kierunek spojrzenia się obraca; pozycja kamery zza lady zostaje stała.
+      const baseDirection = dl.clone().sub(dp)
+      const distance = baseDirection.length()
+      baseDirection.normalize()
+      const centerYaw = Math.atan2(baseDirection.x, baseDirection.z)
+      const centerPitch = Math.asin(clamp(baseDirection.y, -1, 1))
+      const yaw = centerYaw + this.cameraYaw
+      const pitch = centerPitch + this.cameraPitch
+      dl.set(
+        dp.x + Math.sin(yaw) * Math.cos(pitch) * distance,
+        dp.y + Math.sin(pitch) * distance,
+        dp.z + Math.cos(yaw) * Math.cos(pitch) * distance,
+      )
     }
 
     if (!this.camInit) {
@@ -495,6 +572,11 @@ export class World {
 
   dispose() {
     window.removeEventListener('resize', this._onResize)
+    this.canvas.removeEventListener('pointerdown', this._cameraPointerDown)
+    this.canvas.removeEventListener('pointermove', this._cameraPointerMove)
+    this.canvas.removeEventListener('pointerup', this._cameraPointerUp)
+    this.canvas.removeEventListener('pointercancel', this._cameraPointerUp)
+    this.canvas.removeEventListener('lostpointercapture', this._cameraPointerUp)
     this.renderer.dispose()
   }
 }
