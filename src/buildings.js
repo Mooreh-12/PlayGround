@@ -112,6 +112,7 @@ export function buildGround(scene, renderer) {
   scene.add(light)
 
   // Jezdnia za targowiskiem + przejście dla pieszych
+  // Centralna jezdnia i przejście tworzą ciągły plan widoku zza lady.
   const b = new StaticBatch()
   const asphalt = asphaltTexture()
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping
@@ -327,7 +328,7 @@ function apartment(scene, cfg) {
 export function buildBuildings(scene) {
   // ── Pierzeja północna (od strony kamery: lewa → prawa) ──
   apartment(scene, {
-    x: -12.7, z: -19.5, w: 12.2, d: 7.8, floors: 4, cols: 6, seed: 11,
+    x: -10.2, z: -18.15, w: 13.4, d: 8.2, floors: 4, cols: 7, seed: 11,
     color: '#a8a49b', stairCol: 2, balconyCols: [1, 4],
     groundSigns: [{
       text: 'BAR MLECZNY', sub: 'ZUPA • PLACEK • NABIAŁ', bg: '#f0e3c8', fg: '#9e2f29',
@@ -336,23 +337,17 @@ export function buildBuildings(scene) {
   })
 
   apartment(scene, {
-    x: 0.5, z: -19.55, w: 13.4, d: 8.4, floors: 5, cols: 7, seed: 23,
-    color: '#b9aa8d', stairCol: 3, balconyCols: [1, 4, 5],
-    groundSigns: [
-      {
-        text: 'PEWEX', sub: 'TOWARY Z IMPORTU', bg: '#204f8c', fg: '#f8eed9', subColor: '#ffd766',
-        stripe: '#e0b33f', board: '#1d3b63', awning: '#234f8a', neon: '#ffd766',
-      },
-      {
-        text: 'DOM TOWAROWY', sub: 'CENTRUM HANDLOWE', bg: '#7e2c26', fg: '#f7ebd3',
-        stripe: '#dcb45c', board: '#5d211d', awning: '#7e2c26',
-      },
-    ],
+    x: 5.7, z: -18.15, w: 17.4, d: 8.2, floors: 5, cols: 9, seed: 23,
+    color: '#b9aa8d', stairCol: 4, balconyCols: [2, 5, 7],
+    groundSigns: [{
+      text: 'PEWEX', sub: 'TOWARY Z IMPORTU', bg: '#204f8c', fg: '#f8eed9', subColor: '#ffd766',
+      stripe: '#e0b33f', board: '#1d3b63', awning: '#234f8a', neon: '#ffd766',
+    }],
     billboard: { title: 'POKÓJ', sub: 'NIECH ŻYJE POKÓJ NA ŚWIECIE', top: 'PRL • LIPIEC 1980', w: 8.8, h: 2.75 },
   })
 
   apartment(scene, {
-    x: 13.5, z: -19.5, w: 11.8, d: 7.8, floors: 4, cols: 5, seed: 37,
+    x: 20.3, z: -19.5, w: 11.8, d: 7.8, floors: 4, cols: 5, seed: 37,
     color: '#9fa19c', stairCol: 1, balconyCols: [0, 3],
     groundSigns: [{
       text: 'KSIĄŻKI • PRASA', sub: 'RUCH • PISMA • KSIĄŻKI', bg: '#e8d9b9', fg: '#293d4d',
