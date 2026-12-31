@@ -338,8 +338,10 @@ export function buildBuildings(scene) {
     }],
   })
 
+  // Pewex — południowa pierzeja, fasada i szyld zwrócone ku północy (targowi i kamerze).
   apartment(scene, {
-    x: 8.3, z: -17.9, w: 17.6, d: 8.6, floors: 5, cols: 9, seed: 23,
+    x: 8.3, z: -8.3, w: 17.6, d: 8.6, floors: 5, cols: 9, seed: 23,
+    ry: Math.PI,
     color: '#b9aa8d', stairCol: 4, balconyCols: [2, 5, 7],
     groundSigns: [{
       text: 'PEWEX', sub: 'TOWARY Z IMPORTU', bg: '#204f8c', fg: '#f8eed9', subColor: '#ffd766',
