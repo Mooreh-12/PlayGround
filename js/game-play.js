@@ -25,7 +25,10 @@
     finalScore: $('finalScore'), finalDist: $('finalDist'), finalDeliveries: $('finalDeliveries'),
     finalCombo: $('finalCombo'), finalSpeed: $('finalSpeed'), newRecord: $('newRecord'),
     overRecordLine: $('overRecordLine'), recordValue: $('recordValue'),
-    touchLeft: $('touchLeft'), touchRight: $('touchRight'), touchBoost: $('touchBoost')
+    touchLeft: $('touchLeft'), touchRight: $('touchRight'), touchBoost: $('touchBoost'),
+    duelHud: $('duelHud'), duelOppName: $('duelOppName'), duelOppVeh: $('duelOppVeh'),
+    duelOppScore: $('duelOppScore'), duelOppDist: $('duelOppDist'), duelOppFill: $('duelOppFill'),
+    duelWait: $('duelWait'), duelWaitText: $('duelWaitText')
   };
   const audio = NK.audio = new window.GameAudio();
 
@@ -143,6 +146,12 @@
   }
 
   // ── HUD ─────────────────────────────────────────────────
+  function vehicle() {
+    return (NK.vehicle && NK.vehicle()) || {
+      topSpeed: 1, accel: 1, handling: 1, nitro: 1, drain: 1, regen: 1, scoreMul: 1, width: CFG.PLAYER_HW
+    };
+  }
+
   function syncHearts(hitIndex = -1) {
     dom.heartEls.forEach((el, i) => el.classList.toggle('is-lost', i >= st.lives));
     dom.shieldBadge.classList.toggle('is-on', st.shield > 0);
@@ -436,6 +445,8 @@
     const sp = entityScreen(e);
     const cy = sp.gy - (0.35 + Math.sin(st.time * 4.3 + e.seed) * 0.045) * sp.u;
     const ui = v.ui;
+    const vh = vehicle();
+    const scoreMul = vh.scoreMul || 1;
 
     if (e.type === 'packet') {
       st.combo++;
@@ -444,7 +455,7 @@
       const newMult = multiplier();
       const multUp = newMult > st.comboMult;
       st.comboMult = newMult;
-      const gain = 100 * newMult;
+      const gain = Math.round(100 * newMult * scoreMul);
       st.score += gain;
       st.energy = Math.min(100, st.energy + 7);
       // fx
@@ -460,7 +471,7 @@
       st.shield = 1;
       st.energy = Math.min(100, st.energy + 10);
       if (had) {
-        const gain = 150 * st.comboMult;
+        const gain = Math.round(150 * st.comboMult * scoreMul);
         st.score += gain;
         addText(sp.x, cy - 26 * ui, `+${gain}`, '#9ffff0', 24 * ui, 0.95);
       } else {
@@ -482,7 +493,7 @@
           dom.heartEls[st.lives - 1].classList.add('is-hit');
         }
       } else {
-        const gain = 250;
+        const gain = Math.round(250 * scoreMul);
         st.score += gain;
         addText(sp.x, cy - 26 * ui, `+${gain}`, '#ff9cc4', 24 * ui, 0.95);
       }
@@ -497,7 +508,7 @@
   function nearMiss(e) {
     if (st.time - (st.lastNearMiss || 0) < 0.16) return;
     st.lastNearMiss = st.time;
-    const gain = 40 * st.comboMult;
+    const gain = Math.round(40 * st.comboMult * (vehicle().scoreMul || 1));
     st.score += gain;
     st.energy = Math.min(100, st.energy + 3);
     const sx = v.cx + (e.x + NK.curveOffset(0)) * v.xBase;
@@ -560,7 +571,7 @@
 
   function completeMilestone() {
     st.deliveries++;
-    const bonus = 500 * st.comboMult;
+    const bonus = Math.round(500 * st.comboMult * (vehicle().scoreMul || 1));
     st.score += bonus;
     st.energy = Math.min(100, st.energy + 18);
     let line = `+${fmt(bonus)} PKT · NITRO +18`;
@@ -587,6 +598,7 @@
 
   function updateEntities(dt, roadRate) {
     const pl = st.player;
+    const playerHw = st.playerHw || CFG.PLAYER_HW;
     for (let i = st.entities.length - 1; i >= 0; i--) {
       const e = st.entities[i];
       const prevZ = e.z;
@@ -598,7 +610,7 @@
           const dx = pl.x - e.x;
           if (Math.abs(dx) < 0.72) e.x += dx * Math.min(1, dt * 3.6);
         }
-        if (e.z >= -0.45 && e.z <= 0.42 && Math.abs(e.x - pl.x) < (e.hw || 0.22) + CFG.PLAYER_HW) {
+        if (e.z >= -0.45 && e.z <= 0.42 && Math.abs(e.x - pl.x) < (e.hw || 0.22) + playerHw) {
           st.entities.splice(i, 1);
           collectPickup(e);
           continue;
@@ -609,7 +621,7 @@
           if (e.z < -1.7) st.entities.splice(i, 1);
           continue;
         }
-        const half = (e.hw || 0.3) + CFG.PLAYER_HW;
+        const half = (e.hw || 0.3) + playerHw;
         const dx = e.x - pl.x;
         if (e.z >= -0.34 && e.z <= 0.38 && Math.abs(dx) < half + 0.02) {
           if (st.invuln <= 0) {
@@ -699,9 +711,13 @@
     updateRecordUI();
     dom.comboEl.classList.remove('is-on');
     dom.game.classList.remove('is-boosting');
+    audio.gameOver();
+    if (st.duel && NK.online && typeof NK.online.onDuelFinished === 'function') {
+      NK.online.onDuelFinished({ score: finalScore, dist: finalDist, deliveries: st.deliveries });
+      return;
+    }
     setVisible(dom.overScreen, true);
     setTimeout(() => { try { dom.againBtn.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 80);
-    audio.gameOver();
   }
 
   // ── aktualizacje stanu ──────────────────────────────────
@@ -725,9 +741,11 @@
     st.elapsed += dt;
     st.time += dt;
     st.difficulty = clamp((st.dist / 2600) * 0.8 + (st.elapsed / 110) * 0.3, 0, 1);
+    const vh = vehicle();
+    const boostFactor = 1 + (CFG.BOOST_FACTOR - 1) * (vh.nitro || 1);
 
-    const targetBase = CFG.BASE_SPEED + (CFG.MAX_SPEED - CFG.BASE_SPEED) * smoothstep(0, 3000, st.dist);
-    st.baseSpeed = damp(st.baseSpeed, targetBase, 1.1, dt);
+    const targetBase = (CFG.BASE_SPEED + (CFG.MAX_SPEED - CFG.BASE_SPEED) * smoothstep(0, 3000, st.dist)) * (vh.topSpeed || 1);
+    st.baseSpeed = damp(st.baseSpeed, targetBase, 1.1 * (vh.accel || 1), dt);
 
     // nitro
     const wantBoost = input.keys.boost || input.touch.boost;
@@ -740,16 +758,16 @@
     }
     st.boosting = canBoost;
     if (st.boosting) {
-      st.energy -= CFG.BOOST_DRAIN * dt;
+      st.energy -= CFG.BOOST_DRAIN * (vh.drain || 1) * dt;
       if (st.energy <= 0) { st.energy = 0; st.boostLocked = true; st.boosting = false; }
     } else {
-      st.energy = Math.min(100, st.energy + CFG.ENERGY_REGEN * dt);
+      st.energy = Math.min(100, st.energy + CFG.ENERGY_REGEN * (vh.regen || 1) * dt);
     }
 
     // prędkość
     st.slow = Math.max(0, st.slow - dt * 1.5);
     const slowFactor = 1 - 0.36 * Math.min(1, st.slow);
-    const targetActual = st.baseSpeed * (st.boosting ? CFG.BOOST_FACTOR : 1) * slowFactor;
+    const targetActual = st.baseSpeed * (st.boosting ? boostFactor : 1) * slowFactor;
     st.actualSpeed = damp(st.actualSpeed, targetActual, st.boosting ? 4.6 : 3.0, dt);
     if (st.actualSpeed > st.maxSpeed) st.maxSpeed = st.actualSpeed;
     st.speed = st.actualSpeed;
@@ -768,24 +786,32 @@
 
     // sterowanie
     const pl = st.player;
+    const steerPower = CFG.STEER_SPEED * (vh.handling || 1);
     const steer = (input.keys.right || input.touch.right ? 1 : 0) - (input.keys.left || input.touch.left ? 1 : 0);
-    if (steer !== 0) pl.targetX = clamp(pl.targetX + steer * CFG.STEER_SPEED * dt, -CFG.MAX_X, CFG.MAX_X);
+    if (steer !== 0) pl.targetX = clamp(pl.targetX + steer * steerPower * dt, -CFG.MAX_X, CFG.MAX_X);
     const prevX = pl.x;
-    pl.x = damp(pl.x, pl.targetX, 13, dt);
+    pl.x = damp(pl.x, pl.targetX, 13 * (0.88 + 0.12 * (vh.handling || 1)), dt);
     pl.vx = dt > 0 ? (pl.x - prevX) / dt : 0;
-    pl.lean = damp(pl.lean, clamp(pl.vx / CFG.STEER_SPEED, -1, 1) * 0.2, 12, dt);
+    pl.lean = damp(pl.lean, clamp(pl.vx / steerPower, -1, 1) * 0.2, 12, dt);
 
     // wynik
-    st.score += st.actualSpeed * dt * 1.05 * st.comboMult * (st.boosting ? 1.25 : 1);
+    st.score += st.actualSpeed * dt * 1.05 * st.comboMult * (st.boosting ? 1.25 : 1) * (vh.scoreMul || 1);
     while (st.dist >= st.nextMilestone) completeMilestone();
 
-    // spawn
+    // spawn (w pojedynku wspólny, deterministyczny generator trasy)
     st.spawnGap -= roadRate * dt;
     if (st.spawnGap <= 0) {
-      spawnPattern();
-      const d = st.difficulty;
-      const gap = (4.9 - 1.95 * d) * (0.88 + Math.random() * 0.26);
-      st.spawnGap = Math.max(2.85, gap);
+      const rng = st.duel && st.duel.rng;
+      const prevRandom = Math.random;
+      if (rng) Math.random = rng;
+      try {
+        spawnPattern();
+        const d = st.difficulty;
+        const gap = (4.9 - 1.95 * d) * (0.88 + Math.random() * 0.26);
+        st.spawnGap = Math.max(2.85, gap);
+      } finally {
+        if (rng) Math.random = prevRandom;
+      }
     }
 
     updateEntities(dt, roadRate);

@@ -95,6 +95,7 @@
   }
 
   function resetRun() {
+    st.runId = (st.runId || 0) + 1;
     st.time = 0;
     st.elapsed = 0;
     st.speed = CFG.BASE_SPEED;
@@ -104,6 +105,7 @@
     st.score = 0;
     st.lives = 3;
     st.shield = 0;
+    if (NK.vehicles) NK.vehicles.applyStart(st);
     st.energy = 55;
     st.boosting = false;
     st.boostLocked = false;
@@ -133,6 +135,12 @@
     st.exhaustAcc = 0;
     st.hintHidden = false;
 
+    if (st.duel) {
+      st.duel.rng = NK.U.mulberry32(st.duel.seed);
+      st.duel.finishedSent = false;
+      st.duel.final = null;
+    }
+
     const pl = st.player;
     pl.x = 0; pl.targetX = 0; pl.vx = 0; pl.lean = 0;
 
@@ -142,8 +150,10 @@
     if (dom.hintEl) dom.hintEl.classList.remove('is-faded');
   }
 
-  function startGame() {
+  function startGame(opts) {
     if (st.mode === 'crashing') return;
+    if (st.duel && st.duel.blocked) return;
+    if (NK.online && NK.online.blocksStart && NK.online.blocksStart()) return;
     audio.unlock();
     clearInput();
     play.hideBanner();
@@ -152,22 +162,55 @@
     play.setVisible(dom.startScreen, false);
     play.setVisible(dom.pauseScreen, false);
     play.setVisible(dom.overScreen, false);
+    if (NK.online && NK.online.hideResult) NK.online.hideResult();
     play.setVisible(dom.hud, true);
     dom.game.classList.remove('is-boosting');
     dom.comboEl.classList.remove('is-on', 'is-pop');
     dom.dangerFx.classList.remove('is-on');
+    if (dom.duelWait) dom.duelWait.classList.add('is-hidden');
+    if (dom.duelHud) dom.duelHud.classList.toggle('is-hidden', !st.duel);
 
     setMode('playing');
     play.syncHearts();
     play.updateHud(true);
 
     // pierwsza seria pakietów na rozbieg, zanim wjadą przeszkody
-    play.spawnPattern();
-    play.showBanner('TRASA 77', 'Nocna zmiana rozpoczęta');
+    const prevRandom = Math.random;
+    if (st.duel && st.duel.rng) Math.random = st.duel.rng;
+    try {
+      play.spawnPattern();
+    } finally {
+      if (st.duel && st.duel.rng) Math.random = prevRandom;
+    }
+    if (st.duel) play.showBanner('DUEL · TRASA 77', `Ty vs ${st.duel.opponent.name}`);
+    else play.showBanner('TRASA 77', 'Nocna zmiana rozpoczęta');
     audio.start();
+    if (NK.online && NK.online.onRunStarted) NK.online.onRunStarted(!!st.duel, opts && opts.rematch);
 
     blurActive();
     lastFrame = performance.now();
+  }
+
+  function beginCountdown() {
+    clearInput();
+    play.hideBanner();
+    setMode('countdown');
+    play.setVisible(dom.startScreen, false);
+    play.setVisible(dom.pauseScreen, false);
+    play.setVisible(dom.overScreen, false);
+    play.setVisible(dom.hud, false);
+    if (NK.online && NK.online.hideResult) NK.online.hideResult();
+    dom.game.classList.remove('is-boosting');
+    dom.comboEl.classList.remove('is-on', 'is-pop');
+    dom.dangerFx.classList.remove('is-on');
+    if (dom.duelWait) dom.duelWait.classList.add('is-hidden');
+  }
+
+  function startDuelRun() {
+    if (!st.duel) return;
+    st.duel.blocked = false;
+    st.mode = 'menu';
+    startGame({ rematch: !!st.duel.rematch });
   }
 
   function pauseGame() {
@@ -177,6 +220,8 @@
     dom.pauseScore.textContent = fmt(st.score);
     dom.pauseDist.textContent = `${fmt(st.dist)} m`;
     dom.pauseDeliveries.textContent = fmt(st.deliveries);
+    dom.restartPauseBtn.textContent = st.duel ? 'Poddaj walkę' : 'Od nowa';
+    dom.menuPauseBtn.style.display = st.duel ? 'none' : '';
     play.updateHud(true);
     play.setVisible(dom.pauseScreen, true);
     audio.setEngine({ speed: 0, boost: false, active: false, menu: false });
@@ -200,7 +245,9 @@
     else if (st.mode === 'paused') resumeGame();
   }
 
-  function toMenu() {
+  function toMenu(opts) {
+    const wasDuel = !!st.duel;
+    if (!opts || !opts.keepDuel) st.duel = null;
     clearInput();
     play.hideBanner();
     setMode('menu');
@@ -232,6 +279,8 @@
     dom.game.classList.remove('is-boosting');
     dom.comboEl.classList.remove('is-on', 'is-pop');
     dom.dangerFx.classList.remove('is-on');
+    if (dom.duelHud) dom.duelHud.classList.add('is-hidden');
+    if (dom.duelWait) dom.duelWait.classList.add('is-hidden');
 
     play.setVisible(dom.pauseScreen, false);
     play.setVisible(dom.overScreen, false);
@@ -240,6 +289,7 @@
     play.syncHearts();
     play.updateRecordUI();
     audio.click();
+    if ((!opts || !opts.silent) && NK.online && NK.online.onRunEnded) NK.online.onRunEnded(wasDuel);
 
     blurActive();
     lastFrame = performance.now();
@@ -257,13 +307,15 @@
     const code = e.code || '';
     const mod = e.ctrlKey || e.metaKey || e.altKey;
 
-    if (code === 'KeyM' && !e.repeat && !mod) {
+    const onControl = isControlTarget(e.target);
+
+    if (NK.online && NK.online.modalOpen && NK.online.modalOpen() && code !== 'KeyM') return;
+
+    if (code === 'KeyM' && !e.repeat && !mod && !onControl) {
       e.preventDefault();
       toggleMute();
       return;
     }
-
-    const onControl = isControlTarget(e.target);
 
     if (st.mode === 'menu') {
       if ((code === 'Enter' || code === 'NumpadEnter' || code === 'Space') && !e.repeat && !mod && !onControl) {
@@ -381,13 +433,16 @@
       }
     });
 
-    dom.startBtn.addEventListener('click', startGame);
+    dom.startBtn.addEventListener('click', () => startGame());
     dom.pauseBtn.addEventListener('click', togglePause);
     dom.resumeBtn.addEventListener('click', resumeGame);
-    dom.restartPauseBtn.addEventListener('click', startGame);
-    dom.menuPauseBtn.addEventListener('click', toMenu);
-    dom.againBtn.addEventListener('click', startGame);
-    dom.menuOverBtn.addEventListener('click', toMenu);
+    dom.restartPauseBtn.addEventListener('click', () => {
+      if (st.duel && NK.online && NK.online.forfeitDuel) { NK.online.forfeitDuel(); return; }
+      startGame();
+    });
+    dom.menuPauseBtn.addEventListener('click', () => toMenu());
+    dom.againBtn.addEventListener('click', () => startGame());
+    dom.menuOverBtn.addEventListener('click', () => toMenu());
 
     [dom.muteBtnHud, dom.muteBtnMenu].forEach((btn) => {
       if (btn) btn.addEventListener('click', toggleMute);
@@ -417,6 +472,7 @@
     }
 
     if (dom.game.dataset.mode !== st.mode) dom.game.dataset.mode = st.mode;
+    if (NK.online && NK.online.tick) NK.online.tick();
 
     const span = CFG.MAX_SPEED * CFG.BOOST_FACTOR - CFG.BASE_SPEED;
     audio.setEngine({
@@ -446,6 +502,7 @@
     if (!v.ctx) return;
 
     booted = true;
+    if (NK.vehicles) NK.vehicles.init();
     NK.resize();
 
     setMode('menu');
@@ -458,6 +515,7 @@
     play.setVisible(dom.startScreen, true);
 
     bindEvents();
+    if (NK.online && NK.online.init) NK.online.init();
 
     if (document.fonts && document.fonts.load) {
       Promise.all([
@@ -470,7 +528,7 @@
     requestAnimationFrame(frame);
   }
 
-  NK.actions = { startGame, pauseGame, resumeGame, togglePause, toMenu, toggleMute, step };
+  NK.actions = { startGame, startDuelRun, beginCountdown, pauseGame, resumeGame, togglePause, toMenu, toggleMute, step };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

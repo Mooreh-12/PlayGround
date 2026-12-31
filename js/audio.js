@@ -253,6 +253,44 @@
       });
       this._noise(0.8, { vol: 0.05, type: 'lowpass', freq: 700, slideTo: 200, when: 0.3 });
     }
+
+    // ── online ─────────────────────────────────────────────
+    send() {
+      this._tone(659.25, 0.12, { type: 'triangle', vol: 0.07 });
+      this._tone(880, 0.16, { type: 'sine', vol: 0.06, when: 0.09 });
+    }
+
+    notify() {
+      [783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => {
+        this._tone(f, 0.22, { type: 'triangle', vol: 0.085, when: i * 0.075 });
+        this._tone(f * 2, 0.18, { type: 'sine', vol: 0.035, when: i * 0.075 + 0.015 });
+      });
+      this._noise(0.25, { vol: 0.035, type: 'highpass', freq: 2400, when: 0.04 });
+    }
+
+    accept() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this._tone(f, 0.28, { type: 'triangle', vol: 0.09, when: i * 0.055 }));
+      this._tone(261.63, 0.5, { type: 'sawtooth', vol: 0.045, slideTo: 392, when: 0.05 });
+      this._noise(0.55, { vol: 0.05, type: 'bandpass', freq: 500, slideTo: 2600, q: 1, when: 0.05 });
+    }
+
+    victory() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        this._tone(f, 0.36, { type: 'triangle', vol: 0.095, when: i * 0.095 });
+        this._tone(f / 2, 0.4, { type: 'sine', vol: 0.055, when: i * 0.095 });
+      });
+      this._tone(1046.5, 0.75, { type: 'sine', vol: 0.075, when: 0.5 });
+      this._noise(0.6, { vol: 0.045, type: 'highpass', freq: 2200, when: 0.44 });
+    }
+
+    defeat() {
+      this._tone(110, 0.7, { type: 'sine', vol: 0.11, slideTo: 55 });
+      [392, 349.23, 293.66, 220].forEach((f, i) => {
+        this._tone(f, 0.38, { type: 'triangle', vol: 0.085, when: 0.1 + i * 0.16 });
+        this._tone(f / 2, 0.4, { type: 'sawtooth', vol: 0.04, when: 0.1 + i * 0.16 });
+      });
+      this._noise(0.5, { vol: 0.04, type: 'lowpass', freq: 600, slideTo: 180, when: 0.1 });
+    }
   }
 
   window.GameAudio = GameAudio;
