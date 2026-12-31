@@ -124,15 +124,18 @@ export class World {
     const strollPaths = [
       [[-12.15, 5.0], [-12.15, 11.0], [-9.0, 11.7]],
       [[12.2, 11.4], [12.2, 5.3], [10.3, 4.2]],
-      [[-4.3, 11.0], [4.3, 11.0]],
+      [[-5.8, 10.8], [5.8, 10.8], [8.0, 7.8]],
       [[-4.3, -3.6], [4.3, -3.6]],
+      [[-6.8, 6.2], [-2.8, 6.2], [2.2, 7.0], [6.8, 6.0]],
+      [[7.4, 3.2], [7.4, 8.4], [4.7, 10.1]],
+      [[-7.0, 3.4], [-7.0, 8.0], [-3.8, 9.8]],
     ]
     for (let i = 0; i < strollPaths.length; i++) {
       const mesh = createPerson(makeCustomerLook('', i + 40))
       const pts = strollPaths[i].map(([x, z]) => new THREE.Vector3(x, 0, z))
-      mesh.position.copy(pts[0])
+      mesh.position.copy(pts[i % pts.length])
       this.scene.add(mesh)
-      this.strollers.push({ mesh, pts, idx: 1, dir: 1, speed: 0.95 + i * 0.12 })
+      this.strollers.push({ mesh, pts, idx: (i + 1) % pts.length, dir: 1, speed: 0.72 + i * 0.09 })
     }
 
     // ── Gołębie ──
@@ -457,13 +460,14 @@ export class World {
     } else {
       const p = this.player
       if (mobile) {
-        dp.set(p.x, 3.15, p.z - 0.15)
-        dl.set(p.x * 0.72, 1.55, p.z + 7.8)
-        fov = 56
+        // Kadr zza lady: blat i szyld pozostają na przedzie, rynek przed nami jest pełniejszy.
+        dp.set(p.x, 2.55, p.z - 0.9)
+        dl.set(p.x * 0.35, 1.65, p.z + 10.8)
+        fov = 62
       } else {
-        dp.set(p.x, 3.05, p.z - 0.15)
-        dl.set(p.x * 0.65, 1.45, p.z + 8.6)
-        fov = 48
+        dp.set(p.x, 2.72, p.z - 0.75)
+        dl.set(p.x * 0.42, 1.55, p.z + 11.4)
+        fov = 54
       }
     }
 

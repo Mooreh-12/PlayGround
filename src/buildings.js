@@ -405,5 +405,25 @@ export function buildBuildings(scene) {
   // komin ciepłowni w tle
   b.cyl(mat('#a7a29a'), 1.1, 1.9, 34, 10, -36, 17, -52)
   b.cyl(mat('#b84a3e'), 1.14, 1.14, 3.0, 10, -36, 32, -52)
+
+  // Kopalnia i szyb wydobywczo-winda jako czytelny element industrialnego horyzontu.
+  const mine = new StaticBatch()
+  const mineWall = mat('#5f5d58')
+  const mineDark = mat('#343936')
+  const mineRoof = mat('#725a42')
+  mine.box(mineWall, 12, 5.2, 7, -31, 2.6, -58)
+  mine.box(mineRoof, 13.4, 0.45, 8.4, -31, 5.65, -58, { rx: 0.03 })
+  mine.box(mineDark, 5.2, 3.6, 0.25, -31, 2.2, -54.32)
+  mine.box(mineRoof, 6.2, 0.35, 0.55, -31, 4.25, -54.05)
+  for (const px of [-35.5, -26.5]) {
+    mine.box(mineDark, 0.22, 11.5, 0.22, px, 5.75, -56.5)
+  }
+  mine.box(mineDark, 9.2, 0.35, 0.35, -31, 11.2, -56.5)
+  mine.box(mineDark, 0.45, 9.5, 0.45, -31, 7.0, -56.5)
+  mine.box(mat('#b8a37f'), 1.8, 1.0, 0.35, -31, 7.9, -56.2)
+  mine.cyl(mat('#7d7b73'), 1.15, 1.15, 1.8, 12, -31, 10.2, -56.5)
+  mine.box(mineRoof, 1.8, 0.22, 2.2, -31, 11.35, -56.5)
+  mine.box(mat('#d3bd82'), 0.32, 0.32, 0.12, -31, 7.9, -55.95)
+  mine.build(scene)
   b.build(scene)
 }
