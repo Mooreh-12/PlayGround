@@ -545,7 +545,9 @@
       <div class="reveal-answer"><small>Poprawna odpowiedź</small><b>${letters[q.correctIdx]}. ${esc(correctText)}</b></div>
       <div class="reveal-players">${rows}</div>
       ${q.why ? `<div class="reveal-why"><b>💡 Ciekawostka</b><span>${esc(q.why)}</span></div>` : ''}
-      <div class="next-hint">${gs.round + 1 >= gs.totalRounds ? 'Za chwilę wyniki końcowe…' : 'Kolejna runda za chwilę…'}<span class="auto-bar"><i></i></span></div>
+      <button class="btn btn-primary next-question-btn" data-game-act="${attr({ type: 'next' })}">
+        ${gs.round + 1 >= gs.totalRounds ? 'Zobacz wyniki końcowe' : 'Następne pytanie'}
+      </button>
     </div>`;
   }
   function gameHTML() {
