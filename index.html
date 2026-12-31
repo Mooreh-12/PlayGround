@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#060316">
+  <meta name="description" content="Neonowy Kurier — arcade'owa nocna dostawa przez Warszawę 2088. Śmigaj hoverbikiem, zbieraj paczki, ładuj nitro i obchodź ruch na trasie.">
+  <title>Neonowy Kurier — nocna dostawa · Warszawa 2088</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="game" class="game" data-mode="menu">
+    <canvas id="scene" aria-label="Nocna trasa nad Warszawą. Steruj hoverbikiem i omijaj ruch."></canvas>
+    <div class="fx fx--vignette" aria-hidden="true"></div>
+    <div class="fx fx--scan" aria-hidden="true"></div>
+    <div class="fx fx--boost" aria-hidden="true"></div>
+    <div id="dangerFx" class="fx fx--danger" aria-hidden="true"></div>
+
+    <!-- ── HUD ─────────────────────────────────────────────── -->
+    <div id="hud" class="hud is-hidden" aria-hidden="true">
+      <header class="hud__top">
+        <div class="brand" aria-hidden="true">
+          <span class="brand__mark">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M18.5 2 6 18h8l-1.5 12L26 13h-8.5l1-11Z" fill="currentColor"/></svg>
+          </span>
+          <span class="brand__text">
+            <b>NEONOWY KURIER</b>
+            <small>WARSZAWA · 2088</small>
+          </span>
+        </div>
+
+        <div class="scoreboard">
+          <div class="scoreboard__label">WYNIK</div>
+          <div class="scoreboard__value" id="scoreValue">0</div>
+          <div class="scoreboard__sub">
+            <span id="distValue">0 m</span>
+            <i class="dot" aria-hidden="true"></i>
+            <span id="deliveryLabel">DOSTAWA #1</span>
+          </div>
+          <div class="delivery-bar" aria-hidden="true"><i id="deliveryFill"></i></div>
+        </div>
+
+        <div class="status">
+          <div id="shieldBadge" class="badge-shield" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.5 2.9 7.9 7 9.5 4.1-1.6 7-5 7-9.5V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m8.7 12 2.2 2.2 4.4-4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>TARCZA</span>
+          </div>
+          <div class="hearts" id="hearts" role="img" aria-label="Pozostałe ogniwa: 3 z 3">
+            <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8.2-4.9-8.2-11.2A4.8 4.8 0 0 1 12 6.7a4.8 4.8 0 0 1 8.2 3.1C20.2 16.1 12 21 12 21Z" fill="currentColor"/></svg>
+            <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8.2-4.9-8.2-11.2A4.8 4.8 0 0 1 12 6.7a4.8 4.8 0 0 1 8.2 3.1C20.2 16.1 12 21 12 21Z" fill="currentColor"/></svg>
+            <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8.2-4.9-8.2-11.2A4.8 4.8 0 0 1 12 6.7a4.8 4.8 0 0 1 8.2 3.1C20.2 16.1 12 21 12 21Z" fill="currentColor"/></svg>
+          </div>
+          <button id="pauseBtn" class="icon-btn icon-btn--hud" type="button" aria-label="Pauza" title="Pauza (P)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.3" fill="currentColor"/></svg>
+          </button>
+          <button id="muteBtnHud" class="icon-btn icon-btn--hud" type="button" aria-label="Wycisz dźwięk" title="Dźwięk (M)">
+            <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.2v13.6L7.2 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="currentColor"/><path d="M15.5 8.8a4.6 4.6 0 0 1 0 6.4M18.2 6.1a8.4 8.4 0 0 1 0 11.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.2v13.6L7.2 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="currentColor"/><path d="m16 9.2 5 5.6m0-5.6-5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="combo" class="combo" aria-hidden="true">
+        <div class="combo__main"><span class="combo__label">SERIA</span><span class="combo__mult" id="comboMult">×1</span></div>
+        <div class="combo__track"><i id="comboFill"></i></div>
+      </div>
+
+      <div id="banner" class="banner" role="status" aria-live="polite">
+        <div class="banner__kicker" id="bannerKicker"></div>
+        <div class="banner__title" id="bannerTitle"></div>
+      </div>
+
+      <div class="hud__bottom">
+        <div class="speedo" aria-label="Prędkość">
+          <span id="speedValue">0</span><small>km/h</small>
+        </div>
+        <div class="nitro" id="nitroBox">
+          <div class="nitro__head">
+            <span class="nitro__name">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h6L10 22l8.5-12h-6l1-8Z" fill="currentColor"/></svg>
+              NITRO
+            </span>
+            <span id="energyValue">55%</span>
+          </div>
+          <div class="nitro__track" aria-hidden="true"><i id="energyFill"></i></div>
+        </div>
+      </div>
+
+      <div class="touch-controls" aria-label="Sterowanie dotykowe">
+        <div class="steer-pad">
+          <button id="touchLeft" class="touch-btn" type="button" aria-label="Skręć w lewo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="touchRight" class="touch-btn" type="button" aria-label="Skręć w prawo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <button id="touchBoost" class="touch-btn touch-btn--boost" type="button" aria-label="Nitro">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h6L10 22l8.5-12h-6l1-8Z" fill="currentColor"/></svg>
+          <span>NITRO</span>
+        </button>
+      </div>
+
+      <div class="hud__hint" id="hudHint">
+        <kbd>A</kbd><kbd>D</kbd> lub <kbd>←</kbd><kbd>→</kbd> — sterowanie
+        <i></i><kbd>SPACJA</kbd> — nitro
+        <i></i><kbd>P</kbd> — pauza
+      </div>
+    </div>
+
+    <!-- ── EKRAN STARTOWY ──────────────────────────────────── -->
+    <section id="startScreen" class="screen screen--start" aria-labelledby="gameTitle">
+      <button id="muteBtnMenu" class="icon-btn icon-btn--floating" type="button" aria-label="Wycisz dźwięk" title="Dźwięk (M)">
+        <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.2v13.6L7.2 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="currentColor"/><path d="M15.5 8.8a4.6 4.6 0 0 1 0 6.4M18.2 6.1a8.4 8.4 0 0 1 0 11.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.2v13.6L7.2 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="currentColor"/><path d="m16 9.2 5 5.6m0-5.6-5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+
+      <div class="hero">
+        <div class="hero__kicker"><span class="kicker-line" aria-hidden="true"></span>WARSZAWA · 2088 · NOCNA ZMIANA</div>
+        <h1 class="logo" id="gameTitle">
+          <span class="logo__top">NEONOWY</span>
+          <span class="logo__bottom">KURIER</span>
+        </h1>
+        <p class="hero__lead">Miasto nie śpi. <strong>Ty masz paczki do dostarczenia.</strong> Śmigaj hoverbikiem przez neonowy ruch, zbieraj dane i ładuj nitro.</p>
+
+        <ul class="features" aria-label="Zasady gry">
+          <li class="feature">
+            <span class="feature__icon feature__icon--gold" aria-hidden="true">◆</span>
+            <div><b>Pakiety</b><span>Łącz serie i podnoś mnożnik</span></div>
+          </li>
+          <li class="feature">
+            <span class="feature__icon feature__icon--pink" aria-hidden="true">▲</span>
+            <div><b>Ruch</b><span>Omijaj auta, busy i bariery</span></div>
+          </li>
+          <li class="feature">
+            <span class="feature__icon feature__icon--cyan" aria-hidden="true">✦</span>
+            <div><b>Dostawy</b><span>Co 500 m odbierasz premię</span></div>
+          </li>
+        </ul>
+
+        <div class="hero__cta">
+          <button id="startBtn" class="btn btn--primary" type="button" aria-label="Start">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.7.7 0 0 0 1.1.6l10.2-6.8a.7.7 0 0 0 0-1.2L9.1 4.6A.7.7 0 0 0 8 5.2Z" fill="currentColor"/></svg>
+            <span>Start</span>
+          </button>
+          <div class="hero__record">
+            <span class="record-label">TWÓJ REKORD</span>
+            <b id="recordValue">Brak — czas zacząć zmianę</b>
+          </div>
+        </div>
+
+        <div class="controls-card">
+          <div class="controls-card__title">STEROWANIE</div>
+          <div class="control control--keys">
+            <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>jazda</span>
+            <i></i><kbd>SPACJA</kbd> / <kbd>W</kbd> <span>nitro</span>
+            <i></i><kbd>P</kbd> <span>pauza</span>
+          </div>
+          <div class="control control--touch">
+            <span><b>Przesuwaj palcem</b> po ekranie, aby skręcać</span>
+            <i></i>
+            <span>lub użyj <b>strzałek</b> i przycisku <b>NITRO</b></span>
+          </div>
+        </div>
+      </div>
+      <div class="start-footer">Hoverbike · Trasa 77 · Nocna dostawa</div>
+    </section>
+
+    <!-- ── PAUZA ───────────────────────────────────────────── -->
+    <section id="pauseScreen" class="screen screen--modal is-hidden" aria-labelledby="pauseTitle" aria-hidden="true">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal__kicker">TRANSMISJA WSTRZYMANA</div>
+        <h2 id="pauseTitle">PAUZA</h2>
+        <p class="modal__lead">Miasto poczeka. Nitro też.</p>
+        <div class="pause-score">
+          <div><span>WYNIK</span><b id="pauseScore">0</b></div>
+          <div><span>DYSTANS</span><b id="pauseDist">0 m</b></div>
+          <div><span>DOSTAWY</span><b id="pauseDeliveries">0</b></div>
+        </div>
+        <div class="modal__actions">
+          <button id="resumeBtn" class="btn btn--primary btn--wide" type="button">Wróć do gry</button>
+          <button id="restartPauseBtn" class="btn btn--ghost" type="button">Od nowa</button>
+          <button id="menuPauseBtn" class="btn btn--ghost" type="button">Menu główne</button>
+        </div>
+        <p class="modal__hint"><kbd>P</kbd> lub <kbd>ESC</kbd> — wracasz na trasę</p>
+      </div>
+    </section>
+
+    <!-- ── KONIEC GRY ──────────────────────────────────────── -->
+    <section id="overScreen" class="screen screen--modal is-hidden" aria-labelledby="overTitle" aria-hidden="true">
+      <div class="modal modal--over" role="dialog" aria-modal="true">
+        <div class="modal__kicker">POŁĄCZENIE PRZERWANE</div>
+        <h2 id="overTitle">DOSTAWA<br>PRZERWANA</h2>
+        <div id="newRecord" class="new-record is-hidden">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.7 5.9 6.4.7-4.8 4.3 1.3 6.3-5.6-3.2-5.6 3.2 1.3-6.3L3 9.1l6.3-.7L12 2.5Z" fill="currentColor"/></svg>
+          NOWY REKORD
+        </div>
+        <div class="final-score">
+          <span>WYNIK KOŃCOWY</span>
+          <b id="finalScore">0</b>
+        </div>
+        <div class="over-stats">
+          <div><span>Dystans</span><b id="finalDist">0 m</b></div>
+          <div><span>Dostawy</span><b id="finalDeliveries">0</b></div>
+          <div><span>Najdłuższa seria</span><b id="finalCombo">0</b></div>
+          <div><span>Prędkość maks.</span><b id="finalSpeed">0 km/h</b></div>
+        </div>
+        <div class="record-line" id="overRecordLine">Rekord: 0 pkt</div>
+        <div class="modal__actions">
+          <button id="againBtn" class="btn btn--primary btn--wide" type="button">Jeszcze raz</button>
+          <button id="menuOverBtn" class="btn btn--ghost btn--wide" type="button">Menu główne</button>
+        </div>
+        <p class="modal__hint"><kbd>ENTER</kbd> — szybki restart</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/engine.js"></script>
+  <script src="js/art-world.js"></script>
+  <script src="js/art-player.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/game-play.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
