@@ -8,7 +8,7 @@ import {
 import { TERMINAL_POS } from './layout.js'
 import { customerAvatar, itemIcon, formatZl, formatNum } from './icons.js'
 import {
-  computerHTML, inspectionHTML, inspectionResultHTML, summaryHTML, helpHTML, pauseHTML, clockLabel,
+  computerHTML, inspectionHTML, inspectionResultHTML, summaryHTML, helpHTML, pauseHTML, storyHTML, clockLabel,
 } from './screens.js'
 
 const $ = id => document.getElementById(id)
@@ -140,6 +140,9 @@ export class UI {
     $('btn-sell')?.addEventListener('click', () => this.sellActive())
     $('btn-haggle')?.addEventListener('click', () => this.haggleActive())
     $('btn-refuse')?.addEventListener('click', () => this.refuseActive())
+    $('btn-usd-buy')?.addEventListener('click', () => this.exchangeUsd('buy'))
+    $('btn-usd-sell')?.addEventListener('click', () => this.exchangeUsd('sell'))
+    $('btn-usd-refuse')?.addEventListener('click', () => this.refuseActive())
   }
 
   // ── Zdarzenia gry ───────────────────────────────────────────
@@ -251,6 +254,35 @@ export class UI {
     })
 
     g.on('narrate', ({ text, force, soft }) => this.showNarration(text, { force, soft }))
+
+    g.on('story:open', ({ chapter, index }) => {
+      this.audio.click()
+      this._mount('story', storyHTML(chapter, g), { canClose: true, overlayClass: 'story-open' })
+    })
+
+    g.on('story:choice', ({ chapter, option }) => {
+      this.audio.key()
+      this.addToast({ text: `Decyzja: ${option.label}`, tone: 'gold', duration: 4200 })
+      this._refresh(storyHTML(chapter, g))
+      this.updateHUD(true)
+    })
+
+    g.on('story:complete', ({ chapter, reward }) => {
+      this.audio.rankUp()
+      this.addToast({ text: `Rozdział „${chapter.title}” ukończony.`, tone: 'good', duration: 5200 })
+      if (this.overlay?.type === 'story') this._refresh(storyHTML(chapter, g))
+      this.updateHUD(true)
+    })
+
+    g.on('exchange', ({ side, qty, rate, total, usdAfter, cashAfter }) => {
+      this.audio.cash()
+      const action = side === 'buy' ? 'Kupiono' : 'Sprzedano'
+      this.addToast({
+        text: `${action} ${qty} USD po ${rate} zł • aktualnie ${usdAfter} USD, ${formatZl(cashAfter)}.`,
+        tone: 'gold', duration: 5200,
+      })
+      this.updateHUD(true)
+    })
 
     g.on('day:end', payload => {
       this.resetJoystick()
@@ -457,6 +489,15 @@ export class UI {
         this.updateHUD(true)
         return
       }
+      if (act === 'story-choice') {
+        const res = this.game.chooseStoryOption(btn.dataset.id)
+        if (!res.ok) {
+          this.audio.error()
+          this.addToast({ text: res.error || 'Nie można podjąć tej decyzji.', tone: 'bad' })
+        }
+        return
+      }
+      if (act === 'story-close') { this.closeOverlay(); return }
       if (act === 'insp-choice') {
         const res = this.game.resolveInspection(btn.dataset.choice)
         if (!res) {
@@ -601,6 +642,22 @@ export class UI {
     this.updateHUD(true)
   }
 
+  exchangeUsd(side) {
+    const g = this.game
+    if (g.phase !== 'play' || this.overlay || g.pendingInspection || g.inspection) return
+    const cust = g.activeCustomer
+    if (!cust || cust.kind !== 'cinkciarz') {
+      this.audio.error()
+      this.addToast({ text: 'Wymiana jest możliwa tylko z Bronkiem przy ladzie.', tone: 'bad' })
+      return
+    }
+    const res = g.exchangeCurrency(side)
+    if (!res.ok) {
+      this.audio.error()
+      this.addToast({ text: res.error || 'Wymiana się nie udała.', tone: 'bad' })
+    }
+  }
+
   // ── Joystick dotykowy ───────────────────────────────────────
   resetJoystick() {
     this.joy.x = 0
@@ -678,6 +735,7 @@ export class UI {
     setText('hud-clock', clockLabel(g.time))
     setText('hud-day-count', `Dzień ${g.day} / ${g.seasonDays}`)
     setText('hud-cash', formatZl(g.cash))
+    setText('hud-usd', `${g.usd} USD`)
     setText('hud-utarg', formatZl(g.today.utarg))
     setText('hud-goal', `${formatNum(g.cash)} / ${formatNum(GOAL)} zł`)
     setWidth('hud-goal-bar', (g.cash / GOAL) * 100)
@@ -799,12 +857,67 @@ export class UI {
       return
     }
 
-    const item = ITEM_BY_ID[cust.itemId]
-    if (!item) return
-    const stock = g.inventory[cust.itemId] || 0
-    const missing = stock < cust.qty
     const locked = !!(g.pendingInspection || g.inspection)
-    const staticKey = `${cust.id}|${stock}|${cust.qty}|${g.queue.length}|${locked ? 1 : 0}|${g.upgrades.calc}|${g.rankIndex}`
+
+    if (cust.kind === 'cinkciarz') {
+      const staticKey = `${cust.id}|${g.usd}|${g.cash}|${cust.usdBuyRate}|${cust.usdSellRate}|${g.queue.length}|${locked ? 1 : 0}`
+      if (this._cardMode !== 'cinkciarz' || this._custId !== cust.id || this._custStatic !== staticKey) {
+        this._cardMode = 'cinkciarz'
+        this._custId = cust.id
+        this._custStatic = staticKey
+        idleEl.classList.add('hidden')
+        activeEl.classList.remove('hidden')
+
+        setText('cust-avatar', '💵')
+        setText('cust-name', cust.name)
+        setText('cust-quote', cust.quote)
+        setText('cust-queue', `${g.queue.length} os.`)
+        setText('cust-item', 'Nielegalna wymiana USD')
+        const iconEl = $('cust-icon')
+        if (iconEl) {
+          iconEl.textContent = '💵'
+          iconEl.classList.remove('west')
+        }
+        const labelEl = activeEl.querySelector('.want-price-label')
+        if (labelEl) labelEl.textContent = 'Partia'
+        setText('cust-price', `${cust.tradeQty} USD`)
+        const meta = $('cust-meta')
+        if (meta) {
+          meta.textContent = `kupno ${cust.usdSellRate} zł/USD • skup ${cust.usdBuyRate} zł/USD • masz ${g.usd} USD`
+          meta.classList.toggle('missing', g.usd < cust.tradeQty)
+        }
+        const warn = $('cust-warning')
+        if (warn) {
+          warn.classList.remove('hidden')
+          warn.textContent = 'Wymiana waluty podnosi podejrzenie milicji. Kurs ważny tylko przy Bronku.'
+        }
+        const regularActions = activeEl.querySelector('.cust-actions')
+        if (regularActions) regularActions.classList.add('hidden')
+        const currencyActions = $('currency-actions')
+        if (currencyActions) currencyActions.classList.remove('hidden')
+        const buy = $('btn-usd-buy')
+        if (buy) {
+          buy.disabled = locked || g.cash < cust.usdSellRate * cust.tradeQty
+          buy.textContent = `Kup ${cust.tradeQty} USD`
+        }
+        const sell = $('btn-usd-sell')
+        if (sell) {
+          sell.disabled = locked || g.usd < cust.tradeQty
+          sell.textContent = `Sprzedaj ${cust.tradeQty} USD`
+        }
+        const refuse = $('btn-usd-refuse')
+        if (refuse) refuse.disabled = locked
+        const note = $('currency-note')
+        if (note) note.textContent = `Bronek kupuje po ${cust.usdBuyRate} zł/USD, sprzedaje po ${cust.usdSellRate} zł/USD.`
+        this._patienceLevel = ''
+        this._syncCardHeight()
+      }
+    } else {
+      const item = ITEM_BY_ID[cust.itemId]
+      if (!item) return
+      const stock = g.inventory[cust.itemId] || 0
+      const missing = stock < cust.qty
+      const staticKey = `${cust.id}|${stock}|${cust.qty}|${g.queue.length}|${locked ? 1 : 0}|${g.upgrades.calc}|${g.rankIndex}`
 
     if (this._cardMode !== 'active' || this._custId !== cust.id || this._custStatic !== staticKey) {
       this._cardMode = 'active'
