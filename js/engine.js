@@ -14,7 +14,8 @@
     ZK: 1.75,
     Z_PER_M: 0.14,
     COMBO_TIME: 5.0,
-    MILESTONE_STEP: 500,
+    MILESTONE_STEP: 375,
+    RACE_DISTANCE: 1500,
     STEER_SPEED: 7.1,
     BASE_SPEED: 30,
     MAX_SPEED: 56,
@@ -49,6 +50,20 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const TAU = Math.PI * 2;
   const fmt = (n) => Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  function fmtTime(sec, digits = 3) {
+    const n = Math.max(0, Number.isFinite(Number(sec)) ? Number(sec) : 0);
+    if (n >= 60) {
+      const m = Math.floor(n / 60);
+      const rem = n - m * 60;
+      const whole = Math.floor(rem);
+      const frac = Math.round((rem - whole) * Math.pow(10, digits));
+      const carry = frac >= Math.pow(10, digits);
+      const s = carry ? whole + 1 : whole;
+      const f = carry ? 0 : frac;
+      return `${m}:${String(s).padStart(2, '0')}.${String(f).padStart(digits, '0')}`;
+    }
+    return `${n.toFixed(digits)} s`;
+  }
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
   function mulberry32(seed) {
@@ -74,7 +89,7 @@
   for (let i = 0; i < CFG.LANES; i++) lanes.push((i - (CFG.LANES - 1) / 2) * CFG.LANE_STEP);
   NK.LANES = lanes;
 
-  NK.U = { clamp, lerp, damp, smoothstep, rand, randInt, pick, TAU, fmt, rgba, mulberry32, shuffled };
+  NK.U = { clamp, lerp, damp, smoothstep, rand, randInt, pick, TAU, fmt, fmtTime, rgba, mulberry32, shuffled };
 
   // ── stan gry ────────────────────────────────────────────
   NK.state = {
@@ -115,6 +130,8 @@
     vehicleId: 'bike',
     playerHw: CFG.PLAYER_HW,
     duel: null,
+    raceFinished: false,
+    raceDnf: false,
     runId: 0,
     entities: [],
     particles: [],
@@ -507,15 +524,8 @@
     for (let i = 0; i < rn; i++) {
       st.rain.push({ x: rand(0, W), y: rand(0, H), len: rand(9, 24), sp: rand(0.7, 1.35), a: rand(0.08, 0.28) });
     }
-    // latające pojazdy na niebie
+    // brak ruchu NPC — niebo pozostaje czyste
     st.skyCars = [];
-    const cn = W < 600 ? 4 : 6;
-    for (let i = 0; i < cn; i++) {
-      st.skyCars.push({
-        x: rand(0, W), y: rand(H * 0.06, H * 0.3), dir: Math.random() < 0.5 ? -1 : 1,
-        speed: rand(9, 26), size: rand(0.7, 1.35), color: pick([C.cyan, C.pink, C.gold, C.white, C.violet]), phase: rand(0, TAU)
-      });
-    }
   }
 
   NK.resize = resize;
