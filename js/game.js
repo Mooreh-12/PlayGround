@@ -102,6 +102,8 @@
     st.baseSpeed = CFG.BASE_SPEED;
     st.actualSpeed = CFG.BASE_SPEED;
     st.dist = 0;
+    st.raceFinished = false;
+    st.raceDnf = false;
     st.score = 0;
     st.lives = 3;
     st.shield = 0;
@@ -217,7 +219,7 @@
     if (st.mode !== 'playing') return;
     clearInput();
     setMode('paused');
-    dom.pauseScore.textContent = fmt(st.score);
+    dom.pauseScore.textContent = NK.U.fmtTime(st.elapsed || 0, 1);
     dom.pauseDist.textContent = `${fmt(st.dist)} m`;
     dom.pauseDeliveries.textContent = fmt(st.deliveries);
     dom.restartPauseBtn.textContent = st.duel ? 'Poddaj walkę' : 'Od nowa';

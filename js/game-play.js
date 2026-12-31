@@ -193,14 +193,14 @@
   }
 
   function updateHud(force = false) {
-    const scoreStr = fmt(st.score);
+    const scoreStr = NK.U.fmtTime(st.elapsed || 0, 1);
     if (force || hudCache.score !== scoreStr) { dom.scoreValue.textContent = scoreStr; hudCache.score = scoreStr; }
-    const distStr = `${fmt(st.dist)} m`;
+    const distStr = `${fmt(Math.min(st.dist, CFG.RACE_DISTANCE))} / ${fmt(CFG.RACE_DISTANCE)} m`;
     if (force || hudCache.dist !== distStr) { dom.distValue.textContent = distStr; hudCache.dist = distStr; }
-    const dLabel = `DOSTAWA #${st.deliveries + 1}`;
+    const dLabel = `${fmt(st.score)} PKT`;
     if (force || hudCache.dLabel !== dLabel) { dom.deliveryLabel.textContent = dLabel; hudCache.dLabel = dLabel; }
     const base = st.nextMilestone - CFG.MILESTONE_STEP;
-    const prog = clamp((st.dist - base) / CFG.MILESTONE_STEP, 0, 1);
+    const prog = clamp(st.dist / CFG.RACE_DISTANCE, 0, 1);
     if (force || Math.abs((hudCache.prog ?? -1) - prog) > 0.002) {
       dom.deliveryFill.style.transform = `scaleX(${prog.toFixed(3)})`;
       hudCache.prog = prog;
@@ -432,11 +432,11 @@
       return;
     }
     const r = Math.random();
-    if (r < 0.33) spawnTrafficPattern(d);
-    else if (r < 0.57) spawnPacketTrail();
-    else if (r < 0.73) spawnBarrierPattern(d);
-    else if (r < 0.85) spawnMixedPattern(d);
-    else if (r < 0.94) spawnPowerPattern();
+    // Tor wyścigowy bez pojazdów NPC: rywalizację tworzą gracze,
+    // a na trasie pozostają wyłącznie nieruchome bariery i bonusy.
+    if (r < 0.43) spawnPacketTrail();
+    else if (r < 0.76) spawnBarrierPattern(d);
+    else if (r < 0.9) spawnPowerPattern();
     else spawnSlalomPattern();
   }
 
@@ -694,26 +694,38 @@
     st.overTimer = 0;
     st.boosting = false;
     const finalScore = Math.floor(st.score);
-    const finalDist = Math.floor(st.dist);
-    const isRecord = finalScore > st.best.score;
+    const finalDist = Math.floor(Math.min(st.dist, CFG.RACE_DISTANCE));
+    const finished = st.raceFinished === true;
+    const finalTime = st.elapsed || 0;
+    const isRecord = finished && finalScore > st.best.score;
     if (isRecord) {
       st.best = { score: finalScore, distance: finalDist, deliveries: st.deliveries };
       saveBest();
     }
     st.lastRunNewRecord = isRecord;
-    dom.finalScore.textContent = fmt(finalScore);
-    dom.finalDist.textContent = `${fmt(finalDist)} m`;
+    if (dom.finalScore) dom.finalScore.textContent = fmt(finalScore);
+    if (dom.finalTime) dom.finalTime.textContent = finished ? NK.U.fmtTime(finalTime) : 'DNF';
+    dom.finalDist.textContent = `${fmt(finalDist)} / ${fmt(CFG.RACE_DISTANCE)} m`;
     dom.finalDeliveries.textContent = fmt(st.deliveries);
     dom.finalCombo.textContent = fmt(st.maxCombo);
     dom.finalSpeed.textContent = `${fmt(Math.round(st.maxSpeed * 3.6))} km/h`;
-    dom.newRecord.classList.toggle('is-hidden', !isRecord);
+    dom.newRecord.classList.toggle('is-hidden', !isRecord || !finished);
     dom.overRecordLine.textContent = `Rekord: ${fmt(st.best.score)} pkt · ${fmt(st.best.distance)} m`;
+    const overTitle = $('overTitle');
+    const overKicker = $('overKicker');
+    const finalLabel = $('finalLabel');
+    if (overTitle) overTitle.innerHTML = finished ? 'WYŚCIG<br>UKOŃCZONY' : 'WYŚCIG<br>PRZERWANY';
+    if (overKicker) overKicker.textContent = finished ? 'META · TRASA 77' : 'DNF · TRASA 77';
+    if (finalLabel) finalLabel.textContent = finished ? 'CZAS WYŚCIGU' : 'NIE DOTARŁO DO METY';
+    const pos = $('finalPosition');
+    if (pos) pos.textContent = st.duel ? '1 na 1' : 'Solo';
+    if (NK.stats && !st.duel) NK.stats.recordRace({ mode: 'solo', result: finished ? 'finish' : 'dnf', dnf: !finished, time: finished ? finalTime : 0, score: finalScore, dist: finalDist, topSpeed: st.maxSpeed, sectors: st.deliveries, vehicleId: st.vehicleId });
     updateRecordUI();
     dom.comboEl.classList.remove('is-on');
     dom.game.classList.remove('is-boosting');
     audio.gameOver();
     if (st.duel && NK.online && typeof NK.online.onDuelFinished === 'function') {
-      NK.online.onDuelFinished({ score: finalScore, dist: finalDist, deliveries: st.deliveries });
+      NK.online.onDuelFinished({ score: finalScore, dist: finalDist, time: finalTime, dnf: !finished, deliveries: st.deliveries });
       return;
     }
     setVisible(dom.overScreen, true);
@@ -773,6 +785,14 @@
     st.speed = st.actualSpeed;
     const roadRate = st.actualSpeed * CFG.Z_PER_M;
     st.dist += st.actualSpeed * dt;
+    if (st.dist >= CFG.RACE_DISTANCE) {
+      st.dist = CFG.RACE_DISTANCE;
+      st.raceFinished = true;
+      st.raceDnf = false;
+      finishGameOver();
+      updateHud(true);
+      return;
+    }
     st.travelZ += roadRate * dt;
 
     // timery
