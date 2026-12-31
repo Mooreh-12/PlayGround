@@ -141,8 +141,9 @@ function frame(now) {
     || (!!game.pendingInspection && world.isOfficerAtStall())
   const worldMode = game.phase === 'title' ? 'title' : inspectionCam ? 'inspect' : 'play'
 
-  const canMove = playing && !blocked && !game.paused && !game.pendingInspection && !game.inspection
-  const move = canMove ? getMove() : { x: 0, z: 0, run: false }
+  // Tryb „1 osobowy” zza lady: sterowanie postacią jest celowo wyłączone.
+  // Interakcje obsługują nadal klawisze E/K i przyciski mobilnego UI.
+  const move = { x: 0, z: 0, run: false }
 
   world.update(dt, {
     mode: worldMode,

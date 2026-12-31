@@ -286,7 +286,8 @@ export class World {
     }
     p.mesh.position.set(p.x, 0, p.z)
     p.mesh.rotation.y = p.yaw
-    animatePerson(p.mesh, dt, moving ? 4.0 : 0, this.elapsed)
+    p.mesh.visible = false
+    animatePerson(p.mesh, dt, 0, this.elapsed)
   }
 
   _updateCustomers(dt, customers, active) {
@@ -456,13 +457,13 @@ export class World {
     } else {
       const p = this.player
       if (mobile) {
-        dp.set(p.x * 0.48, 11.8, p.z + 16.0)
-        dl.set(p.x * 0.58, 1.2, p.z - 3.5)
-        fov = 48
+        dp.set(p.x, 3.15, p.z - 0.15)
+        dl.set(p.x * 0.72, 1.55, p.z + 7.8)
+        fov = 56
       } else {
-        dp.set(p.x * 0.58, 8.4, p.z + 10.2)
-        dl.set(p.x * 0.64, 1.15, p.z - 3.2)
-        fov = 43
+        dp.set(p.x, 3.05, p.z - 0.15)
+        dl.set(p.x * 0.65, 1.45, p.z + 8.6)
+        fov = 48
       }
     }
 
