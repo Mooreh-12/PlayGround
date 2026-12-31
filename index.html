@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#1c140d" />
+    <meta name="description" content="Targowisko '80 — humorystyczna gra 3D o handlu ubraniami na polskim targu w 1980 roku. Zamawiaj towar w Unitrze Merkury 80, sprzedawaj, inwestuj i uważaj na milicję." />
+    <title>Targowisko '80 — Handel w PRL</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23a52f25'/%3E%3Ctext x='32' y='45' font-family='Arial Black,Arial' font-size='34' font-weight='900' text-anchor='middle' fill='%23f3e7cf'%3E80%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" aria-label="Targowisko miejskie w PRL, lipiec 1980"></canvas>
+      <div class="fx-grain" aria-hidden="true"></div>
+      <div class="fx-vignette" aria-hidden="true"></div>
+
+      <!-- ── EKRAN STARTOWY ─────────────────────────────────── -->
+      <section id="title-screen" class="screen title-screen" aria-label="Ekran startowy">
+        <div class="title-inner">
+          <div class="title-stamp"><span>★</span> ZIELONY RYNEK • LIPIEC 1980 • MIASTO WOJEWÓDZKIE</div>
+          <h1 class="title-logo" aria-label="Targowisko 80">
+            <span class="logo-targo">TARGOWISKO</span><span class="logo-80">'80</span>
+          </h1>
+          <p class="title-tagline">HANDEL W PRL-U • OD WALIZKI DO WŁASNEGO SKLEPU</p>
+
+          <div class="title-card paper">
+            <p class="title-lead">
+              Lipiec 1980. W kieszeni masz <b>250 zł</b>, w głowie plan na życie, a na straganie siedem ciuchów.
+              Kupuj tanio, sprzedawaj drożej, zamawiaj towar z <b>Unitry Merkury 80</b> i nie daj się złapać milicji.
+            </p>
+            <ul class="title-points">
+              <li><span class="tp-ico">👕</span><div><b>Handluj ubraniami</b> — od koszul z Łodzi po jeansy z USA.</div></li>
+              <li><span class="tp-ico">💻</span><div><b>Zamawiaj towar</b> przez mały komputer: krajowy i droższy z Zachodu.</div></li>
+              <li><span class="tp-ico">🚔</span><div><b>Uważaj na milicję</b> — przekup ją jeansami USA albo oddaj cały utarg.</div></li>
+              <li><span class="tp-ico">📈</span><div><b>Rozwijaj stragan</b>, zdobywaj rangi i uzbieraj <b>7 500 zł</b> na własny sklep.</div></li>
+            </ul>
+            <div class="title-actions">
+              <button id="btn-start" class="btn btn-primary btn-xl" type="button">Start</button>
+              <button id="btn-howto" class="btn btn-ghost btn-lg" type="button">Jak grać?</button>
+            </div>
+            <div class="title-toggles">
+              <button id="toggle-sound-title" class="chip-toggle" type="button" aria-pressed="true">♪ Dźwięk: WŁ.</button>
+              <button id="toggle-voice-title" class="chip-toggle" type="button" aria-pressed="true">🎙 Lektor: WŁ.</button>
+            </div>
+          </div>
+          <div class="title-foot">
+            <span><kbd>WASD</kbd> / strzałki — ruch</span><span><kbd>E</kbd> — interakcja</span><span><kbd>K</kbd> — komputer</span><span><kbd>Esc</kbd> — zamknij okno</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── HUD ────────────────────────────────────────────── -->
+      <div id="hud" class="hud hidden" aria-live="off">
+        <div class="hud-top">
+          <section class="hud-card hud-day" aria-label="Dzień, godzina i ranga">
+            <div class="hud-row hud-row-top">
+              <span id="hud-date" class="hud-date">6 lipca 1980</span>
+              <span id="hud-event" class="hud-pill">Zwykły dzień</span>
+            </div>
+            <div class="hud-row hud-clock-row">
+              <span id="hud-clock" class="hud-clock">08:00</span>
+              <span id="hud-day-count" class="hud-day-count">Dzień 1 / 18</span>
+            </div>
+            <div class="hud-row hud-rank-row">
+              <span id="hud-rank" class="rank-badge">Dorabiacz z walizki</span>
+              <span id="hud-rep" class="rank-rep">0 / 18 pkt</span>
+            </div>
+            <div class="meter"><div id="hud-rep-bar" class="meter-fill rank"></div></div>
+            <div id="hud-rep-hint" class="hud-small"></div>
+          </section>
+
+          <section class="hud-center" aria-label="Podejrzenie milicji">
+            <div class="risk-card">
+              <div class="risk-head"><span class="risk-title">PODEJRZENIE MILICJI</span><b id="hud-risk-label">SPOKÓJ</b></div>
+              <div class="risk-bar">
+                <div id="hud-risk-fill" class="risk-fill" data-level="low"></div>
+                <i class="risk-notch" style="left: 40%"></i><i class="risk-notch" style="left: 70%"></i>
+              </div>
+              <div id="hud-risk-hint" class="risk-hint">Trzymaj czysty interes albo miej jeansy USA na łapówkę.</div>
+            </div>
+            <div id="day-banner" class="day-banner hidden">
+              <span id="day-banner-label" class="day-banner-label">DZIEŃ 1</span>
+              <div class="day-banner-copy"><b id="day-banner-title">Targ żyje własnym rytmem</b><small id="day-banner-deck"></small></div>
+            </div>
+          </section>
+
+          <section class="hud-card hud-money" aria-label="Kasa i cel">
+            <div class="hud-row hud-money-main"><span class="money-label">KASA</span><span id="hud-cash" class="money-value">250 zł</span></div>
+            <div class="hud-row hud-money-sub">
+              <span>Utarg dnia: <b id="hud-utarg">0 zł</b></span>
+              <span>Cel: <b id="hud-goal">0 / 7 500 zł</b></span>
+            </div>
+            <div class="meter"><div id="hud-goal-bar" class="meter-fill gold"></div></div>
+            <div class="hud-tools">
+              <button id="btn-open-computer" class="tool-btn tool-primary" type="button" title="Otwórz komputer (K)">💻 <span>Komputer</span></button>
+              <button id="btn-sound" class="tool-btn" type="button" title="Dźwięk" aria-pressed="true">♪</button>
+              <button id="btn-voice" class="tool-btn" type="button" title="Dubbing lektora" aria-pressed="true">🎙</button>
+              <button id="btn-pause" class="tool-btn" type="button" title="Pauza (P)">⏸</button>
+              <button id="btn-help" class="tool-btn" type="button" title="Jak grać">?</button>
+              <button id="btn-close-day" class="tool-btn tool-close hidden" type="button" title="Zamknij stragan">Zamknij dzień</button>
+            </div>
+          </section>
+        </div>
+
+        <aside id="hud-stock" class="hud-stock paper" aria-label="Stan magazynku">
+          <div class="stock-head"><span>MAGAZYNEK</span><b id="stock-count">7 / 24</b></div>
+          <div class="meter"><div id="stock-bar" class="meter-fill rust"></div></div>
+          <div id="stock-list" class="stock-list"></div>
+          <div id="stock-pending" class="stock-pending"></div>
+        </aside>
+
+        <div id="toasts" class="toasts" aria-live="polite"></div>
+
+        <div id="customer-card" class="customer-card paper" aria-live="polite">
+          <div id="cust-idle" class="cust-idle">
+            <div class="cust-idle-title" id="cust-idle-title">Kolejka pusta</div>
+            <div class="cust-idle-sub" id="cust-idle-sub">Klienci zaraz podejdą. Możesz też zamówić towar w komputerze.</div>
+          </div>
+          <div id="cust-active" class="cust-active hidden">
+            <div class="cust-head">
+              <div class="cust-avatar" id="cust-avatar">👵</div>
+              <div class="cust-who">
+                <div class="cust-name" id="cust-name">Pani Halina</div>
+                <div class="cust-quote" id="cust-quote">…</div>
+              </div>
+              <div class="cust-queue" id="cust-queue">1/5</div>
+            </div>
+            <div class="cust-want">
+              <div class="want-icon" id="cust-icon">👔</div>
+              <div class="want-info">
+                <div class="want-label">Klient chce kupić</div>
+                <div class="want-name" id="cust-item">Koszula w kratę</div>
+                <div class="want-meta" id="cust-meta">1 szt. • na stanie: 3</div>
+              </div>
+              <div class="want-price"><span class="want-price-label">Oferta</span><b id="cust-price">34 zł</b></div>
+            </div>
+            <div class="patience-row">
+              <span>Cierpliwość</span>
+              <div class="meter"><div id="cust-patience" class="meter-fill patience" data-level="high"></div></div>
+            </div>
+            <div class="cust-warning hidden" id="cust-warning">Brak towaru na stanie — przeproś klienta lub zamów dostawę.</div>
+            <div class="cust-actions">
+              <button id="btn-sell" class="btn btn-primary" type="button">Sprzedaj <b id="btn-sell-price">34 zł</b></button>
+              <button id="btn-haggle" class="btn btn-secondary" type="button">Targuj się <small id="btn-haggle-chance">60%</small></button>
+              <button id="btn-refuse" class="btn btn-ghost" type="button">Odmów</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="customer-bubble" class="speech-bubble customer-bubble hidden"></div>
+        <div id="officer-bubble" class="speech-bubble officer-bubble hidden">MILICJA • Kontrola!</div>
+
+        <div id="hud-prompt" class="hud-prompt hidden"><kbd>E</kbd><span id="hud-prompt-text"></span></div>
+        <div id="hud-controls" class="hud-controls">
+          <span><kbd>WASD</kbd> ruch</span><span><kbd>Shift</kbd> bieg</span><span><kbd>E</kbd> interakcja</span><span><kbd>K</kbd> komputer</span>
+        </div>
+
+        <div id="touch-controls" class="touch-controls">
+          <div id="joystick" class="joystick" aria-label="Joystick ruchu"><div id="joystick-knob" class="joystick-knob"></div></div>
+          <div class="touch-actions">
+            <button id="btn-touch-computer" class="touch-btn" type="button">💻<small>Komputer</small></button>
+            <button id="btn-touch-interact" class="touch-btn" type="button">✋<small>Obsłuż</small></button>
+          </div>
+        </div>
+
+        <div id="narrator" class="narrator hidden" role="status">
+          <span class="narrator-tag">🎙 LEKTOR</span><span id="narrator-text" class="narrator-text"></span>
+        </div>
+      </div>
+
+      <div id="overlay" class="overlay hidden" aria-hidden="true">
+        <div id="overlay-backdrop" class="overlay-backdrop"></div>
+        <div id="overlay-content" class="overlay-content" role="dialog" aria-modal="true"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

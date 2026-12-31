@@ -1,0 +1,20 @@
+{
+  "name": "targowisko-80",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@fontsource/pt-mono": "^6.0.0",
+    "@fontsource/pt-sans": "^6.0.0",
+    "@fontsource/russo-one": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^7.3.6"
+  }
+}
