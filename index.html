@@ -7,8 +7,8 @@
     <meta name="description" content="Targowisko '80 — humorystyczna gra 3D o handlu ubraniami na polskim targu w 1980 roku. Zamawiaj towar w Unitrze Merkury 80, sprzedawaj, inwestuj i uważaj na milicję." />
     <title>Targowisko '80 — Handel w PRL</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23a52f25'/%3E%3Ctext x='32' y='45' font-family='Arial Black,Arial' font-size='34' font-weight='900' text-anchor='middle' fill='%23f3e7cf'%3E80%3C/text%3E%3C/svg%3E" />
-    <script type="module" crossorigin src="./assets/index-BsAqu1-t.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-okhZIYzn.css">
+    <script type="module" crossorigin src="./assets/index-Bb0phUEF.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Db3JUZ5y.css">
   </head>
   <body>
     <div id="app">
@@ -90,6 +90,7 @@
             <div class="hud-row hud-money-main"><span class="money-label">KASA</span><span id="hud-cash" class="money-value">250 zł</span></div>
             <div class="hud-row hud-money-sub">
               <span>Utarg dnia: <b id="hud-utarg">0 zł</b></span>
+              <span class="hud-usd">Teczka: <b id="hud-usd">0 USD</b></span>
               <span>Cel: <b id="hud-goal">0 / 7 500 zł</b></span>
             </div>
             <div class="meter"><div id="hud-goal-bar" class="meter-fill gold"></div></div>
@@ -150,6 +151,14 @@
               <button id="btn-sell" class="btn btn-primary" type="button">Sprzedaj <b id="btn-sell-price">34 zł</b></button>
               <button id="btn-haggle" class="btn btn-secondary" type="button">Targuj się <small id="btn-haggle-chance">60%</small></button>
               <button id="btn-refuse" class="btn btn-ghost" type="button">Odmów</button>
+            </div>
+            <div id="currency-actions" class="currency-actions hidden">
+              <div class="currency-note" id="currency-note">Nielegalna wymiana walut. Milicja może być blisko.</div>
+              <div class="currency-buttons">
+                <button id="btn-usd-buy" class="btn btn-secondary" type="button">Kup 5 USD</button>
+                <button id="btn-usd-sell" class="btn btn-primary" type="button">Sprzedaj 5 USD</button>
+                <button id="btn-usd-refuse" class="btn btn-ghost" type="button">Odmów</button>
+              </div>
             </div>
           </div>
         </div>
