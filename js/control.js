@@ -363,7 +363,6 @@
       QuizGame.timeout(gs);
       playSound('wrong'); vibrate([25, 40, 25]);
       emitHost();
-      scheduleNextTimeout();
     }, (gs.qDuration || 18) * 1000);
   }
   function revealNowHost() {
@@ -372,17 +371,15 @@
     if (!gs || gs.phase !== 'question') return;
     QuizGame.reveal(gs);
     emitHost();
-    scheduleNextTimeout();
   }
-  function scheduleNextTimeout() {
-    clearTimeout(S.nextTimeout);
+  function nextQuestionHost() {
+    clearTimeout(S.gameTimeout); clearTimeout(S.nextTimeout);
+    S.gameTimeout = null; S.nextTimeout = null;
     const gs = S.gs;
-    S.nextTimeout = setTimeout(() => {
-      if (S.gs !== gs || gs.phase !== 'reveal') return;
-      const ended = QuizGame.nextRound(gs);
-      if (ended) finishMatchHost();
-      else { playSound('pop'); emitHost(); }
-    }, 4800);
+    if (!gs || gs.phase !== 'reveal') return;
+    const ended = QuizGame.nextRound(gs);
+    if (ended) finishMatchHost();
+    else { playSound('pop'); emitHost(); }
   }
   function finishMatchHost() {
     clearGameTimers();
@@ -434,6 +431,10 @@
         playSound('pop');
         emitHost();
       }
+      return;
+    }
+    if (type === 'next') {
+      if (gs.phase === 'reveal') nextQuestionHost();
       return;
     }
   }
@@ -516,6 +517,10 @@
     }
     if (act.type === 'lifeline') {
       sendDuelAction({ t: 'lifeline', kind: act.kind });
+      return;
+    }
+    if (act.type === 'next') {
+      if (gs.phase === 'reveal') sendDuelAction({ t: 'next' });
       return;
     }
     if (act.type === 'answer') {
