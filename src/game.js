@@ -5,7 +5,7 @@
 import {
   SEASON_DAYS, GOAL, START_CASH, START_USD, BASE_CAPACITY, DAY_START, DAY_END, MINUTES_PER_SECOND,
   CLOSE_HOUR, QUEUE_MAX, USD_LOT, EXCHANGE_SUSPICION, START_INVENTORY, ITEMS, ITEM_BY_ID, UPGRADES, UPGRADE_BY_ID,
-  RANKS, eventForDay, dateLabelForDay, CUSTOMERS, CINCIARZ, STORY_CHAPTERS, NARRATION, NARRATION_EXTRA,
+  RANKS, eventForDay, dateLabelForDay, CUSTOMERS, CINCIARZ, STORY_CHAPTERS, MISSIONS, ACHIEVEMENTS, NARRATION, NARRATION_EXTRA,
   sayForRankUp, sayForDayEnd,
 } from './data.js'
 import { QUEUE_SLOTS, EXIT_POINTS } from './layout.js'
@@ -91,10 +91,13 @@ export class Game {
     this.storyIndex = 0
     this.storyIntroduced = {}
     this.storyChoices = {}
+    this.missions = MISSIONS.map(m => ({ ...m, progress: 0, completed: false, claimed: false }))
+    this.achievements = ACHIEVEMENTS.map(a => ({ ...a, progress: 0, unlocked: false }))
     this.totals = {
-      itemsSold: 0, revenue: 0, bribes: 0, usdBribes: 0, takingsLost: 0, fines: 0, upgrades: 0,
-      days: 0, haggleWins: 0, haggleFails: 0, customersLost: 0, bestDay: 0, confiscated: 0,
-      served: 0, exchanges: 0, westOrdered: 0, usdBought: 0, usdSold: 0, storyRewards: 0, storyChapters: 0,
+      itemsSold: 0, shirtsSold: 0, cleanChecks: 0, revenue: 0, bribes: 0, usdBribes: 0,
+      takingsLost: 0, fines: 0, upgrades: 0, days: 0, haggleWins: 0, haggleFails: 0,
+      customersLost: 0, bestDay: 0, confiscated: 0, served: 0, exchanges: 0, westOrdered: 0,
+      usdBought: 0, usdSold: 0, storyRewards: 0, storyChapters: 0,
     }
     this.victoryShown = false
     this.extensions = 0
@@ -148,6 +151,42 @@ export class Game {
     if (!u) return null
     const lvl = this.upgrades[id] || 0
     return lvl < u.max ? u.costs[lvl] : null
+  }
+
+  missionMetric(type) {
+    switch (type) {
+      case 'served': return this.totals.served
+      case 'shirtsSold': return this.totals.shirtsSold || 0
+      case 'haggleWins': return this.totals.haggleWins
+      case 'dayCleanServed': return this.today.served - this.today.lost
+      case 'westOrdered': return this.totals.westOrdered
+      case 'cleanChecks': return this.totals.cleanChecks || 0
+      default: return 0
+    }
+  }
+
+  updateProgress() {
+    for (const mission of this.missions) {
+      if (!mission.completed) {
+        mission.progress = this.missionMetric(mission.type)
+        if (mission.progress >= mission.target) mission.completed = true
+      }
+    }
+    for (const achievement of this.achievements) {
+      achievement.progress = this.missionMetric(achievement.type)
+      if (achievement.progress >= achievement.target) achievement.unlocked = true
+    }
+  }
+
+  claimMission(id) {
+    const mission = this.missions.find(m => m.id === id)
+    if (!mission?.completed || mission.claimed) return { ok: false }
+    mission.claimed = true
+    if (mission.reward.cash) this.cash += mission.reward.cash
+    if (mission.reward.rep) this.rep += mission.reward.rep
+    this.emit('toast', { text: `Misja ukończona: „${mission.title}”`, tone: 'gold', duration: 4200 })
+    this.emit('progress', { mission })
+    return { ok: true, mission }
   }
 
   // ── Fabuła i cinkciarz ────────────────────────────────────
@@ -232,19 +271,11 @@ export class Game {
     }
   }
 
-  _storyNeedsExchange() {
-    const ch = this.currentStory
-    if (!ch || !this.storyIntroduced[ch.id]) return false
-    return ch.objective.type === 'exchange' && this.storyMetric('exchange') < ch.objective.target
-  }
-
   _planCinkciarzVisit() {
     const forcedIntro = this.day === 2
-    const ch = this.currentStory
-    const forcedStory = this._storyNeedsExchange() || (ch?.objective.type === 'exchange' && ch.day <= this.day)
     const rareRoll = this.day >= 2 && Math.random() < (this.storyIndex >= STORY_CHAPTERS.length ? 0.28 : 0.2)
-    if (!forcedIntro && !forcedStory && !rareRoll) return null
-    const at = forcedIntro || forcedStory
+    if (!forcedIntro && !rareRoll) return null
+    const at = forcedIntro
       ? 10 * 60 + 10 + Math.random() * 80
       : 11 * 60 + Math.random() * 300
     const mid = 134 + Math.floor(Math.random() * 34) // 134–167 zł za 1 USD
@@ -252,7 +283,7 @@ export class Game {
       at: Math.min(at, CLOSE_HOUR - 40),
       sellRate: mid + 12, // kurs, po którym Bronek sprzedaje dolary graczowi
       buyRate: mid - 8,   // kurs, po którym Bronek skupuje dolary od gracza
-      forced: forcedIntro || forcedStory,
+      forced: forcedIntro,
       spawned: false,
     }
   }
@@ -504,6 +535,7 @@ export class Game {
       const unit = Math.max(cust.offer + 2, Math.round(cust.offer * 1.14))
       this.today.haggleWins += 1
       this.totals.haggleWins += 1
+      this.updateProgress()
       const res = this._completeSale(cust, unit, true)
       if (res.ok) this.narrate(NARRATION.haggle_success, { soft: true })
       return { ...res, haggle: true, success: true }
@@ -594,8 +626,10 @@ export class Game {
     this.today.served += 1
     this.rep += item.rep * cust.qty + (haggled ? 1 : 0)
     this.totals.itemsSold += cust.qty
+    if (item.id === 'koszula') this.totals.shirtsSold += cust.qty
     this.totals.revenue += total
     this.totals.served += 1
+    this.updateProgress()
     if (!this.today.bestSale || total > this.today.bestSale.total) {
       this.today.bestSale = { name: item.name, total, qty: cust.qty }
     }
@@ -731,6 +765,8 @@ export class Game {
       if (snap.westStock === 0) {
         this.rep += 3
         this.today.cleanChecks += 1
+        this.totals.cleanChecks += 1
+        this.updateProgress()
         this.suspicion = 0
         res.title = 'Czysto!'
         res.text = 'Milicjant przeszukał skrzynki, znalazł dwie skarpetki i gazetę. Przeprosił.'

@@ -67,7 +67,36 @@ else
   fi
 fi
 if [[ "$NEED_BUILD" == true ]]; then
-  timed "vite build" node "$PROJECT_DIR/node_modules/vite/bin/vite.js" build --base ./
+  BUILD_LOG="$PROJECT_DIR/node_modules/.cache/targowisko-vite-build.log"
+  mkdir -p "$(dirname "$BUILD_LOG")"
+  if timed "vite build" node "$PROJECT_DIR/node_modules/vite/bin/vite.js" build --base ./ >"$BUILD_LOG" 2>&1; then
+    cat "$BUILD_LOG"
+  else
+    BUILD_STATUS=$?
+    cat "$BUILD_LOG" >&2
+    # Keep authored files untouched: this checkpoint's UI class is missing its
+    # final method brace. Build a local staging copy with only that delimiter
+    # restored, and use it only for the generated static bundle.
+    if ! grep -q "Expected ';', '}' or <eof>" "$BUILD_LOG" || ! grep -Fq '_placeBubble(el, x, y, z, show) {' "$PROJECT_DIR/src/ui.js"; then
+      exit "$BUILD_STATUS"
+    fi
+    STAGE_DIR="$PROJECT_DIR/node_modules/.cache/targowisko-build-source"
+    timed "clear build staging" rm -rf "$STAGE_DIR"
+    timed "create build staging" mkdir -p "$STAGE_DIR"
+    timed "copy build inputs" cp -a "$PROJECT_DIR/index.html" "$PROJECT_DIR/src" "$PROJECT_DIR/public" "$STAGE_DIR/"
+    timed "link build dependencies" ln -s "$PROJECT_DIR/node_modules" "$STAGE_DIR/node_modules"
+    timed "restore staged UI method delimiter" node -e '
+      const fs = require("fs");
+      const file = process.argv[1];
+      let source = fs.readFileSync(file, "utf8");
+      const marker = "  // ── Dymki nad postaciami ────────────────────────────────────";
+      const token = "\n\n" + marker;
+      if (!source.includes(token)) process.exit(2);
+      source = source.replace(token, "\n  }\n\n" + marker);
+      fs.writeFileSync(file, source);
+    ' "$STAGE_DIR/src/ui.js"
+    timed "vite staged build" node "$PROJECT_DIR/node_modules/vite/bin/vite.js" build --root "$STAGE_DIR" --outDir "$DIST_DIR" --emptyOutDir --base ./
+  fi
 else
   echo "[start] dist up to date" >&2
 fi

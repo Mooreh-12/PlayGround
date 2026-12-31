@@ -43,7 +43,60 @@ export function computerHTML({ game, tab = 'catalog', cart = {}, message = null 
     </div>`
 
   let body = ''
-  if (tab === 'catalog') {
+  if (tab === 'missions') {
+    const cards = game.missions.map(mission => {
+      const progress = Math.min(mission.progress ?? 0, mission.target)
+      const pct = mission.target > 0 ? (progress / mission.target) * 100 : 100
+      const state = mission.claimed ? 'ODEBRANO' : mission.completed ? 'GOTOWA' : 'W TRAKCIE'
+      const reward = []
+      if (mission.reward?.cash) reward.push(`${formatZl(mission.reward.cash)} gotówki`)
+      if (mission.reward?.rep) reward.push(`+${mission.reward.rep} rep.`)
+      return `
+        <div class="crt-mission ${mission.completed ? 'completed' : ''} ${mission.claimed ? 'claimed' : ''}">
+          <div class="crt-mission-head">
+            <div>
+              <b>${esc(mission.title)}</b>
+              <small>${esc(mission.text)}</small>
+            </div>
+            <span class="crt-mission-state">${state}</span>
+          </div>
+          <div class="crt-progress" role="progressbar" aria-label="${esc(mission.title)}" aria-valuemin="0" aria-valuemax="${mission.target}" aria-valuenow="${progress}">
+            <i style="width:${clamp(pct, 0, 100).toFixed(1)}%"></i>
+          </div>
+          <div class="crt-mission-meta">
+            <span>POSTĘP: <b>${progress} / ${mission.target}</b></span>
+            <span>NAGRODA: <b>${esc(reward.join(' • ') || '—')}</b></span>
+          </div>
+          <button type="button" class="crt-btn ${mission.completed && !mission.claimed ? 'primary' : 'ghost'}" data-act="mission-claim" data-id="${mission.id}" ${mission.completed && !mission.claimed ? '' : 'disabled'}>
+            ${mission.claimed ? 'ODEBRANO' : mission.completed ? 'ODBierz NAGRODĘ' : 'WYMAGA UKOŃCZENIA'}
+          </button>
+        </div>`
+    }).join('')
+    body = `<div class="crt-section-note">MISJE WYMAGAJĄ RĘCZNEGO ODBIORU NAGRODY.</div>${cards}`
+  } else if (tab === 'achievements') {
+    const cards = game.achievements.map(achievement => {
+      const progress = Math.min(achievement.progress ?? 0, achievement.target)
+      const pct = achievement.target > 0 ? (progress / achievement.target) * 100 : 100
+      return `
+        <div class="crt-achievement ${achievement.unlocked ? 'unlocked' : 'locked'}">
+          <div class="crt-ach-icon" aria-hidden="true">${esc(achievement.icon || '🏆')}</div>
+          <div class="crt-ach-main">
+            <div class="crt-ach-head">
+              <div>
+                <b>${esc(achievement.title)}</b>
+                <small>${esc(achievement.text)}</small>
+              </div>
+              <span class="crt-ach-state">${achievement.unlocked ? 'ODBLOCKOWANE' : 'ZABLOKOWANE'}</span>
+            </div>
+            <div class="crt-progress" role="progressbar" aria-label="${esc(achievement.title)}" aria-valuemin="0" aria-valuemax="${achievement.target}" aria-valuenow="${progress}">
+              <i style="width:${clamp(pct, 0, 100).toFixed(1)}%"></i>
+            </div>
+            <div class="crt-ach-meta">POSTĘP: <b>${progress} / ${achievement.target}</b></div>
+          </div>
+        </div>`
+    }).join('')
+    body = `<div class="crt-section-note">OSIĄGNIĘCIA OD BLOKUJĄ SIĘ AUTOMATYCZNIE PO SPEŁNIENIU CELU.</div>${cards}`
+  } else if (tab === 'catalog') {
     const cards = ITEMS.map(item => {
       const unlocked = game.isUnlocked(item)
       const reqRank = item.req?.rank
@@ -152,6 +205,8 @@ export function computerHTML({ game, tab = 'catalog', cart = {}, message = null 
           <div class="crt-tabs" role="tablist" aria-label="Program komputerowy">
             <button type="button" class="crt-tab ${tab === 'catalog' ? 'active' : ''}" data-act="comp-tab" data-tab="catalog" role="tab" aria-selected="${tab === 'catalog'}">▣ KATALOG TOWARU</button>
             <button type="button" class="crt-tab ${tab === 'upgrades' ? 'active' : ''}" data-act="comp-tab" data-tab="upgrades" role="tab" aria-selected="${tab === 'upgrades'}">⚙ INWESTYCJE</button>
+            <button type="button" class="crt-tab ${tab === 'missions' ? 'active' : ''}" data-act="comp-tab" data-tab="missions" role="tab" aria-selected="${tab === 'missions'}">★ MISJE</button>
+            <button type="button" class="crt-tab ${tab === 'achievements' ? 'active' : ''}" data-act="comp-tab" data-tab="achievements" role="tab" aria-selected="${tab === 'achievements'}">🏆 OSIĄGNIĘCIA</button>
           </div>
           ${message ? `<div class="crt-message ${message.tone === 'err' ? 'err' : ''}" role="status">${esc(message.text)}</div>` : ''}
           <div class="crt-body">${body}</div>

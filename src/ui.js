@@ -439,10 +439,25 @@ export class UI {
       const act = btn.dataset.act
       if (act === 'comp-close') { this.closeOverlay(); return }
       if (act === 'comp-tab') {
-        this.compTab = btn.dataset.tab === 'upgrades' ? 'upgrades' : 'catalog'
+        const tab = btn.dataset.tab
+        this.compTab = ['catalog', 'upgrades', 'missions', 'achievements'].includes(tab) ? tab : 'catalog'
         this.compMsg = null
         this.audio.key()
         this.renderComputer(true)
+        return
+      }
+      if (act === 'mission-claim') {
+        const id = btn.dataset.id
+        const res = this.game.claimMission(id)
+        if (res.ok) {
+          this.compMsg = { text: `Odebrano nagrodę: ${res.mission.title}.` }
+          this.audio.click()
+        } else {
+          this.compMsg = { tone: 'err', text: 'Nagroda jest niedostępna lub została już odebrana.' }
+          this.audio.error()
+        }
+        this.renderComputer(true)
+        this.updateHUD(true)
         return
       }
       if (act === 'comp-qty') {
@@ -931,6 +946,10 @@ export class UI {
       setText('cust-quote', cust.quote)
       setText('cust-queue', `${g.queue.length} os.`)
       setText('cust-item', item.name)
+      const regularActions = activeEl.querySelector('.cust-actions')
+      if (regularActions) regularActions.classList.remove('hidden')
+      const currencyActions = $('currency-actions')
+      if (currencyActions) currencyActions.classList.add('hidden')
       const iconEl = $('cust-icon')
       if (iconEl) {
         iconEl.textContent = itemIcon(item)
@@ -964,6 +983,7 @@ export class UI {
       if (btnRefuse) btnRefuse.disabled = locked
       this._patienceLevel = ''
       this._syncCardHeight()
+      }
     }
 
     const frac = clamp(cust.patience / cust.patienceMax, 0, 1)

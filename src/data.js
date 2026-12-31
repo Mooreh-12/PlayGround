@@ -239,6 +239,21 @@ export const CINCIARZ = {
 }
 
 // Główna fabuła sezonu. Cele są liczone przez Game na podstawie bieżącego stanu gry.
+export const MISSIONS = [
+  { id: 'poranek', title: 'Pierwszy poranek', text: 'Obsłuż 3 klientów.', type: 'served', target: 3, reward: { cash: 80, rep: 2 } },
+  { id: 'lodziarz', title: 'Łodzki smak', text: 'Sprzedaj 4 koszule.', type: 'shirtsSold', target: 4, reward: { cash: 100, rep: 2 } },
+  { id: 'targowanie', title: 'Twarda negocjacja', text: 'Wygraj 3 targowania.', type: 'haggleWins', target: 3, reward: { cash: 140, rep: 3 } },
+  { id: 'kolejka-wiek', title: 'Król kolejki', text: 'Obsłuż 8 klientów bez straty w jednym dniu.', type: 'dayCleanServed', target: 8, reward: { cash: 220, rep: 4 } },
+]
+
+export const ACHIEVEMENTS = [
+  { id: 'pierwsza-sztuka', title: 'Pierwsza sztuka', text: 'Sprzedaj pierwszy towar.', type: 'served', target: 1, icon: '👕' },
+  { id: 'staly-klient', title: 'Stały klient', text: 'Obsłuż łącznie 25 klientów.', type: 'served', target: 25, icon: '🤝' },
+  { id: 'targowisko', title: 'Duch targowiska', text: 'Wygraj 10 targowań.', type: 'haggleWins', target: 10, icon: '⚖️' },
+  { id: 'import', title: 'Chcą towaru z Zachodu', text: 'Zamów 5 sztuk towaru importowego.', type: 'westOrdered', target: 5, icon: '📦' },
+  { id: 'czysta-kontrola', title: 'Czysta skrzynka', text: 'Przejdź 3 kontrole bez mandatu lub konfiskaty.', type: 'cleanChecks', target: 3, icon: '🛡️' },
+]
+
 export const STORY_CHAPTERS = [
   {
     id: 'walizka', day: 1, kicker: 'ROZDZIAŁ I • SPADEK',
@@ -275,9 +290,9 @@ export const STORY_CHAPTERS = [
         },
       ],
     },
-    objective: { type: 'exchange', target: 1, label: 'Przeprowadź pierwszą wymianę z cinkciarzem' },
+    objective: { type: 'served', target: 5, label: 'Obsłuż 5 klientów na straganie' },
     reward: { cash: 90, rep: 2 },
-    outro: 'Teczka znika pod marynarką, a w kieszeni zostaje obcy, lekko wilgotny zapach dolarów. Bronek obiecał wpaść jeszcze raz — rzadko, ale wpaść.',
+    outro: 'Teczka znika pod marynarką, ale przede wszystkim znika kolejka. Ludzie poznali ladę, cenę i nazwisko — dobry początek własnej reputacji.',
   },
   {
     id: 'kolejka', day: 3, kicker: 'ROZDZIAŁ III • KOLEJKA',
@@ -323,9 +338,9 @@ export const STORY_CHAPTERS = [
       '— Kupuj, sprzedawaj, nie pytaj — rzuca. — Prawdziwe pieniądze nie śmierdzą. Ale uważaj: każda wymiana to kolejny wpis w notesie kapitan Nowaka.',
       'Dolary możesz użyć na dwa sposoby: wymienić z powrotem u Bronka albo wręczyć pięć banknotów milicji, gdy znajdzie się zbyt blisko Twoich skrzynek.',
     ],
-    objective: { type: 'exchange', target: 2, label: 'Przeprowadź drugą wymianę z cinkciarzem' },
+    objective: { type: 'westOrdered', target: 5, label: 'Zamów łącznie 5 sztuk towaru z Zachodu' },
     reward: { cash: 250, rep: 4 },
-    outro: 'Drugi raz poszło gładko. Bronek znika w tłumie, a Ty wiesz już, że waluta to nie tylko pieniądz — to także sposób na przetrwanie.',
+    outro: 'Bronek znika w tłumie, ale w rejestrze zostaje solidna dostawa. Towar z Zachodu buduje markę straganu — i ostrożność milicji.',
   },
   {
     id: 'plotka', day: 11, kicker: 'ROZDZIAŁ VII • PLOTKA O SKLEPIE',
