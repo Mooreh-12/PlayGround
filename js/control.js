@@ -18,7 +18,7 @@
   let pruneTimer = null;
 
   function cleanNick(n) { return U.cleanNick(n) || 'Gracz'; }
-  function cleanAvatar(a) { return AVATARS.includes(a) ? a : U.pick(AVATARS); }
+  function cleanAvatar(a) { return AVATARS.includes(a) || (typeof a === 'string' && a.length <= 24000 && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(a)) ? a : U.pick(AVATARS); }
   function myPublic() { return { id: S.myId, nick: S.profile.nick, avatar: S.profile.avatar }; }
   function makePlayer(idx, p) {
     return { id: p.id || S.myId, nick: p.nick, avatar: p.avatar, color: PLAYER_COLORS[idx] || '#ff4f8b', soft: PLAYER_SOFT[idx] || '#ffd6e4' };
@@ -577,6 +577,41 @@
     toast('Profil zaktualizowany!');
     playSound('pop');
   }
+  function readAvatarFile(file, isProfile) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('Wybierz obraz PNG, JPG lub WebP.'); return; }
+    if (file.size > 12 * 1024 * 1024) { toast('Zdjęcie jest za duże (maksymalnie 12 MB).'); return; }
+    const reader = new FileReader();
+    reader.onerror = () => toast('Nie udało się odczytać zdjęcia.');
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => toast('Nie udało się otworzyć tego zdjęcia.');
+      image.onload = () => {
+        const side = 160, scale = Math.min(1, side / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { toast('Przeglądarka nie może przetworzyć zdjęcia.'); return; }
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const avatar = canvas.toDataURL('image/jpeg', 0.78);
+        if (avatar.length > 24000) { toast('Nie udało się zmniejszyć zdjęcia. Wybierz inne.'); return; }
+        if (isProfile) {
+          const nick = document.querySelector('[data-profile-nick]');
+          S.modalNick = nick ? nick.value : S.profile.nick;
+          S.modalAvatar = avatar;
+          renderModal();
+        } else {
+          const nick = document.querySelector('[data-gate-nick]');
+          S.gateNick = nick ? nick.value : S.gateNick;
+          S.gateAvatar = avatar;
+          renderApp();
+        }
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
 
   /* ================= sieć: start ================= */
   let netStarted = false;
@@ -614,6 +649,7 @@
       const again = document.querySelector('[data-gate-nick]'); if (again) again.focus();
       return;
     }
+    if ((el = target.closest('[data-gate-avatar-reset]'))) { S.gateAvatar = U.pick(AVATARS); renderApp(); return; }
     if ((el = target.closest('[data-gate-submit]'))) { submitGate(); return; }
     if ((el = target.closest('[data-close-modal]'))) { closeModal(); playSound('ui'); return; }
     if ((el = target.closest('[data-confirm-yes]'))) {
@@ -641,6 +677,7 @@
       S.modalAvatar = el.dataset.profileAvatar;
       renderModal(); playSound('pop'); return;
     }
+    if ((el = target.closest('[data-profile-avatar-reset]'))) { S.modalAvatar = U.pick(AVATARS); renderModal(); return; }
     if ((el = target.closest('[data-profile-save]'))) { saveProfileEdit(); return; }
     if ((el = target.closest('[data-reset-stats]'))) {
       openConfirm('🗑️', 'Zresetować statystyki?', 'Usuniesz wyniki, osiągnięcia, ranking i historię gier. Tej operacji nie można cofnąć.', 'Resetuj', 'Anuluj', () => {
@@ -686,6 +723,13 @@
       else doLocalAct(act);
       return;
     }
+  });
+  document.addEventListener('change', e => {
+    const target = e.target;
+    if (!(target instanceof HTMLInputElement) || !target.files || !target.files[0]) return;
+    if (target.matches('[data-gate-avatar-file]')) readAvatarFile(target.files[0], false);
+    if (target.matches('[data-profile-avatar-file]')) readAvatarFile(target.files[0], true);
+    target.value = '';
   });
 
   document.addEventListener('input', e => {
