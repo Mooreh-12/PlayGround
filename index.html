@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Quiz Duel</title>
+  <style>
+    :root { --ink:#172035; --muted:#7380a1; --purple:#6c5ce7; --lav:#f0edff; --yellow:#ffd166; --green:#35c89a; --red:#ff6b7a; --surface:#f7f8fc; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100dvh; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--surface); color:var(--ink); }
+    button,input { font:inherit; }
+    button { cursor:pointer; }
+    .phone { min-height:100dvh; max-width:480px; margin:auto; background:#fff; position:relative; overflow:hidden; box-shadow:0 0 50px #1c2a4510; }
+    .screen { display:none; min-height:100dvh; padding:24px 20px calc(88px + env(safe-area-inset-bottom)); }
+    .screen.active { display:block; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+    .brand { display:flex; align-items:center; gap:9px; font-weight:900; font-size:20px; }
+    .brand-mark { width:38px;height:38px;border-radius:12px;background:var(--purple);display:grid;place-items:center;color:white;box-shadow:0 8px 18px #6c5ce733; }
+    .iconbtn { border:0;background:#f1f3f8;width:42px;height:42px;border-radius:14px;color:var(--ink);display:grid;place-items:center;font-size:18px; }
+    h1,h2,h3,p { margin-top:0; }
+    h1 { font-size:27px; line-height:1.12; margin-bottom:8px; }
+    .muted { color:var(--muted); }
+    .profile-card { background:linear-gradient(135deg,#f6f3ff,#fff); border:1px solid #eeeafd; border-radius:24px; padding:16px; display:flex; align-items:center; gap:13px; margin-bottom:18px; }
+    .avatar { width:58px;height:58px;border-radius:18px;background:linear-gradient(135deg,#ffc4a3,#f59e72);display:grid;place-items:center;font-size:31px;overflow:hidden;flex:none; }
+    .avatar img { width:100%;height:100%;object-fit:cover; }
+    .profile-name { font-weight:800; font-size:17px; }
+    .level { color:var(--muted);font-size:13px;margin-top:3px; }
+    .section-title { display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px; }
+    .section-title h3 { margin:0;font-size:16px; }
+    .mode-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
+    .mode { border:1px solid #edf0f5;border-radius:18px;padding:13px;background:white;text-align:left;min-height:108px;transition:.15s; }
+    .mode:active { transform:scale(.98); }
+    .mode.featured { background:var(--lav);border-color:#ded7ff; }
+    .mode-icon { width:40px;height:40px;border-radius:13px;background:white;display:grid;place-items:center;font-size:21px;margin-bottom:9px; }
+    .mode strong { display:block;font-size:14px; }
+    .mode small { color:var(--muted);font-size:11px; }
+    .online-row { display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f1f2f6; }
+    .online-row .avatar { width:43px;height:43px;border-radius:14px;font-size:21px; }
+    .online-info { flex:1; }
+    .online-info strong { display:block;font-size:14px; }
+    .online-info small { color:var(--green);font-size:11px; }
+    .invite { border:0;border-radius:10px;background:var(--lav);color:var(--purple);font-weight:800;font-size:12px;padding:9px 10px; }
+    .invite.sent { background:#edf9f5;color:#27a77d; }
+    .bottom-nav { position:absolute;z-index:5;bottom:0;left:0;right:0;height:74px;padding:8px 18px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #f0f1f5;display:flex;justify-content:space-around; }
+    .nav-item { border:0;background:none;color:#9aa2b5;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:700;min-width:60px; }
+    .nav-item span:first-child { font-size:21px;line-height:23px; }
+    .nav-item.active { color:var(--purple); }
+    .welcome { min-height:100dvh;padding:46px 24px 30px;text-align:center;background:linear-gradient(180deg,#f7f5ff 0,#fff 62%); }
+    .welcome-logo { width:76px;height:76px;margin:0 auto 24px;border-radius:24px;background:var(--purple);display:grid;place-items:center;font-size:42px;color:white;transform:rotate(-4deg);box-shadow:0 18px 30px #6c5ce72b; }
+    .welcome h1 { margin-bottom:7px; }
+    .welcome p { color:var(--muted);margin-bottom:26px;font-size:14px; }
+    .label { display:block;text-align:left;font-weight:800;font-size:13px;margin:13px 0 7px; }
+    .name-input { width:100%;border:1.5px solid #e8eaf1;border-radius:14px;padding:14px 15px;outline:none;background:white; }
+    .name-input:focus { border-color:var(--purple);box-shadow:0 0 0 3px #6c5ce710; }
+    .avatars { display:flex;gap:9px;justify-content:center;margin:8px 0 18px; }
+    .avatar-choice { width:54px;height:54px;border-radius:17px;border:2px solid transparent;background:#f3f1fa;display:grid;place-items:center;font-size:28px;position:relative; }
+    .avatar-choice.selected { border-color:var(--purple);box-shadow:0 5px 14px #6c5ce72a; }
+    .upload-avatar { background:#eef1f7;font-size:21px;overflow:hidden; }
+    .upload-avatar input { position:absolute;inset:0;opacity:0;width:100%; }
+    .primary { width:100%;border:0;border-radius:15px;background:var(--purple);color:white;font-weight:900;padding:16px;box-shadow:0 12px 24px #6c5ce72b; }
+    .primary:disabled { opacity:.55;box-shadow:none; }
+    .categories { display:grid;grid-template-columns:repeat(2,1fr);gap:9px; }
+    .category { border:1px solid #edf0f5;border-radius:16px;background:white;padding:12px;text-align:left;min-height:88px; }
+    .category.selected { border:2px solid var(--purple);background:var(--lav); }
+    .category-icon { font-size:21px;display:block;margin-bottom:7px; }
+    .category strong { display:block;font-size:12px; }
+    .category small { color:var(--muted);font-size:10px; }
+    .search { width:100%;border:0;background:#f3f5f9;border-radius:13px;padding:12px 14px;margin-bottom:12px;outline:none; }
+    .pill { display:inline-flex;border:0;border-radius:20px;padding:8px 11px;background:#f1f3f8;color:var(--muted);font-size:11px;font-weight:800;margin-right:5px; }
+    .pill.active { background:var(--lav);color:var(--purple); }
+    .match-head { background:var(--ink);color:white;margin:-24px -20px 18px;padding:20px 20px 24px;border-radius:0 0 28px 28px; }
+    .players { display:flex;justify-content:space-between;align-items:center; }
+    .player { display:flex;align-items:center;gap:8px; }
+    .player.right { flex-direction:row-reverse;text-align:right; }
+    .player .avatar { width:46px;height:46px;border-radius:15px;font-size:23px;border:2px solid #ffffff55; }
+    .player strong { display:block;font-size:13px; }
+    .score { color:var(--yellow);font-size:12px; }
+    .versus { font-weight:900;font-size:11px;color:#abb3c7; }
+    .round-info { display:flex;justify-content:space-between;margin-bottom:12px;font-size:12px;color:var(--muted); }
+    .timerbar { height:5px;border-radius:5px;background:#eceef4;overflow:hidden;margin-bottom:20px; }
+    .timerbar i { display:block;width:100%;height:100%;background:var(--purple);animation:timer 15s linear forwards; }
+    @keyframes timer { to { width:0 } }
+    .question { font-size:21px;line-height:1.25;margin:0 0 18px;text-align:center; }
+    .answers { display:grid;gap:9px; }
+    .answer { border:1.5px solid #edf0f5;background:white;border-radius:15px;padding:14px 15px;text-align:left;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:10px; }
+    .answer-letter { width:28px;height:28px;border-radius:9px;background:#f1f3f8;display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none; }
+    .answer.correct { border-color:#9fe1c9;background:#effaf6;color:#198866; }
+    .answer.correct .answer-letter { background:var(--green);color:white; }
+    .answer.wrong { border-color:#ffc2c8;background:#fff2f3;color:#c84d5b; }
+    .answer.wrong .answer-letter { background:var(--red);color:white; }
+    .toast { position:fixed;z-index:20;left:50%;bottom:86px;transform:translate(-50%,20px);background:#172035;color:white;padding:12px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;max-width:calc(100% - 40px);white-space:nowrap; }
+    .toast.show { opacity:1;transform:translate(-50%,0); }
+    @media(min-width:700px){ body{background:#eceff7}.phone{margin:24px auto;border-radius:28px;min-height:calc(100dvh - 48px)}.screen{min-height:calc(100dvh - 48px)} }
+  </style>
+</head>
+<body>
+<div class="phone">
+  <section id="welcome" class="welcome active">
+    <div class="welcome-logo">❔</div>
+    <h1>Witaj w Quiz Duel</h1>
+    <p>Stwórz swój profil i weź udział w quizach.</p>
+    <label class="label" for="nickname">Twój nick</label>
+    <input id="nickname" class="name-input" placeholder="np. Mikołaj" maxlength="16" />
+    <label class="label">Wybierz avatar</label>
+    <div class="avatars" id="avatars">
+      <button class="avatar-choice selected" data-avatar="🦊">🦊</button>
+      <button class="avatar-choice" data-avatar="🐼">🐼</button>
+      <button class="avatar-choice" data-avatar="🐯">🐯</button>
+      <button class="avatar-choice" data-avatar="🤖">🤖</button>
+      <label class="avatar-choice upload-avatar" title="Wybierz zdjęcie">＋<input id="photoInput" type="file" accept="image/*" /></label>
+    </div>
+    <button id="startBtn" class="primary" disabled>Rozpocznij</button>
+  </section>
+
+  <section id="home" class="screen">
+    <div class="topbar"><div class="brand"><div class="brand-mark">Q</div> Quiz Duel</div><button class="iconbtn">⚙</button></div>
+    <div class="profile-card"><div id="myAvatar" class="avatar">🦊</div><div><div id="myName" class="profile-name">Gracz</div><div class="level">Poziom 12 · 1 240 pkt</div></div></div>
+    <div class="section-title"><h3>Tryby gry</h3><button class="pill">Zobacz wszystkie</button></div>
+    <div class="mode-grid">
+      <button class="mode featured" data-mode="1v1"><div class="mode-icon">⚔️</div><strong>Duel 1 vs 1</strong><small>Zagraj ze znajomym</small></button>
+      <button class="mode" data-mode="ranked"><div class="mode-icon">🏆</div><strong>Rankingowa</strong><small>Awansuj w lidze</small></button>
+      <button class="mode" data-mode="sprint"><div class="mode-icon">⚡</div><strong>Sprint</strong><small>10 kategorii</small></button>
+      <button class="mode" data-mode="classic"><div class="mode-icon">🎯</div><strong>Klasyczna</strong><small>Wygrana 3:0</small></button>
+    </div>
+    <div class="section-title"><h3>Gracze online <span class="muted">(8)</span></h3><button class="pill">Odśwież</button></div>
+    <div id="onlineList"></div>
+  </section>
+
+  <section id="categories" class="screen">
+    <div class="topbar"><div class="brand"><div class="brand-mark">Q</div> Kategorie</div><button class="iconbtn" data-back="home">←</button></div>
+    <h2>Wybierz kategorię</h2><p class="muted">Masz 5 pytań. Następnie wybór przechodzi na przeciwnika.</p>
+    <input class="search" id="search" placeholder="Szukaj kategorii…" />
+    <div style="margin-bottom:12px"><button class="pill active">Popularne</button><button class="pill">Sport</button><button class="pill">Nauka</button><button class="pill">Kultura</button></div>
+    <div class="categories" id="categoryGrid"></div>
+  </section>
+
+  <section id="game" class="screen">
+    <div class="match-head"><div class="topbar" style="margin-bottom:14px"><button class="iconbtn" style="background:#ffffff18;color:white" data-back="home">×</button><strong>POJEDYnek</strong><span style="width:42px"></span></div>
+      <div class="players"><div class="player"><div id="gameMyAvatar" class="avatar">🦊</div><div><strong id="gameMyName">Ty</strong><span class="score" id="myScore">0 pkt</span></div></div><div class="versus">VS</div><div class="player right"><div class="avatar">🐼</div><div><strong>Luna</strong><span class="score" id="opponentScore">0 pkt</span></div></div></div>
+    </div>
+    <div class="round-info"><strong id="roundLabel">Pytanie 1/5</strong><strong id="categoryLabel">🌍 Geografia</strong></div>
+    <div class="timerbar"><i id="timer"></i></div>
+    <h2 class="question" id="questionText"></h2>
+    <div class="answers" id="answers"></div>
+  </section>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let selectedAvatar='🦊', customAvatar='', name='', opponent='Luna', myScore=0, opponentScore=0, round=0, locked=false;
+const categoryNames=['Geografia','Historia','Sport','Nauka','Technologia','Film','Muzyka','Literatura','Jedzenie','Sztuka','Fakty','Zwierzeta','Motoryzacja','Astronomia','Gra miejska','Biznes','Moda','Biologia','Psychologia','Świat','Informatyka','Matematyka','Polska','Europa','USA','Japonia','Życie','Śmieci','Gry','Celebryci','Medycyna','Przyroda','Programowanie','Internet','Kosmos','Zwierzęta','Kuchnia','Wino','Podróże','Architektura','Mitologia','Prawo','Ekologia','Design','Zdrowie','Książki','Seriale','Anime','Memy','Ludzie','Góry','Morza','Roboty','AI','E-sport','Piłka nożna','Koszykówka','Siatkówka','Tenis','Formuła 1','Olimpiada','Rekordy','Flagi','Stolice','Rzeki','Oceany','Pustynie','Miasta','Prezydenci','Wojny','Odkrycia','Inwencje','Malarstwo','Rzeźba','Fotografia','Kino','Aktory','Środowisko','Chemia','Fizyka','Ziemia','Planety','Gwiazdy','DNA','Geny','Klimat','Energia','Ogrodnictwo','Finanse','Ekonomia','Marketing','Media','Radio','Telewizja','Podcasty','Języki','Słowa','Kultura','Tradycje','Festivals','Kalendarz','Ciekawostki'];
+const icons=['🌍','📜','🏅','🔬','💻','🎬','🎵','📚','🍽️','🎨','💡','🐾','🚗','🔭','🎮','💼','👗','🧬','🧠','🗺️','⌨️','➗','🇵🇱','🇪🇺','🇺🇸','🇯🇵','❤️','♻️','🕹️','⭐','⚕️','🌿','{ }','🌐','🚀','🐾','🍳','🍷','🧳','🏛️','⚡','⚖️','🌱','✏️','💚','📖','📺','🗾','😂','👥','⛰️','🌊','🤖','🧠','🎮','⚽','🏀','🏐','🎾','🏎️','🏅','📊','🚩','🏙️','🏞️','🌊','🏜️','🏙️','🏛️','⚔️','🔎','💡','🖼️','🗿','📷','🎥','🎭','🌍','⚗️','⚛️','🌎','🪐','✨','🧬','🧫','🌦️','⚡','🌻','💰','📈','📣','📻','📺','🎙️','A','Aa','🏛️','🎉','🗓️','❓'];
+const questions={
+  'Geografia':[['Największy ocean świata?',['Atlantyk','Spokojny','Indyjski','Arktyczny'],1],['Stolicą Polski jest?',['Gdańsk','Kraków','Warszawa','Poznań'],2],['Najdłuższa rzeka Europy?',['Ren','Wołga','Dunaj','Łaba'],1]],
+  'Historia':[['Kto był pierwszym cesarzem Rzymu?',['Neron','August','Cezar','Trajan'],1],['W którym roku odbyła się bitwa pod Grunwaldem?',['1410','1492','1569','1660'],0],['Kto odkrył Amerykę w 1492?',['Magellan','Kolumb','Cook','Marco Polo'],1]],
+  'Sport':[['Ile zawodników ma drużyna piłkarska na boisku?',['9','10','11','12'],2],['Kolor tarczy w łucznictwie olimpijskim?',['Zielony','Czerwono-żółty','Niebieski','Czarny'],1],['Turniej Wielkiego Szlema na trawie to?',['Roland Garros','US Open','Australian Open','Wimbledon'],3]],
+  'Nauka':[['Który pierwiastek ma symbol O?',['Osm','Tlen','Złoto','Ołów'],1],['Jednostka siły to?',['Wat','Niuton','Dżul','Pascal'],1],['Najbliższa Ziemi gwiazda to?',['Syriusz','Słońce','Proxima Centauri','Polaris'],1]]
+};
+
+$('#nickname').addEventListener('input', e=>{$('#startBtn').disabled=!e.target.value.trim();});
+$('#avatars').addEventListener('click',e=>{const b=e.target.closest('.avatar-choice:not(.upload-avatar)');if(!b)return;document.querySelectorAll('.avatar-choice').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');selectedAvatar=b.dataset.avatar;customAvatar='';});
+$('#photoInput').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{customAvatar=r.result;document.querySelectorAll('.avatar-choice').forEach(x=>x.classList.remove('selected'));e.target.closest('.avatar-choice').classList.add('selected');e.target.closest('.avatar-choice').innerHTML='<img src="'+customAvatar+'"><input id="photoInput" type="file" accept="image/*">';};r.readAsDataURL(f);});
+$('#startBtn').onclick=()=>{name=$('#nickname').value.trim();$('#myName').textContent=name;$('#gameMyName').textContent=name;setAvatar($('#myAvatar'));setAvatar($('#gameMyAvatar'));show('home');};
+function setAvatar(el){if(customAvatar){el.innerHTML='<img src="'+customAvatar+'">'}else{el.textContent=selectedAvatar}}
+function show(id){document.querySelectorAll('.screen,.welcome').forEach(s=>s.classList.remove('active'));$('#'+id).classList.add('active');}
+
+const people=[['Luna','🐼','1 850 pkt'],['Max','🐯','1 620 pkt'],['Ava','🤖','1 410 pkt'],['Noah','🦊','980 pkt'],['Mila','🐨','890 pkt'],['Leo','🐸','760 pkt']];
+$('#onlineList').innerHTML=people.map(p=>`<div class="online-row"><div class="avatar">${p[1]}</div><div class="online-info"><strong>${p[0]}</strong><small>● online · ${p[2]}</small></div><button class="invite" data-name="${p[0]}">Zaproś</button></div>`).join('');
+$('#onlineList').addEventListener('click',e=>{const b=e.target.closest('.invite');if(!b)return;b.textContent='Wysłano';b.classList.add('sent');opponent=b.dataset.name;toast('Zaproszenie wysłane do '+opponent);setTimeout(()=>showCategories(),700)});
+
+function showCategories(){show('categories');}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>showCategories());
+document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show(b.dataset.back));
+
+const grid=$('#categoryGrid');
+function renderCategories(filter=''){grid.innerHTML=categoryNames.map((c,i)=>{if(filter && !c.toLowerCase().includes(filter.toLowerCase()))return '';return `<button class="category" data-category="${c}"><span class="category-icon">${icons[i]||'❓'}</span><strong>${c}</strong><small>500 pytań</small></button>`}).join('') || '<p class="muted">Brak kategorii</p>';}
+renderCategories();
+$('#search').oninput=e=>renderCategories(e.target.value);
+grid.onclick=e=>{const b=e.target.closest('.category');if(!b)return;document.querySelectorAll('.category').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');setTimeout(()=>startGame(b.dataset.category),180)};
+
+function startGame(category){show('game');myScore=0;opponentScore=0;round=0;$('#myScore').textContent='0 pkt';$('#opponentScore').textContent='0 pkt';$('#categoryLabel').textContent=(icons[categoryNames.indexOf(category)]||'❓')+' '+category;nextQuestion(category)}
+function nextQuestion(category){if(round>=5){toast('Runda zakończona!');setTimeout(()=>showCategories(),900);return}round++;locked=false;$('#roundLabel').textContent=`Pytanie ${round}/5`;
+ let pool=(questions[category]||[...questions['Geografia']]);let q=pool[(round-1)%pool.length];$('#questionText').textContent=q[0];$('#timer').style.animation='none';$('#timer').offsetHeight;$('#timer').style.animation='timer 15s linear forwards';
+ $('#answers').innerHTML=q[1].map((a,i)=>`<button class="answer" data-i="${i}"><span class="answer-letter">${String.fromCharCode(65+i)}</span>${a}</button>`).join('');
+ [...$('#answers').children].forEach(b=>b.onclick=()=>answer(b,q[2],category));
+}
+function answer(button,correct,category){if(locked)return;locked=true;const chosen=+button.dataset.i;if(chosen===correct){button.classList.add('correct');myScore+=100}else{button.classList.add('wrong');[...$('#answers').children][correct].classList.add('correct');}
+ if(Math.random()<.45){opponentScore+=100}$('#myScore').textContent=myScore+' pkt';$('#opponentScore').textContent=opponentScore+' pkt';setTimeout(()=>nextQuestion(category),1000)}
+function toast(text){const t=$('#toast');t.textContent=text;t.classList.add('show');clearTimeout(t.hide);t.hide=setTimeout(()=>t.classList.remove('show'),2200)}
+</script>
+</body>
+</html>
