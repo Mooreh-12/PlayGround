@@ -23,16 +23,16 @@ export class World {
     this.renderer = new THREE.WebGLRenderer({
       canvas, antialias: !this.isCoarse, powerPreference: 'high-performance', alpha: false,
     })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isCoarse ? 1.25 : 1.6))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isCoarse ? 1.35 : 1.75))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.1
+    this.renderer.toneMappingExposure = 1.06
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color('#d9b690')
-    this.scene.fog = new THREE.FogExp2('#e2c09a', 0.0082)
+    this.scene.background = new THREE.Color('#dcc39f')
+    this.scene.fog = new THREE.FogExp2('#e5c79f', 0.0078)
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 240)
     this.time = 0
     this.elapsed = 0
@@ -91,7 +91,7 @@ export class World {
 
     const isBlockedTarget = (target) => {
       if (!(target instanceof Element)) return false
-      return !!target.closest('#hud, #overlay, .screen, .joystick, button, input, select, textarea')
+      return !!target.closest('#hud, #overlay, .screen, button, input, select, textarea')
     }
 
     this._cameraPointerDown = (e) => {
@@ -136,9 +136,9 @@ export class World {
   _build() {
     const scene = this.scene
     // ── Światło ──
-    this.hemi = new THREE.HemisphereLight('#d3e4ff', '#7d644b', 1.25)
+    this.hemi = new THREE.HemisphereLight('#d9e6ef', '#80684f', 1.32)
     scene.add(this.hemi)
-    this.sun = new THREE.DirectionalLight('#ffd3a4', 2.9)
+    this.sun = new THREE.DirectionalLight('#ffe0b2', 3.05)
     this.sun.position.set(-14, 21, 11)
     this.sun.target.position.set(0, 0, 1.5)
     this.sun.castShadow = true

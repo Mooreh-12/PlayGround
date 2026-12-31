@@ -88,7 +88,6 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys.delete(e.code) })
 window.addEventListener('blur', () => {
   keys.clear()
-  ui.resetJoystick()
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) keys.clear()
@@ -101,10 +100,6 @@ function getMove() {
   if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1
   if (keys.has('KeyW') || keys.has('ArrowUp')) z -= 1
   if (keys.has('KeyS') || keys.has('ArrowDown')) z += 1
-  if (ui.joy.active) {
-    x += ui.joy.x
-    z += ui.joy.z
-  }
   const len = Math.hypot(x, z)
   if (len > 1) { x /= len; z /= len }
   return { x, z, run: keys.has('ShiftLeft') || keys.has('ShiftRight') }

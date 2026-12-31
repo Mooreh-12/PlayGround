@@ -35,7 +35,6 @@ export class UI {
     this.cart = {}
     this.compTab = 'catalog'
     this.compMsg = null
-    this.joy = { x: 0, z: 0, active: false, pointerId: null }
     this._hudT = 0
     this._lastNarr = -1e9
     this._lastNarrText = ''
@@ -58,7 +57,6 @@ export class UI {
 
     this._bindStatic()
     this._bindOverlay()
-    this._bindJoystick()
     this._bindGame()
     this._bindOverlayKeys()
     this._syncAudioButtons()
@@ -71,7 +69,7 @@ export class UI {
     try { document.fonts?.ready?.then(() => setTimeout(() => this._syncCardHeight(), 50)) } catch {}
   }
 
-  // Wysokość karty klienta jest współdzielona z CSS (joystick, lektor, toasty)
+  // Wysokość karty klienta jest współdzielona z CSS (lektor, toasty)
   _syncCardHeight() {
     const card = $('customer-card')
     if (!card) return
@@ -225,7 +223,6 @@ export class UI {
     g.on('inspection:open', snap => {
       this.audio.alarm()
       this._mount('inspection', inspectionHTML(snap), { canClose: false, overlayClass: 'inspection-open' })
-      this.resetJoystick()
     })
 
     g.on('inspection:resolved', res => {
@@ -285,7 +282,6 @@ export class UI {
     })
 
     g.on('day:end', payload => {
-      this.resetJoystick()
       const outcome = payload.outcome
       if (outcome === 'victory') this.audio.rankUp()
       else if (outcome === 'seasonEnd') this.audio.whoosh()
@@ -372,7 +368,6 @@ export class UI {
     if (this.game.phase !== 'play') return
     this.paused = true
     this.game.paused = true
-    this.resetJoystick()
     this.audio.click()
     this._mount('pause', pauseHTML(this.game), { canClose: true })
   }
@@ -394,7 +389,6 @@ export class UI {
     this.contentEl.className = 'overlay-content'
     this.contentEl.scrollTop = 0
     this.contentEl.innerHTML = html
-    this.resetJoystick()
   }
 
   _refresh(html) {
@@ -416,7 +410,6 @@ export class UI {
     this.overlayEl.setAttribute('aria-hidden', 'true')
     this.contentEl.className = 'overlay-content'
     this.contentEl.innerHTML = ''
-    this.resetJoystick()
     if (was.type === 'computer') {
       this.audio.computerOff()
       this.compMsg = null
@@ -671,56 +664,6 @@ export class UI {
       this.audio.error()
       this.addToast({ text: res.error || 'Wymiana się nie udała.', tone: 'bad' })
     }
-  }
-
-  // ── Joystick dotykowy ───────────────────────────────────────
-  resetJoystick() {
-    this.joy.x = 0
-    this.joy.z = 0
-    this.joy.active = false
-    this.joy.pointerId = null
-    const knob = $('joystick-knob')
-    if (knob) knob.style.transform = 'translate(-50%, -50%)'
-  }
-
-  _bindJoystick() {
-    const el = $('joystick')
-    const knob = $('joystick-knob')
-    if (!el || !knob) return
-    const move = e => {
-      const rect = el.getBoundingClientRect()
-      if (!rect.width) return
-      const cx = rect.left + rect.width / 2
-      const cy = rect.top + rect.height / 2
-      const max = rect.width * 0.27
-      let dx = e.clientX - cx
-      let dy = e.clientY - cy
-      const len = Math.hypot(dx, dy)
-      if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max }
-      this.joy.x = dx / max
-      this.joy.z = dy / max
-      this.joy.active = Math.hypot(dx, dy) > 3
-      knob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`
-    }
-    el.addEventListener('pointerdown', e => {
-      if (this.overlay) return
-      e.preventDefault()
-      this.joy.pointerId = e.pointerId
-      try { el.setPointerCapture(e.pointerId) } catch {}
-      move(e)
-    })
-    el.addEventListener('pointermove', e => {
-      if (this.joy.pointerId !== e.pointerId) return
-      e.preventDefault()
-      move(e)
-    })
-    const end = e => {
-      if (this.joy.pointerId !== e.pointerId) return
-      this.resetJoystick()
-    }
-    el.addEventListener('pointerup', end)
-    el.addEventListener('pointercancel', end)
-    el.addEventListener('lostpointercapture', end)
   }
 
   // ── HUD ─────────────────────────────────────────────────────
