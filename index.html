@@ -88,6 +88,7 @@
             <div class="hud-row hud-money-main"><span class="money-label">KASA</span><span id="hud-cash" class="money-value">250 zł</span></div>
             <div class="hud-row hud-money-sub">
               <span>Utarg dnia: <b id="hud-utarg">0 zł</b></span>
+              <span class="hud-usd">Teczka: <b id="hud-usd">0 USD</b></span>
               <span>Cel: <b id="hud-goal">0 / 7 500 zł</b></span>
             </div>
             <div class="meter"><div id="hud-goal-bar" class="meter-fill gold"></div></div>
@@ -148,6 +149,14 @@
               <button id="btn-sell" class="btn btn-primary" type="button">Sprzedaj <b id="btn-sell-price">34 zł</b></button>
               <button id="btn-haggle" class="btn btn-secondary" type="button">Targuj się <small id="btn-haggle-chance">60%</small></button>
               <button id="btn-refuse" class="btn btn-ghost" type="button">Odmów</button>
+            </div>
+            <div id="currency-actions" class="currency-actions hidden">
+              <div class="currency-note" id="currency-note">Nielegalna wymiana walut. Milicja może być blisko.</div>
+              <div class="currency-buttons">
+                <button id="btn-usd-buy" class="btn btn-secondary" type="button">Kup 5 USD</button>
+                <button id="btn-usd-sell" class="btn btn-primary" type="button">Sprzedaj 5 USD</button>
+                <button id="btn-usd-refuse" class="btn btn-ghost" type="button">Odmów</button>
+              </div>
             </div>
           </div>
         </div>

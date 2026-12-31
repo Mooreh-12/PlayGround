@@ -240,7 +240,8 @@ export class Game {
 
   _planCinkciarzVisit() {
     const forcedIntro = this.day === 2
-    const forcedStory = this._storyNeedsExchange()
+    const ch = this.currentStory
+    const forcedStory = this._storyNeedsExchange() || (ch?.objective.type === 'exchange' && ch.day <= this.day)
     const rareRoll = this.day >= 2 && Math.random() < (this.storyIndex >= STORY_CHAPTERS.length ? 0.28 : 0.2)
     if (!forcedIntro && !forcedStory && !rareRoll) return null
     const at = forcedIntro || forcedStory
@@ -594,6 +595,7 @@ export class Game {
     this.rep += item.rep * cust.qty + (haggled ? 1 : 0)
     this.totals.itemsSold += cust.qty
     this.totals.revenue += total
+    this.totals.served += 1
     if (!this.today.bestSale || total > this.today.bestSale.total) {
       this.today.bestSale = { name: item.name, total, qty: cust.qty }
     }
@@ -627,6 +629,7 @@ export class Game {
     if (newRank) this.emit('rank:up', { rank: newRank, rankIndex: this.rankIndex })
     this.emit('sale', payload)
     if (speech) this.narrate(speech, { force: speechForce })
+    this._checkStoryProgress()
     return { ok: true, ...payload }
   }
 
@@ -664,6 +667,7 @@ export class Game {
     return {
       westStock: this.westStockUnits,
       jeans: this.inventory.jeansy || 0,
+      usd: this.usd,
       utarg: this.today.utarg,
       cash: this.cash,
       fine: Math.min(this.cash, 400),
@@ -696,6 +700,18 @@ export class Game {
       res.detail = '„Nie widziałem niczego, obywatelu. Miłego handlu.”'
       res.speech = this.flags.firstBribe ? NARRATION_EXTRA.bribe_done : NARRATION.first_bribe
       this.flags.firstBribe = true
+    } else if (choice === 'usdBribe') {
+      if (snap.usd < USD_LOT) return null
+      this.usd -= USD_LOT
+      this.today.usdBribes += 1
+      this.today.usdSpent += USD_LOT
+      this.totals.usdBribes += 1
+      this.suspicion = 0
+      res.title = 'Drobne na kawę'
+      res.text = 'Kapitan przyjmuje pięć dolarów, chowa je do teczki i pyta, czy masz może jeszcze jakieś „pamiątki z wczasów”.'
+      res.detail = '„Nie widziałem żadnych dolarów, obywatelu. To pewnie bony z Pewexu.”'
+      res.speech = this.flags.firstUsdBribe ? NARRATION_EXTRA.usd_bribe : NARRATION.first_usd_bribe
+      this.flags.firstUsdBribe = true
     } else if (choice === 'takings') {
       const amount = this.today.utarg
       this.cash -= amount
@@ -788,6 +804,9 @@ export class Game {
       else this.pendingOrders.push({ itemId: l.itemId, qty: l.qty })
     }
     const hasWest = lines.some(l => l.item.tier === 'west')
+    const westQty = lines.reduce((sum, l) => sum + (l.item.tier === 'west' ? l.qty : 0), 0)
+    this.today.westOrdered += westQty
+    this.totals.westOrdered += westQty
     let speech
     let soft = true
     if (hasWest && !this.flags.orderedWest) {
@@ -811,6 +830,7 @@ export class Game {
       lines: lines.map(({ item, ...rest }) => ({ ...rest, name: item.name })),
     }
     this.emit('order', result)
+    this._checkStoryProgress()
     return result
   }
 

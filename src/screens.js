@@ -205,6 +205,7 @@ export function inspectionHTML(snap) {
     <div class="insp-case" aria-label="Stan straganu podczas kontroli">
       <div><span>Jeansy USA</span><b>${snap.jeans} szt.</b></div>
       <div><span>Towar z Zachodu</span><b>${snap.westStock} szt.</b></div>
+      <div><span>Dolary w teczce</span><b>${snap.usd || 0} USD</b></div>
       <div><span>Utarg dnia</span><b>${formatZl(snap.utarg)}</b></div>
       <div><span>Kasa</span><b>${formatZl(snap.cash)}</b></div>
     </div>
@@ -216,6 +217,11 @@ export function inspectionHTML(snap) {
           <small>${hasJeans ? 'Kapitan spojrzy w drugą stronę. Podejrzenia spadają do zera, towar zostaje w kieszeni.' : 'Potrzebujesz co najmniej 1 pary jeansów USA, żeby zapłacić capie.'}</small>
         </div>
         <span class="opt-tag">-1 jeans USA</span>
+      </button>
+      <button type="button" class="insp-opt ${snap.usd >= 5 ? '' : ''}" data-act="insp-choice" data-choice="usdBribe" ${snap.usd >= 5 ? '' : 'disabled'}>
+        <span class="opt-key">4</span>
+        <div><b>„Pamiątka z wczasów”: oddaj 5 USD</b><small>${snap.usd >= 5 ? 'Dolarami można kupić ciszę, ale każdy banknot może wrócić w protokole.' : 'Potrzebujesz 5 USD z wymiany u cinkciarza.'}</small></div>
+        <span class="opt-tag">−5 USD</span>
       </button>
       <button type="button" class="insp-opt" data-act="insp-choice" data-choice="takings">
         <span class="opt-key">2</span>
@@ -235,6 +241,39 @@ export function inspectionHTML(snap) {
       </button>
     </div>
     <div class="insp-foot">Kontrola wstrzymuje czas. Wybierz świadomie — milicjant nie lubi, gdy każe na siebie czekać.</div>
+  </div>`
+}
+
+// ── Dziennik fabularny ──────────────────────────────────────
+export function storyHTML(chapter, game) {
+  const progress = game.storyMetric(chapter.objective.type)
+  const done = progress >= chapter.objective.target
+  const choice = chapter.choice
+  const chosen = game.storyChoices[chapter.id]
+  return `
+  <div class="story-modal paper" role="document">
+    <div class="modal-stripe" aria-hidden="true"></div>
+    <div class="story-head">
+      <div class="modal-kicker">${esc(chapter.kicker)} • ${esc(game.dateLabel())}</div>
+      <h2 class="story-title">${esc(chapter.title)}</h2>
+      <p class="story-lead">${esc(chapter.lead)}</p>
+    </div>
+    <div class="story-body">
+      ${chapter.body.map((p, i) => `<p class="story-paragraph ${i === 0 ? 'dropcap' : ''}">${esc(p)}</p>`).join('')}
+      ${choice ? `<section class="story-choice"><h3>${esc(choice.prompt)}</h3>${choice.options.map(opt => `
+        <button class="story-option ${chosen === opt.id ? 'selected' : ''}" type="button" data-act="story-choice" data-id="${esc(opt.id)}" ${chosen ? 'disabled' : ''}>
+          <b>${esc(opt.label)}</b><small>${esc(chosen === opt.id ? opt.result : opt.bonus?.rep ? `Nagroda: +${opt.bonus.rep} reputacji` : opt.bonus?.suspicion ? 'Mniejsza uwaga milicji' : 'Zobacz, dokąd zaprowadzi ta decyzja')}</small>
+        </button>`).join('')}
+        ${chosen ? `<p class="story-result">${esc(choice.options.find(o => o.id === chosen)?.result || '')}</p>` : ''}
+      </section>` : ''}
+      <div class="story-objective ${done ? 'complete' : ''}">
+        <span>${done ? '✓ CEL WYKONANY' : 'ZADANIE FABULARNE'}</span>
+        <b>${esc(chapter.objective.label)}</b>
+        <div class="meter"><div class="meter-fill ${done ? 'rank' : 'gold'}" style="width:${clamp(progress / chapter.objective.target * 100, 0, 100)}%"></div></div>
+        <small>${done ? 'Rozdział zostanie zamknięty po wznowieniu dnia.' : `${Math.min(progress, chapter.objective.target)} / ${chapter.objective.target}`}</small>
+      </div>
+    </div>
+    <div class="story-actions"><button type="button" class="btn btn-primary btn-lg" data-act="story-close">${choice && !chosen ? 'Zdecyduj później' : 'Wróć do targu →'}</button></div>
   </div>`
 }
 
