@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#060316">
-  <meta name="description" content="Neonowy Kurier — arcade'owa nocna dostawa przez Warszawę 2088. Śmigaj hoverbikiem, zbieraj paczki, ładuj nitro i obchodź ruch na trasie.">
+  <meta name="description" content="Neonowy Kurier — arcade'owa nocna dostawa przez Warszawę 2088. Wybierz pojazd z garażu, zbieraj paczki, ładuj nitro i ścigaj się z kurierami online.">
   <title>Neonowy Kurier — nocna dostawa · Warszawa 2088</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
@@ -61,6 +61,25 @@
         </div>
       </header>
 
+      <div id="duelHud" class="duel-hud is-hidden" aria-label="Rywal w pojedynku">
+        <div class="duel-hud__vs">
+          <span class="duel-hud__tag">DUEL</span>
+          <b id="duelOppName">Rywal</b>
+          <span id="duelOppVeh">—</span>
+        </div>
+        <div class="duel-hud__score">
+          <span>RYWAL</span>
+          <b id="duelOppScore">0</b>
+          <small id="duelOppDist">0 m</small>
+        </div>
+        <div class="duel-hud__track" aria-hidden="true"><i id="duelOppFill"></i></div>
+      </div>
+
+      <div id="duelWait" class="duel-wait is-hidden" role="status">
+        <span class="duel-wait__spinner" aria-hidden="true"></span>
+        <span id="duelWaitText">Rozstrzyganie pojedynku…</span>
+      </div>
+
       <div id="combo" class="combo" aria-hidden="true">
         <div class="combo__main"><span class="combo__label">SERIA</span><span class="combo__mult" id="comboMult">×1</span></div>
         <div class="combo__track"><i id="comboFill"></i></div>
@@ -116,55 +135,91 @@
         <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.2v13.6L7.2 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="currentColor"/><path d="m16 9.2 5 5.6m0-5.6-5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
 
-      <div class="hero">
-        <div class="hero__kicker"><span class="kicker-line" aria-hidden="true"></span>WARSZAWA · 2088 · NOCNA ZMIANA</div>
-        <h1 class="logo" id="gameTitle">
-          <span class="logo__top">NEONOWY</span>
-          <span class="logo__bottom">KURIER</span>
-        </h1>
-        <p class="hero__lead">Miasto nie śpi. <strong>Ty masz paczki do dostarczenia.</strong> Śmigaj hoverbikiem przez neonowy ruch, zbieraj dane i ładuj nitro.</p>
+      <div class="menu-layout">
+        <div class="hero">
+          <div class="hero__kicker"><span class="kicker-line" aria-hidden="true"></span>WARSZAWA · 2088 · NOCNA ZMIANA</div>
+          <h1 class="logo" id="gameTitle">
+            <span class="logo__top">NEONOWY</span>
+            <span class="logo__bottom">KURIER</span>
+          </h1>
+          <p class="hero__lead">Miasto nie śpi. <strong>Wybierz maszynę z garażu</strong>, zbieraj paczki w neonowym ruchu i ścigaj się z innymi kurierami online.</p>
 
-        <ul class="features" aria-label="Zasady gry">
-          <li class="feature">
-            <span class="feature__icon feature__icon--gold" aria-hidden="true">◆</span>
-            <div><b>Pakiety</b><span>Łącz serie i podnoś mnożnik</span></div>
-          </li>
-          <li class="feature">
-            <span class="feature__icon feature__icon--pink" aria-hidden="true">▲</span>
-            <div><b>Ruch</b><span>Omijaj auta, busy i bariery</span></div>
-          </li>
-          <li class="feature">
-            <span class="feature__icon feature__icon--cyan" aria-hidden="true">✦</span>
-            <div><b>Dostawy</b><span>Co 500 m odbierasz premię</span></div>
-          </li>
-        </ul>
+          <ul class="features" aria-label="Zasady gry">
+            <li class="feature">
+              <span class="feature__icon feature__icon--gold" aria-hidden="true">◆</span>
+              <div><b>Pakiety</b><span>Łącz serie i podnoś mnożnik</span></div>
+            </li>
+            <li class="feature">
+              <span class="feature__icon feature__icon--pink" aria-hidden="true">▲</span>
+              <div><b>Ruch</b><span>Omijaj auta, busy i bariery</span></div>
+            </li>
+            <li class="feature">
+              <span class="feature__icon feature__icon--cyan" aria-hidden="true">✦</span>
+              <div><b>Dostawy</b><span>Co 500 m odbierasz premię</span></div>
+            </li>
+          </ul>
 
-        <div class="hero__cta">
-          <button id="startBtn" class="btn btn--primary" type="button" aria-label="Start">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.7.7 0 0 0 1.1.6l10.2-6.8a.7.7 0 0 0 0-1.2L9.1 4.6A.7.7 0 0 0 8 5.2Z" fill="currentColor"/></svg>
-            <span>Start</span>
-          </button>
-          <div class="hero__record">
-            <span class="record-label">TWÓJ REKORD</span>
-            <b id="recordValue">Brak — czas zacząć zmianę</b>
+          <div class="hero__cta">
+            <button id="startBtn" class="btn btn--primary" type="button" aria-label="Start gry solo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.7.7 0 0 0 1.1.6l10.2-6.8a.7.7 0 0 0 0-1.2L9.1 4.6A.7.7 0 0 0 8 5.2Z" fill="currentColor"/></svg>
+              <span>Start solo</span>
+            </button>
+            <div class="hero__record">
+              <span class="record-label">TWÓJ REKORD</span>
+              <b id="recordValue">Brak — czas zacząć zmianę</b>
+            </div>
+          </div>
+
+          <div class="controls-card">
+            <div class="controls-card__title">STEROWANIE</div>
+            <div class="control control--keys">
+              <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>jazda</span>
+              <i></i><kbd>SPACJA</kbd> / <kbd>W</kbd> <span>nitro</span>
+              <i></i><kbd>P</kbd> <span>pauza</span>
+            </div>
+            <div class="control control--touch">
+              <span><b>Przesuwaj palcem</b> po ekranie, aby skręcać</span>
+              <i></i>
+              <span>lub użyj <b>strzałek</b> i przycisku <b>NITRO</b></span>
+            </div>
           </div>
         </div>
 
-        <div class="controls-card">
-          <div class="controls-card__title">STEROWANIE</div>
-          <div class="control control--keys">
-            <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>jazda</span>
-            <i></i><kbd>SPACJA</kbd> / <kbd>W</kbd> <span>nitro</span>
-            <i></i><kbd>P</kbd> <span>pauza</span>
-          </div>
-          <div class="control control--touch">
-            <span><b>Przesuwaj palcem</b> po ekranie, aby skręcać</span>
-            <i></i>
-            <span>lub użyj <b>strzałek</b> i przycisku <b>NITRO</b></span>
-          </div>
+        <div class="menu-col">
+          <section class="panel garage" aria-labelledby="garageTitle">
+            <div class="panel__head">
+              <div>
+                <span class="panel__kicker">GARAŻ · WYBIERZ MASZYNĘ</span>
+                <h2 id="garageTitle">Czym jedziesz?</h2>
+              </div>
+              <span class="panel__badge">6 POJAZDÓW</span>
+            </div>
+            <div id="vehicleGrid" class="vehicle-grid" role="group" aria-label="Wybór pojazdu"></div>
+            <div id="vehicleSummary" class="veh-summary" aria-live="polite"></div>
+          </section>
+
+          <section class="panel lobby" aria-labelledby="lobbyTitle">
+            <div class="panel__head">
+              <div>
+                <span class="panel__kicker">POKÓJ ONLINE</span>
+                <h2 id="lobbyTitle">Kto jest na linii?</h2>
+              </div>
+              <span id="onlineStatus" class="online-status" data-state="connecting"><i></i><span id="onlineStatusText">Łączenie…</span></span>
+            </div>
+            <label class="name-field" for="playerName">
+              <span>TWÓJ NICK</span>
+              <input id="playerName" type="text" maxlength="18" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Kurier">
+            </label>
+            <div id="pendingOut" class="pending-out is-hidden" role="status">
+              <span id="pendingOutText"></span>
+              <button id="cancelChallengeBtn" class="mini-btn" type="button">Anuluj</button>
+            </div>
+            <div id="lobbyList" class="lobby-list" aria-live="polite"></div>
+            <p class="lobby-hint" id="lobbyHint">Kliknij <b>ZAGRAJ</b> przy innym graczu — dostanie powiadomienie i wspólnie wystartujecie w pojedynku na tej samej trasie.</p>
+          </section>
         </div>
       </div>
-      <div class="start-footer">Hoverbike · Trasa 77 · Nocna dostawa</div>
+      <div class="start-footer" id="startFooter">Błysk · Hoverbike · Trasa 77 · Nocna dostawa</div>
     </section>
 
     <!-- ── PAUZA ───────────────────────────────────────────── -->
@@ -214,13 +269,81 @@
         <p class="modal__hint"><kbd>ENTER</kbd> — szybki restart</p>
       </div>
     </section>
+
+    <!-- ── POJEDYNEK ONLINE ─────────────────────────────────── -->
+    <div id="duelCountdown" class="duel-countdown is-hidden" aria-live="assertive">
+      <div class="dc__kicker">POJEDYNEK ONLINE</div>
+      <div class="dc__fighters">
+        <div class="dc__fighter">
+          <span>TY</span>
+          <b id="dcSelfName">Kurier</b>
+          <small id="dcSelfVeh">—</small>
+        </div>
+        <div class="dc__vs">VS</div>
+        <div class="dc__fighter dc__fighter--opp">
+          <span>RYWAL</span>
+          <b id="dcOppName">—</b>
+          <small id="dcOppVeh">—</small>
+        </div>
+      </div>
+      <div id="duelCountdownNum" class="dc__num">3</div>
+      <div class="dc__hint">Przygotuj się — startują oba pojazdy naraz</div>
+    </div>
+
+    <div id="challengeToast" class="challenge-toast is-hidden" role="alertdialog" aria-modal="true" aria-labelledby="challengeTitle" aria-describedby="challengeDesc">
+      <div class="challenge-toast__kicker">⚡ WYZWANIE ONLINE</div>
+      <h2 id="challengeTitle">Ktoś chce się ścigać!</h2>
+      <p id="challengeDesc" class="challenge-toast__desc"></p>
+      <div class="challenge-toast__timer" aria-hidden="true"><i id="challengeTimerFill"></i></div>
+      <div class="challenge-toast__time"><span id="challengeTimeText">20 s</span> na odpowiedź</div>
+      <div class="challenge-toast__actions">
+        <button id="acceptChallengeBtn" class="btn btn--primary" type="button">Przyjmij wyzwanie</button>
+        <button id="declineChallengeBtn" class="btn btn--ghost" type="button">Odrzuć</button>
+      </div>
+    </div>
+
+    <section id="duelScreen" class="screen screen--modal is-hidden" aria-labelledby="duelResultTitle" aria-hidden="true">
+      <div class="modal modal--duel" role="dialog" aria-modal="true">
+        <div class="modal__kicker" id="duelResultKicker">POJEDYNEK ROZSTRZYGNIĘTY</div>
+        <div id="duelResultBadge" class="duel-badge">WYGRANA</div>
+        <h2 id="duelResultTitle">ZWYCIĘSTWO</h2>
+        <p class="modal__lead" id="duelResultLead"></p>
+        <div class="duel-compare">
+          <div class="duel-side duel-side--you" id="duelSideYou">
+            <span>TY</span>
+            <b id="duelYouName">—</b>
+            <small id="duelYouVeh">—</small>
+            <strong id="duelYouScore">0</strong>
+            <em id="duelYouDist">0 m</em>
+          </div>
+          <div class="duel-vs" aria-hidden="true">VS</div>
+          <div class="duel-side" id="duelSideOpp">
+            <span>RYWAL</span>
+            <b id="duelOppResultName">—</b>
+            <small id="duelOppResultVeh">—</small>
+            <strong id="duelOppResultScore">0</strong>
+            <em id="duelOppResultDist">0 m</em>
+          </div>
+        </div>
+        <p id="duelResultHint" class="duel-result-hint"></p>
+        <div class="modal__actions">
+          <button id="duelAgainBtn" class="btn btn--primary btn--wide" type="button">Rewanż</button>
+          <button id="duelMenuBtn" class="btn btn--ghost btn--wide" type="button">Menu główne</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="onlineToast" class="online-toast is-hidden" role="status" aria-live="polite"></div>
   </main>
 
+  <script src="runtime-config.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/vehicles.js"></script>
   <script src="js/art-world.js"></script>
   <script src="js/art-player.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/game-play.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/online.js"></script>
 </body>
 </html>
