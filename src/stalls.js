@@ -267,17 +267,8 @@ export function createStalls(scene) {
     accent: '#b3423a', name: 'KWIATY', sub: 'CIĘTE I DONICZKOWE',
   }, vendors)
 
-  // Kioski z tyłu placu
-  buildKiosk(scene, {
-    x: -7.35, z: -8.15, w: 4.8, d: 3.1, h: 3.25, color: '#b9ac92', board: '#5a4e42',
-    name: 'BAR MLECZNY', sub: 'ZUPA 5 zł • PLACEK 8 zł', signBg: '#f0e4ca', signFg: '#9e2f29',
-    stripe: '#9e2f29', awning: '#4f7048', windowTexture: milkBarTexture(), seed: 31,
-  })
-  buildKiosk(scene, {
-    x: 7.55, z: -8.25, w: 5.2, d: 3.3, h: 3.45, color: '#b5b0a5', board: '#1d3b63',
-    name: 'PEWEX', sub: 'TOWARY Z IMPORTU', signBg: '#204f8c', signFg: '#f8eed9', subColor: '#ffd766',
-    stripe: '#e0b33f', awning: '#234f8a', windowTexture: pewexWindowTexture(), seed: 37,
-  })
+  // Kioski z tyłu placu nie duplikują już głównych fasad Pewexu i barów w pierzei.
+  // Pozostają małe punkty usługowe, a sklepowe identyfikatory kierują uwagę ku ulicy.
   buildKiosk(scene, {
     x: -12.55, z: -8.0, w: 2.1, d: 1.8, h: 2.65, color: '#d4c5a6', board: '#5a2a24',
     name: 'RUCH', sub: 'PISMA • KSIĄŻKI', signBg: '#b3362c', signFg: '#f7ecd5', stripe: '#f7ecd5',

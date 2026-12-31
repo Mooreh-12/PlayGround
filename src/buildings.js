@@ -122,10 +122,28 @@ export function buildGround(scene, renderer) {
   road.receiveShadow = true
   scene.add(road)
 
-  // chodnik przy blokach
+  // Jeden ciągły chodnik prowadzi od targu do sklepów w pierzei.
   b.box(mat('#b6ad9e'), 66, 0.12, 1.2, 0, 0.0, -15.0)
   b.box(mat('#a79d8c'), 66, 0.14, 0.5, 0, 0.02, -14.55)
   b.box(mat('#a79d8c'), 66, 0.14, 0.5, 0, 0.02, -11.2)
+  b.box(mat('#d3cbb8'), 66, 0.035, 0.055, 0, 0.12, -16.05)
+  b.box(mat('#d3cbb8'), 66, 0.035, 0.055, 0, 0.12, -14.05)
+
+  // Płytkowane pasy oraz latarnie uliczne bez blokowania placu.
+  for (let x = -28; x <= 28; x += 4.1) {
+    b.box(mat('#c2b9a7'), 0.035, 0.018, 1.25, x, 0.065, -15.0)
+  }
+  for (const x of [-20.5, -6.5, 6.5, 20.5]) {
+    b.cyl(mat('#555752'), 0.09, 0.12, 4.6, 8, x, 2.3, -16.15)
+    b.box(mat('#555752'), 0.2, 0.16, 0.75, x, 4.55, -15.75)
+    b.box(mat('#e8d69c'), 0.58, 0.08, 0.48, x, 4.42, -15.55)
+  }
+
+  // Tramwajowy znak i słupy trakcyjne na osi dalszej ulicy.
+  b.box(mat('#d1c7ad'), 0.06, 5.8, 0.06, -22, 2.9, -19.5)
+  b.box(mat('#d1c7ad'), 0.06, 5.8, 0.06, 22, 2.9, -19.5)
+  b.box(mat('#77766f'), 44.5, 0.08, 0.08, 0, 5.55, -19.5)
+  b.box(mat('#77766f'), 44.5, 0.08, 0.08, 0, 5.18, -20.7)
   // krawężnik placu
   b.box(mat('#b9b0a0'), 48.4, 0.16, 0.34, 0, 0.02, -11.05)
   b.box(mat('#b9b0a0'), 0.34, 0.16, 28.2, -24.1, 0.02, 2.7)
@@ -312,8 +330,8 @@ export function buildBuildings(scene) {
     x: -12.7, z: -19.5, w: 12.2, d: 7.8, floors: 4, cols: 6, seed: 11,
     color: '#a8a49b', stairCol: 2, balconyCols: [1, 4],
     groundSigns: [{
-      text: 'MLEKARNIA', sub: 'NABIAŁ • PIECZYWO • SERKI', bg: '#f0e3c8', fg: '#9e2f29',
-      stripe: '#9e2f29', board: '#d9caad', awning: '#b33a2f',
+      text: 'BAR MLECZNY', sub: 'ZUPA • PLACEK • NABIAŁ', bg: '#f0e3c8', fg: '#9e2f29',
+      stripe: '#9e2f29', board: '#d9caad', awning: '#b33a2f', neon: '#f3d9a0',
     }],
   })
 
@@ -380,6 +398,31 @@ export function buildBuildings(scene) {
       bg: '#b2a588', fg: '#8e2d27',
     },
   })
+
+  // Akcenty uliczne przy fasadach: przystanek, witryny i mała miejska infrastruktura.
+  const street = new StaticBatch()
+  const streetRed = mat('#a94438')
+  const streetBlue = mat('#31536b')
+  street.box(mat('#c9b99b'), 8.4, 0.14, 1.25, -20.5, 0.12, -16.7)
+  street.box(mat('#5e5b54'), 0.16, 2.25, 0.16, -24.35, 1.12, -16.65)
+  street.box(mat('#e2d7bc'), 3.2, 0.58, 0.12, -22.8, 2.18, -16.65)
+  street.box(streetBlue, 2.7, 0.42, 0.10, -22.8, 2.05, -16.55)
+  street.box(mat('#efe6cd'), 1.35, 0.25, 0.06, -22.8, 2.02, -16.48)
+  street.box(streetRed, 1.0, 0.12, 0.1, -22.8, 1.85, -16.48)
+
+  // Napisy drogowe i tablica przystankowa są bliżej ulicy niż kioski, więc zachowują miejsce.
+  street.box(mat('#6b6b64'), 0.12, 2.0, 0.12, 17.4, 1.0, -16.7)
+  street.box(mat('#31536b'), 2.65, 0.95, 0.12, 17.4, 2.12, -16.7)
+  street.box(mat('#f5e8c8'), 2.35, 0.12, 0.14, 17.4, 2.30, -16.62)
+  street.box(mat('#f5e8c8'), 0.18, 0.44, 0.14, 16.65, 1.97, -16.62)
+  street.box(mat('#f5e8c8'), 0.18, 0.44, 0.14, 18.15, 1.97, -16.62)
+
+  // Kontener śmieciowy i skrzynka pocztowa obok dalej ciągnącej się pierzei.
+  street.box(mat('#4d6d58'), 1.8, 1.35, 1.2, -25.8, 0.68, -17.15)
+  street.cyl(mat('#efddb3'), 0.58, 0.58, 1.15, 12, -28.2, 0.58, -17.1)
+  street.box(mat('#efddb3'), 0.95, 0.12, 0.7, -28.2, 1.18, -17.1)
+  street.box(streetRed, 1.25, 0.25, 0.62, -28.2, 0.78, -17.1)
+  street.build(scene)
 
   // ── Dalekie tło: wieżowce i bloki w mgle ──
   const b = new StaticBatch()
