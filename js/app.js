@@ -67,7 +67,7 @@
     try {
       S.muted = localStorage.getItem(MUTE_KEY) === '1';
       const p = JSON.parse(localStorage.getItem(PROF_KEY) || 'null');
-      if (p && p.nick) S.profile = { nick: U.cleanNick(p.nick), avatar: AVATARS.includes(p.avatar) ? p.avatar : U.pick(AVATARS), createdAt: p.createdAt || Date.now() };
+      if (p && p.nick) S.profile = { nick: U.cleanNick(p.nick), avatar: validAvatar(p.avatar) ? p.avatar : U.pick(AVATARS), createdAt: p.createdAt || Date.now() };
       const st = JSON.parse(localStorage.getItem(STATS_KEY) || 'null');
       if (st && typeof st === 'object') {
         const base = defaultStats();
@@ -77,6 +77,8 @@
     } catch (e) { /* ignore */ }
   }
   function saveProfile() { try { localStorage.setItem(PROF_KEY, JSON.stringify(S.profile)); } catch (e) {} }
+  function validAvatar(a) { return AVATARS.includes(a) || (typeof a === 'string' && a.length <= 24000 && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(a)); }
+  function avatarHTML(a) { return AVATARS.includes(a) ? esc(a) : validAvatar(a) ? `<img src="${a}" alt="" loading="lazy">` : '🙂'; }
   function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(S.stats)); } catch (e) {} }
   function saveMuted() { try { localStorage.setItem(MUTE_KEY, S.muted ? '1' : '0'); } catch (e) {} }
   function levelInfo(xp) {
@@ -247,6 +249,8 @@
         <input id="gate-nick" class="gate-input" type="text" maxlength="16" placeholder="np. QuizMistrz" value="${esc(S.gateNick != null ? S.gateNick : (S.profile ? S.profile.nick : ''))}" data-gate-nick autocomplete="off" spellcheck="false" aria-label="Twój nick">
         <div class="field-label">Wybierz awatar</div>
         <div class="avatar-grid">${AVATARS.map(a => `<button class="avatar-pick ${a === S.gateAvatar ? 'is-active' : ''}" data-gate-avatar="${a}" aria-label="Awatar ${a}">${a}</button>`).join('')}</div>
+        <label class="avatar-upload">📷 Wybierz zdjęcie z urządzenia<input type="file" accept="image/png,image/jpeg,image/webp" data-gate-avatar-file></label>
+        ${validAvatar(S.gateAvatar) && !AVATARS.includes(S.gateAvatar) ? `<div class="avatar-preview">Wybrane zdjęcie: ${avatarHTML(S.gateAvatar)}<button type="button" data-gate-avatar-reset>Użyj emoji</button></div>` : ''}
         ${S.gateError ? `<div class="modal-error">${esc(S.gateError)}</div>` : ''}
         <button class="btn btn-primary btn-xl btn-block" data-gate-submit>Wchodzę do gry →</button>
         <div class="onboard-features">
@@ -277,7 +281,7 @@
       <div class="tb-right">
         <span class="net-pill ${netCls}" title="${esc(S.netError || netStatusLabel())}"><i></i>${netStatusLabel()}</span>
         <button class="icon-btn" data-toggle-sound aria-label="Dźwięk">${S.muted ? '🔇' : '🔊'}</button>
-        ${p ? `<button class="profile-chip" data-open-stats aria-label="Twój profil i statystyki"><span class="pc-av">${esc(p.avatar)}</span><span class="pc-info"><b>${esc(p.nick)}</b><small>Poziom ${lvl.level}</small></span></button>` : ''}
+        ${p ? `<button class="profile-chip" data-open-stats aria-label="Twój profil i statystyki"><span class="pc-av">${avatarHTML(p.avatar)}</span><span class="pc-info"><b>${esc(p.nick)}</b><small>Poziom ${lvl.level}</small></span></button>` : ''}
       </div>
     </div>`;
   }
@@ -303,7 +307,7 @@
       else if (pending) label = 'Wysłano ✓';
       else if (S.outgoing) label = 'Zajęty(a)';
       return `<div class="peer-card ${busy ? 'is-busy' : ''} ${pending ? 'is-pending' : ''}">
-        <div class="peer-av">${esc(p.avatar)}</div>
+        <div class="peer-av">${avatarHTML(p.avatar)}</div>
         <div class="peer-info"><b>${esc(p.nick)}</b><small>Poziom ${lvl.level} · ${busy ? '⚔️ w pojedynku' : '🟢 gotowy(a) do gry'}</small></div>
         <button class="btn btn-primary btn-sm" data-invite-peer="${esc(p.id)}" ${disabled && !pending ? 'disabled' : ''}>${pending ? 'Anuluj' : 'Zaproś'}</button>
       </div>`;
@@ -368,7 +372,7 @@
           <button class="btn btn-sm btn-outline" data-open-stats>Wszystkie statystyki →</button>
         </div>
         <div class="level-card">
-          <div class="level-badge">${p.avatar}<small>lvl ${lvl.level}</small></div>
+          <div class="level-badge">${avatarHTML(p.avatar)}<small>lvl ${lvl.level}</small></div>
           <div class="level-info">
             <div class="level-top"><b>${esc(p.nick)}</b><span>${fmt(lvl.xp)} / ${fmt(lvl.next)} XP</span></div>
             <div class="bar"><i style="width:${lvl.pct}%"></i></div>
@@ -413,7 +417,7 @@
   function waitHTML() {
     const opp = S.duel && S.duel.opponent ? S.duel.opponent : null;
     return `<div class="waiting-wrap"><div class="waiting-card">
-      <div class="connect-radar"><span>${opp ? esc(opp.avatar) : '⚡'}</span><i></i><i></i><i></i></div>
+      <div class="connect-radar"><span>${opp ? avatarHTML(opp.avatar) : '⚡'}</span><i></i><i></i><i></i></div>
       <span class="section-kicker">Łączymy pojedynek</span>
       <h1>${opp ? `Zaproszenie przyjęte!` : 'Chwileczkę…'}</h1>
       <p>${opp ? `${esc(opp.nick)} dołącza do stołu. Za moment zobaczysz pierwsze kategorie do wyboru.` : 'Przygotowujemy planszę…'}</p>
@@ -436,7 +440,7 @@
       else if (gs.phase === 'finished') status = (gs.winners || []).includes(i) ? '🏆 zwycięstwo' : '';
       const chooserNow = gs.phase === 'choose' && i === gs.chooser;
       return `<div class="score-card ${isMe ? 'is-me' : ''} ${chooserNow ? 'is-chooser' : ''}" style="--pc:${p.color}">
-        <div class="sc-av">${esc(p.avatar)}</div>
+        <div class="sc-av">${avatarHTML(p.avatar)}</div>
         <div class="sc-info"><b>${esc(p.nick)}${solo ? '' : isMe ? ' <small class="you-tag">TY</small>' : ''}</b><small>${status}</small></div>
         <div class="sc-right"><b class="sc-score">${fmt(gs.scores[i] || 0)}</b><small>pkt</small></div>
         ${streak >= 2 ? `<span class="sc-streak">🔥 seria ${streak}</span>` : ''}
@@ -455,7 +459,7 @@
     if (!myTurn) {
       const opp = gs.players[gs.chooser];
       return `<div class="game-card wait-opp">
-        <div class="pulse-ring"><span class="po-av">${esc(opp.avatar)}</span></div>
+        <div class="pulse-ring"><span class="po-av">${avatarHTML(opp.avatar)}</span></div>
         <h2>${esc(opp.nick)} wybiera kategorię…</h2>
         <p>Za chwilę oboje dostaniecie to samo pytanie. Kto odpowie szybciej i poprawnie, zdobędzie więcej punktów.</p>
         <div class="waiting-dots"><span class="spinner"></span> Czekamy na wybór…</div>
@@ -532,7 +536,7 @@
       } else if (chosenText) detail = `Wybrano: ${esc(chosenText)}`;
       else detail = 'Brak odpowiedzi';
       return `<div class="rp-row ${isMe ? 'is-me' : ''} ${a.correct ? 'is-good' : 'is-bad'}" style="--pc:${p.color}">
-        <span class="rp-av">${esc(p.avatar)}</span>
+        <span class="rp-av">${avatarHTML(p.avatar)}</span>
         <div class="rp-info"><b>${esc(p.nick)}${isMe ? ' <small>(Ty)</small>' : ''}</b><small>${verdict} · ${detail}</small></div>
         <span class="rp-gain ${a.correct ? '' : 'is-zero'}">+${a.gain || 0}</span>
       </div>`;
@@ -607,7 +611,7 @@
         const isMe = i === me;
         return `<div class="result-score-card ${isWinner ? 'is-winner' : ''} ${isMe ? 'is-me' : ''}" style="--pc:${p.color}">
           ${isWinner ? '<span class="rsc-crown">👑</span>' : ''}
-          <span class="rsc-av">${esc(p.avatar)}</span>
+          <span class="rsc-av">${avatarHTML(p.avatar)}</span>
           <b>${esc(p.nick)}${isMe ? ' <small>(Ty)</small>' : ''}</b>
           <strong>${fmt(gs.scores[i] || 0)}</strong><small>punktów</small>
         </div>`;
@@ -647,7 +651,7 @@
     return `<div class="modal-backdrop" data-backdrop><div class="modal stats-modal" role="dialog" aria-modal="true" aria-label="Statystyki">
       <button class="modal-close" data-close-modal aria-label="Zamknij">✕</button>
       <div class="stats-head">
-        <div class="stats-av">${esc(S.profile.avatar)}</div>
+        <div class="stats-av">${avatarHTML(S.profile.avatar)}</div>
         <div><span class="section-kicker">Twój profil</span><h2>${esc(S.profile.nick)}</h2><small>Poziom ${lvl.level} · ${fmt(lvl.xp)} XP · Ranking ${fmt(st.rating || 1000)}</small></div>
       </div>
       <div class="bar stats-level-bar"><i style="width:${lvl.pct}%"></i></div>
@@ -694,6 +698,8 @@
       <input id="profile-nick" class="gate-input" type="text" maxlength="16" value="${esc(nick)}" data-profile-nick autocomplete="off" spellcheck="false">
       <div class="field-label">Awatar</div>
       <div class="avatar-grid">${AVATARS.map(a => `<button class="avatar-pick ${a === avatar ? 'is-active' : ''}" data-profile-avatar="${a}">${a}</button>`).join('')}</div>
+      <label class="avatar-upload">📷 Wybierz zdjęcie z urządzenia<input type="file" accept="image/png,image/jpeg,image/webp" data-profile-avatar-file></label>
+      ${validAvatar(avatar) && !AVATARS.includes(avatar) ? `<button class="btn btn-ghost btn-sm" data-profile-avatar-reset>Przywróć emoji</button>` : ''}
       ${S.modalError ? `<div class="modal-error">${esc(S.modalError)}</div>` : ''}
       <button class="btn btn-primary btn-xl btn-block" data-profile-save>Zapisz zmiany</button>
     </div></div>`;
@@ -744,7 +750,7 @@
           <div class="ic-emoji">🔔</div>
           <div class="ic-info">
             <span class="section-kicker">Nowe zaproszenie!</span>
-            <b><span class="ic-av">${esc(inv.from.avatar)}</span> ${esc(inv.from.nick)} zaprasza Cię do quizowego pojedynku</b>
+            <b><span class="ic-av">${avatarHTML(inv.from.avatar)}</span> ${esc(inv.from.nick)} zaprasza Cię do quizowego pojedynku</b>
             <small>Po akceptacji połączycie się i zaczniecie wybierać kategorie na zmianę.${S.invites.length > 1 ? ` (+${S.invites.length - 1} więcej)` : ''}</small>
           </div>
           <div class="ic-actions">
