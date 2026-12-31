@@ -456,13 +456,13 @@ export class World {
     } else {
       const p = this.player
       if (mobile) {
-        dp.set(p.x * 0.42, 27.5, p.z + 21.5)
-        dl.set(p.x * 0.5, 0.2, p.z - 2.0)
-        fov = 46
+        dp.set(p.x * 0.48, 11.8, p.z + 16.0)
+        dl.set(p.x * 0.58, 1.2, p.z - 3.5)
+        fov = 48
       } else {
-        dp.set(p.x * 0.52, 16.8, p.z + 11.3)
-        dl.set(p.x * 0.62, 0.5, p.z - 2.15)
-        fov = 41
+        dp.set(p.x * 0.58, 8.4, p.z + 10.2)
+        dl.set(p.x * 0.64, 1.15, p.z - 3.2)
+        fov = 43
       }
     }
 

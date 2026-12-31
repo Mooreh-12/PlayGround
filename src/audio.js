@@ -1,6 +1,8 @@
 // ─────────────────────────────────────────────────────────────
-//  Dźwięk, muzyka i dubbing „lektora” (Web Audio + Speech Synthesis)
+//  Dźwięk, muzyka i dubbing „lektora” (MP3 + Speech Synthesis)
 // ─────────────────────────────────────────────────────────────
+
+import { VOICE_CLIPS, VOICE_BY_TEXT } from './voiceData.js'
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12)
 
@@ -34,6 +36,8 @@ export class AudioManager {
     this.currentUtterance = null
     this.pendingSpeech = null
     this.boundSpeechText = ''
+    this.mp3Clip = null
+    this.mp3Url = ''
     this._loadVoices = this._loadVoices.bind(this)
   }
 
@@ -101,9 +105,7 @@ export class AudioManager {
 
   setVoice(on) {
     this.voiceOn = on
-    if (!on && 'speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel() } catch {}
-    }
+    if (!on) this.stopSpeaking()
   }
 
   // ── Dubbing ────────────────────────────────────────────────
@@ -126,16 +128,58 @@ export class AudioManager {
   }
 
   speak(text) {
-    if (!this.voiceOn || !('speechSynthesis' in window) || !text) return
+    if (!this.voiceOn || !text) return
+
+    // Przerwij poprzednią kwestię, niezależnie od tego, czy była MP3 czy TTS.
+    this.stopSpeaking()
+
+    const clipKey = VOICE_BY_TEXT[text]
+    if (clipKey && VOICE_CLIPS[clipKey]) {
+      const url = `${import.meta.env.BASE_URL}voice/${VOICE_CLIPS[clipKey]}`
+      this.pendingSpeech = null
+      this._playMp3(url, text)
+      return
+    }
+
+    this._fallbackTts(text)
+  }
+
+  _playMp3(url, text) {
+    try {
+      const clip = new Audio(url)
+      this.mp3Clip = clip
+      this.mp3Url = url
+      clip.preload = 'auto'
+      clip.volume = 1
+      clip.onerror = () => {
+        if (this.mp3Clip === clip) this.mp3Clip = null
+        this._fallbackTts(text)
+      }
+      clip.onended = () => {
+        if (this.mp3Clip === clip) this.mp3Clip = null
+      }
+      const playPromise = clip.play()
+      if (playPromise?.catch) {
+        playPromise.catch(() => {
+          if (this.mp3Clip === clip) this.mp3Clip = null
+          this._fallbackTts(text)
+        })
+      }
+    } catch {
+      this._fallbackTts(text)
+    }
+  }
+
+  _fallbackTts(text) {
+    if (!this.voiceOn || !('speechSynthesis' in window)) return
     try {
       if (!this.voicesReady) this._loadVoices()
       if (!this.voice) {
-        // Głosy mogą jeszcze się wczytywać (Chrome/Safari) — zapamiętaj kwestię.
+        // Głosy mogą jeszcze się wczytywać (Chrome/Safari).
         this.pendingSpeech = text
         return
       }
       this.pendingSpeech = null
-      window.speechSynthesis.cancel()
       const u = new SpeechSynthesisUtterance(text)
       u.voice = this.voice
       u.lang = this.voice.lang || 'pl-PL'
@@ -149,9 +193,17 @@ export class AudioManager {
   }
 
   stopSpeaking() {
+    if (this.mp3Clip) {
+      try {
+        this.mp3Clip.pause()
+        this.mp3Clip.currentTime = 0
+      } catch {}
+      this.mp3Clip = null
+    }
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.cancel() } catch {}
     }
+    this.currentUtterance = null
   }
 
   // ── Podstawowe generatory ──────────────────────────────────
