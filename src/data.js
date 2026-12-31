@@ -5,12 +5,15 @@
 export const SEASON_DAYS = 18
 export const GOAL = 7500
 export const START_CASH = 250
+export const START_USD = 0
 export const BASE_CAPACITY = 24
 export const DAY_START = 8 * 60
 export const DAY_END = 20 * 60
 export const MINUTES_PER_SECOND = 3.2
 export const CLOSE_HOUR = 18 * 60
-export const QUEUE_MAX = 5
+export const QUEUE_MAX = 7
+export const USD_LOT = 5
+export const EXCHANGE_SUSPICION = 11
 
 export const START_INVENTORY = {
   koszula: 3,
@@ -168,13 +171,17 @@ export const EVENTS = {
     key: 'kontrola', label: 'Wzmocnione patrole', headline: 'Milicja obywatelska wzmacnia patrole',
     deck: 'Na targu pojawiło się więcej mundurów. Zachowaj spokój i czysty rachunek.', traffic: 0.96, risk: 1.25,
   },
+  przydzial: {
+    key: 'przydzial', label: 'Dzień przydziału', headline: 'Kolejka po przydział',
+    deck: 'Plotka o dostawie papieru, cukru i octu ściągnęła na targ połowę miasta. Kolejka rośnie, zanim otworzysz stragan.', traffic: 1.24, risk: 1,
+  },
 }
 
 // Zaplanowane dni sezonu (dzień 1 = indeks 0). Po sezonie losujemy z listy.
 export const EVENT_SCHEDULE = [
-  'normal', 'slonce', 'wyplata', 'normal', 'deszcz', 'festyn',
-  'kontrola', 'slonce', 'wyplata', 'normal', 'deszcz', 'festyn',
-  'kontrola', 'wyplata', 'slonce', 'normal', 'kontrola', 'wyplata',
+  'normal', 'slonce', 'wyplata', 'przydzial', 'deszcz', 'festyn',
+  'kontrola', 'slonce', 'wyplata', 'przydzial', 'deszcz', 'festyn',
+  'kontrola', 'wyplata', 'slonce', 'przydzial', 'kontrola', 'wyplata',
 ]
 
 export const MONTHS_GENITIVE = [
@@ -225,6 +232,139 @@ export const CUSTOMERS = [
   { name: 'Sąsiad z bloku obok', quote: 'Obiecałem żonie coś ładnego. Ty masz ładne. Biorę.' },
 ]
 
+export const CINCIARZ = {
+  name: 'Bronek „Cinkciarz”',
+  quote: 'Teczka? Jaka teczka? Mam tylko drobne na kawę. I trochę dolarów na wymianę.',
+  offerLine: 'Kurs zależy od humoru milicji. Dziś jestem w dobrym humorze.',
+}
+
+// Główna fabuła sezonu. Cele są liczone przez Game na podstawie bieżącego stanu gry.
+export const STORY_CHAPTERS = [
+  {
+    id: 'walizka', day: 1, kicker: 'ROZDZIAŁ I • SPADEK',
+    title: 'Walizka po wuju',
+    lead: 'Wujek Zygmunt zostawił Ci stragan „U Zdzisia”, siedem ciuchów i dług wdzięczności u całego Zielonego Rynku. Testament zmieścił się na kartce z zeszytu: „Nie sprzedawaj się tanio, ale sprzedawaj szybko.”',
+    body: [
+      'Jest lipiec 1980. Na targu mówią, że kto ma własny sklep, ten ma przyszłość. Na razie masz ladę, komputer Unitra i nazwisko, które budzi mieszane uczucia wśród sąsiadów.',
+      'Kapitan Nowak z milicji już się Tobie przygląda. A gdzieś w tłumie kręci się Bronek — człowiek z teczką, który pachnie zachodnią walutą i tanim papierosem.',
+    ],
+    objective: { type: 'served', target: 1, label: 'Sprzedaj pierwszy towar' },
+    reward: { cash: 60, rep: 2 },
+    outro: 'Pierwsze złotówki trafiają do kasy. Handel ruszył, a plotka o nowym „U Zdzisia” zaczyna krążyć po targu.',
+  },
+  {
+    id: 'teczka', day: 2, kicker: 'ROZDZIAŁ II • CZŁOWIEK Z TECZKĄ',
+    title: 'Człowiek z teczką',
+    lead: 'Bronek staje w kolejce z tą samą miną co zawsze: niby przypadkiem, niby po sweter, a jednak z jedną ręką na teczce.',
+    body: [
+      '— Wujek Zygmunt mówił, że jesteś swój — szepcze. — Prawdziwe dolary, nie żadne bony. Kupię, sprzedam, nikt nie zauważy. No, prawie nikt.',
+      'Oficjalnie wymiana walut jest nielegalna. Nieoficjalnie cały targ wie, że bez dolarów nie kupisz w Pewexie nawet gumy do żucia. Każda wymiana podnosi podejrzenie milicji.',
+    ],
+    choice: {
+      prompt: 'Bronek wyciąga rękę. Co robisz?',
+      options: [
+        {
+          id: 'zaufaj', label: 'Podaj rękę: „Zaufajmy sobie”',
+          result: 'Bronek uśmiecha się szeroko. Od dziś będziesz częściej widywał jego teczkę — i jego kursy.',
+          bonus: { rep: 2 },
+        },
+        {
+          id: 'dystans', label: 'Trzymaj dystans: „Tylko interesy”',
+          result: 'Bronek wzrusza ramionami. Zrobił się ostrożniejszy, więc i milicja ma mniej powodów, żeby węszyć.',
+          bonus: { suspicion: -4 },
+        },
+      ],
+    },
+    objective: { type: 'exchange', target: 1, label: 'Przeprowadź pierwszą wymianę z cinkciarzem' },
+    reward: { cash: 90, rep: 2 },
+    outro: 'Teczka znika pod marynarką, a w kieszeni zostaje obcy, lekko wilgotny zapach dolarów. Bronek obiecał wpaść jeszcze raz — rzadko, ale wpaść.',
+  },
+  {
+    id: 'kolejka', day: 3, kicker: 'ROZDZIAŁ III • KOLEJKA',
+    title: 'Kolejka',
+    lead: 'Plotka o dostawie towaru rozeszła się szybciej niż komunikat zakładowy. Ludzie ustawili się w kolejce, zanim zdążyłeś podnieść markizę.',
+    body: [
+      'W PRL-u kolejka to instytucja społeczna. Każdy wie, po co stoi, choć nikt nie mówi tego głośno. Jeden drugiemu donosi, że „u Zdzisia podobno mają”, i tak rodzi się popyt.',
+      'Klienci z tyłu kolejki też mają cierpliwość — mniejszą niż ci przy ladzie, ale mają. Jeśli ktoś odejdzie, zanim doczeka się obsługi, stracisz reputację.',
+    ],
+    objective: { type: 'dayServed', target: 4, label: 'Obsłuż 4 klientów w ciągu jednego dnia' },
+    reward: { cash: 120, rep: 3 },
+    outro: 'Kolejka przerzedza się dopiero pod wieczór. Ktoś mruczy, że „tu to przynajmniej obsługują po ludzku”. To najlepsza reklama w mieście.',
+  },
+  {
+    id: 'cien', day: 5, kicker: 'ROZDZIAŁ IV • CIEŃ MILICJI',
+    title: 'Cień milicji',
+    lead: 'Im więcej towaru z Zachodu na straganie, tym częściej ktoś w mundurze przechodzi obok nieco wolniej niż powinien.',
+    body: [
+      'Kapitan Nowak nie lubi private initiative, ale jeszcze bardziej nie lubi pustych skrzynek w protokole. Na targu mówią, że złożył już raport o „podejrzanym wzroście konsumpcji”.',
+      'Musisz pokazać, że interes się kręci. Utarg to nie tylko pieniądze — to dowód, że Twój stragan jest częścią nowej, prywatnej legendy Zielonego Rynku.',
+    ],
+    objective: { type: 'revenue', target: 700, label: 'Zarób łącznie 700 zł utargu' },
+    reward: { cash: 160, rep: 3 },
+    outro: 'Kasa rośnie, a plotki o Twoim straganie docierają coraz dalej. Milicja notuje. Klienci notują jeszcze skrzętniej.',
+  },
+  {
+    id: 'pewex', day: 7, kicker: 'ROZDZIAŁ V • KONTAKT Z PEWEXU',
+    title: 'Kontakt z Pewexu',
+    lead: 'Bronek ma znajomego w Pewexie. Twierdzi, że dostawy idą „bokiem”, ale towar jest legalny — przynajmniej dopóki nikt nie zapyta o fakturę.',
+    body: [
+      '— Zamów trochę z Zachodu — mówi. — Ludzie chcą jeansów, adidasów i wszystkiego, co pachnie wolnością. Ty sprzedasz, oni kupią, a milicja będzie miała co sprawdzać.',
+      'W komputerze Unitra możesz zamawiać towar z importu. Każda zachodnia sztuka zwiększa podejrzenie, ale też marżę i reputację. Warto mieć plan awaryjny.',
+    ],
+    objective: { type: 'westOrdered', target: 2, label: 'Zamów 2 szt. towaru z Zachodu' },
+    reward: { cash: 200, rep: 4 },
+    outro: 'Kontakt w Pewexie działa. Dostawa przyjdzie jutro o siódmej, jak zwykle punktualnie — czyli rano.',
+  },
+  {
+    id: 'kurs', day: 9, kicker: 'ROZDZIAŁ VI • KURS ROŚNIE',
+    title: 'Kurs rośnie',
+    lead: 'Bronek wraca do kolejki, tym razem z większą teczką i mniejszym uśmiechem. Mówi, że kursy skaczą, a milicja węszy.',
+    body: [
+      '— Kupuj, sprzedawaj, nie pytaj — rzuca. — Prawdziwe pieniądze nie śmierdzą. Ale uważaj: każda wymiana to kolejny wpis w notesie kapitan Nowaka.',
+      'Dolary możesz użyć na dwa sposoby: wymienić z powrotem u Bronka albo wręczyć pięć banknotów milicji, gdy znajdzie się zbyt blisko Twoich skrzynek.',
+    ],
+    objective: { type: 'exchange', target: 2, label: 'Przeprowadź drugą wymianę z cinkciarzem' },
+    reward: { cash: 250, rep: 4 },
+    outro: 'Drugi raz poszło gładko. Bronek znika w tłumie, a Ty wiesz już, że waluta to nie tylko pieniądz — to także sposób na przetrwanie.',
+  },
+  {
+    id: 'plotka', day: 11, kicker: 'ROZDZIAŁ VII • PLOTKA O SKLEPIE',
+    title: 'Plotka o sklepie',
+    lead: 'Na targu zaczęli mówić, że „Zdzisio się bogaci”. Jedni zazdroszczą, inni przychodzą zobaczyć, a dzieciaki z podwórka już znają szyld „U Zdzisia”.',
+    body: [
+      'Kolejka przed straganem to teraz najlepszy dowód, że jesteś kimś więcej niż dorabiaczem z walizki. Ludzie stoją nie tylko po ciuchy — stoją po to, żeby być częścią historii, która dopiero się pisze.',
+      'Obsłuż wszystkich dzisiejszych klientów, zanim kolejka zdąży się obrazić. Plotka o własnym sklepie musi mieć solidne podstawy.',
+    ],
+    objective: { type: 'dayServed', target: 6, label: 'Obsłuż 6 klientów w ciągu jednego dnia' },
+    reward: { cash: 300, rep: 5 },
+    outro: 'Wieczorem ktoś namalował kredą na murze: „TU BĘDZIE SKLEP ZDZISIA”. Milicja jeszcze nie wie, czy to akt wandalizmu, czy zapowiedź sukcesu.',
+  },
+  {
+    id: 'plan', day: 13, kicker: 'ROZDZIAŁ VIII • WIELKI PLAN',
+    title: 'Wielki plan',
+    lead: 'W zeszycie z kalkulacjami zapisałeś trzy słowa: „własny sklep”. Do tej pory brzmiały jak slogan z gazety. Teraz zaczynają wyglądać na plan.',
+    body: [
+      'Wujek Zygmunt zawsze mówił, że na targu można wszystko, tylko trzeba wiedzieć, kiedy zejść z lady. Ty jeszcze nie schodzisz. Zbierasz na lokal, szyld i zapas towaru, zanim partia wymyśli nowy podatek od prywatnego szczęścia.',
+      'Trzy tysiące w kasie to nie koniec, ale już nie sen. Kapitan Nowak zaczyna Cię traktować poważniej. To chyba niedobry znak.',
+    ],
+    objective: { type: 'cash', target: 3000, label: 'Miej w kasie 3000 zł' },
+    reward: { cash: 450, rep: 6 },
+    outro: 'Kasa wygląda coraz solidniej. Bronek mówi, że widział już mniejsze fortuny, które kupowały całe kamienice. Ty na razie kupujesz spokój i towar.',
+  },
+  {
+    id: 'wlasny', day: 15, kicker: 'ROZDZIAŁ IX • WŁASNY SKLEP',
+    title: 'Własny sklep',
+    lead: 'Zielony Rynek pamięta jeszcze czasy, gdy handlowało się z łóżka polowego i walizki. Twoja historia zaczęła się dokładnie tam. Teraz trzeba ją domknąć.',
+    body: [
+      'Cel jest jeden: 7 500 zł w kasie. Za te pieniądze kupisz lokal, wywiesisz własny szyld i zostawisz za sobą ladę, markizę oraz wieczne pytania, czy przypadkiem nie jesteś z milicji.',
+      'Kolejka przed straganem, kurs dolarów i kontakty w Pewexie to już nie przypadki. To Twoja legenda. Dopisz do niej ostatni rozdział.',
+    ],
+    objective: { type: 'cash', target: 7500, label: 'Uzbieraj 7 500 zł na własny sklep' },
+    reward: { rep: 12 },
+    outro: 'Klucze do własnego sklepu leżą na ladzie. Za oknem wciąż stoi kolejka — ale teraz nikt nie pyta, czy towar jest z Pewexu. Pytają tylko, kiedy otwierasz.',
+  },
+]
+
 export const NARRATION = {
   intro: 'Lipiec 1980. Zielony Rynek. W kieszeni dwieście pięćdziesiąt złotych, w głowie plan na milion, a w straganie siedem ciuchów. Zaczynamy.',
   first_computer: 'Unitra Merkury 80. Cud techniki. Podobno mieści się w niej cały plan gospodarczy. Na razie mieści się katalog ciuchów.',
@@ -248,6 +388,11 @@ export const NARRATION = {
   closed: 'Stragan zamknięty. Kasa policzona, nogi bolą, jutro znowu otwieramy.',
   milestone1000: 'Tysiąc złotych utargu! To już nie handel, to instytucja.',
   rumor: 'Plotka niesie, że na targu można dostać prawdziwe jeansy z USA. Milicja też podobno słyszała.',
+  first_exchange: 'Pierwsza nielegalna wymiana za nami. Dolary są prawdziwe, teczka też. Milicja jeszcze o niczym nie wie — podobno.',
+  exchange_done: 'Bronek chowa banknoty do teczki. Kurs był „okazyjny”, bo rano wszyscy mówili, że to okazja.',
+  first_usd_bribe: 'Pięć dolarów znika w teczce kapitana. Nowak ogląda je pod światło, po czym stwierdza, że to „pamiątka z wczasów”.',
+  cinkciarz_waiting: 'Cinkciarz nie lubi czekać. Z teczką pod pachą i kursem w głowie stoi w kolejce, ale nie na długo.',
+  queue_wait_lost: 'Klient z tyłu kolejki nie wytrzymał. Westchnął, spojrzał na zegarek i odszedł. Taki los w kolejce.',
 }
 
 export const NARRATION_EXTRA = {

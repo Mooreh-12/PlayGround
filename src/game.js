@@ -3,9 +3,9 @@
 // ─────────────────────────────────────────────────────────────
 
 import {
-  SEASON_DAYS, GOAL, START_CASH, BASE_CAPACITY, DAY_START, DAY_END, MINUTES_PER_SECOND,
-  CLOSE_HOUR, QUEUE_MAX, START_INVENTORY, ITEMS, ITEM_BY_ID, UPGRADES, UPGRADE_BY_ID,
-  RANKS, eventForDay, dateLabelForDay, CUSTOMERS, NARRATION, NARRATION_EXTRA,
+  SEASON_DAYS, GOAL, START_CASH, START_USD, BASE_CAPACITY, DAY_START, DAY_END, MINUTES_PER_SECOND,
+  CLOSE_HOUR, QUEUE_MAX, USD_LOT, EXCHANGE_SUSPICION, START_INVENTORY, ITEMS, ITEM_BY_ID, UPGRADES, UPGRADE_BY_ID,
+  RANKS, eventForDay, dateLabelForDay, CUSTOMERS, CINCIARZ, STORY_CHAPTERS, NARRATION, NARRATION_EXTRA,
   sayForRankUp, sayForDayEnd,
 } from './data.js'
 import { QUEUE_SLOTS, EXIT_POINTS } from './layout.js'
@@ -18,7 +18,9 @@ const emptyInventory = () => Object.fromEntries(ITEMS.map(i => [i.id, 0]))
 const emptyToday = () => ({
   cashStart: 0, revenue: 0, utarg: 0, itemsSold: 0, served: 0, lost: 0, refused: 0,
   haggleWins: 0, haggleFails: 0, orderSpend: 0, upgradeSpend: 0, takingsGiven: 0, fines: 0,
-  bribes: 0, confiscated: 0, cleanChecks: 0, warnedHigh: false, milestone1000: false,
+  bribes: 0, usdBribes: 0, confiscated: 0, cleanChecks: 0, warnedHigh: false, milestone1000: false,
+  exchanges: 0, usdBought: 0, usdSold: 0, usdSpent: 0, usdEarned: 0, cinkciarzVisits: 0,
+  cinkciarzRefused: 0, westOrdered: 0, storyRewards: 0, storyCompleted: [],
   closeNarrated: false, firstCustomerLine: false, delivered: [], bestSale: null,
 })
 
@@ -66,6 +68,7 @@ export class Game {
     this.seasonDays = SEASON_DAYS
     this.time = DAY_START
     this.cash = START_CASH
+    this.usd = START_USD
     this.rep = 0
     this.rankIndex = 0
     this.inventory = emptyInventory()
@@ -75,6 +78,7 @@ export class Game {
     this.event = eventForDay(1)
     this.eventKey = this.event.key
     this.queue = []
+    this.cinkciarzVisit = null
     this.pendingOrders = []
     this.checks = []
     this.nextCustomerAt = DAY_START + 8
@@ -84,9 +88,13 @@ export class Game {
     this.inspectionCooldownUntil = 0
     this.nextId = 1
     this.flags = { firstComputer: false }
+    this.storyIndex = 0
+    this.storyIntroduced = {}
+    this.storyChoices = {}
     this.totals = {
-      itemsSold: 0, revenue: 0, bribes: 0, takingsLost: 0, fines: 0, upgrades: 0,
+      itemsSold: 0, revenue: 0, bribes: 0, usdBribes: 0, takingsLost: 0, fines: 0, upgrades: 0,
       days: 0, haggleWins: 0, haggleFails: 0, customersLost: 0, bestDay: 0, confiscated: 0,
+      served: 0, exchanges: 0, westOrdered: 0, usdBought: 0, usdSold: 0, storyRewards: 0, storyChapters: 0,
     }
     this.victoryShown = false
     this.extensions = 0
@@ -117,6 +125,7 @@ export class Game {
     const c = this.queue[0]
     return c && c.arrived && !c.leaving ? c : null
   }
+  get currentStory() { return STORY_CHAPTERS[this.storyIndex] || null }
 
   dateLabel() { return dateLabelForDay(this.day) }
   isUnlocked(item) { return (item.req?.rank || 0) <= this.rankIndex }
@@ -139,6 +148,112 @@ export class Game {
     if (!u) return null
     const lvl = this.upgrades[id] || 0
     return lvl < u.max ? u.costs[lvl] : null
+  }
+
+  // ── Fabuła i cinkciarz ────────────────────────────────────
+  storyMetric(type) {
+    switch (type) {
+      case 'served': return this.totals.served
+      case 'dayServed': return this.today.served
+      case 'exchange': return this.totals.exchanges
+      case 'revenue': return this.totals.revenue
+      case 'westOrdered': return this.totals.westOrdered
+      case 'cash': return this.cash
+      case 'usd': return this.usd
+      default: return 0
+    }
+  }
+
+  storyProgressLabel(ch = this.currentStory) {
+    if (!ch) return ''
+    return `${ch.objective.label} (${Math.min(ch.objective.target, this.storyMetric(ch.objective.type))}/${ch.objective.target})`
+  }
+
+  _maybeIntroduceStory() {
+    const ch = this.currentStory
+    if (!ch || this.storyIntroduced[ch.id] || this.day < ch.day) return
+    this.storyIntroduced[ch.id] = true
+    this.emit('story:open', { chapter: ch, index: this.storyIndex })
+  }
+
+  chooseStoryOption(optionId) {
+    const ch = this.currentStory
+    if (!ch?.choice) return { ok: false, error: 'Brak decyzji fabularnej.' }
+    if (this.storyChoices[ch.id]) return { ok: false, error: 'Decyzja została już podjęta.' }
+    const opt = ch.choice.options.find(o => o.id === optionId)
+    if (!opt) return { ok: false, error: 'Nie ma takiej odpowiedzi.' }
+    this.storyChoices[ch.id] = opt.id
+    const bonus = opt.bonus || {}
+    if (bonus.cash) {
+      this.cash += bonus.cash
+      this.today.storyRewards += bonus.cash
+      this.totals.storyRewards += bonus.cash
+    }
+    if (bonus.rep) this.rep += bonus.rep
+    if (bonus.usd) this.usd += bonus.usd
+    if (bonus.suspicion) this.suspicion = clamp(this.suspicion + bonus.suspicion, 0, 100)
+    this.emit('story:choice', { chapter: ch, option: opt })
+    this._checkStoryProgress()
+    return { ok: true, chapter: ch, option: opt }
+  }
+
+  _completeStory(ch) {
+    const reward = ch.reward || {}
+    if (reward.cash) {
+      this.cash += reward.cash
+      this.today.storyRewards += reward.cash
+      this.totals.storyRewards += reward.cash
+    }
+    if (reward.rep) this.rep += reward.rep
+    if (reward.usd) this.usd += reward.usd
+    this.storyIndex += 1
+    this.totals.storyChapters += 1
+    this.today.storyCompleted.push(ch.id)
+    const newRank = this._checkRankUp()
+    if (newRank) this.emit('rank:up', { rank: newRank, rankIndex: this.rankIndex })
+    this.emit('story:complete', { chapter: ch, reward, next: this.currentStory })
+    this.emit('toast', {
+      text: `Fabuła: „${ch.title}” ukończona.${reward.cash ? ` +${reward.cash} zł` : ''}${reward.rep ? ` +${reward.rep} rep.` : ''}`,
+      tone: 'gold', duration: 5200,
+    })
+    if (ch.outro) this.narrate(ch.outro, { force: true })
+    this.emit('suspicion', this.suspicion)
+    return newRank
+  }
+
+  _checkStoryProgress() {
+    if (this.phase !== 'play') return
+    let guard = 0
+    while (guard++ < 3) {
+      const ch = this.currentStory
+      if (!ch || !this.storyIntroduced[ch.id]) break
+      if (this.storyMetric(ch.objective.type) < ch.objective.target) break
+      this._completeStory(ch)
+    }
+  }
+
+  _storyNeedsExchange() {
+    const ch = this.currentStory
+    if (!ch || !this.storyIntroduced[ch.id]) return false
+    return ch.objective.type === 'exchange' && this.storyMetric('exchange') < ch.objective.target
+  }
+
+  _planCinkciarzVisit() {
+    const forcedIntro = this.day === 2
+    const forcedStory = this._storyNeedsExchange()
+    const rareRoll = this.day >= 2 && Math.random() < (this.storyIndex >= STORY_CHAPTERS.length ? 0.28 : 0.2)
+    if (!forcedIntro && !forcedStory && !rareRoll) return null
+    const at = forcedIntro || forcedStory
+      ? 10 * 60 + 10 + Math.random() * 80
+      : 11 * 60 + Math.random() * 300
+    const mid = 134 + Math.floor(Math.random() * 34) // 134–167 zł za 1 USD
+    return {
+      at: Math.min(at, CLOSE_HOUR - 40),
+      sellRate: mid + 12, // kurs, po którym Bronek sprzedaje dolary graczowi
+      buyRate: mid - 8,   // kurs, po którym Bronek skupuje dolary od gracza
+      forced: forcedIntro || forcedStory,
+      spawned: false,
+    }
   }
 
   // ── Start gry i dni ────────────────────────────────────────
@@ -169,6 +284,7 @@ export class Game {
     this.inspection = null
     this.inspectionCooldownUntil = 0
     this.nextCustomerAt = DAY_START + 6 + Math.random() * 5
+    this.cinkciarzVisit = this._planCinkciarzVisit()
     const base = 5 + this.westStockUnits * 4 + (this.day >= 4 ? 4 : 0) + (this.rankIndex >= 3 ? 4 : 0)
     this.suspicion = clamp(Math.round(base * this.event.risk * (1 - 0.2 * this.upgrades.screen)), 0, 100)
     this.checks = [
@@ -185,6 +301,7 @@ export class Game {
       this.today.warnedHigh = true
       this.emit('toast', { text: 'Milicja już coś podejrzewa — masz dużo towaru z Zachodu.', tone: 'bad' })
     }
+    this._maybeIntroduceStory()
   }
 
   // ── Pętla czasu ────────────────────────────────────────────
@@ -210,16 +327,35 @@ export class Game {
       }
     }
 
-    const front = this.queue[0]
-    if (front && front.arrived && !front.leaving) {
-      front.patience = Math.max(0, front.patience - minutes)
-      if (front.patience <= 0) this._expireActive(front)
+    // Cierpliwość tracą wszyscy w kolejce; stojący z tyłu wolniej, ale też mogą odejść.
+    for (const c of this.queue.slice()) {
+      const idx = this.queue.indexOf(c)
+      if (idx < 0 || !c.arrived || c.leaving) continue
+      const drain = idx === 0 ? minutes : minutes * (c.kind === 'cinkciarz' ? 0.45 : 0.28)
+      c.patience = Math.max(0, c.patience - drain)
+      if (c.patience <= 0) {
+        if (idx === 0) this._expireActive(c)
+        else this._expireWaiting(c)
+      }
+    }
+
+    // Rzadki cinkciarz przychodzi o zaplanowanej godzinie, jeśli w kolejce jest miejsce.
+    const visit = this.cinkciarzVisit
+    if (visit && !visit.spawned && this.time < CLOSE_HOUR && this.time >= visit.at) {
+      if (this.queue.length < QUEUE_MAX) {
+        visit.spawned = true
+        this._spawnCinkciarz(visit)
+      } else {
+        visit.at = this.time + 4
+      }
     }
 
     if (this.time < CLOSE_HOUR && this.time >= this.nextCustomerAt) {
       if (this.queue.length < QUEUE_MAX) this._spawnCustomer()
       else this.nextCustomerAt = this.time + 4
     }
+
+    this._checkStoryProgress()
 
     if (this.time >= DAY_END) { this.endDay('auto'); return }
     if (this.time >= CLOSE_HOUR + 25 && this.queue.length === 0) this.endDay('auto')
@@ -258,6 +394,34 @@ export class Game {
     return cust
   }
 
+  _spawnCinkciarz(visit) {
+    const exit = EXIT_POINTS[Math.floor(Math.random() * EXIT_POINTS.length)]
+    const id = this.nextId++
+    const patienceMax = 128 + Math.random() * 34
+    const cust = {
+      id, kind: 'cinkciarz', name: CINCIARZ.name, quote: CINCIARZ.quote,
+      look: makeCustomerLook('Bronek', id),
+      itemId: null, qty: 0, offer: 0,
+      usdSellRate: visit.sellRate, usdBuyRate: visit.buyRate, tradeQty: USD_LOT,
+      patience: patienceMax, patienceMax,
+      arrived: false, leaving: false, state: 'walking',
+      spawn: { x: exit.x, z: exit.z }, target: { ...QUEUE_SLOTS[0] }, faceYaw: Math.PI,
+    }
+    this.queue.push(cust)
+    this._syncQueueTargets()
+    this.today.cinkciarzVisits += 1
+    this.nextCustomerAt = Math.max(this.nextCustomerAt, this.time + 10)
+    this.emit('customer:spawn', cust)
+    this.emit('toast', {
+      text: visit.forced
+        ? 'Cinkciarz Bronek wszedł do kolejki. Podobno ma dolary na wymianę.'
+        : 'Rzadki gość: cinkciarz Bronek stanął w kolejce. Kurs długo nie poczeka.',
+      tone: 'gold', duration: 4600,
+    })
+    this.narrate(NARRATION.cinkciarz_waiting, { soft: true })
+    return cust
+  }
+
   _syncQueueTargets() {
     this.queue.forEach((c, i) => {
       if (c.leaving) return
@@ -283,11 +447,31 @@ export class Game {
   }
 
   _expireActive(cust) {
-    this.rep = Math.max(0, this.rep - 2)
+    const penalty = cust.kind === 'cinkciarz' ? 1 : 2
+    this.rep = Math.max(0, this.rep - penalty)
     this.today.lost += 1
     this.totals.customersLost += 1
     this._leaveCustomer(cust, 'patience')
-    this.emit('toast', { text: `${cust.name} nie doczekał się obsługi i odszedł. -2 reputacji.`, tone: 'bad' })
+    this.emit('toast', {
+      text: cust.kind === 'cinkciarz'
+        ? `${cust.name} nie doczekał się obsługi i zniknął z teczką. -1 reputacji.`
+        : `${cust.name} nie doczekał się obsługi i odszedł. -2 reputacji.`,
+      tone: 'bad',
+    })
+  }
+
+  _expireWaiting(cust) {
+    this.rep = Math.max(0, this.rep - 1)
+    this.today.lost += 1
+    this.totals.customersLost += 1
+    this._leaveCustomer(cust, 'queue-patience')
+    this.emit('toast', {
+      text: cust.kind === 'cinkciarz'
+        ? 'Cinkciarz nie lubi stać w kolejce. Zniknął z teczką. -1 reputacji.'
+        : `${cust.name} nie doczekał w kolejce i odszedł. -1 reputacji.`,
+      tone: 'bad',
+    })
+    this.narrate(NARRATION.queue_wait_lost, { soft: true })
   }
 
   // ── Sprzedaż ───────────────────────────────────────────────
@@ -295,6 +479,7 @@ export class Game {
     if (this.pendingInspection || this.inspection) return { ok: false, error: 'Trwa kontrola milicji.' }
     const cust = this.activeCustomer
     if (!cust) return { ok: false, error: 'Brak klienta przy ladzie.' }
+    if (cust.kind === 'cinkciarz') return { ok: false, error: 'cinkciarz' }
     const item = ITEM_BY_ID[cust.itemId]
     if ((this.inventory[item.id] || 0) < cust.qty) {
       this.emit('error', { text: `Brak na stanie: ${item.name} (${cust.qty} szt.).` })
@@ -307,6 +492,7 @@ export class Game {
     if (this.pendingInspection || this.inspection) return { ok: false, error: 'Trwa kontrola milicji.' }
     const cust = this.activeCustomer
     if (!cust) return { ok: false, error: 'Brak klienta przy ladzie.' }
+    if (cust.kind === 'cinkciarz') return { ok: false, error: 'cinkciarz' }
     const item = ITEM_BY_ID[cust.itemId]
     if ((this.inventory[item.id] || 0) < cust.qty) {
       this.emit('error', { text: `Brak na stanie: ${item.name} (${cust.qty} szt.).` })
@@ -330,10 +516,60 @@ export class Game {
     return { ok: false, haggle: true, success: false, error: 'haggle' }
   }
 
+  exchangeCurrency(side, qty = USD_LOT) {
+    if (this.pendingInspection || this.inspection) return { ok: false, error: 'Trwa kontrola milicji.' }
+    const cust = this.activeCustomer
+    if (!cust || cust.kind !== 'cinkciarz') return { ok: false, error: 'Przy ladzie nie ma cinkciarza.' }
+    const amount = Math.max(1, Math.floor(qty))
+    let total = 0
+    if (side === 'buy') {
+      total = cust.usdSellRate * amount
+      if (this.cash < total) return { ok: false, error: `Brakuje ${total - this.cash} zł na zakup ${amount} USD.` }
+      this.cash -= total
+      this.usd += amount
+      this.today.usdBought += amount
+      this.today.usdSpent += total
+      this.totals.usdBought += amount
+    } else if (side === 'sell') {
+      if (this.usd < amount) return { ok: false, error: `Masz tylko ${this.usd} USD — potrzebujesz ${amount}.` }
+      total = cust.usdBuyRate * amount
+      this.usd -= amount
+      this.cash += total
+      this.today.usdSold += amount
+      this.today.usdEarned += total
+      this.totals.usdSold += amount
+    } else {
+      return { ok: false, error: 'Nieznany kierunek wymiany.' }
+    }
+    this.today.exchanges += 1
+    this.totals.exchanges += 1
+    this._addSuspicion(EXCHANGE_SUSPICION)
+    const payload = {
+      side, qty: amount, rate: side === 'buy' ? cust.usdSellRate : cust.usdBuyRate,
+      total, cust, usdAfter: this.usd, cashAfter: this.cash,
+    }
+    this._leaveCustomer(cust, 'exchange')
+    if (!this.flags.firstExchange) {
+      this.flags.firstExchange = true
+      this.narrate(NARRATION.first_exchange, { force: true })
+    } else {
+      this.narrate(NARRATION.exchange_done, { soft: true })
+    }
+    this.emit('exchange', payload)
+    this._checkStoryProgress()
+    return { ok: true, ...payload }
+  }
+
   refuseActive() {
     if (this.pendingInspection || this.inspection) return { ok: false, error: 'Trwa kontrola milicji.' }
     const cust = this.activeCustomer
     if (!cust) return { ok: false, error: 'Brak klienta przy ladzie.' }
+    if (cust.kind === 'cinkciarz') {
+      this.today.cinkciarzRefused += 1
+      this._leaveCustomer(cust, 'refused')
+      this.emit('toast', { text: `${cust.name} schował teczkę i odszedł. Może jeszcze wróci.`, tone: 'info' })
+      return { ok: true, refused: true }
+    }
     const hadStock = (this.inventory[cust.itemId] || 0) >= cust.qty
     if (hadStock) this.rep = Math.max(0, this.rep - 1)
     this.today.refused += 1
