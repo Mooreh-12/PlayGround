@@ -1,0 +1,94 @@
+{
+  "accounts": [
+    {
+      "nick": "Kuba",
+      "email": "",
+      "passHash": "05e6a63a9447477b9e29f0eb83b597e1:8296a92e9a79333720a0a081e89832f37f860542c0adc549fb698111fe6df8bc6aaead6da0a4e0fad373a59f5f9833d5690d4838c0f34027b3390345d67a6234",
+      "role": "admin",
+      "status": "active",
+      "hidden": false,
+      "avatar": "",
+      "google": false,
+      "created": "2025-05",
+      "lastLogin": "",
+      "ip": "",
+      "points": 0,
+      "progress": null,
+      "publicComments": [],
+      "claimableRewards": []
+    }
+  ],
+  "sessions": {},
+  "messages": [],
+  "notifications": [],
+  "promos": [],
+  "customCategories": [],
+  "catOverrides": {},
+  "disabledCategories": [],
+  "audit": [],
+  "config": {
+    "seconds": 20,
+    "rounds": 10,
+    "pointsPerCorrect": 100,
+    "dailyReward": 200,
+    "perfectReward": 300,
+    "duelWinReward": 250,
+    "levelReward": 150,
+    "onlineDuels": true,
+    "registration": true,
+    "profileComments": true,
+    "allowGuests": true,
+    "playerSearchEnabled": true,
+    "profanityFilter": false,
+    "comboEnabled": true,
+    "speedBonusEnabled": true,
+    "missionsEnabled": true,
+    "maxChatLength": 500,
+    "appName": "Quizora",
+    "maintenance": "Wyłączony",
+    "announcement": "",
+    "levelSystem": {
+      "base": 80,
+      "growth": 4,
+      "max": 100
+    },
+    "ranks": [
+      {
+        "level": 1,
+        "name": "Nowicjusz"
+      },
+      {
+        "level": 5,
+        "name": "Uczeń"
+      },
+      {
+        "level": 10,
+        "name": "Adept"
+      },
+      {
+        "level": 20,
+        "name": "Weteran"
+      },
+      {
+        "level": 35,
+        "name": "Ekspert"
+      },
+      {
+        "level": 50,
+        "name": "Mistrz"
+      },
+      {
+        "level": 70,
+        "name": "Wielki Mistrz"
+      },
+      {
+        "level": 90,
+        "name": "Legenda"
+      },
+      {
+        "level": 100,
+        "name": "Ikona"
+      }
+    ]
+  }
+}
