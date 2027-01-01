@@ -60,10 +60,25 @@ export function texturedMat(texture, opts = {}) {
 }
 
 export function signMat(texture, opts = {}) {
+  const {
+    transparent = false,
+    alphaTest = 0,
+    doubleSide = false,
+    depthWrite = true,
+    toneMapped = false,
+    side,
+    ...rest
+  } = opts
+  // odfiltruj opcje transformacji/układu, które nie są właściwościami materiału
+  const { rx, ry, rz, renderOrder, ...matRest } = rest
   return new THREE.MeshBasicMaterial({
-    map: texture, toneMapped: false, transparent: !!opts.transparent,
-    alphaTest: opts.alphaTest || 0, side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
-    depthWrite: opts.depthWrite !== false, ...opts,
+    map: texture,
+    toneMapped,
+    transparent: !!transparent,
+    alphaTest: alphaTest || 0,
+    side: side ?? (doubleSide ? THREE.DoubleSide : THREE.FrontSide),
+    depthWrite,
+    ...matRest,
   })
 }
 

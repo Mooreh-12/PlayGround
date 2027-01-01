@@ -25,14 +25,14 @@ export class World {
     })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isCoarse ? 1.35 : 1.75))
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.06
+    this.renderer.toneMappingExposure = 1.12
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color('#dcc39f')
-    this.scene.fog = new THREE.FogExp2('#e5c79f', 0.0078)
+    this.scene.background = new THREE.Color('#d8b98e')
+    this.scene.fog = new THREE.FogExp2('#e7c89f', 0.0068)
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 240)
     this.time = 0
     this.elapsed = 0
@@ -136,27 +136,33 @@ export class World {
   _build() {
     const scene = this.scene
     // ── Światło ──
-    this.hemi = new THREE.HemisphereLight('#d9e6ef', '#80684f', 1.32)
+    this.hemi = new THREE.HemisphereLight('#dcecf7', '#7d654d', 1.28)
     scene.add(this.hemi)
-    this.sun = new THREE.DirectionalLight('#ffe0b2', 3.05)
+    this.sun = new THREE.DirectionalLight('#ffd7a1', 3.35)
     this.sun.position.set(-14, 21, 11)
     this.sun.target.position.set(0, 0, 1.5)
     this.sun.castShadow = true
     const sm = this.isCoarse ? 1024 : 2048
     this.sun.shadow.mapSize.set(sm, sm)
-    this.sun.shadow.camera.left = -15
-    this.sun.shadow.camera.right = 15
-    this.sun.shadow.camera.top = 15
+    this.sun.shadow.camera.left = -16
+    this.sun.shadow.camera.right = 16
+    this.sun.shadow.camera.top = 16
     this.sun.shadow.camera.bottom = -12
     this.sun.shadow.camera.near = 1
-    this.sun.shadow.camera.far = 58
-    this.sun.shadow.bias = -0.0005
-    this.sun.shadow.normalBias = 0.035
+    this.sun.shadow.camera.far = 62
+    this.sun.shadow.bias = -0.00045
+    this.sun.shadow.normalBias = 0.03
     scene.add(this.sun)
     scene.add(this.sun.target)
-    const fill = new THREE.DirectionalLight('#9fbcdc', 0.42)
+    const fill = new THREE.DirectionalLight('#a8c4df', 0.5)
     fill.position.set(11, 8, 14)
     scene.add(fill)
+    const rim = new THREE.DirectionalLight('#ffe8c8', 0.32)
+    rim.position.set(8, 5, -10)
+    scene.add(rim)
+    const stallGlow = new THREE.PointLight('#ffcc88', 0.55, 18, 2)
+    stallGlow.position.set(0.2, 3.2, 2.2)
+    scene.add(stallGlow)
 
     // ── Otoczenie ──
     buildSky(scene)

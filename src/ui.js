@@ -606,13 +606,16 @@ export class UI {
     if (g.phase !== 'play' || this.overlay || g.pendingInspection || g.inspection) return
     if (this.nearComputer()) { this.openComputer(); return }
     const cust = g.activeCustomer
-    if (cust) {
-      const res = g.acceptSale()
-      if (res.ok) return
-      if (res.error === 'stock') {
-        this.audio.error()
-        this.addToast({ text: 'Brak towaru na stanie. Otwórz komputer (K) i zamów dostawę na jutro.', tone: 'bad' })
-      }
+    if (!cust) return
+    if (cust.kind === 'cinkciarz') {
+      this.addToast({ text: 'Wybierz „Kup” albo „Sprzedaj” USD w karcie klienta.', tone: 'info', duration: 2200 })
+      return
+    }
+    const res = g.acceptSale()
+    if (res.ok) return
+    if (res.error === 'stock') {
+      this.audio.error()
+      this.addToast({ text: 'Brak towaru na stanie. Otwórz komputer (K) i zamów dostawę na jutro.', tone: 'bad' })
     }
   }
 
@@ -989,10 +992,14 @@ export class UI {
       else {
         const cust = g.activeCustomer
         if (cust) {
-          const item = ITEM_BY_ID[cust.itemId]
-          const stock = g.inventory[cust.itemId] || 0
-          if (item && stock >= cust.qty) text = `Sprzedaj: ${item.name} ×${cust.qty} za ${formatZl(cust.offer * cust.qty)}`
-          else if (item) text = `Brak towaru: ${item.name} — otwórz komputer (K)`
+          if (cust.kind === 'cinkciarz') {
+            text = `Cinkciarz: kup/sprzedaj ${cust.tradeQty} USD lub odmów`
+          } else {
+            const item = ITEM_BY_ID[cust.itemId]
+            const stock = g.inventory[cust.itemId] || 0
+            if (item && stock >= cust.qty) text = `Sprzedaj: ${item.name} ×${cust.qty} za ${formatZl(cust.offer * cust.qty)}`
+            else if (item) text = `Brak towaru: ${item.name} — otwórz komputer (K)`
+          }
         }
       }
     }

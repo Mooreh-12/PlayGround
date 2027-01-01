@@ -16,9 +16,9 @@ export function buildSky(scene) {
     depthWrite: false,
     fog: false,
     uniforms: {
-      topColor: { value: new THREE.Color('#4779a8') },
-      midColor: { value: new THREE.Color('#e9c293') },
-      bottomColor: { value: new THREE.Color('#d7b48e') },
+      topColor: { value: new THREE.Color('#3f74a8') },
+      midColor: { value: new THREE.Color('#f0c98f') },
+      bottomColor: { value: new THREE.Color('#e2bc8a') },
     },
     vertexShader: `
       varying vec3 vWorld;
@@ -50,18 +50,19 @@ export function buildSky(scene) {
   // Słońce – ciepła poświata przy horyzoncie
   const sunTex = canvasTexture(256, 256, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2)
-    g.addColorStop(0, 'rgba(255,244,214,1)')
-    g.addColorStop(0.18, 'rgba(255,224,160,0.95)')
-    g.addColorStop(0.45, 'rgba(255,196,120,0.35)')
-    g.addColorStop(1, 'rgba(255,180,100,0)')
+    g.addColorStop(0, 'rgba(255,248,228,1)')
+    g.addColorStop(0.16, 'rgba(255,228,168,0.98)')
+    g.addColorStop(0.38, 'rgba(255,196,120,0.42)')
+    g.addColorStop(0.7, 'rgba(255,170,100,0.12)')
+    g.addColorStop(1, 'rgba(255,160,90,0)')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, h)
   })
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: sunTex, transparent: true, depthWrite: false, toneMapped: false, fog: false, opacity: 0.95,
+    map: sunTex, transparent: true, depthWrite: false, toneMapped: false, fog: false, opacity: 1,
   }))
   sun.position.set(-34, 25, -62)
-  sun.scale.set(34, 34, 1)
+  sun.scale.set(40, 40, 1)
   scene.add(sun)
 
   // Niskopoligonowe chmury
@@ -84,7 +85,7 @@ export function buildSky(scene) {
 export function buildGround(scene, renderer) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 4)
 
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), mat('#918673', { roughness: 1 }))
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), mat('#8f8472', { roughness: 1 }))
   base.rotation.x = -Math.PI / 2
   base.position.y = -0.05
   base.receiveShadow = true
@@ -94,7 +95,7 @@ export function buildGround(scene, renderer) {
   cobble.anisotropy = maxAniso
   cobble.wrapS = cobble.wrapT = THREE.RepeatWrapping
   cobble.repeat.set(11, 6.6)
-  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(48, 28.2), texturedMat(cobble, { roughness: 0.97 }))
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(48, 28.2), texturedMat(cobble, { roughness: 0.96 }))
   plaza.rotation.x = -Math.PI / 2
   plaza.position.set(0, 0, 2.7)
   plaza.receiveShadow = true
