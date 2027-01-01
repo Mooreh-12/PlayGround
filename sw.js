@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quizora-pwa-v11';
+const CACHE_NAME = 'quizora-pwa-v12';
 const APP_SHELL = ['./', './index.html', './app.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
