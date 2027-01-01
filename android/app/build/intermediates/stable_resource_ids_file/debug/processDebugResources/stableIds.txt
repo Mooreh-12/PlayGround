@@ -1,0 +1,3 @@
+pl.quizora.app:style/AppTheme = 0x7f030000
+pl.quizora.app:string/app_name = 0x7f020000
+pl.quizora.app:mipmap/ic_launcher = 0x7f010000

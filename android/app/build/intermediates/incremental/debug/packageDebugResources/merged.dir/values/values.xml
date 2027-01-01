@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quizora</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#10131e</item>
+        <item name="android:colorAccent">#c8f36a</item>
+        <item name="android:statusBarColor">#10131e</item>
+        <item name="android:navigationBarColor">#10131e</item>
+    </style>
+</resources>

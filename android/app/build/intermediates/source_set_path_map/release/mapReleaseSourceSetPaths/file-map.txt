@@ -1,0 +1,7 @@
+pl.quizora.app-pngs-0 /home/runner/work/PlayGround/PlayGround/android/app/build/generated/res/pngs/release
+pl.quizora.app-resValues-1 /home/runner/work/PlayGround/PlayGround/android/app/build/generated/res/resValues/release
+pl.quizora.app-packageReleaseResources-2 /home/runner/work/PlayGround/PlayGround/android/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+pl.quizora.app-packageReleaseResources-3 /home/runner/work/PlayGround/PlayGround/android/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+pl.quizora.app-release-4 /home/runner/work/PlayGround/PlayGround/android/app/build/intermediates/merged_res/release/mergeReleaseResources
+pl.quizora.app-main-5 /home/runner/work/PlayGround/PlayGround/android/app/src/main/res
+pl.quizora.app-release-6 /home/runner/work/PlayGround/PlayGround/android/app/src/release/res
