@@ -10,18 +10,716 @@ const questionSets={
 'Kino':[['Kto wyreżyserował „Titanica” z 1997 r.?',['Spielberg','James Cameron','Ridley Scott','Peter Jackson'],1],['Czarodziej z blizną w kształcie błyskawicy?',['Ron','Harry','Neville','Draco'],1],['Które studio stworzyło „Toy Story”?',['DreamWorks','Pixar','Ghibli','Aardman'],1],['Nagroda amerykańskiej akademii filmowej?',['Grammy','Emmy','Oscar','Tony'],2],['Kto wcielił się w Jacka Sparrowa?',['Orlando Bloom','Johnny Depp','Hugh Jackman','Brad Pitt'],1],['Miasto, w którym rozgrywa się „Ratatuj”?',['Londyn','Paryż','Rzym','Madryt'],1],['Film o planecie Pandora?',['Diuna','Avatar','Interstellar','Grawitacja'],1],['Zielony ogr z popularnej animacji?',['Fiona','Shrek','Osioł','Farquaad'],1],['Kto zagrał Iron Mana w MCU?',['Chris Evans','Robert Downey Jr.','Chris Hemsworth','Mark Ruffalo'],1],['Szkoła magii Harry’ego Pottera?',['Beauxbatons','Hogwart','Durmstrang','Ilvermorny'],1]],
 'Piłka nożna':[['Ilu zawodników jednej drużyny gra na boisku?',['9','10','11','12'],2],['Co ile lat odbywają się piłkarskie MŚ?',['2','3','4','5'],2],['Turniej klubowy UEFA?',['NBA','Liga Mistrzów','Wimbledon','Super Bowl'],1],['Ile punktów za ligowe zwycięstwo?',['1','2','3','4'],2],['Pole przed bramką to?',['Koło środkowe','Pole karne','Linia boczna','Ławka'],1],['Ile trwa połowa meczu?',['35','40','45','50'],2],['Kto zdobył MŚ w 2022 r.?',['Francja','Argentyna','Brazylia','Chorwacja'],1],['Czerwona kartka oznacza?',['Rzut wolny','Ostrzeżenie','Wykluczenie','Rzut rożny'],2],['Bramkarz po angielsku?',['Forward','Keeper','Goalkeeper','Referee'],2],['Skąd pochodzi FC Barcelona?',['Włochy','Hiszpania','Portugalia','Francja'],1]]};
 const fallbackSets={'Kultura':questionSets.Kino,'Lifestyle':questionSets['Wiedza ogólna'],'Przyroda':questionSets.Nauka,'Cyfrowy świat':questionSets.Nauka,'Miejsca':questionSets.Geografia,'Hobby':questionSets.Kino,'Rozrywka':questionSets.Kino};
-const defaultState={name:'Kuba',username:'kuba',points:2460,played:24,correct:196,level:4,streak:3,allowRatings:true,allowComments:true,comments:[],ratings:[5,5,5,5,4],history:[['Geografia','Trening','8 / 10','Dziś'],['Kino','Pojedynek','Wygrana','Wczoraj'],['Nauka','Trening','9 / 10','Wczoraj'],['Historia','Szybki quiz','7 / 10','24.05']],quizIndex:0,correctNow:0};
+
+/* ===== Losowy silnik pytań: odrębna pula dla każdej kategorii ===== */
+function shuffleArr(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min}
+function randOf(a){return a[Math.floor(Math.random()*a.length)]}
+const FALLBACK_DISTRACTORS=['Europa','Azja','Afryka','Ameryka','Oceania','Polska','Warszawa','Niemcy','Francja','Japonia'];
+function makeQ(text,correct,distractors){
+  const c=String(correct);
+  let ds=[...new Set((Array.isArray(distractors)?distractors:[]).map(String).filter(x=>x&&x!==c))];
+  ds=shuffleArr(ds).slice(0,3);
+  let guard=0;
+  while(ds.length<3&&guard++<50){const x=randOf(FALLBACK_DISTRACTORS);if(x!==c&&!ds.includes(x))ds.push(x)}
+  const choices=shuffleArr([c,...ds]);
+  return {text:String(text),choices,answer:choices.indexOf(c),id:String(text)+'||'+c};
+}
+function pairsPool(pairs,fwdText,revText){
+  const out=[];
+  pairs.forEach(p=>{
+    const L=String(p[0]),R=String(p[1]);
+    out.push(makeQ(fwdText(p),R,pairs.filter(x=>String(x[1])!==R).map(x=>x[1])));
+    if(revText)out.push(makeQ(revText(p),L,pairs.filter(x=>String(x[0])!==L).map(x=>x[0])));
+  });
+  return out;
+}
+function attrPool(items,getCorrect,poolValues,textFn){
+  return items.map(it=>{const c=getCorrect(it);return makeQ(textFn(it),c,poolValues.filter(v=>String(v)!==String(c)))});
+}
+function qaPool(pairs,extraPool){
+  const pool=extraPool&&extraPool.length?extraPool:pairs.map(p=>p[1]);
+  return pairs.map(p=>makeQ(p[0],p[1],pool.filter(x=>String(x)!==String(p[1]))));
+}
+function handPool(list){return list.map(q=>Array.isArray(q[1])&&typeof q[2]==='number'?makeQ(q[0],q[1][q[2]],q[1].filter((x,i)=>i!==q[2])):makeQ(q[0],q[1],q[2]||[]))}
+function numQ(text,correct,offsets){
+  const ds=new Set();const offs=shuffleArr([...(offsets||[1,2,5,10])]);
+  for(const o of offs){if(ds.size>=3)break;const v=Math.random()<.5?correct+o:correct-o;if(v>=0&&v!==correct)ds.add(v)}
+  let g=0;while(ds.size<3&&g++<20){const v=correct+randInt(1,30);if(v!==correct)ds.add(v)}
+  return makeQ(text,String(correct),[...ds].map(String));
+}
+function dedupePool(pool){
+  const m=new Map();
+  pool.forEach(q=>{if(q&&q.text&&!m.has(q.id))m.set(q.id,q)});
+  return [...m.values()];
+}
+
+/* --- Dane geograficzne --- */
+const CONTINENTS=['Europa','Azja','Ameryka Północna','Ameryka Południowa','Afryka','Oceania'];
+const COUNTRIES=[
+['Polska','Warszawa','Europa'],['Niemcy','Berlin','Europa'],['Francja','Paryż','Europa'],['Włochy','Rzym','Europa'],['Hiszpania','Madryt','Europa'],['Portugalia','Lizbona','Europa'],['Wielka Brytania','Londyn','Europa'],['Irlandia','Dublin','Europa'],['Holandia','Amsterdam','Europa'],['Belgia','Bruksela','Europa'],['Szwajcaria','Berno','Europa'],['Austria','Wiedeń','Europa'],['Czechy','Praga','Europa'],['Słowacja','Bratysława','Europa'],['Węgry','Budapeszt','Europa'],['Grecja','Ateny','Europa'],['Norwegia','Oslo','Europa'],['Szwecja','Sztokholm','Europa'],['Finlandia','Helsinki','Europa'],['Dania','Kopenhaga','Europa'],['Islandia','Reykjavík','Europa'],['Chorwacja','Zagrzeb','Europa'],['Rumunia','Bukareszt','Europa'],['Bułgaria','Sofia','Europa'],['Ukraina','Kijów','Europa'],['Litwa','Wilno','Europa'],['Łotwa','Ryga','Europa'],['Estonia','Tallinn','Europa'],
+['Japonia','Tokio','Azja'],['Chiny','Pekin','Azja'],['Indie','Nowe Delhi','Azja'],['Tajlandia','Bangkok','Azja'],['Wietnam','Hanoi','Azja'],['Korea Południowa','Seul','Azja'],['Indonezja','Dżakarta','Azja'],['Mongolia','Ułan Bator','Azja'],['Nepal','Katmandu','Azja'],['Turcja','Ankara','Azja'],['Iran','Teheran','Azja'],['Irak','Bagdad','Azja'],['Arabia Saudyjska','Rijad','Azja'],
+['Egipt','Kair','Afryka'],['Maroko','Rabat','Afryka'],['Algieria','Algier','Afryka'],['Nigeria','Abudża','Afryka'],['Kenia','Nairobi','Afryka'],['Etiopia','Addis Abeba','Afryka'],['Południowa Afryka','Pretoria','Afryka'],['Tanzania','Dodoma','Afryka'],['Ghana','Akra','Afryka'],
+['Stany Zjednoczone','Waszyngton','Ameryka Północna'],['Kanada','Ottawa','Ameryka Północna'],['Meksyk','Meksyk','Ameryka Północna'],
+['Brazylia','Brasília','Ameryka Południowa'],['Argentyna','Buenos Aires','Ameryka Południowa'],['Chile','Santiago','Ameryka Południowa'],['Peru','Lima','Ameryka Południowa'],['Kolumbia','Bogota','Ameryka Południowa'],['Wenezuela','Caracas','Ameryka Południowa'],
+['Australia','Canberra','Oceania'],['Nowa Zelandia','Wellington','Oceania'],['Fidżi','Suva','Oceania'],
+['Albania','Tirana','Europa'],['Andora','Andorra la Vella','Europa'],['Białoruś','Mińsk','Europa'],['Bośnia i Hercegowina','Sarajewo','Europa'],['Luksemburg','Luksemburg','Europa'],['Macedonia Północna','Skopje','Europa'],['Malta','Valletta','Europa'],['Mołdawia','Kiszyniów','Europa'],['Czarnogóra','Podgorica','Europa'],
+['Azerbejdżan','Baku','Azja'],['Bangladesz','Dhaka','Azja'],['Bhutan','Thimphu','Azja'],['Filipiny','Manila','Azja'],['Jordania','Amman','Azja'],['Kazachstan','Astana','Azja'],['Kirgistan','Biszkek','Azja'],['Kuwejt','Kuwejt','Azja'],['Liban','Bejrut','Azja'],['Mjanma','Naypyidaw','Azja'],['Oman','Maskat','Azja'],['Pakistan','Islamabad','Azja'],['Syria','Damaszek','Azja'],['Uzbekistan','Taszkent','Azja'],['Zjednoczone Emiraty Arabskie','Abu Zabi','Azja'],['Katar','Doha','Azja'],['Bahrajn','Manama','Azja'],['Jemen','Sana','Azja'],
+['Angola','Luanda','Afryka'],['Botswana','Gaborone','Afryka'],['Czad','Ndżamena','Afryka'],['Kamerun','Jaunde','Afryka'],['Libia','Trypolis','Afryka'],['Madagaskar','Antananarywa','Afryka'],['Mali','Bamako','Afryka'],['Mozambik','Maputo','Afryka'],['Namibia','Windhuk','Afryka'],['Niger','Niamey','Afryka'],['Rwanda','Kigali','Afryka'],['Senegal','Dakar','Afryka'],['Sudan','Chartum','Afryka'],['Tunezja','Tunis','Afryka'],['Uganda','Kampala','Afryka'],['Zambia','Lusaka','Afryka'],['Zimbabwe','Harare','Afryka'],['Mauretania','Nawakszott','Afryka'],
+['Dominikana','Santo Domingo','Ameryka Północna'],['Gwatemala','Gwatemala','Ameryka Północna'],['Honduras','Tegucigalpa','Ameryka Północna'],['Jamajka','Kingston','Ameryka Północna'],['Kostaryka','San José','Ameryka Północna'],['Kuba','Hawana','Ameryka Północna'],['Nikaragua','Managua','Ameryka Północna'],['Panama','Panama','Ameryka Północna'],['Salwador','San Salwador','Ameryka Północna'],
+['Ekwador','Quito','Ameryka Południowa'],['Gujana','Georgetown','Ameryka Południowa'],['Paragwaj','Asunción','Ameryka Południowa'],['Surinam','Paramaribo','Ameryka Południowa'],['Urugwaj','Montevideo','Ameryka Południowa'],
+['Papua-Nowa Gwinea','Port Moresby','Oceania'],['Samoa','Apia','Oceania'],['Tonga','Nukualofa','Oceania'],['Vanuatu','Port Vila','Oceania'],['Wyspy Salomona','Honiara','Oceania']
+];
+const LANDMARKS=[['Wieża Eiffla','Paryż'],['Koloseum','Rzym'],['Big Ben','Londyn'],['Akropol','Ateny'],['Taj Mahal','Agra'],['Wielki Mur Chiński','Chiny'],['Statua Wolności','Nowy Jork'],['Opera w Sydney','Sydney'],['Brama Brandenburska','Berlin'],['Sagrada Família','Barcelona'],['Piramidy w Gizie','Egipt'],['Zamek Neuschwanstein','Niemcy'],['Brama Główna w Krakowie','Kraków'],['Zamek Królewski na Wawelu','Kraków'],['Pałac Kultury i Nauki','Warszawa'],['Most św. Anny?','Warszawa'],['Bazylika św. Piotra','Watykan'],['Sagrada Familia','Barcelona']].filter((v,i,a)=>a.findIndex(x=>x[0]===v[0])===i).map(x=>x[0]==='Brama Główna w Krakowie'?['Wawel w Krakowie','Kraków']:x).filter(x=>!x[0].includes('Most św.'));
+const LANDMARK_COUNTRY=[['Wieża Eiffla','Francja'],['Koloseum','Włochy'],['Big Ben','Wielka Brytania'],['Akropol','Grecja'],['Taj Mahal','Indie'],['Wielki Mur Chiński','Chiny'],['Statua Wolności','Stany Zjednoczone'],['Opera w Sydney','Australia'],['Brama Brandenburska','Niemcy'],['Sagrada Família','Hiszpania'],['Piramidy w Gizie','Egipt'],['Zamek Neuschwanstein','Niemcy'],['Wawel','Polska'],['Bazylika św. Piotra','Watykan']];
+function countryPool(list){
+  return [
+    ...pairsPool(list.map(c=>[c[0],c[1]]),p=>`Jaka jest stolica kraju: ${p[0]}?`,p=>`${p[1]} jest stolicą którego państwa?`),
+    ...attrPool(list,c=>c[2],CONTINENTS,c=>`Na którym kontynencie leży ${c[0]}?`),
+    ...attrPool(list,c=>c[2],CONTINENTS,c=>`Stolica ${c[1]} znajduje się na którym kontynencie?`)
+  ];
+}
+function oceansPool(){
+  const pairs=[['Ocean Spokojny','największy ocean na Ziemi'],['Ocean Arktyczny','najmniejszy i najzimniejszy ocean'],['Ocean Atlantycki','ocean między Ameryką a Europą i Afryką'],['Ocean Indyjski','ocean między Afryką, Azją a Australią'],['Morze Śródziemne','morze między Europą a Afryką'],['Morze Bałtyckie','morze, nad którym leży Polska'],['Morze Czarne','morze na południe od Ukrainy'],['Morze Czerwone','morze między Afryką a Półwyspem Arabskim'],['Morze Północne','morze między Wielką Brytanią a Danią i Norwegią'],['Morze Południowochińskie','morze przy południowych Chinach i Wietnamie']];
+  return [
+    ...pairsPool(pairs,p=>`Który opis pasuje do nazwy: ${p[0]}?`,p=>`O którym akwenie mowa: ${p[1]}?`),
+    ...qaPool([['Który ocean jest największy na świecie?','Spokojny'],['Który ocean jest najmniejszy?','Arktyczny'],['Nad którym morzem leży Polska?','Bałtyckim'],['Które morze łączy Europę z Afryką?','Śródziemne'],['Ocean Atlantycki oddziela Amerykę od czego?','Europy i Afryki']],['Spokojny','Arktyczny','Bałtyckie','Śródziemne','Atlantycki'])
+  ];
+}
+function wondersPool(){
+  const pairs=[['Wielki Kanion','Stany Zjednoczone'],['Wodospad Niagara','granica USA i Kanady'],['Sahara','pustynia w Afryce Północnej'],['Mount Everest','najwyższy szczyt Ziemi'],['Wielka Rafa Koralowa','Australia'],['Jezioro Bajkał','najgłębsze jezioro słodkowodne w Rosji'],['Wodospad Salto Ángel','najwyższy wodospad świata w Wenezueli'],['Gejzer','gorące źródło wyrzucające wodę i parę'],['Wulkany Kamczatki','Rosja'],['Pustynia Atakama','Chile']];
+  return pairsPool(pairs,p=>`Gdzie znajduje się: ${p[0]}?`,p=>`Co pasuje do opisu: ${p[1]}?`);
+}
+function flagsPool(){
+  const pairs=[['Polska','biały i czerwony pas poziomy'],['Niemcy','czarny, czerwony i złoty pas poziomy'],['Francja','pionowe pasy: niebieski, biały, czerwony'],['Włochy','pionowe pasy: zielony, biały, czerwony'],['Japonia','białe tło z czerwonym kołem'],['Kanada','biało-czerwona z liściem klonu'],['Grecja','niebiesko-białe pasy i krzyż'],['Szwecja','żółty krzyż na niebieskim tle'],['Holandia','poziome pasy: czerwony, biały, niebieski'],['Hiszpania','czerwono-żółta z herbem'],['Brazylia','zielona z żółtym rombem i niebieską kulą'],['Stany Zjednoczone','gwiazdy i poziome pasy']];
+  return pairsPool(pairs,p=>`Jak wygląda flaga państwa: ${p[0]}?`,p=>`Które państwo ma flagę: ${p[1]}?`);
+}
+function travelPool(){
+  return [
+    ...pairsPool(LANDMARK_COUNTRY,p=>`W którym kraju znajduje się: ${p[0]}?`,p=>`Który zabytek kojarzy się z krajem: ${p[1]}?`),
+    ...countryPool(COUNTRIES)
+  ];
+}
+
+/* --- Nauka --- */
+const ELEMENTS=[['Wodór','H',1],['Hel','He',2],['Węgiel','C',6],['Azot','N',7],['Tlen','O',8],['Fluor','F',9],['Neon','Ne',10],['Sód','Na',11],['Magnez','Mg',12],['Aluminium','Al',13],['Krzem','Si',14],['Fosfor','P',15],['Siarka','S',16],['Chlor','Cl',17],['Potas','K',19],['Wapń','Ca',20],['Żelazo','Fe',26],['Nikiel','Ni',28],['Miedź','Cu',29],['Cynk','Zn',30],['Srebro','Ag',47],['Złoto','Au',79],['Rtęć','Hg',80],['Ołów','Pb',82],['Lit','Li',3],['Beryl','Be',4],['Bor','B',5],['Skand','Sc',21],['Tytan','Ti',22],['Chrom','Cr',24],['Mangan','Mn',25],['Kobalt','Co',27],['Gal','Ga',31],['German','Ge',32],['Arsen','As',33],['Selen','Se',34],['Brom','Br',35],['Krypton','Kr',36],['Rubid','Rb',37],['Stront','Sr',38],['Molibden','Mo',42],['Pallad','Pd',46],['Kadm','Cd',48],['Cyna','Sn',50],['Jod','I',53],['Cez','Cs',55],['Wolfram','W',74],['Platyna','Pt',78]];
+const PLANETS=[['Merkury','1','najbliższa Słońcu'],['Wenus','2','najgorętsza planeta'],['Ziemia','3','jedyna znana z życiem'],['Mars','4','Czerwona Planeta'],['Jowisz','5','największa planeta'],['Saturn','6','słynna z pierścieni'],['Uran','7','wiruje jakby „na boku”'],['Neptun','8','najdalsza od Słońca']];
+function elementsPool(){
+  return [
+    ...pairsPool(ELEMENTS.map(e=>[e[0],e[1]]),p=>`Jaki symbol chemiczny ma pierwiastek: ${p[0]}?`,p=>`Który pierwiastek ma symbol: ${p[1]}?`),
+    ...ELEMENTS.map(e=>numQ(`Która liczba atomowa odpowiada pierwiastkowi ${e[0]} (${e[1]})?`,e[2],[1,2,5,10]))
+  ];
+}
+function planetsPool(){
+  return [
+    ...pairsPool(PLANETS.map(p=>[p[0],p[2]]),p=>`Która planeta jest określana jako: ${p[1]}?`,p=>`${p[0]} to:`),
+    ...PLANETS.map(p=>numQ(`Która planeta od Słońca to ${p[0]}? Podaj jej numer kolejności.`,Number(p[1]),[1,2,3])),
+    ...qaPool([['Jak nazywa się galaktyka, w której jest Układ Słoneczny?','Droga Mleczna'],['Jakim typem gwiazdy jest Słońce?','żółtym karłem'],['Co krąży wokół Ziemi?','Księżyc'],['Ile trwa rok na Ziemi?','około 365 dni'],['Która planeta ma wyraźne pierścienie?','Saturn']],['Droga Mleczna','żółtym karłem','Księżyc','około 365 dni','Saturn','Mars','Wenus'])
+  ];
+}
+function unitsPool(){
+  const pairs=[['natężenia prądu','amper'],['napięcia elektrycznego','wolt'],['mocy','wat'],['oporu elektrycznego','om'],['częstotliwości','herc'],['ciśnienia','paskal'],['energii','dżul'],['siły','niuton'],['ładunku elektrycznego','kulomb'],['temperatury w układzie SI','kelwin']];
+  return pairsPool(pairs,p=>`Jaką jednostką mierzy się: ${p[0]}?`,p=>`Która wielkość ma jednostkę: ${p[1]}?`);
+}
+function bodyPool(){
+  const pairs=[['Serce','pompuje krew po organizmie'],['Płuca','wymieniają tlen i dwutlenek węgla'],['Wątroba','oczyszcza krew z toksyn'],['Mózg','steruje myśleniem i ruchem'],['Skóra','największy narząd człowieka'],['Żołądek','trawi pokarm kwasami'],['Nerki','filtrują krew i wytwarzają mocz'],['Kość udowa','największa kość człowieka'],['Strzemiączko','najmniejsza kość człowieka'],['Śledziona','pomaga układowi odpornościowemu']];
+  return [
+    ...pairsPool(pairs,p=>`Co robi w organizmie: ${p[0]}?`,p=>`Który narząd: ${p[1]}?`),
+    ...qaPool([['Ile kości ma dorosły człowiek?','206'],['Ile mięśni ma w przybliżeniu ciało człowieka?','około 600'],['Który narząd pompuje krew?','serce'],['Gdzie zachodzi wymiana gazowa?','w płucach']],['206','około 600','serce','w płucach','106','306','mózg'])
+  ];
+}
+function mathPool(easy){
+  const out=[];const R=(a,b)=>randInt(a,b);
+  const genOne=()=>{
+    const t=R(0,9);
+    if(t===0){const a=easy?R(2,30):R(12,180),b=easy?R(2,25):R(11,140);return numQ(`Ile to ${a} + ${b}?`,a+b,[1,2,10,20])}
+    if(t===1){const a=easy?R(10,50):R(40,300),b=R(2,a-1);return numQ(`Ile to ${a} − ${b}?`,a-b,[1,2,10,20])}
+    if(t===2){const a=easy?R(2,9):R(3,19),b=easy?R(2,9):R(3,19);return numQ(`Ile to ${a} × ${b}?`,a*b,[2,5,10,20])}
+    if(t===3){const b=R(2,easy?9:15),q=R(2,easy?9:15);return numQ(`Ile to ${b*q} ÷ ${b}?`,q,[1,2,5])}
+    if(t===4){const a=easy?R(2,12):R(4,25);return numQ(`Ile wynosi ${a}²?`,a*a,[5,10,20,50])}
+    if(t===5){const a=R(3,easy?12:20);return numQ(`Pierwiastek kwadratowy z ${a*a} to:`,a,[1,2,3])}
+    if(t===6){const base=randOf([50,100,200,400,1000]),p=randOf([10,20,25,50,75]);return numQ(`Ile to ${p}% z liczby ${base}?`,base*p/100,[5,10,25,50])}
+    if(t===7){const a=R(3,30),b=R(3,30);return numQ(`Obwód prostokąta o bokach ${a} i ${b} wynosi:`,2*(a+b),[2,5,10,20])}
+    if(t===8){const a=R(3,25),b=R(3,25);return numQ(`Pole prostokąta o bokach ${a} i ${b} wynosi:`,a*b,[5,10,20,50])}
+    const start=R(2,50),step=R(2,12);return numQ(`Jaka jest następna liczba ciągu: ${start}, ${start+step}, ${start+2*step}, ${start+3*step}, …?`,start+4*step,[step,2,5,10]);
+  };
+  for(let i=0;i<(easy?200:340);i++)out.push(genOne());
+  return out;
+}
+function simpleSciencePool(){
+  return [...mathPool(true),...planetsPool(),...qaPool([['Która planeta jest najbliżej Słońca?','Merkury'],['Ile księżyców ma Ziemia?','1'],['Który narząd pompuje krew?','Serce'],['Jakiego koloru jest Słońce widziane z Ziemi?','żółto-białego']],['Merkury','1','Serce','Mars','Wenus'])];
+}
+function ecologyPool(){
+  const pairs=[['Recykling','ponowne wykorzystanie materiałów'],['Energia odnawialna','energia ze słońca, wiatru lub wody'],['Dwutlenek węgla','gaz cieplarniany z paliw kopalnych'],['Bioróżnorodność','różnorodność życia na Ziemi'],['Ochrona środowiska','działania chroniące przyrodę'],['Segregacja odpadów','dzielenie śmieci według materiału'],['Efekt cieplarniany','ocieplanie planety przez gazy'],['Gatunek inwazyjny','gatunek obcy szkodzący przyrodzie']];
+  return pairsPool(pairs,p=>`Co oznacza pojęcie: ${p[0]}?`,p=>`Które pojęcie oznacza: ${p[1]}?`);
+}
+const INVENTIONS=[['żarówka elektryczna','Thomas Edison'],['telefon','Alexander Graham Bell'],['samolot','bracia Wright'],['druk mobilny','Johannes Gutenberg'],['World Wide Web','Tim Berners-Lee'],['radio','Guglielmo Marconi'],['silnik parowy','James Watt'],['kompas','pochodzi ze starożytnych Chin'],['papier','wynaleziono w starożytnych Chinach'],['koło','pochodzi z Mezopotamii']];
+function inventionsPool(){
+  return pairsPool(INVENTIONS,p=>`Kto jest kojarzony z wynalazkiem: ${p[0]}?`,p=>`Który wynalazek kojarzy się z postacią: ${p[1]}?`);
+}
+function techDevicesPool(){
+  const pairs=[['Komputer','przetwarza dane i wykonuje programy'],['Drukarka','przenosi treść z pliku na papier'],['Monitor','wyświetla obraz'],['Klawiatura','wprowadza tekst i polecenia'],['Mysz komputerowa','steruje wskaźnikiem na ekranie'],['Skaner','zamienia papier na obraz cyfrowy'],['Router','rozprowadza internet w sieci domowej'],['Smartfon','telefon z systemem operacyjnym i aplikacjami']];
+  return [
+    ...pairsPool(pairs,p=>`Do czego służy: ${p[0]}?`,p=>`Które urządzenie: ${p[1]}?`),
+    ...inventionsPool()
+  ];
+}
+
+/* --- Historia --- */
+const EVENTS=[
+['chrzest Polski','966','Historia Polski'],['koronacja Bolesława Chrobrego','1025','Historia Polski'],['bitwa pod Grunwaldem','1410','Historia Polski'],['unia lubelska','1569','Historia Polski'],['Konstytucja 3 maja','1791','Historia Polski'],['odzyskanie niepodległości przez Polskę','1918','XX wiek'],['wybuch II wojny światowej','1939','XX wiek'],['powstanie warszawskie','1944','XX wiek'],['obrady Okrągłego Stołu w Polsce','1989','Historia Polski'],['wejście Polski do Unii Europejskiej','2004','Historia Polski'],
+['upadek Cesarstwa Rzymskiego Zachodniego','476','Starożytność'],['podbój Anglii przez Normanów','1066','Średniowiecze'],['Kolumb dociera do Ameryki','1492','Wielkie odkrycia'],['Rewolucja francuska','1789','Historia Europy'],['początek I wojny światowej','1914','XX wiek'],['koniec II wojny światowej w Europie','1945','XX wiek'],['lądowanie człowieka na Księżycu','1969','XX wiek'],['upadek muru berlińskiego','1989','XX wiek'],['budowa piramid w Gizie','około 2560 p.n.e.','Starożytność'],['powstanie państwa rzymskiego (tradycyjna data)','753 p.n.e.','Starożytność'],
+['bitwa pod Wiedniem','1683','Historia Polski'],['powstanie kościuszkowskie','1794','Historia Polski'],['bitwa pod Waterloo','1815','Historia Europy'],['zjednoczenie Niemiec','1871','Historia Europy'],['traktat wersalski','1919','XX wiek'],['cud nad Wisłą','1920','Historia Polski'],['atak na Pearl Harbor','1941','XX wiek'],['lądowanie w Normandii','1944','XX wiek'],['pierwszy lot człowieka w kosmos','1961','XX wiek'],['stan wojenny w Polsce','1981','Historia Polski'],['przystąpienie Polski do NATO','1999','Historia Polski']
+];
+function eventsPool(list){
+  const nums=list.filter(e=>/^\d+$/.test(e[1]));
+  const out=nums.map(e=>numQ(`W którym roku miało miejsce wydarzenie: ${e[0]}?`,Number(e[1]),[5,10,25,50,100]));
+  nums.forEach(e=>out.push(makeQ(`Co wydarzyło się w roku ${e[1]}?`,e[0],nums.filter(x=>x!==e&&x[1]!==e[1]).map(x=>x[0]))));
+  const ancient=list.filter(e=>!/^\d+$/.test(e[1]));
+  ancient.forEach(e=>out.push(makeQ(`Kiedy miało miejsce: ${e[0]}?`,e[1],ancient.filter(x=>x!==e&&x[1]!==e[1]).map(x=>x[1]))));
+  return out;
+}
+function kingsPool(){
+  const pairs=[['Bolesław Chrobry','pierwszy koronowany król Polski'],['Mieszko I','książę, który przyjął chrzest w 966 r.'],['Kazimierz Wielki','król, po którym mówiono, że zastał Polskę drewnianą'],['Zygmunt Stary','król Polski w czasach renesansu'],['Mikołaj Kopernik – nie król','astronom, nie władca Polski'],['Jadwiga Andegaweńska','królowa Polski koronowana w 1384 r.'],['Władysław Jagiełło','król Polski, zwycięzca spod Grunwaldu'],['Stanisław August Poniatowski','ostatni król Polski']].filter(p=>!p[0].includes('nie król')&&!p[0].includes('astronom'));
+  return pairsPool(pairs,p=>`Kim była postać: ${p[0]}?`,p=>`O kogo chodzi: ${p[1]}?`);
+}
+function mythsPool(){
+  const pairs=[['Zeus','władca nieba i piorunów'],['Hera','żona Zeusa, opiekunka małżeństwa'],['Posejdon','bóg mórz'],['Hades','bóg podziemia'],['Atena','bogini mądrości i wojny obronnej'],['Apollo','bóg słońca i proroctw'],['Artemida','bogini łowów'],['Ares','bóg wojny'],['Afrodyta','bogini miłości'],['Hermes','posłaniec bogów']];
+  return pairsPool(pairs,p=>`Czym zajmuje się ${p[0]} w mitologii greckiej?`,p=>`Który bóg: ${p[1]}?`);
+}
+function archaeologyPool(){
+  const pairs=[['Piramidy w Gizie','Egipt'],['Machu Picchu','Peru'],['Pompeje','Włochy'],['Stonehenge','Anglia'],['Koloseum','Rzym'],['Troja','starożytne miasto w Turcji'],['Kopalnia soli w Wieliczce','Polska']];
+  return [
+    ...pairsPool(pairs,p=>`Gdzie znajduje się zabytek: ${p[0]}?`,p=>`Który zabytek kojarzy się z miejscem: ${p[1]}?`),
+    ...qaPool([['Czym zajmuje się archeologia?','odkopywaniem i badaniem dawnych pozostałości'],['Który kraj słynie z wykopalisk w Pompejach?','Włochy'],['Najsłynniejsze piramidy znajdują się w:','Egipt'],['Mt?','']].filter(x=>x[1]),['Egipt','Włochy','Peru','Anglia','archeologia'])
+  ];
+}
+function discoveriesPool(){
+  const pairs=[['Krzysztof Kolumb','dociera do Ameryki w 1492 r.'],['Vasco da Gama','opływa Przylądek Dobrej Nadziei do Indii'],['Ferdynand Magellan','jego wyprawa opływa kulę ziemską'],['James Cook','bada Pacyfik i dociera do Australii'],['Neil Armstrong','pierwszy człowiek na Księżycu']];
+  return pairsPool(pairs,p=>`Czego dokonał: ${p[0]}?`,p=>`Kto dokonał: ${p[1]}?`);
+}
+function logicPool(){
+  const out=[];const R=randInt;
+  for(let i=0;i<240;i++){
+    const t=i%4;
+    if(t===0){const a=R(2,80),d=R(2,15);out.push(numQ(`Jaka jest następna liczba ciągu: ${a}, ${a+d}, ${a+2*d}, ${a+3*d}?`,a+4*d,[d,2*d,3,7]))}
+    else if(t===1){const parzysta=Math.random()<.5;const nums=new Set();while(nums.size<4){nums.add(R(2,99))}const arr=[...nums];const correct=arr.find(n=>(n%2===0)===parzysta)??(parzysta?arr[0]+1:arr[0]+2);arr[0]=correct;while(arr.some(n=>(n%2===0)!==parzysta&&n!==correct)){/* keep simple */break}const opts=[correct];while(opts.length<4){const v=R(2,99);if((v%2===0)!==parzysta&&!opts.includes(v))opts.push(v)}out.push(makeQ(parzysta?'Która liczba jest parzysta?':'Która liczba jest nieparzysta?',String(correct),opts.map(String)))}
+    else if(t===2){const classes=Object.values(ANIMAL_CLASSES);const good=randOf(classes);const badPool=classes.filter(c=>c!==good).flat();const items=[...sampleN(animalListOf(good),3),randOf(badPool)];out.push(makeQ('Który element nie pasuje do pozostałych?',items[3],items.slice(0,3)))}
+    else{const d=R(3,15);const start=R(2,20);const seq=[start,start+d,start+2*d,start+3*d];out.push(numQ(`Liczby rosną o tę samą wartość. Ile wynosi kolejny wyraz po: ${seq.join(', ')}?`,start+4*d,[d,2,5,10]))}
+  }
+  return out;
+}
+function sampleN(arr,n){return shuffleArr(arr).slice(0,n)}
+function animalListOf(cls){return ANIMAL_CLASSES[cls]||[]}
+
+/* --- Zwierzęta (używane też w przyrodzie i biologii) --- */
+const ANIMAL_CLASSES={
+'ssak':['pies','kot','słoń','wieloryb','nietoperz','koń','krowa','jeż','delfin','małpa','zebra','żyrafa','niedźwiedź','lis','wilk','królik','mysz','kangur','zając','sarna','dzik','wydra','ryś','bóbr','koala','panda wielka','wiewiórka','jeleń'],
+'ptak':['orzeł','sowa','bocian','pingwin','struś','koliber','kaczka','gołąb','papuga','pelikan','flaming','puszczyk','paw','kukułka','czapla','łabędź','sroka','wrona','skowronek','gil'],
+'owad':['mrówka','pszczoła','motyl','biedronka','komar','konik polny','mucha','chrząszcz','świerszcz','osa','modliszka','termit','cykada','pluskwa'],
+'gad':['wąż','jaszczurka','krokodyl','żółw','gekon','kameleon','waran','boa','anakonda','legwan'],
+'płaz':['żaba','ropucha','traszka','salamandra','rzekotka'],
+'ryba':['rekin','szczupak','karp','łosoś','pstrąg','tuńczyk','węgorz','leszcz','okoń','sandacz','dorsz','sola','mintaj'],
+'pajęczak':['pająk','skorpion','kleszcz','kosarz','topik']
+};
+function allAnimals(){return Object.entries(ANIMAL_CLASSES).flatMap(([cls,list])=>list.map(a=>[a,cls]))}
+function animalClassPool(classes){
+  const wanted=classes&&classes.length?classes:Object.keys(ANIMAL_CLASSES);
+  const items=allAnimals().filter(x=>wanted.includes(x[1]));
+  const classPool=wanted.length>1?wanted:[...new Set(items.map(x=>x[1]))].concat(Object.keys(ANIMAL_CLASSES).filter(c=>!wanted.includes(c)));
+  const out=attrPool(items,x=>x[1],classPool,x=>`Do jakiej klasy zwierząt należy: ${x[0]}?`);
+  const others=allAnimals().filter(x=>!items.includes(x));
+  items.forEach(x=>{
+    const distractors=sampleN(others.length?others:items.filter(y=>y!==x),3).map(y=>y[0]);
+    out.push(makeQ(`Które z poniższych zwierząt należy do klasy: ${x[1]}?`,x[0],distractors));
+  });
+  return out;
+}
+function animalsFeaturePool(){
+  return qaPool([
+    ['Który ssak potrafi latać?','nietoperz'],['Który ptak nie lata i żyje na Antarktydzie?','pingwin'],['Które zwierzę jest największym ssakiem?','płetwal błękitny'],['Który owad produkuje miód?','pszczoła'],['Który gad jest najbardziej znanym drapieżnym gadem wodnym?','krokodyl'],['Który płaz zaczyna życie jako kijanka?','żaba'],['Która ryba jest drapieżnikiem w polskich jeziorach?','szczupak'],['Dlaczego pająk nie jest owadem?','ma osiem nóg']
+  ],['nietoperz','pingwin','płetwal błękitny','pszczoła','krokodyl','żaba','szczupak','ma osiem nóg','ma sześć nóg']);
+}
+
+/* --- Kultura --- */
+const BOOKS=[['Pan Tadeusz','Adam Mickiewicz'],['Lalka','Bolesław Prus'],['Dziady','Adam Mickiewicz'],['Potop','Henryk Sienkiewicz'],['Ferdydurke','Witold Gombrowicz'],['Harry Potter','J.K. Rowling'],['Władca Pierścieni','J.R.R. Tolkien'],['Hobbit','J.R.R. Tolkien'],['Romeo i Julia','William Shakespeare'],['Mały Książę','Antoine de Saint-Exupéry'],['Zbrodnia i kara','Fiodor Dostojewski'],['Wojna i pokój','Lew Tołstoj'],['Mistrz i Małgorzata','Michaił Bułhakow'],['Rok 1984','George Orwell'],['W pustyni i w puszczy','Henryk Sienkiewicz'],['Krzyżacy','Henryk Sienkiewicz'],['Ogniem i mieczem','Henryk Sienkiewicz'],['Granica','Zofia Nałkowska'],['Sklepy cynamonowe','Bruno Schulz'],['Proces','Franz Kafka'],['Sto lat samotności','Gabriel García Márquez'],['Małe kobietki','Louisa May Alcott'],['Przygody Tomka Sawyera','Mark Twain'],['Odyseja','Homer'],['Iliada','Homer'],['Boska komedia','Dante Alighieri'],['Ostatnie życzenie','Andrzej Sapkowski']];
+const FILMS=[['Titanic','James Cameron'],['Avatar','James Cameron'],['Toy Story','Pixar'],['Shrek','DreamWorks'],['Interstellar','Christopher Nolan'],['Incepcja','Christopher Nolan'],['Forrest Gump','Robert Zemeckis'],['Król Lew','disneyowska animacja'],['Ratatuj','Pixar'],['Diuna','Denis Villeneuve'],['Pulp Fiction','Quentin Tarantino'],['Skazani na Shawshank','Frank Darabont'],['Ojciec chrzestny','Francis Ford Coppola'],['Gladiator','Ridley Scott'],['Matrix','Wachowscy'],['Gwiezdne wojny','George Lucas'],['Park Jurajski','Steven Spielberg'],['Lista Schindlera','Steven Spielberg']];
+const FILM_ACTORS=[['Titanic','Leonardo DiCaprio'],['Piraci z Karaibów','Johnny Depp'],['Iron Man','Robert Downey Jr.'],['Harry Potter','Daniel Radcliffe'],['Władca Pierścieni','Elijah Wood']];
+const COMPOSERS=[['Symfonia nr 9','Ludwig van Beethoven'],['Mała nocna muzyka','Wolfgang Amadeus Mozart'],['Dla Elizy','Ludwig van Beethoven'],['Cztery pory roku','Antonio Vivaldi'],['Nokturny','Fryderyk Chopin'],['Polonezy','Fryderyk Chopin'],['Wariacje Goldbergowskie','Jan Sebastian Bach'],['Requiem','Wolfgang Amadeus Mozart'],['Koncert fortepianowy nr 21','Wolfgang Amadeus Mozart'],['Jezioro łabędzie','Piotr Czajkowski'],['Dziadek do orzechów','Piotr Czajkowski'],['Bolero','Maurice Ravel']];
+const ARTWORKS=[['Mona Lisa','Leonardo da Vinci'],['Dama z łasiczką','Leonardo da Vinci'],['Gwiaździsta noc','Vincent van Gogh'],['Słoneczniki','Vincent van Gogh'],['Bitwa pod Grunwaldem','Jan Matejko'],['Stańczyk','Jan Matejko'],['Krzyk','Edvard Munch'],['Guernica','Pablo Picasso'],['Narodziny Wenus','Sandro Botticelli'],['Sąd Ostateczny','Michał Anioł'],['Pieta','Michał Anioł'],['Dziewczyna z perłą','Johannes Vermeer'],['Lekcja anatomii','Rembrandt']];
+function booksPool(){return pairsPool(BOOKS,p=>`Kto napisał utwór: „${p[0]}\"?`,p=>`Który utwór napisał ${p[1]}?`)}
+function filmsPool(){
+  return [
+    ...pairsPool(FILMS,p=>`Kto odpowiada za film: „${p[0]}\"?`,p=>`Który tytuł kojarzy się z: ${p[1]}?`),
+    ...pairsPool(FILM_ACTORS,p=>`Kto grał główną rolę w filmie: „${p[0]}\"?`,p=>`W którym filmie zagrał: ${p[1]}?`),
+    ...handPool(questionSets.Kino)
+  ];
+}
+function musicPool(){
+  const instr=[['skrzypce','strunowy smyczkowy'],['fortepian','klawiszowy'],['trąbka','dęty blaszany'],['flet','dęty drewniany'],['perkusja','instrument perkusyjny'],['gitara','strunowy szarpany']];
+  return [
+    ...pairsPool(COMPOSERS,p=>`Kto skomponował: ${p[0]}?`,p=>`Który utwór skomponował ${p[1]}?`),
+    ...pairsPool(instr,p=>`Jakiego typu instrumentem jest ${p[0]}?`,p=>`Który instrument jest: ${p[1]}?`)
+  ];
+}
+function artPool(){return pairsPool(ARTWORKS,p=>`Kto namalował: „${p[0]}\"?`,p=>`Który obraz namalował ${p[1]}?`)}
+function theatrePool(){
+  const pairs=[['Scenografia','oprawa wizualna przedstawienia'],['Kurtyna','zasłona oddzielająca scenę od widowni'],['Sufler','podpowiada aktorom tekst'],['Reżyser','prowadzi prace nad przedstawieniem'],['Dramaturg','zajmuje się tekstem sztuki'],['Widownia','miejsce dla publiczności'],['Premiera','pierwszy publiczny spektakl'],['Musical','spektakl łączący muzykę, taniec i dialogi']];
+  return pairsPool(pairs,p=>`Co to jest: ${p[0]}?`,p=>`Które pojęcie oznacza: ${p[1]}?`);
+}
+function animationPool(){
+  const pairs=[['Shrek','zielony ogr'],['Król Lew','Simba'],['Toy Story','zabawki ożywają'],['Kraina lodu','Elsa i Anna'],['Minionki','służą Gru'],['Smerfy','niebieskie skrzaty'],['Muminki','mieszkają w dolinie'],['Bolek i Lolek','polscy bohaterowie animacji']];
+  return [
+    ...pairsPool(pairs,p=>`Który bohater kojarzy się z opisem: ${p[1]}?`,p=>`Jak opisać: ${p[0]}?`),
+    ...filmsPool()
+  ];
+}
+function comicsPool(){
+  const pairs=[['Superman','DC'],['Batman','DC'],['Spider-Man','Marvel'],['Iron Man','Marvel'],['Asterix','francuska seria komiksowa'],['Kaczor Donald','Walt Disney'],['Lucky Luke','kowboj z komiksów'],['Thorgal','bohater komiksu fantasy']];
+  return pairsPool(pairs,p=>`Z jakim uniwersum/wydawcą kojarzy się: ${p[0]}?`,p=>`Który bohater należy do: ${p[1]}?`);
+}
+function polishCulturePool(){
+  return [
+    ...pairsPool(BOOKS.filter(b=>['Pan Tadeusz','Lalka','Dziady','Potop','Ferdydurke','W pustyni i w puszczy'].includes(b[0])),p=>`Kto napisał polski utwór: „${p[0]}\"?`,p=>`Który polski utwór napisał ${p[1]}?`),
+    ...pairsPool(COMPOSERS.filter(c=>c[1]==='Fryderyk Chopin'),p=>`Kto skomponował polski utwór: ${p[0]}?`,p=>`Który polski kompozytor napisał utwór: ${p[0]}?`),
+    ...qaPool([['W którym mieście znajduje się Wawel?','w Krakowie'],['Która rzeka płynie przez Kraków?','Wisła'],['Który polski kompozytor napisał polonezy?','Fryderyk Chopin'],['Która pisarka?','']].filter(x=>x[1]),['w Krakowie','Wisła','Fryderyk Chopin','Warszawa','Odra'])
+  ];
+}
+function seriesPool(){
+  return [
+    ...qaPool([
+      ['Który serial opowiada o szkole magii?','Harry Potter'],['Który serial animowany ma Pip?','Świnka Peppa'],['Która produkcja ma bohaterów z domu Gryfindorów?','Harry Potter'],['Serial „Przyjaciele\" rozgrywa się głównie w:','Nowym Jorku'],['Który serial ma tytuł od imienia bohaterki i jej psa?','Masha i Niedźwiedź']
+    ].filter(x=>x[0].includes('Harry')||x[0].includes('Przyjaciele')||x[0].includes('Peppa')),['Harry Potter','Nowym Jorku','Świnka Peppa','Londynie']),
+    ...filmsPool()
+  ];
+}
+function celebritiesPool(){
+  return [
+    ...pairsPool(FILM_ACTORS,p=>`Kto zagrał w filmie: „${p[0]}\"?`,p=>`W którym filmie wystąpił: ${p[1]}?`),
+    ...qaPool([['Kto napisał „Romeo i Julię\"?','William Shakespeare'],['Kto namalował „Mona Lisę\"?','Leonardo da Vinci'],['Kto skomponował „Dla Elizy\"?','Ludwig van Beethoven'],['Która pisarka stworzyła Harry’ego Pottera?','J.K. Rowling']],['William Shakespeare','Leonardo da Vinci','Ludwig van Beethoven','J.K. Rowling','Adam Mickiewicz'])
+  ];
+}
+
+/* --- Sport --- */
+const SPORT_QA={
+'Piłka nożna':[['Ilu zawodników jednej drużyny gra na boisku w meczu piłki nożnej?','11'],['Ile trwa połowa meczu piłkarskiego?','45 minut'],['Co ile lat odbywają się mistrzostwa świata w piłce nożnej?','co 4 lata'],['Jak nazywa się pole przed bramką?','pole karne'],['Co oznacza czerwona kartka dla zawodnika?','wykluczenie z meczu'],['Ile punktów dostaje drużyna za zwycięstwo w lidze?','3 punkty'],['Kto łapie piłkę rękami w polu karnym?','bramkarz'],['Skąd pochodzi klub FC Barcelona?','z Hiszpanii'],['Która drużyna zdobyła mundial w 2022 r.?','Argentyna'],['Jak nazywa się turniej klubowy UEFA?','Liga Mistrzów']],
+'Koszykówka':[['Ilu zawodników jednej drużyny gra na boisku w koszykówce?','5'],['Na jakiej wysokości jest obręcz kosza?','około 3,05 m'],['Ile punktów wart jest rzut zza linii 3 punktów?','3 punkty'],['Ile kwart trwa mecz NBA?','4 kwarty'],['Jak nazywa się największa liga koszykarska w USA?','NBA'],['Co to jest blok w koszykówce?','zablokowanie rzutu przeciwnika'],['Jak nazywany jest szybki atak po przechwycie?','kontratak'],['Z czego wykonana jest nawierzchnia boiska NBA?','z drewna (parkiet)'],['Który turniej reprezentacyjny grają Europejczycy?','EuroBasket'],['Ile sekund ma drużyna na oddanie rzutu w NBA?','24 sekundy']],
+'Tenis':[['Na jakiej nawierzchni gra się na Wimbledonie?','trawiastej'],['Jak nazywa się wynik 40:40 w tenisie?','równowaga (deuce)'],['Ile punktów to „gem\"?','wygrana przy przewadze dwóch punktów po 40'],['Czym odbijają piłkę tenisiści?','rakietą'],['Ile setów trwa męski mecz wielkoszlemowy?','do 5 setów'],['Który turniej jest rozgrywany na mączce?','Roland Garros'],['Jak nazywa się mocne pierwsze podanie?','serwis'],['Co oznacza „break point\"?','szansa na przełamanie serwisu'],['Ile linii serwisowych... nie ma',''],['Ile zawodników gra w deblu po jednej stronie?','2']],
+'Igrzyska olimpijskie':[['Co ile lat odbywają się letnie igrzyska?','co 4 lata'],['Ile kółek ma symbol olimpijski?','5'],['Skąd tradycyjnie wyrusza znicz olimpijski?','z Olimpii w Grecji'],['Który kolor nie występuje w kołach olimpijskich?','czerwony jest – scen?'],['Która dyscyplina jest najkrótszym sprintem olimpijskim?','bieg na 100 m'],['Kto może uczestniczyć w igrzyskach?','sportowcy z całego świata'],['Jak nazywa się wioska, w której mieszkają sportowcy?','wioska olimpijska'],['Który gest oznacza złoty medal?','pierwsze miejsce']],
+'Formuła 1':[['Ile kół ma bolid F1?','4'],['Kto prowadzi bolid podczas wyścigu?','kierowca'],['Jak nazywa się miejsce startu wyścigu?','pole startowe'],['Który trofeum...',''],['Ile punktów zdobywa zwycięzca Grand Prix?','25 punktów'],['Co oznacza czerwona flaga?','przerwanie wyścigu'],['Jak nazywa się zjazd do boksów w celu zmiany opon?','pit stop'],['Który kraj słynie z toru Monza?','Włochy']],
+'Siatkówka':[['Ilu zawodników jednej drużyny gra w siatkówkę?','6'],['Ile setów trzeba wygrać, aby wygrać mecz?','3 sety'],['Do ilu punktów gra się set w siatkówce halowej?','do 25 punktów'],['Jak nazywa się odbicie piłki nad siatką kończące akcję?','atak'],['Który zawodnik broni w polu?','libero'],['Co oznacza as serwisowy?','punkt z zagrywki bez dotknięcia piłki przez przeciwnika'],['Ile razy drużyna może odbić piłkę przed atakiem?','3 razy'],['Przez co nie wolno przełożyć piłki w siatkówce?','przez siatkę bez ataku']],
+'Sporty zimowe':[['W jakiej dyscyplinie łączy się bieg narciarski ze strzelaniem?','biathlon'],['Czym zjeżdża się na torze lodowym w skeletonie?','sankami'],['Który sport to rzucanie kamieni po lodzie do celu?','curling'],['Na czym skacze skoczek narciarski?','na nartach'],['Która konkurencja to jazda figurowa na lodzie?','łyżwiarstwo figurowe'],['Ile trasa maratońska...',''],['W którym sporcie używa się kijów i krążka?','hokej na lodzie'],['Który sprzęt chroni głowę snowboardzisty?','kask']],
+'Sporty walki':[['Z którego kraju pochodzi judo?','z Japonii'],['Skąd pochodzi taekwondo?','z Korei'],['W jakiej walce używa się rękawic bokserskich?','w boksie'],['Jak nazywa się walka zapaśnicza?','zapasy'],['Który sport walki wywodzi się z Brazylii i ma parter?','brazylijskie jiu-jitsu'],['Co oznacza „knockout\"?','nokaut'],['W której walce kopie się głównie nogami?','w taekwondo'],['Jaką nazwę ma strój do karate?','kimono (gi)']],
+'Lekkoatletyka':[['Ile metrów ma bieg sprinterski na stadionie?','100 m'],['Jaką długość ma w przybliżeniu maraton?','42 km'],['Ile konkurencji ma dziesięciobój?','10'],['W której konkurencji skacze się wzwyż przez poprzeczkę?','w skoku wzwyż'],['Czym rzuca się w rzucie młotem?','młotem'],['Który bieg jest najdłuższy na stadionie olimpijskim?','bieg na 10 000 m'],['Co oznacza „falstart\"?','zbyt wczesny start'],['Jak nazywa się bieg z przeszkodami wodnymi?','bieg z przeszkodami (steeplechase)']],
+'Sport w Polsce':[['W jakim sporcie gra Iga Świątek?','w tenisie'],['W jakim sporcie gra Robert Lewandowski?','w piłce nożnej'],['Z jakiej dyscypliny słynie Kamil Stoch?','ze skoków narciarskich'],['W jakim sporcie startował Robert Kubica?','w Formule 1'],['W jakiej dyscyplinie olimpijskiej wygrywała Justyna Kowalczyk?','w biegach narciarskich'],['W jakim sporcie grają Polacy w turnieju siatkarskim?','w siatkówce'],['Która dyscyplina ma w Polsce ligę Ekstraklasy?','piłka nożna'],['W jakim sporcie gra Hubert Hurkacz?','w tenisie']]
+};
+function sportPool(name){
+  const qa=(SPORT_QA[name]||[]).filter(x=>x[1]&&!x[0].includes('...')&&!x[1].includes('scen'));
+  const answers=qa.map(x=>x[1]);
+  return qaPool(qa,answers.concat(['brak danych','złoty medal','5','6','25 punktów','Włochy','Niemcy','Francja'].filter(x=>!answers.includes(x))));
+}
+function olympicsPool(){return sportPool('Igrzyska olimpijskie')}
+function polishSportPool(){
+  const pairs=[['Iga Świątek','tenis'],['Robert Lewandowski','piłka nożna'],['Kamil Stoch','skoki narciarskie'],['Robert Kubica','Formuła 1'],['Justyna Kowalczyk','biegi narciarskie'],['Hubert Hurkacz','tenis']];
+  return [...pairsPool(pairs,p=>`W jakim sporcie występuje ${p[0]}?`,p=>`Który polski sportowiec uprawia: ${p[1]}?`),...sportPool('Sport w Polsce')];
+}
+
+/* --- Lifestyle --- */
+const DISHES=[['pizza','Włochy'],['sushi','Japonia'],['tacos','Meksyk'],['pierogi','Polska'],['curry','Indie'],['paella','Hiszpania'],['fondue','Szwajcaria'],['gulasz','Węgry'],['kimchi','Korea'],['hummus','Bliski Wschód'],['borszcz','Ukraina'],['souvlaki','Grecja']];
+function foodPool(){
+  const terms=[['Smażenie','przygotowanie potrawy na gorącym tłuszczu'],['Gotowanie','przygotowanie w gorącej wodzie'],['Pieczenie','przygotowanie w piekarniku'],['Blanszowanie','krótkie gotowanie warzyw'],['Marynowanie','moczenie w przyprawach i płynie'],['Duszenie','gotowanie w małej ilości płynu']];
+  return [
+    ...pairsPool(DISHES,p=>`Z którego kraju pochodzi potrawa: ${p[0]}?`,p=>`Która potrawa kojarzy się z krajem: ${p[1]}?`),
+    ...pairsPool(terms,p=>`Co oznacza: ${p[0]}?`,p=>`Która technika oznacza: ${p[1]}?`)
+  ];
+}
+function healthPool(){
+  const pairs=[['Witamina C','wspiera odporność i występuje w cytrusach'],['Witamina D','powstaje w skórze pod wpływem słońca'],['Żelazo','pomaga transportować tlen we krwi'],['Wapń','buduje kości i zęby'],['Białko','buduje mięśnie'],['Błonnik','wspiera trawienie'],['Omega-3','korzystne tłuszcze z ryb'],['Cynk','wspiera odporność']];
+  return [
+    ...pairsPool(pairs,p=>`Za co odpowiada: ${p[0]}?`,p=>`Który składnik: ${p[1]}?`),
+    ...bodyPool()
+  ];
+}
+function fashionPool(){
+  const pairs=[['Dżins','mocna tkanina bawełniana na spodnie'],['Jedwab','naturalna, gładka tkanina'],['Wełna','ciepły materiał z sierści zwierząt'],['Kaszmir','miękki materiał z kóz kaszmirskich'],['Len','naturalna tkanina z włókien lnu'],['Styl klasyczny','elegancki i ponadczasowy ubiór'],['Jeansy','spodnie z dżinsu'],['Sukienka','element garderoby damskiej']];
+  return pairsPool(pairs,p=>`Czym jest: ${p[0]}?`,p=>`Które pojęcie oznacza: ${p[1]}?`);
+}
+function plantsPool(){
+  const pairs=[['Korzeń','pobiera wodę i sole mineralne'],['Łodyga','podtrzymuje roślinę i transportuje wodę'],['Liść','przeprowadza fotosyntezę'],['Kwiat','służy rozmnażaniu'],['Owoc','chroni nasiona'],['Nasiona','służą rozmnażaniu roślin'],['Sosna','drzewo iglaste o szpilkach'],['Dąb','drzewo liściaste z żołędziami'],['Brzoza','drzewo o białej korze']];
+  const clean=pairs;
+  const trees=[['Sosna','drzewo iglaste'],['Świerk','drzewo iglaste o stożkowej koronie'],['Dąb','drzewo liściaste'],['Brzoza','drzewo o białej korze'],['Lipa','drzewo pachnące latem']];
+  return [
+    ...pairsPool(clean,p=>`Jaką funkcję pełni: ${p[0]}?`,p=>`Który element rośliny: ${p[1]}?`),
+    ...pairsPool(trees,p=>`Czym jest: ${p[0]}?`,p=>`Które drzewo: ${p[1]}?`)
+  ];
+}
+function homeGardenPool(){
+  const pairs=[['Młotek','wbija gwoździe'],['Śrubokręt','wkręca śruby'],['Wiertarka','wykonuje otwory'],['Piła','tnie drewno'],['Poziomnica','sprawdza równość powierzchni'],['Miarka','mierzy długość'],['Sekator','przycina gałęzie'],['Łopatka','przesypuje ziemię'],['Grabie','zbierają liście'],['Podlewaczka','podlewa rośliny']];
+  return pairsPool(pairs,p=>`Do czego służy: ${p[0]}?`,p=>`Które narzędzie: ${p[1]}?`);
+}
+function languagesPool(){
+  const pairs=[['Polska','polski'],['Niemcy','niemiecki'],['Francja','francuski'],['Hiszpania','hiszpański'],['Włochy','włoski'],['Japonia','japoński'],['Brazylia','portugalski'],['Rosja','rosyjski'],['Chiny','chiński (mandaryński)'],['Korea Południowa','koreański'],['Holandia','holenderski'],['Szwecja','szwedzki']];
+  return pairsPool(pairs,p=>`Jakiego języka używa się urzędowo w kraju: ${p[0]}?`,p=>`W którym kraju urzędowym językiem jest: ${p[1]}?`);
+}
+function carsPool(){
+  const brands=[['Toyota','Japonia'],['BMW','Niemcy'],['Ford','Stany Zjednoczone'],['Fiat','Włochy'],['Škoda','Czechy'],['Volvo','Szwecja'],['Hyundai','Korea Południowa'],['Peugeot','Francja']];
+  const parts=[['Silnik','napędza pojazd'],['Hamulce','spowalniają lub zatrzymują auto'],['Opony','zapewniają przyczepność'],['Akumulator','dostarcza energię elektryczną'],['Kierownica','służy do skręcania']];
+  return [
+    ...pairsPool(brands,p=>`Z którego kraju pochodzi marka: ${p[0]}?`,p=>`Która marka samochodów pochodzi z: ${p[1]}?`),
+    ...pairsPool(parts,p=>`Do czego służy w samochodzie: ${p[0]}?`,p=>`Który element: ${p[1]}?`)
+  ];
+}
+function jobsPool(){
+  const places=[['lekarz','szpital'],['nauczyciel','szkoła'],['strażak','remiza strażacka'],['kucharz','kuchnia restauracyjna'],['rolnik','pole i gospodarstwo'],['bibliotekarz','biblioteka'],['sprzedawca','sklep'],['pilot','kokpit samolotu']];
+  const tools=[['lekarz','stetoskop'],['nauczyciel','dziennik lekcyjny'],['strażak','wąż gaśniczy'],['kucharz','patelnia'],['rolnik','traktor'],['malarz','pędzel'],['stolarz','piła'],['szewc','igła do szycia']];
+  return [
+    ...pairsPool(places,p=>`Gdzie zazwyczaj pracuje: ${p[0]}?`,p=>`Który zawód pracuje w miejscu: ${p[1]}?`),
+    ...pairsPool(tools,p=>`Jakiego narzędzia używa: ${p[0]}?`,p=>`Który zawód używa narzędzia: ${p[1]}?`)
+  ];
+}
+
+/* --- Rozrywka --- */
+function videoGamesPool(){
+  const pairs=[['Minecraft','budowanie świata z klocków'],['Fortnite','strzelanka battle royale'],['Super Mario','platformówka Nintendo'],['Tetris','układanie spadających klocków'],['Pac-Man','zjadanie kropek i ucieczka przed duszkami'],['The Sims','symulator życia'],['Roblox','platforma gier i kreacji'],['League of Legends','gra MOBA']];
+  return pairsPool(pairs,p=>`Czym jest gra: ${p[0]}?`,p=>`Która gra: ${p[1]}?`);
+}
+function boardGamesPool(){
+  const pairs=[['Szachy','gra w figury na szachownicy'],['Monopoly','kupowanie nieruchomości'],['Scrabble','układanie słów z liter'],['Dixit','karty skojarzeń i opowieści'],['Catan','osadnicy i handel surowcami'],['Dobble','szybkie znajdowanie wspólnego symbolu'],['Władca Pierścieni – gra planszowa','przygodowa gra rodzinna']].filter(p=>p[1]);
+  return pairsPool(pairs,p=>`Na czym polega gra: ${p[0]}?`,p=>`Która gra planszowa: ${p[1]}?`);
+}
+function fairyTalesPool(){
+  const pairs=[['Kopciuszek','gubi pantofelek'],['Czerwony Kapturek','spotyka wilka'],['Śnieżka','ma siedmiu krasnoludków'],['Jaś i Małgosia','trafiają do piernikowego domku'],['Trzy Świnki','budują domki i uciekają przed wilkiem'],['Kot w butach','pomaga swojemu panu'],['Roszpunka','ma długie włosy i wieżę'],['Pinokio','jego nos rośnie przy kłamstwach']];
+  return pairsPool(pairs,p=>`Który bohater baśni: ${p[1]}?`,p=>`Co się dzieje w baśni: ${p[0]}?`);
+}
+function pokemonPool(){
+  const pairs=[['Pikachu','typ elektryczny'],['Charmander','typ ognisty'],['Squirtle','typ wodny'],['Bulbasaur','typ trawiasty i trujący'],['Pidgey','typ normalny i latający'],['Geodude','typ kamienny'],['Abra','typ psychiczny'],['Machop','typ walczący']];
+  return [
+    ...pairsPool(pairs,p=>`Jakiego typu jest Pokemon: ${p[0]}?`,p=>`Który Pokemon jest: ${p[1]}?`),
+    ...qaPool([['Który typ jest silny przeciw trawiastemu?','ognisty'],['Który typ jest silny przeciw wodnemu?','elektryczny'],['Który typ jest słaby przeciw elektrycznemu?','latający'],['Woda gasi jaki typ?','ognisty']],['ognisty','elektryczny','latający','wodny','trawiasty'])
+  ];
+}
+function hpPool(){
+  const houses=[['Gryffindor','Godryk Gryffindor, symbol lew'],['Slytherin','Salazar Slytherin, symbol wąż'],['Ravenclaw','Rowena Ravenclaw, symbol orzeł'],['Hufflepuff','Helga Hufflepuff, symbol borsuk']];
+  return [
+    ...pairsPool(houses,p=>`Który dom Hogwartu odpowiada opisowi: ${p[1]}?`,p=>`Który dom założył: ${p[1]}?`),
+    ...qaPool([['Jak nazywa się szkoła Harry’ego Pottera?','Hogwart'],['Ile domów ma Hogwart?','4'],['Który przedmiot lata?','miota'],['Jak nazywa się gra na miotłach?','quidditch']],['Hogwart','4','miota','quidditch','Durmstrang'])
+  ];
+}
+function lotrPool(){
+  const pairs=[['Frodo','hobbit'],['Gandalf','czarodziej'],['Aragorn','człowiek, król'],['Legolas','elf'],['Gimli','krasnolud'],['Saruman','czarodziej'],['Gollum','stworzenie obsesyjnie związane z Pierścieniem'],['Sam','hobbit ogrodnik']];
+  return pairsPool(pairs,p=>`Kim jest postać: ${p[0]}?`,p=>`Która postać to: ${p[1]}?`);
+}
+function animePool(){
+  const pairs=[['Naruto','ninja z Liścia'],['Pokemon','wybieranie kieszonkowych potworów'],['Dragon Ball','Goku szuka smoczych kul'],['One Piece','Luffy szuka skarbu'],['Studio Ghibli','japońskie studio animacji'],['Attack on Titan','ludzie przeciw tytanom']];
+  return pairsPool(pairs,p=>`Z czym kojarzy się: ${p[0]}?`,p=>`Który tytuł: ${p[1]}?`);
+}
+function internetTermsPool(){
+  const pairs=[['WWW','sieć stron internetowych'],['E-mail','poczta elektroniczna'],['URL','adres strony internetowej'],['Przeglądarka','program do oglądania stron'],['Wi-Fi','bezprzewodowa sieć lokalna'],['Link','odnośnik do innej strony'],['Chmura','dane przechowywane zdalnie'],['Streaming','oglądanie/wysłuchiwanie na żywo z internetu']];
+  return pairsPool(pairs,p=>`Co oznacza pojęcie: ${p[0]}?`,p=>`Które pojęcie oznacza: ${p[1]}?`);
+}
+function popCulturePool(){
+  return [
+    ...filmsPool().slice(0,20),
+    ...booksPool().slice(0,20),
+    ...videoGamesPool().slice(0,20),
+    ...animePool().slice(0,20)
+  ];
+}
+
+/* --- Przyroda --- */
+function dinosaursPool(){
+  const pairs=[['Tyrannosaurus rex','duży mięsożerny dinozaur drapieżny'],['Triceratops','roślinożerca z rogami i kołnierzem'],['Brachiosaurus','ogromny roślinożerca z długą szyją'],['Stegozaurus','roślinożerca z płytami na grzbiecie'],['Pterodaktyl','latający gad, nie dinozaur'],['Welociraptor','mały szybki mięsożerca']];
+  return pairsPool(pairs,p=>`Jak opisać dinozaura: ${p[0]}?`,p=>`Który dinozaur/gad: ${p[1]}?`);
+}
+function cosmosPool(){return [...planetsPool(),...qaPool([['Ile trwa orbita jednej planety wokół Słońca?','rok na tej planecie'],['Która planeta nazywana jest Czerwoną Planetą?','Mars'],['Co jest źródłem światła i ciepła w Układzie Słonecznym?','Słońce'],['Która planeta ma pierścienie?','Saturn']],['Mars','Saturn','Słońce','rok na tej planecie','Wenus'])]}
+function weatherPool(){
+  const pairs=[['Opad','woda spadająca z chmur'],['Ciśnienie atmosferyczne','siła powietrza na powierzchnię'],['Front atmosferyczny','granica między masami powietrza'],['Burza','wyładowania elektryczne i silny wiatr'],['Tęcza','kolorowy łuk po deszczu'],['Śnieg','opad kryształków lodu'],['Rosa','krople wody na roślinach rano'],['Mgła','chmura przy ziemi ograniczająca widoczność']];
+  return pairsPool(pairs,p=>`Czym jest zjawisko: ${p[0]}?`,p=>`Które zjawisko oznacza: ${p[1]}?`);
+}
+function forestsPool(){
+  const pairs=[['Las liściasty','zdominowany przez drzewa zrzucające liście'],['Las iglasty','zdominowany przez drzewa iglaste'],['Podszyt','warstwa krzewów i młodych drzewek'],['Runo leśne','warstwa roślin przy ziemi'],['Dąb','drzewo liściaste o żołędziach'],['Sosna','drzewo iglaste o długich szpilkach'],['Brzoza','drzewo o białej korze'],['Świerk','drzewo iglaste o stożkowej koronie']];
+  return pairsPool(pairs,p=>`Czym jest: ${p[0]}?`,p=>`Które pojęcie: ${p[1]}?`);
+}
+function riversPool(){
+  const pairs=[['Wisła','najdłuższa rzeka Polski'],['Odra','rzeka płynąca przez Wrocław'],['Nil','rzeka w Afryce, jedna z najdłuższych na świecie'],['Amazonka','rzeka w Ameryce Południowej'],['Dunaj','rzeka przepływająca przez wiele krajów Europy'],['Missisipi','rzeka w Stanach Zjednoczonych'],['Śniardwy','największe jezioro Polski'],['Bajkał','najgłębsze jezioro słodkowodne']];
+  return pairsPool(pairs,p=>`Który akwen: ${p[1]}?`,p=>`Co pasuje do nazwy: ${p[0]}?`);
+}
+
+/* --- Cyfrowy świat --- */
+function defsPool(pairs){return pairsPool(pairs,p=>`Co oznacza termin: ${p[0]}?`,p=>`Które pojęcie oznacza: ${p[1]}?`)}
+function computersPool(){
+  return [
+    ...techDevicesPool(),
+    ...defsPool([['CPU','procesor wykonujący obliczenia'],['RAM','pamięć operacyjna'],['Dysk SSD','szybki nośnik danych'],['System operacyjny','oprogramowanie zarządzające komputerem'],['Monitor','wyświetla obraz'],['Karta graficzna','przetwarza grafikę'],['Płyta główna','łączy podzespoły komputera'],['BIOS/UEFI','oprogramowanie startowe komputera']])
+  ];
+}
+function programmingPool(){
+  const pairs=[['Python','czytelny język ogólnego zastosowania'],['JavaScript','język interaktywnych stron internetowych'],['HTML','język struktury stron internetowych'],['CSS','język stylów stron internetowych'],['SQL','język zapytań do baz danych'],['Java','język działający między innymi na maszynie wirtualnej JVM'],['C++','wydajny język używany w grach i systemach'],['Algorytm','przepis krok po kroku na rozwiązanie zadania'],['Zmienna','nazwane miejsce przechowujące wartość']];
+  return defsPool(pairs);
+}
+function socialPool(){
+  return qaPool([
+    ['Która platforma służy do udostępniania krótkich filmów?','TikTok'],['Która platforma ma „polubienia\" i relacje?','Instagram'],['Która platforma należy do Meta i służy do rozmów?','Messenger'],['Co oznacza skrót DM?','wiadomość prywatną'],['Jak nazywa się niepożądana reklama w internecie?','spam'],['Który serwis służy do filmów wideo?','YouTube'],['Co to jest profil społecznościowy?','konto użytkownika z danymi i postami']
+  ],['TikTok','Instagram','Messenger','wiadomość prywatną','spam','YouTube','konto użytkownika z danymi i postami']);
+}
+function securityPool(){
+  const pairs=[['Phishing','wyłudzanie danych fałszywą wiadomością'],['Malware','złośliwe oprogramowanie'],['Wirus komputerowy','złośliwy program samokopiujący się'],['Trojan','program podszywający się pod użyteczny'],['Firewall','zapora sieciowa'],['Silne hasło','długie hasło z różnymi znakami'],['Aktualizacja','łatka poprawiająca bezpieczeństwo'],['Szyfrowanie','ukrywanie treści przed niepowołanymi'],['Ransomware','oprogramowanie żądające okupu za dane']];
+  return defsPool(pairs);
+}
+function aiPool(){
+  const pairs=[['Sztuczna inteligencja','systemy wykonujące zadania wymagające „myślenia\"'],['Uczenie maszynowe','uczenie się wzorców z danych'],['Sieć neuronowa','model inspirowany mózgiem'],['Algorytm','przepis postępowania krok po kroku'],['Dane treningowe','przykłady, na których uczy się model'],['Chatbot','program rozmawiający z użytkownikiem'],['Rozpoznawanie obrazów','rozpoznawanie obiektów na zdjęciach'],['Przetwarzanie języka naturalnego','rozumienie tekstu przez komputer']];
+  return defsPool(pairs);
+}
+function phonesPool(){
+  const pairs=[['Ekran dotykowy','wyświetlacz reagujący na dotyk palca'],['Bateria','magazyn energii telefonu'],['Aparat','robi zdjęcia i filmy'],['SIM','karta identyfikacyjna abonenta'],['System Android','system operacyjny telefonów'],['GPS','określa położenie'],['Bluetooth','bezprzewodowe łączenie urządzeń'],['Ładowarka','ładuje baterię']];
+  return defsPool(pairs);
+}
+function networkPool(){
+  return [
+    ...internetTermsPool(),
+    ...defsPool([['Router','urządzenie rozprowadzające sieć'],['IP','adres urządzenia w sieci'],['Serwer','komputer udostępniający usługi innym'],['DNS','zamienia nazwę strony na adres IP'],['Przepustowość','prędkość przesyłania danych'],['LAN','sieć lokalna'],['WAN','sieć rozległa'],['HTTP','protokół stron internetowych']])
+  ];
+}
+function electronicsPool(){
+  const pairs=[['Rezystor','ogranicza przepływ prądu'],['Kondensator','magazynuje ładunek elektryczny'],['Dioda','przepuszcza prąd w jedną stronę'],['Tranzystor','wzmacnia lub przełącza sygnały'],['Bateria','źródło energii elektrycznej'],['Przewód','prowadzi prąd'],['Silnik elektryczny','zamienia energię elektryczną w ruch'],['LED','dioda świecąca']];
+  return defsPool(pairs);
+}
+function roboticsPool(){
+  const pairs=[['Robot','maszyna wykonująca zadania automatycznie'],['Czujnik','odbiera bodźce z otoczenia'],['Serwomotor','precyzyjnie steruje ruchem'],['Programowanie robota','zapisanie instrukcji działania'],['Manipulator','ramię robota'],['Autonomiczny robot','działa bez stałego sterowania człowieka'],['Dron','latający robot bez załogi']];
+  return defsPool(pairs);
+}
+function startupsPool(){
+  const pairs=[['Apple','Steve Jobs i Steve Wozniak'],['Microsoft','Bill Gates i Paul Allen'],['Google','Larry Page i Sergey Brin'],['Amazon','Jeff Bezos'],['Facebook','Mark Zuckerberg'],['Netflix','Reed Hastings i Marc Randolph']];
+  return [
+    ...pairsPool(pairs,p=>`Kto założył firmę: ${p[0]}?`,p=>`Którą firmę założył: ${p[1]}?`),
+    ...qaPool([['Czym jest startup?','nową firmą rozwijającą innowacyjny pomysł'],['Co oznacza skrót IPO?','pierwszą publiczną ofertę akcji'],['Kim jest inwestor?','osobą lokującą kapitał w firmę'],['Co to jest biznesplan?','plan działania firmy']],['nową firmą rozwijającą innowacyjny pomysł','pierwszą publiczną ofertę akcji','osobą lokującą kapitał w firmę','plan działania firmy'])
+  ];
+}
+
+/* --- Wiedza ogólna --- */
+function polandPool(){
+  return [
+    ...qaPool([
+      ['Jaka jest stolica Polski?','Warszawa'],['Jaka jest najdłuższa rzeka w Polsce?','Wisła'],['Który szczyt jest najwyższy w Polsce?','Rysy'],['Największe jezioro w Polsce to:','Śniardwy'],['Nad którym morzem leży Polska?','Bałtyckim'],['Jakie są kolory flagi Polski?','biały i czerwony'],['Która waluta obowiązuje w Polsce?','złoty'],['Który orzeł widnieje w godle Polski?','orzeł biały'],['Przez które miasto płynie Odra na zachodzie Polski?','Wrocław'],['Który język jest urzędowy w Polsce?','polski']
+    ],['Warszawa','Wisła','Rysy','Śniardwy','Bałtyckim','biały i czerwony','złoty','orzeł biały','Wrocław','polski','Kraków','Gdańsk']),
+    ...pairsPool([['Warszawa','Wisła'],['Kraków','Wisła'],['Gdańsk','Motława'],['Wrocław','Odra'],['Poznań','Warta'],['Szczecin','Odra']],p=>`Przez które miasto płynie rzeka: ${p[1]}?`.replace('Przez które miasto płynie rzeka: Wisła?','Nad którą rzeką leży miasto: '+p[0]+'?'),p=>`Nad którą rzeką leży: ${p[0]}?`)
+  ];
+}
+function recordsPool(){
+  const pairs=[['Najwyższy szczyt Ziemi','Mount Everest'],['Największa planeta Układu Słonecznego','Jowisz'],['Największe zwierzę lądowe','słoń afrykański'],['Najszybsze zwierzę lądowe','gepard'],['Największy ssak świata','płetwal błękitny'],['Najgłębsze miejsce oceanu','Rów Mariański'],['Najdłuższa rzeka świata (zwykle podawana)','Nil'],['Największa pustynia gorąca','Sahara'],['Najwyższy wodospad świata','Salto Ángel'],['Największe jezioro słodkowodne świata','Jezioro Wiktorii']];
+  return pairsPool(pairs,p=>`Który obiekt pasuje do rekordu: ${p[0]}?`,p=>`Jaki rekord ma: ${p[1]}?`);
+}
+function symbolsPool(){
+  const cur=[['Polska','złoty'],['Stany Zjednoczone','dolar'],['Wielka Brytania','funt szterling'],['Japonia','jen'],['Szwajcaria','frank szwajcarski'],['Chiny','juan'],['Indie','rupia'],['Brazylia','real']];
+  return [
+    ...pairsPool(cur,p=>`Jakiej waluty używa się w kraju: ${p[0]}?`,p=>`W którym kraju płaci się walutą: ${p[1]}?`),
+    ...pairsPool(ELEMENTS.map(e=>[e[0],e[1]]),p=>`Jaki symbol ma pierwiastek: ${p[0]}?`,p=>`Który pierwiastek ma symbol: ${p[1]}?`)
+  ];
+}
+function famousPool(){
+  const pairs=[['Maria Skłodowska-Curie','odkryła pierwiastki polon i rad'],['Mikołaj Kopernik','postawił heliocentryczny model Układu Słonecznego'],['Albert Einstein','sformułował teorię względności'],['Isaac Newton','sformułował prawo powszechnego ciążenia'],['Thomas Edison','spopularyzował praktyczną żarówkę'],['Leonardo da Vinci','malarz „Mona Lizy\"'],['Fryderyk Chopin','polski kompozytor i pianista'],['Adam Mickiewicz','autor „Pana Tadeusza\"']];
+  return pairsPool(pairs,p=>`Z czego zasłynęła osoba: ${p[0]}?`,p=>`O kogo chodzi: ${p[1]}?`);
+}
+function polishLangPool(){
+  const pairs=[['Rzeczownik','nazwa osoby, rzeczy lub pojęcia'],['Czasownik','określa czynność lub stan'],['Przymiotnik','określa cechę'],['Liczebnik','określa liczbę lub kolejność'],['Zaimek','zastępuje inne wyrazy'],['Przyimek','łączy wyrazy w zdaniu'],['Przysłówek','określa okoliczność czynności'],['Spójnik','łączy zdania lub wyrazy']];
+  return defsPool(pairs);
+}
+function natureRecordsPool(){
+  return [...recordsPool(),...qaPool([['Który ptak jest symbolem Australii i nie lata?','emu'],['Który ssak jest najszybszy na lądzie?','gepard'],['Które drzewo jest symbolem Polski?','dąb'],['Najdłuższa rzeka Europy to:','Wołga']],['emu','gepard','dąb','Wołga','pingwin','lew'])];
+}
+function everydayPool(){
+  return qaPool([
+    ['Do czego służy termometr?','do mierzenia temperatury'],['Do czego służy kompas?','do wskazywania kierunków świata'],['Do czego służy latarka?','do oświetlania ciemnych miejsc'],['Do czego służy parasol?','do ochrony przed deszczem'],['Do czego służy zegar?','do odmierzania czasu'],['Do czego służy waga kuchenna?','do ważenia składników'],['Do czego służy pralka?','do prania ubrań'],['Do czego służy odkurzacz?','do sprzątania podłogi']
+  ],['do mierzenia temperatury','do wskazywania kierunków świata','do oświetlania ciemnych miejsc','do ochrony przed deszczem','do odmierzania czasu','do ważenia składników','do prania ubrań','do sprzątania podłogi']);
+}
+function worldPool(){return [...countryPool(COUNTRIES),...pairsPool(LANDMARK_COUNTRY,p=>`W którym kraju znajduje się: ${p[0]}?`,p=>`Który zabytek kojarzy się z krajem: ${p[1]}?`)]}
+function quizMixPool(){
+  return [
+    ...sampleN(countryPool(COUNTRIES),25),
+    ...sampleN(mathPool(false),20),
+    ...sampleN(planetsPool(),15),
+    ...sampleN(animalClassPool(Object.keys(ANIMAL_CLASSES)),20),
+    ...sampleN(elementsPool(),15),
+    ...sampleN(eventsPool(EVENTS.filter(e=>/^\d+$/.test(e[1]))),15)
+  ];
+}
+
+/* --- Miejsca --- */
+function polishCitiesPool(){
+  const pairs=[['Warszawa','Wisła'],['Kraków','Wisła'],['Gdańsk','Morze Bałtyckie'],['Wrocław','Odra'],['Poznań','Warta'],['Łódź','brak dużej rzeki w centrum'],['Szczecin','Odra'],['Lublin','Bystrzyca'],['Białystok','Biała (dopływ Narwi)'],['Katowice','Śląsk i rzeka Rawa']];
+  const clean=pairs.filter(p=>p.length===2);
+  return pairsPool(clean,p=>`Nad czym leży miasto: ${p[0]}?`,p=>`Które miasto leży nad: ${p[1]}?`);
+}
+function castlesPool(){
+  const pairs=[['Zamek Królewski na Wawelu','Kraków'],['Zamek w Malborku','największy zamek krzyżacki w Polsce'],['Zamek Neuschwanstein','Bawaria, Niemcy'],['Zamek Windsor','Anglia'],['Hradczany w Pradze','Czechy'],['Zamek Królewski w Warszawie','Warszawa'],['Zamek w Książu','Dolny Śląsk']];
+  return pairsPool(pairs,p=>`Gdzie znajduje się: ${p[0]}?`,p=>`Który zamek: ${p[1]}?`);
+}
+function landmarksPool(){return pairsPool(LANDMARK_COUNTRY,p=>`W którym kraju jest: ${p[0]}?`,p=>`Który zabytek z kraju: ${p[1]}?`)}
+function nationalParksPool(){
+  const pairs=[['Yellowstone','pierwszy park narodowy świata w USA'],['Serengeti','park w Tanzanii znany z migracji zwierząt'],['Biebrzański Park Narodowy','największy park narodowy w Polsce'],['Tatrzański Park Narodowy','park górski w Tatrach'],['Park Narodowy Krugera','park w RPA']];
+  return pairsPool(pairs,p=>`Czym jest/znany jest: ${p[0]}?`,p=>`Który park: ${p[1]}?`);
+}
+function islandsPool(){
+  const pairs=[['Sycylia','Włochy'],['Kreta','Grecja'],['Madagaskar','Afryka – wyspa na Oceanie Indyjskim'],['Borneo','Azja'],['Tasmania','Australia'],['Islandia','wyspa na Atlantyku, państwo europejskie'],['Wyspy Kanaryjskie','Hiszpania'],['Sardynia','Włochy'],['Majorca','Hiszpania']];
+  return pairsPool(pairs,p=>`Gdzie leży wyspa: ${p[0]}?`,p=>`Która wyspa: ${p[1]}?`);
+}
+function mountainsPool(){
+  const rows=[['Mount Everest','Himalaje',8848,'Nepal'],['K2','Karokorum',8611,'Pakistan/Chiny'],['Kilimandżaro','Afryka Wschodnia',5895,'Tanzania'],['Mont Blanc','Alpy',4808,'Francja/Włochy'],['Rysy','Tatry',2499,'Polska'],['Śnieżka','Karkonosze',1603,'Polska'],['Babia Góra','Beskid Żywiecki',1725,'Polska'],['Olympus','Grecja',2917,'Grecja']];
+  const out=rows.map(r=>numQ(`Ile metrów wysokości ma szczyt ${r[0]}?`,r[2],[100,500,1000,2000]));
+  out.push(...pairsPool(rows.map(r=>[r[0],r[1]]),p=>`W którym paśmie górskim leży: ${p[0]}?`,p=>`Który szczyt leży w paśmie: ${p[1]}?`));
+  out.push(...pairsPool(rows.map(r=>[r[0],r[3]]),p=>`W jakim kraju/państwie leży szczyt: ${p[0]}?`,p=>`Który szczyt kojarzy się z: ${p[1]}?`));
+  return out;
+}
+function volcanoesPool(){
+  const pairs=[['Etna','Włochy'],['Wezuwiusz','Włochy'],['Fuji','Japonia'],['Kilauea','Hawaje, USA'],['Kilimandżaro','Tanzania (wygaśnięty wulkan)'],['Stromboli','Włochy'],['Hekla','Islandia']];
+  return pairsPool(pairs,p=>`W jakim kraju znajduje się wulkan: ${p[0]}?`,p=>`Który wulkan kojarzy się z krajem: ${p[1]}?`);
+}
+function bridgesPool(){
+  const pairs=[['Most Złoty Rogu?',''],['Most Brookliński','Nowy Jork, USA'],['Tower Bridge','Londyn'],['Most Rialto','Wenecja'],['Most Poniatowskiego','Warszawa'],['Tunel pod kanałem La Manche','łączy Wielką Brytanię z Francją'],['Tunel Bazowy Świętego Gotarda','najdłuższy tunel kolejowy przez Alpy w Szwajcarii']].filter(p=>p[1]);
+  return pairsPool(pairs,p=>`Gdzie znajduje się: ${p[0]}?`,p=>`Która przeprawa: ${p[1]}?`);
+}
+function museumsPool(){
+  const pairs=[['Luwr','Paryż'],['British Museum','Londyn'],['Muzeum Narodowe w Krakowie','Kraków'],['Muzeum Powstania Warszawskiego','Warszawa'],['Ermitaż','Petersburg'],['Muzeum Watykańskie','Watykan'],['Guggenheim Museum','Nowy Jork']];
+  return pairsPool(pairs,p=>`W którym mieście znajduje się muzeum: ${p[0]}?`,p=>`Które muzeum jest w mieście: ${p[1]}?`);
+}
+function architecturePool(){
+  return [
+    ...landmarksPool(),
+    ...pairsPool([['Wieża Eiffla','Paryż'],['Big Ben','Londyn'],['Sagrada Família','Barcelona'],['Katedra w Chartres','Francja'],['Pałac Kultury i Nauki','Warszawa'],['Bazylika św. Piotra','Watykan']],p=>`W jakim mieście stoi budowla: ${p[0]}?`,p=>`Która budowla jest w mieście: ${p[1]}?`)
+  ];
+}
+
+/* --- Hobby --- */
+function photoPool(){
+  const pairs=[['Przysłona','otwór w obiektywie regulujący światło'],['ISO','czułość matrycy na światło'],['Czas naświetlania','czas otwarcia migawki'],['Ogniskowa','parametr obiektywu mierzony w milimetrach'],['Rozdzielczość','liczba pikseli zdjęcia'],['Balans bieli','oddaje poprawnie kolory'],['Teleobiektyw','obiektyw o długiej ogniskowej'],['Statyw','stabilizuje aparat']];
+  return defsPool(pairs);
+}
+function drawingPool(){
+  const pairs=[['Szkic','wstępny rysunek'],['Akwarela','farby wodne'],['Pastele','kredki dające miękkie smugi'],['Perspektywa','oddawanie głębi na płaskiej kartce'],['Kontur','zarys kształtu'],['Węgiel rysunkowy','materiał do ciemnych szkiców'],['Tusz','trwały materiał rysunkowy']];
+  return defsPool(pairs);
+}
+function craftsPool(){
+  const pairs=[['Haft','wyszywanie wzorów nicią'],['Origami','składanie figur z papieru'],['Szydełkowanie','wykonywanie robótek szydełkiem'],['Makrama','plecenie sznurków bez użycia igieł'],['Decoupage','ozdabianie przedmiotów serwetkami'],['Ceramika','wyroby z gliny wypalane w piecu'],['Witraż','kolorowe szkło łączone w okno']];
+  return defsPool(pairs);
+}
+function railPool(){
+  const pairs=[['Parowóz','lokomotywa na parę'],['Lokomotywa elektryczna','zasilana energią elektryczną'],['Metro','kolej miejska'],['Tramwaj','pojazd szynowy miejski'],['Wagon','część pociągu dla pasażerów lub towaru'],['Torowisko','podstawa torów kolejowych'],['Dworzec','budynek obsługi pasażerów']];
+  return defsPool(pairs);
+}
+function campingPool(){
+  const pairs=[['Śpiwór','ciepły worek do spania na zewnątrz'],['Karimata','mata izolująca od zimnego podłoża'],['Namiot','schronienie z materiału'],['Latarka czołowa','światło mocowane na głowie'],['Kuchenka turystyczna','gotowanie na gaz turystyczny'],['Plecak trekkingowy','duży plecak na wędrówki']];
+  return defsPool(pairs);
+}
+function fishingPool(){
+  const pairs=[['Spławik','sygnalizuje branie ryby'],['Podbierak','siatka do wyciągania ryb'],['Przynęta','przynęta przyciągająca rybę'],['Kołowrotek','nawija żyłkę'],['Zanęta','mieszanka przyciągająca ryby'],['Szczupak','drapieżna ryba słodkowodna'],['Leszcz','ryba karpiowata'],['Karp','popularna ryba hodowlana']];
+  return defsPool(pairs);
+}
+function dancePool(){
+  const pairs=[['Tango','Argentyna'],['Flamenco','południowa Hiszpania'],['Polka','Czechy'],['Krakowiak','Polska'],['Walc','taniec wirowy z Wiednia'],['Breakdance','taniec uliczny z USA'],['Samba','Brazylia'],['Haka','tradycyjny taniec Maorysów']];
+  return pairsPool(pairs,p=>`Z jakiego kraju/regionu pochodzi taniec: ${p[0]}?`,p=>`Który taniec: ${p[1]}?`);
+}
+function instrumentsPool(){
+  const pairs=[['Skrzypce','instrument strunowy smyczkowy'],['Fortepian','instrument klawiszowy'],['Trąbka','instrument dęty blaszany'],['Flet','instrument dęty drewniany'],['Gitara','instrument strunowy szarpany'],['Perkusja','instrumenty perkusyjne'],['Harfa','duży instrument strunowy'],['Klarnet','instrument dęty drewniany ze stroikiem']];
+  return defsPool(pairs);
+}
+function collectingPool(){
+  const pairs=[['Filatelistyka','kolekcjonowanie znaczków pocztowych'],['Numizmatyka','kolekcjonowanie monet'],['Bibliofilstwo','miłość i kolekcjonowanie książek'],['Weksylologia','badanie flag'],['Heraldryka','badanie herbów'],['Kolekcjonowanie figurek','zbieranie miniatur postaci'],['Winyle','kolekcjonowanie płyt gramofonowych']];
+  return defsPool(pairs);
+}
+
+/* --- Sport: pytania bazowe o dyscyplinach --- */
+const SPORT_BASICS=[['Piłka nożna','11 zawodników drużyny','boisko piłkarskie','bramka','mistrzostwa świata'],['Koszykówka','5 zawodników drużyny','parkiet do koszykówki','kosz z siatką','NBA'],['Tenis','1 przeciwnik w singlu','kort tenisowy','rakieta','Wimbledon'],['Igrzyska olimpijskie','sportowcy z całego świata','stadion olimpijski','znicz olimpijski','igrzyska co 4 lata'],['Formuła 1','1 kierowca w bolidzie','tor wyścigowy','bolid','Grand Prix'],['Siatkówka','6 zawodników drużyny','hala siatkarska','siatka','Liga Narodów'],['Sporty zimowe','zawodnicy indywidualni i drużynowi','stoki i lodowiska','narty lub łyżwy','igrzyska zimowe'],['Sporty walki','2 zawodników','mata','rękawice lub kimono','mistrzostwa świata'],['Lekkoatletyka','sportowcy indywidualni','stadion lekkoatletyczny','sprzęt rzutowy','biegi, skoki i rzuty'],['Sport w Polsce','polscy zawodnicy','stadiony i hale w Polsce','sprzęt sportowy','mistrzostwa Polski']];
+function sportBasicsPool(name){
+  const row=SPORT_BASICS.find(r=>r[0]===name);
+  if(!row)return[];
+  const labels=['liczba uczestników/drużyny','miejsce gry','sprzęt','najważniejsze zawody'];
+  const out=[];
+  for(let i=1;i<=4;i++){
+    out.push(makeQ(`Dyscyplina: ${name} – jaki jest właściwy opis (${labels[i-1]})?`,row[i],SPORT_BASICS.filter(r=>r!==row).map(r=>r[i])));
+    out.push(makeQ(`${labels[i-1]}: „${row[i]}\" – której dyscypliny dotyczy?`,name,SPORT_BASICS.filter(r=>r!==row).map(r=>r[0])));
+  }
+  return out;
+}
+
+/* --- Mapa kategorii -> silnik pytań --- */
+const CATEGORY_POOL_BUILDERS={
+'Państwa i stolice':()=>countryPool(COUNTRIES),'Cuda natury':()=>[...wondersPool(),...oceansPool().slice(0,5)],'Europa':()=>countryPool(COUNTRIES.filter(c=>c[2]==='Europa')),'Azja':()=>countryPool(COUNTRIES.filter(c=>c[2]==='Azja')),'Ameryka':()=>countryPool(COUNTRIES.filter(c=>c[2].startsWith('Ameryka'))),'Afryka':()=>countryPool(COUNTRIES.filter(c=>c[2]==='Afryka')),'Oceany i morza':()=>oceansPool(),'Stolice świata':()=>[...pairsPool(COUNTRIES.map(c=>[c[0],c[1]]),p=>`${p[1]} to stolica którego państwa?`,null),...attrPool(COUNTRIES,c=>c[2],CONTINENTS,c=>`Stolica ${c[1]} leży na którym kontynencie?`)],'Flagi świata':()=>flagsPool(),'Podróże':()=>travelPool(),
+'Astronomia':()=>planetsPool(),'Fizyka':()=>[...unitsPool(),...qaPool([['Jak nazywa się prędkość światła w próżni?','około 300 000 km/s'],['Która siła przyciąga ciała do Ziemi?','siła grawitacji'],['Ile to 100 km w 2 godziny? Jaka średnia prędkość?','50 km/h'],['Co mierzy termometr?','temperaturę']],['około 300 000 km/s','siła grawitacji','50 km/h','temperaturę','20 km/h','100 km/h'])],'Chemia':()=>[...elementsPool(),...pairsPool([['Topnienie','przejście ciała stałego w ciecz'],['Parowanie','przejście cieczy w gaz'],['Kondensacja','przejście gazu w ciecz'],['Sublimacja','przejście ciała stałego w gaz']],p=>`Jak nazywa się proces: ${p[1]}?`,p=>`Który proces: ${p[1]}?`)],'Biologia':()=>[...pairsPool([['Jądro komórkowe','steruje komórką'],['Mitochondria','produkują energię'],['Błona komórkowa','chroni wnętrze komórki'],['Chloroplast','przeprowadza fotosyntezę'],['Rybosomy','produkują białka']],p=>`Jaką funkcję pełni: ${p[0]}?`,p=>`Który element komórki: ${p[1]}?`),...animalClassPool()], 'Anatomia człowieka':()=>bodyPool(),'Matematyka':()=>mathPool(false),'Ekologia':()=>[...ecologyPool(),...qaPool([['Które źródło energii jest odnawialne?','wiatr'],['Który gaz powstaje przy spalaniu paliw?','dwutlenek węgla'],['Co pomaga ograniczyć śmieci?','recykling']],['wiatr','dwutlenek węgla','recykling','węgiel'])],'Technologia':()=>techDevicesPool(),'Wynalazki':()=>[...inventionsPool(),...techDevicesPool().slice(0,10)],'Nauka dla dzieci':()=>simpleSciencePool(),
+'Starożytność':()=>[...eventsPool(EVENTS.filter(e=>e[2]==='Starożytność')),...mythsPool(),...archaeologyPool()],'Średniowiecze':()=>[...eventsPool(EVENTS.filter(e=>e[2]==='Średniowiecze')),...kingsPool(),...qaPool([['Który zakon budował zamki w Polsce?','zakon krzyżacki'],['Który król koronował się w 1025 r.?','Bolesław Chrobry'],['Które miasto było stolicą Polski w średniowieczu?','Kraków']],['zakon krzyżacki','Bolesław Chrobry','Kraków','Węgry'])],'Historia Polski':()=>[...eventsPool(EVENTS.filter(e=>e[2]==='Historia Polski')),...kingsPool(),...polandPool()],'XX wiek':()=>[...eventsPool(EVENTS.filter(e=>e[2]==='XX wiek')),...eventsPool(EVENTS.filter(e=>e[2]==='Historia Polski'))],'Władcy i królowie':()=>[...kingsPool(),...eventsPool(EVENTS.filter(e=>e[2]==='Historia Polski'))],'Wojny i bitwy':()=>[...eventsPool(EVENTS.filter(e=>/^\d+$/.test(e[1]))),...qaPool([['Która bitwa zakończyła się zwycięstwem Polski w 1410 r.?','bitwa pod Grunwaldem'],['Która wojna wybuchła w 1939 r.?','II wojna światowa'],['Które powstanie wybuchło w 1944 r.?','powstanie warszawskie']],['bitwa pod Grunwaldem','II wojna światowa','powstanie warszawskie','bitwa pod Wiedniem'])],'Mitologie świata':()=>mythsPool(),'Archeologia':()=>archaeologyPool(),'Historia Europy':()=>eventsPool(EVENTS.filter(e=>/^\d+$/.test(e[1]))),'Wielkie odkrycia':()=>[...discoveriesPool(),...eventsPool(EVENTS.filter(e=>e[2]==='Wielkie odkrycia'))],
+'Kino':()=>filmsPool(),'Seriale':()=>seriesPool(),'Muzyka':()=>musicPool(),'Literatura':()=>booksPool(),'Sztuka':()=>[...artPool(),...qaPool([['Który malarz namalował „Mona Lisę\"?','Leonardo da Vinci'],['Który artysta namalował „Gwiaździstą noc\"?','Vincent van Gogh'],['Która technika maluje wodą?','akwarela']],['Leonardo da Vinci','Vincent van Gogh','akwarela'])],'Teatr':()=>[...theatrePool(),...musicPool().slice(0,8),...qaPool([['Który taniec opowiada historię ruchem?','balet'],['Który spektakl łączy śpiew i orkiestrę?','opera']],['balet','opera','musical'])],'Gwiazdy i celebryci':()=>[...celebritiesPool(),...filmsPool().slice(0,16)],'Animacja':()=>animationPool(),'Komiksy':()=>[...comicsPool(),...qaPool([['Który bohater jest Człowiekiem-Pająkiem?','Spider-Man'],['Które studio robi filmy Marvel?','Marvel Studios'],['Który bohater nosi znak nietoperza?','Batman']],['Spider-Man','Marvel Studios','Batman','Superman'])],'Kultura polska':()=>[...polishCulturePool(),...qaPool([['Który polski taniec jest tańcem narodowym?','polonez'],['Które miasto jest dawną stolicą Polski?','Kraków'],['Która rzeka przepływa przez Warszawę?','Wisła']],['polonez','Kraków','Wisła'])],
+'Piłka nożna':()=>[...sportPool('Piłka nożna'),...sportBasicsPool('Piłka nożna')],'Koszykówka':()=>[...sportPool('Koszykówka'),...sportBasicsPool('Koszykówka')],'Tenis':()=>[...sportPool('Tenis'),...sportBasicsPool('Tenis')],'Igrzyska olimpijskie':()=>[...olympicsPool(),...sportBasicsPool('Igrzyska olimpijskie')],'Formuła 1':()=>[...sportPool('Formuła 1'),...sportBasicsPool('Formuła 1')],'Siatkówka':()=>[...sportPool('Siatkówka'),...sportBasicsPool('Siatkówka')],'Sporty zimowe':()=>[...sportPool('Sporty zimowe'),...sportBasicsPool('Sporty zimowe')],'Sporty walki':()=>[...sportPool('Sporty walki'),...sportBasicsPool('Sporty walki')],'Lekkoatletyka':()=>[...sportPool('Lekkoatletyka'),...sportBasicsPool('Lekkoatletyka')],'Sport w Polsce':()=>polishSportPool(),
+'Kuchnia świata':()=>foodPool(),'Jedzenie':()=>[...foodPool(),...healthPool().slice(0,12)],'Zdrowie':()=>healthPool(),'Moda':()=>[...fashionPool(),...qaPool([['Z czego szyje się dżinsy?','z dżinsu'],['Która tkanina pochodzi z jedwabnika?','jedwab'],['Który dodatek nosi się na szyi?','naszyjnik'],['Który materiał jest pozyskiwany z owcy?','wełna']],['z dżinsu','jedwab','naszyjnik','wełna'])],'Zwierzęta':()=>[...animalClassPool(),...animalsFeaturePool()],'Rośliny':()=>plantsPool(),'Dom i ogród':()=>homeGardenPool(),'Języki obce':()=>languagesPool(),'Motoryzacja':()=>carsPool(),'Zawody':()=>jobsPool(),
+'Gry wideo':()=>[...videoGamesPool(),...internetTermsPool().slice(0,10)],'Gry planszowe':()=>[...boardGamesPool(),...logicPool().slice(0,18)],'Zagadki logiczne':()=>logicPool(),'Bajki i baśnie':()=>[...fairyTalesPool(),...animationPool().slice(0,16)],'Pokemon':()=>pokemonPool(),'Harry Potter':()=>[...hpPool(),...qaPool([['Które zaklęcie rozbraja przeciwnika?','expelliarmus'],['Który nauczyciel uczy eliksirów?','Severus Snape'],['Który zwierzak ma list?','sowa Hedwiga'],['Która gra w Hogwarcie na miotłach?','quidditch'],['Który dom ma symbol borsuka?','Hufflepuff'],['Która postać ma bliznę pioruna?','Harry Potter']],['expelliarmus','Severus Snape','sowa Hedwiga','quidditch','Hufflepuff','Harry Potter','Ron Weasley'])],'Władca Pierścieni':()=>[...lotrPool(),...qaPool([['Kto napisał „Władcę Pierścieni\"?','J.R.R. Tolkien'],['Który przedmiot jest Pierścieniem?','Jedyny Pierścień'],['Która rasa mieszka w Shire?','hobbici'],['Które miasto to stolica Gondoru?','Minas Tirith']],['J.R.R. Tolkien','Jedyny Pierścień','hobbici','Minas Tirith'])],'Anime i manga':()=>[...animePool(),...animationPool().slice(0,12)],'Internet':()=>networkPool(),'Memoriał popkultury':()=>popCulturePool(),
+'Ssaki':()=>[...animalClassPool(['ssak']),...animalsFeaturePool()],'Ptaki':()=>[...animalClassPool(['ptak']),...animalsFeaturePool()],'Owady':()=>[...animalClassPool(['owad']),...animalsFeaturePool(),...qaPool([['Który owad przechodzi przeobrażenie z gąsienicy w motyla?','motyl'],['Który owad żyje w ulu i produkuje miód?','pszczoła miodna'],['Który owad buduje kopiec i żyje w kolonii?','mrówka'],['Ile nóg ma typowy owad?','6'],['Który owad świeci w ciemności?','świetlik'],['Który owad pomaga roślinom, zjadając mszyce?','biedronka']],['motyl','pszczoła miodna','mrówka','6','świetlik','biedronka','8','pająk'])],'Gady i płazy':()=>[...animalClassPool(['gad','płaz']),...animalsFeaturePool()],'Dinozaury':()=>[...dinosaursPool(),...animalClassPool(['gad']).slice(0,14)],'Kosmos':()=>cosmosPool(),'Pogoda i klimat':()=>[...weatherPool(),...ecologyPool()],'Lasy':()=>[...forestsPool(),...plantsPool()],'Rzeki i jeziora':()=>[...riversPool(),...qaPool([['Która rzeka płynie przez Warszawę?','Wisła'],['Które jezioro jest największe w Polsce?','Śniardwy'],['Która rzeka płynie przez Kraków?','Wisła']],['Wisła','Śniardwy','Odra'])],'Morza i oceany':()=>oceansPool(),
+'Komputery':()=>computersPool(),'Programowanie':()=>programmingPool(),'Media społecznościowe':()=>socialPool(),'Cyberbezpieczeństwo':()=>securityPool(),'Sztuczna inteligencja':()=>aiPool(),'Telefony':()=>phonesPool(),'Internet i sieć':()=>networkPool(),'Elektronika':()=>electronicsPool(),'Robotyka':()=>roboticsPool(),'Startupy':()=>startupsPool(),
+'Polska':()=>polandPool(),'Świat':()=>worldPool(),'Rekordy świata':()=>recordsPool(),'Ważne daty':()=>eventsPool(EVENTS.filter(e=>/^\d+$/.test(e[1]))),'Symbole':()=>symbolsPool(),'Słynne osoby':()=>famousPool(),'Język polski':()=>polishLangPool(),'Rekordy natury':()=>natureRecordsPool(),'Codzienna wiedza':()=>everydayPool(),'Quiz mix':()=>quizMixPool(),
+'Polskie miasta':()=>polishCitiesPool(),'Zamki':()=>castlesPool(),'Zabytki świata':()=>landmarksPool(),'Parki narodowe':()=>[...nationalParksPool(),...qaPool([['Który park jest najstarszym parkiem narodowym świata?','Yellowstone'],['Który park w Polsce chroni Tatry?','Tatrzański Park Narodowy']],['Yellowstone','Tatrzański Park Narodowy'])],'Wyspy':()=>islandsPool(),'Góry świata':()=>mountainsPool(),'Wulkany':()=>volcanoesPool(),'Mosty i tunele':()=>bridgesPool(),'Muzea':()=>museumsPool(),'Cuda architektury':()=>architecturePool(),
+'Fotografia':()=>photoPool(),'Rysunek':()=>drawingPool(),'Rękodzieło':()=>craftsPool(),'Książki':()=>booksPool(),'Podróże koleją':()=>railPool(),'Kemping':()=>campingPool(),'Wędkarstwo':()=>fishingPool(),'Taniec':()=>dancePool(),'Instrumenty':()=>instrumentsPool(),'Kolekcjonerstwo':()=>collectingPool()
+};
+const GROUP_POOL_BUILDERS={};
+['Geografia','Nauka','Historia','Kultura','Sport','Lifestyle','Rozrywka','Przyroda','Cyfrowy świat','Wiedza ogólna','Miejsca','Hobby'].forEach(g=>{GROUP_POOL_BUILDERS[g]=()=>categories.filter(c=>c.group===g).flatMap(c=>{const b=CATEGORY_POOL_BUILDERS[c.name];return b?b():[]})});
+function getQuestionPool(category){
+  let pool=[];
+  const builder=CATEGORY_POOL_BUILDERS[category.name]||GROUP_POOL_BUILDERS[category.group];
+  if(builder)pool=builder();
+  if(questionSets[category.name])pool=[...pool,...handPool(questionSets[category.name])];
+  if(!pool.length&&fallbackSets[category.group])pool=handPool(fallbackSets[category.group]);
+  if(!pool.length)pool=handPool(questionSets['Wiedza ogólna']);
+  if(pool.length<104){const gb=GROUP_POOL_BUILDERS[category.group];if(gb){try{if(!groupPoolCache[category.group])groupPoolCache[category.group]=dedupePool(gb());pool=[...pool,...sampleN(groupPoolCache[category.group],170)]}catch{}}}
+  return dedupePool(pool);
+}
+const poolCountCache={};
+const groupPoolCache={};
+function getPoolCount(category){
+  const key=category.id??category.name;
+  if(!(key in poolCountCache)){try{poolCountCache[key]=getQuestionPool(category).length}catch{poolCountCache[key]=10}}
+  return poolCountCache[key];
+}
+function drawQuestions(category,count,bucket){
+  const pool=getQuestionPool(category);
+  if(!state.seenQuestions||typeof state.seenQuestions!=='object')state.seenQuestions={};
+  const key=category.name+'|'+(bucket||'solo');
+  let seenArr=Array.isArray(state.seenQuestions[key])?state.seenQuestions[key]:[];
+  const seenSet=new Set(seenArr);
+  const shuffled=shuffleArr(pool);
+  const selected=[];const usedTexts=new Set();
+  const tryAdd=q=>{if(selected.length<count&&!usedTexts.has(q.text)&&!selected.includes(q)){selected.push(q);usedTexts.add(q.text)}};
+  shuffled.filter(q=>!seenSet.has(q.text)).forEach(tryAdd);
+  if(selected.length<count)shuffled.filter(q=>seenSet.has(q.text)).forEach(tryAdd);
+  if(selected.length<count){for(const q of shuffled){if(selected.length>=count)break;if(!selected.includes(q))selected.push(q)}}
+  const nextSeen=[...seenSet];
+  selected.forEach(q=>{if(!nextSeen.includes(q.text))nextSeen.push(q.text)});
+  const distinctTexts=new Set(pool.map(q=>q.text)).size;
+  state.seenQuestions[key]=nextSeen.length>=distinctTexts?selected.map(q=>q.text):nextSeen.slice(-600);
+  save();
+  return selected;
+}
+function randomCategory(excludeId){
+  let c=randOf(categories),g=0;
+  while(excludeId!==undefined&&c.id===excludeId&&g++<10)c=randOf(categories);
+  return c;
+}
+function dailyCategory(){
+  const day=new Date().toISOString().slice(0,10);
+  let h=0;for(const ch of day)h=(h*31+ch.charCodeAt(0))>>>0;
+  return categories[h%categories.length];
+}
+
+const defaultState={name:'Kuba',username:'kuba',points:2460,played:24,correct:196,level:4,streak:3,allowRatings:true,allowComments:true,comments:[],ratings:[5,5,5,5,4],history:[['Geografia','Trening','8 / 10','Dziś'],['Kino','Pojedynek','Wygrana','Wczoraj'],['Nauka','Trening','9 / 10','Wczoraj'],['Historia','Szybki quiz','7 / 10','24.05']],quizIndex:0,correctNow:0,seenQuestions:{},duelWins:8,duelPlayed:12,googleConnected:false,hasPassword:false,config:{seconds:20,rounds:10}};
 function readStorage(key,fallback){try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):fallback}catch{return fallback}}
 const ADMIN_ACCOUNTS={Kuba:{password:'123456',role:'admin',displayName:'Kuba'}};
-let state={...defaultState,...readStorage('quizora-state',{})},sessionUser=readStorage('quizora-session',null),currentCategory=categories[0],currentQuestions=[],selected=null,timerId=null,seconds=20,quizKind='Trening',ratingGiven=0;
+let state={...defaultState,...readStorage('quizora-state',{})},sessionUser=readStorage('quizora-session',null),currentCategory=categories[0],currentQuestions=[],selected=null,timerId=null,seconds=20,quizKind='Trening',ratingGiven=0,duelMatch=null,duelPendingOpponent='SuperQuiz AI',duelAcceptTimer=null,quizFinished=false,totalQuestions=10;
 if(state.name==='Aleksandra'||state.username==='aleksandra'){state.name='Kuba';state.username='kuba';}
 const removedUsernames=['michal_krk','lena.quiz','spam_bot','aleksandra'];
-state.comments=Array.isArray(state.comments)?state.comments.filter(c=>c&&!removedUsernames.includes(c.name)).map(c=>c.name==='Ty'?{...c,name:'Kuba'}:c):[];
+state.comments=Array.isArray(state.comments)?state.comments.filter(c=>c&&!removedUsernames.includes(c.name)).map(c=>c.name==='Ty'?{...c,name:state.name}:c):[];
+if(!state.seenQuestions||typeof state.seenQuestions!=='object')state.seenQuestions={};
+if(!state.config||typeof state.config!=='object')state.config={seconds:20,rounds:10};
+if(state.duelWins===undefined)state.duelWins=8;if(state.duelPlayed===undefined)state.duelPlayed=12;
 const isAdmin=()=>sessionUser?.role==='admin';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],save=()=>localStorage.setItem('quizora-state',JSON.stringify(state));
 function toast(msg){const el=$('#toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2500)}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderCategories(target,items){$(target).innerHTML=items.map(c=>`<button class="category-card" style="--tint:${c.tint}25" data-category="${c.id}"><span class="cat-icon">${c.icon}</span><div class="cat-name">${c.name}</div><div class="cat-meta">500+ pytań · ${c.plays.toLocaleString('pl-PL')} gier</div><span class="cat-arrow">↗</span></button>`).join('')}
+function renderCategories(target,items){$(target).innerHTML=items.map(c=>`<button class="category-card" style="--tint:${c.tint}25" data-category="${c.id}"><span class="cat-icon">${c.icon}</span><div class="cat-name">${c.name}</div><div class="cat-meta">${getPoolCount(c)} pytań · ${c.plays.toLocaleString('pl-PL')} gier</div><span class="cat-arrow">↗</span></button>`).join('')}
 function renderComments(){
   $('#comments').innerHTML=state.comments.map(c=>`<div class="comment"><b>${escapeHtml(c.name)}</b><p>${escapeHtml(c.text)}</p></div>`).join('')||'<p class="sub">Brak komentarzy. Zostaw pierwszy!</p>';
   $('#newComment').style.display=state.allowComments?'block':'none';
@@ -53,20 +751,89 @@ function rateProfile(value){
   renderRatingStars();
   toast(`Dziękujemy za ocenę ${value}/5!`);
 }
-function refreshHome(){renderCategories('#featuredCategories',categories.slice(0,8));$('#homePlayed').textContent=state.played;$('#homePoints').textContent=state.points.toLocaleString('pl-PL');$('#homeLevel').textContent=state.level;$('#homeAccuracy').textContent=Math.round(state.correct/Math.max(1,state.played*10)*100)+'%';$('#sideName').textContent=state.name;$('#sideAvatar').textContent=state.name[0].toUpperCase();$('#sideLevel').textContent=state.level;$('#streak').textContent=state.streak;$('#bigAvatar').textContent=state.name[0].toUpperCase();$('#profileName').textContent=state.name;$('#profileTag').textContent='@'+state.username+' · Konto od maja 2025';$('#profileLevel').textContent=state.level;const al=$('#adminUserLevel');if(al)al.textContent=state.level;const mr=$('#myRank');if(mr)mr.textContent='#1';$('#profilePoints').textContent=state.points.toLocaleString('pl-PL');$('#profileQuizzes').textContent=state.played;$('#statsPlayed').textContent=state.played;$('#statsCorrect').textContent=state.correct;$('#allowRatings').checked=state.allowRatings;$('#allowComments').checked=state.allowComments;const rl=$('#ratingLabel');if(rl)rl.textContent='Oceń '+state.name;renderComments();renderStats()}
-function renderStats(){let hs=[40,58,47,83,66,100,75];$('#chart').innerHTML=hs.map((n,i)=>`<div style="flex:1;height:${n}%;border-radius:8px 8px 3px 3px;background:${i===5?'linear-gradient(#c8f36a,#75b95b)':'linear-gradient(#a98bff,#6451a4)'};opacity:${i===5?1:.73};position:relative"><span style="position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:9px;color:#b9bfd0">${[68,74,60,82,72,96,81][i]}%</span></div>`).join('');$('#bestCategories').innerHTML=['Wiedza ogólna','Geografia','Nauka','Historia'].map((n,i)=>`<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px"><b>${n}</b><span style="color:var(--lime)">${[94,88,82,76][i]}%</span></div><div style="height:6px;border-radius:20px;background:#303549"><div style="height:100%;width:${[94,88,82,76][i]}%;background:var(--purple);border-radius:20px"></div></div></div>`).join('');$('#historyRows').innerHTML=state.history.map(r=>`<tr>${r.map(x=>`<td>${escapeHtml(x)}</td>`).join('')}</tr>`).join('');$('#leaderboard').innerHTML=[[state.username,state.points.toLocaleString('pl-PL')]].map((u,i)=>`<div class="leader-row"><span class="rank">🥇</span><div class="avatar" style="width:34px;height:34px;font-size:12px">${escapeHtml(u[0][0].toUpperCase())}</div><div class="leader-name">${escapeHtml(u[0])} <span class="badge-soft">Ty</span></div><div class="leader-score">${u[1]} pkt</div></div>`).join('');$('#adminCategories').innerHTML=categories.slice(0,10).map(c=>`<tr><td>${c.icon} ${c.name}</td><td>500</td><td>PL</td><td><span class="online-pill">● Aktywna</span></td><td><button class="text-link" data-action="category-edit">Edytuj</button></td></tr>`).join('');$('#adminCategory').innerHTML=categories.map(c=>`<option>${c.name}</option>`).join('')}
+function refreshHome(){renderCategories('#featuredCategories',categories.slice(0,8));$('#homePlayed').textContent=state.played;$('#homePoints').textContent=state.points.toLocaleString('pl-PL');$('#homeLevel').textContent=state.level;$('#homeAccuracy').textContent=Math.round(state.correct/Math.max(1,state.played*10)*100)+'%';$('#sideName').textContent=state.name;$('#sideAvatar').textContent=state.name[0].toUpperCase();$('#sideLevel').textContent=state.level;$('#streak').textContent=state.streak;$('#bigAvatar').textContent=state.name[0].toUpperCase();$('#profileName').textContent=state.name;$('#profileTag').textContent='@'+state.username+' · Konto od maja 2025';$('#profileLevel').textContent=state.level;const al=$('#adminUserLevel');if(al)al.textContent=state.level;const mr=$('#myRank');if(mr)mr.textContent='#1';$('#profilePoints').textContent=state.points.toLocaleString('pl-PL');$('#profileQuizzes').textContent=state.played;$('#statsPlayed').textContent=state.played;$('#statsCorrect').textContent=state.correct;$('#allowRatings').checked=state.allowRatings;$('#allowComments').checked=state.allowComments;const rl=$('#ratingLabel');if(rl)rl.textContent='Oceń '+state.name;renderComments();renderStats();const dw=$('#duelWins');if(dw){dw.textContent=state.duelWins??8;const dr=$('#duelWinrate');if(dr)dr.textContent=Math.round((state.duelWins??8)/Math.max(1,state.duelPlayed??12)*100)+'%'}const gb=document.querySelector('[data-action="google-login"]');if(gb&&state.googleConnected)gb.textContent='✓ Google: '+state.name;refreshDuelUI();}
+function renderStats(){let hs=[40,58,47,83,66,100,75];$('#chart').innerHTML=hs.map((n,i)=>`<div style="flex:1;height:${n}%;border-radius:8px 8px 3px 3px;background:${i===5?'linear-gradient(#c8f36a,#75b95b)':'linear-gradient(#a98bff,#6451a4)'};opacity:${i===5?1:.73};position:relative"><span style="position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:9px;color:#b9bfd0">${[68,74,60,82,72,96,81][i]}%</span></div>`).join('');$('#bestCategories').innerHTML=['Wiedza ogólna','Geografia','Nauka','Historia'].map((n,i)=>`<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px"><b>${n}</b><span style="color:var(--lime)">${[94,88,82,76][i]}%</span></div><div style="height:6px;border-radius:20px;background:#303549"><div style="height:100%;width:${[94,88,82,76][i]}%;background:var(--purple);border-radius:20px"></div></div></div>`).join('');$('#historyRows').innerHTML=state.history.map(r=>`<tr>${r.map(x=>`<td>${escapeHtml(x)}</td>`).join('')}</tr>`).join('');$('#leaderboard').innerHTML=[[state.username,state.points.toLocaleString('pl-PL')]].map((u,i)=>`<div class="leader-row"><span class="rank">🥇</span><div class="avatar" style="width:34px;height:34px;font-size:12px">${escapeHtml(u[0][0].toUpperCase())}</div><div class="leader-name">${escapeHtml(u[0])} <span class="badge-soft">Ty</span></div><div class="leader-score">${u[1]} pkt</div></div>`).join('');$('#adminCategories').innerHTML=categories.slice(0,10).map(c=>`<tr><td>${c.icon} ${c.name}</td><td>${getPoolCount(c)}</td><td>PL</td><td><span class="online-pill">● Aktywna</span></td><td><button class="text-link" data-action="category-edit">Edytuj</button></td></tr>`).join('');$('#adminCategory').innerHTML=categories.map(c=>`<option>${c.name}</option>`).join('')}
 function setFor(category){return questionSets[category.name]||fallbackSets[category.group]||questionSets['Wiedza ogólna'];}
 fallbackSets['Geografia']=questionSets.Geografia;fallbackSets['Nauka']=questionSets.Nauka;fallbackSets['Historia']=questionSets.Historia;fallbackSets['Sport']=questionSets['Piłka nożna'];fallbackSets['Kultura']=questionSets.Kino;fallbackSets['Wiedza ogólna']=questionSets['Wiedza ogólna'];
-function navigate(view){if(view==='admin'&&!isAdmin()){toast('Zaloguj się na konto z rangą administratora.');view='profile'}$$('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const label={home:'Start',categories:'Kategorie',duel:'Pojedynek',stats:'Statystyki',ranking:'Ranking',profile:'Profil',admin:'Panel admina',quiz:'Quiz'};$('#crumbTitle').textContent=label[view]||view;if(view==='categories')renderAllCategories();if(view==='admin')renderAdmin();window.scrollTo({top:0,behavior:'smooth'})}
+function navigate(view){if(view==='admin'&&!isAdmin()){toast('Zaloguj się na konto z rangą administratora.');view='profile';setTimeout(openAdminLogin,0)}$$('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const label={home:'Start',categories:'Kategorie',duel:'Pojedynek',stats:'Statystyki',ranking:'Ranking',profile:'Profil',admin:'Panel admina',quiz:'Quiz'};$('#crumbTitle').textContent=label[view]||view;if(view==='categories')renderAllCategories();if(view==='admin')renderAdmin();window.scrollTo({top:0,behavior:'smooth'})}
 function renderAllCategories(){let q=$('#categorySearch').value.toLowerCase(),sort=$('#categorySort').value;let list=categories.filter(c=>c.name.toLowerCase().includes(q)||c.group.toLowerCase().includes(q));if(sort==='az')list.sort((a,b)=>a.name.localeCompare(b.name,'pl'));else if(sort==='new')list=[...list].reverse();else list.sort((a,b)=>b.plays-a.plays);$('#categoryCount').textContent=`${list.length} kategorii`;renderCategories('#allCategories',list)}
-function startQuiz(category,kind='Trening'){currentCategory=category;quizKind=kind;currentQuestions=setFor(category).map((q,i)=>({text:q[0],choices:q[1],answer:q[2],base:i})).sort(()=>Math.random()-.5).slice(0,10);state.quizIndex=0;state.correctNow=0;selected=null;$('#quizMode').textContent=kind.toUpperCase();navigate('quiz');showQuestion()}
-function showQuestion(){clearInterval(timerId);selected=null;seconds=20;let q=currentQuestions[state.quizIndex];$('#quizCategory').textContent=`${currentCategory.icon} ${currentCategory.name}`;$('#questionCount').textContent=`${state.quizIndex+1} / 10`;$('#questionText').textContent=q.text;$('#progressBar').style.width=`${state.quizIndex*10}%`;$('#timer').textContent=seconds;$('#answerFeedback').textContent='Wybierz jedną odpowiedź';$('#nextQuestion').disabled=true;$('#nextQuestion').textContent=state.quizIndex===9?'Zobacz wynik':'Następne →';$('#answers').innerHTML=q.choices.map((a,i)=>`<button class="answer" data-answer="${i}"><span class="badge-soft" style="margin-right:9px">${String.fromCharCode(65+i)}</span>${escapeHtml(a)}</button>`).join('');timerId=setInterval(()=>{seconds--;$('#timer').textContent=seconds;if(seconds<=0){clearInterval(timerId);if(selected===null){selected=-1;markAnswer()}}},1000)}
+function startQuiz(category,kind='Trening',opts={}){if(!category)category=randomCategory();currentCategory=category;quizKind=kind;const count=opts.duel?10:(state.config?.rounds||10);currentQuestions=drawQuestions(category,count,opts.duel?'duel':'solo');totalQuestions=currentQuestions.length||count;quizFinished=false;state.quizIndex=0;state.correctNow=0;selected=null;$('#quizMode').textContent=opts.duel&&duelMatch?`POJEDYNEK 1V1 · SERIA ${duelMatch.series}`:kind.toUpperCase();navigate('quiz');showQuestion()}
+function showQuestion(){clearInterval(timerId);selected=null;seconds=state.config?.seconds||20;let q=currentQuestions[state.quizIndex];if(!q){finishQuiz();return}$('#quizCategory').textContent=`${currentCategory.icon} ${currentCategory.name}`;$('#questionCount').textContent=`${state.quizIndex+1} / ${totalQuestions}`;$('#questionText').textContent=q.text;$('#progressBar').style.width=`${state.quizIndex/Math.max(1,totalQuestions)*100}%`;$('#timer').textContent=seconds;$('#answerFeedback').textContent='Wybierz jedną odpowiedź';$('#nextQuestion').disabled=true;$('#nextQuestion').textContent=state.quizIndex===totalQuestions-1?'Zobacz wynik':'Następne →';$('#answers').innerHTML=q.choices.map((a,i)=>`<button class="answer" data-answer="${i}"><span class="badge-soft" style="margin-right:9px">${String.fromCharCode(65+i)}</span>${escapeHtml(a)}</button>`).join('');timerId=setInterval(()=>{seconds--;$('#timer').textContent=seconds;if(seconds<=0){clearInterval(timerId);if(selected===null){selected=-1;markAnswer()}}},1000)}
 function markAnswer(){let q=currentQuestions[state.quizIndex];$$('.answer').forEach((el,i)=>{el.disabled=true;if(i===q.answer)el.classList.add('correct');if(i===selected&&i!==q.answer)el.classList.add('wrong')});if(selected===q.answer){state.correctNow++;$('#answerFeedback').textContent='Poprawna odpowiedź! +100 pkt';$('#answerFeedback').style.color='var(--lime)'}else{$('#answerFeedback').textContent=selected===-1?'Czas minął!':'Nie tym razem — dobra odpowiedź jest zaznaczona.';$('#answerFeedback').style.color='var(--pink)'}$('#nextQuestion').disabled=false}
-function finishQuiz(){clearInterval(timerId);let score=state.correctNow,earned=score*100+(score===10?200:0);state.points+=earned;state.played++;state.correct+=score;state.level=Math.floor(state.points/650)+1;let result=`${score} / 10`;state.history.unshift([currentCategory.name,quizKind,result,'Teraz']);state.history=state.history.slice(0,12);save();refreshHome();showModal(`<div class="close-row"><div><div style="font-size:45px">${score>=7?'🏆':'✨'}</div><h2>${score>=7?'Świetny wynik!':'Dobra robota!'}</h2><p class="sub">Ukończono: ${currentCategory.name}</p></div><button class="icon-btn" data-action="close-modal">×</button></div><div style="background:#111521;border-radius:17px;padding:20px;text-align:center;margin:15px 0"><div style="font:700 40px 'Space Grotesk';color:var(--lime)">${score}<span class="sub"> / 10</span></div><div class="sub">+${earned} punktów wiedzy</div></div><button class="btn btn-primary" style="width:100%" data-action="again">Zagraj ponownie →</button><button class="btn btn-ghost" style="width:100%;margin-top:8px" data-action="close-modal">Wróć do startu</button>`)}
+function finishQuiz(){
+  if(quizFinished)return;
+  quizFinished=true;
+  clearInterval(timerId);
+  const score=state.correctNow;
+  const earned=score*100+(totalQuestions>0&&score===totalQuestions?200:0);
+  state.points+=earned;state.played++;state.correct+=score;
+  state.level=Math.floor(state.points/650)+1;
+  const trophy=totalQuestions&&score/totalQuestions>=0.7;
+  if(duelMatch&&quizKind.startsWith('Pojedynek')){
+    const opponentScore=currentQuestions.reduce(acc=>acc+(Math.random()<0.62?1:0),0);
+    const wonSeries=score>opponentScore;
+    duelMatch.playerTotal+=score;duelMatch.opponentTotal+=opponentScore;
+    state.duelPlayed=(state.duelPlayed||0)+1;if(wonSeries)state.duelWins=(state.duelWins||0)+1;
+    const finishedSeries=duelMatch.series;
+    const pickerLabel=duelMatch.currentPicker==='inviter'?'Ty (zapraszający)':duelMatch.opponent+' (zaproszony)';
+    const opp=duelMatch.opponent,pTotal=duelMatch.playerTotal,oTotal=duelMatch.opponentTotal;
+    duelMatch.series++;
+    duelMatch.nextPicker=duelMatch.currentPicker==='inviter'?'invited':'inviter';
+    const nextLabel=duelMatch.nextPicker==='inviter'?`Ty wybierasz kategorię serii ${duelMatch.series}`:`${opp} wybiera kategorię serii ${duelMatch.series}`;
+    state.history.unshift([currentCategory.name,`Pojedynek seria ${finishedSeries}`,`${score} : ${opponentScore}`,'Teraz']);
+    state.history=state.history.slice(0,12);save();refreshHome();
+    showModal(`<div class="close-row"><div><div style="font-size:45px">${wonSeries?'🏆':'⚔️'}</div><h2>Seria ${finishedSeries} zakończona</h2><p class="sub">Kategoria: ${escapeHtml(currentCategory.name)} · Wybrał: ${escapeHtml(pickerLabel)}</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><div style="background:#111521;border-radius:17px;padding:20px;text-align:center;margin:15px 0"><div style="font:700 30px 'Space Grotesk'">Ty <span style="color:var(--lime)">${score}</span> : <span style="color:var(--pink)">${opponentScore}</span> ${escapeHtml(opp)}</div><div class="sub" style="margin-top:8px">Wynik meczu: ${pTotal} : ${oTotal} · +${earned} punktów wiedzy</div><div class="sub" style="margin-top:4px">Następna seria: ${escapeHtml(nextLabel)}</div></div><button class="btn btn-primary" style="width:100%" data-action="duel-next-series">Dalej →</button><button class="btn btn-ghost" style="width:100%;margin-top:8px" data-action="duel-end-match">Zakończ mecz</button>`);
+    refreshDuelUI();
+    return;
+  }
+  let result=`${score} / ${totalQuestions}`;
+  state.history.unshift([currentCategory.name,quizKind,result,'Teraz']);
+  state.history=state.history.slice(0,12);save();refreshHome();
+  showModal(`<div class="close-row"><div><div style="font-size:45px">${trophy?'🏆':'✨'}</div><h2>${trophy?'Świetny wynik!':'Dobra robota!'}</h2><p class="sub">Ukończono: ${escapeHtml(currentCategory.name)}</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><div style="background:#111521;border-radius:17px;padding:20px;text-align:center;margin:15px 0"><div style="font:700 40px 'Space Grotesk';color:var(--lime)">${score}<span class="sub"> / ${totalQuestions}</span></div><div class="sub">+${earned} punktów wiedzy</div></div><button class="btn btn-primary" style="width:100%" data-action="again">Zagraj ponownie →</button><button class="btn btn-ghost" style="width:100%;margin-top:8px" data-action="close-modal">Wróć do startu</button>`);
+}
 function showModal(html){$('#modalContent').innerHTML=html;$('#modal').classList.add('show')}
 function closeModal(){$('#modal').classList.remove('show');$('#modalContent').innerHTML=''}
-function editProfile(){showModal(`<div class="close-row"><div><h2>Edytuj profil</h2><p class="sub">Zmień swoje dane i ustaw hasło.</p></div><button class="icon-btn" data-action="close-modal">×</button></div><div class="field"><label>Nick</label><input id="editName" value="${escapeHtml(state.name)}" maxlength="20"></div><div class="field"><label>Ustaw hasło (opcjonalnie)</label><input id="editPassword" type="password" placeholder="Minimum 8 znaków"></div><p class="sub" style="font-size:10px">Hasło demo jest przechowywane lokalnie. W prawdziwej aplikacji wymagany jest bezpieczny serwer.</p><button class="btn btn-primary" style="width:100%" data-action="save-profile">Zapisz zmiany</button>`)}
-function beginMatch(opponent='SuperQuiz AI'){let btn=$('#matchButton');if(btn){btn.disabled=true;btn.textContent='⏳ Szukamy przeciwnika...'}setTimeout(()=>{if(btn){btn.disabled=false;btn.textContent='⚔ Znajdź przeciwnika'}showModal(`<div class="close-row"><div><div style="font-size:38px">⚔️</div><h2>Rywal znaleziony!</h2><p class="sub">${escapeHtml(opponent)} · Poziom 5</p></div><button class="icon-btn" data-action="close-modal">×</button></div><div style="display:flex;justify-content:center;align-items:center;gap:25px;padding:22px;background:#111521;border-radius:17px;margin:17px 0"><div style="text-align:center"><div class="avatar" style="margin:auto">${escapeHtml(state.name[0]||'?')}</div><p class="sub">Ty</p></div><b style="color:var(--pink)">VS</b><div style="text-align:center"><div class="avatar" style="margin:auto;background:linear-gradient(130deg,#7ce6dd,#a98bff)">${escapeHtml(opponent[0].toUpperCase())}</div><p class="sub">${escapeHtml(opponent)}</p></div></div><p class="sub" style="text-align:center;font-size:11px">Demo: pojedynki działają lokalnie, bez synchronizacji z innym telefonem.</p><button class="btn btn-primary" style="width:100%" data-action="start-duel">Rozpocznij pojedynek →</button>`)},1500)}
+function editProfile(){showModal(`<div class="close-row"><div><h2>Edytuj profil</h2><p class="sub">Zmień swoje dane i ustaw hasło.</p></div><button class="icon-btn" data-action="close-modal">×</button></div><div class="field"><label>Nick</label><input id="editName" value="${escapeHtml(state.name)}" maxlength="20"></div><div class="field"><label>Ustaw hasło (opcjonalnie)</label><input id="editPassword" type="password" placeholder="Minimum 8 znaków"></div><p class="sub" style="font-size:10px">W tej wersji demonstracyjnej hasło nie jest zapisywane — formularz je tylko sprawdza. W prawdziwej aplikacji wymagany jest bezpieczny serwer.</p><button class="btn btn-primary" style="width:100%" data-action="save-profile">Zapisz zmiany</button>`)}
+function resetMatchButton(){let btn=$('#matchButton');if(btn){btn.disabled=false;btn.textContent='⚔ Znajdź przeciwnika'}}
+function refreshDuelUI(){const b=$('#duelContinueBtn');if(b){b.hidden=!duelMatch;if(duelMatch)b.textContent=`▶ Kontynuuj mecz · seria ${duelMatch.series}`}}
+function startDuelSeries(category){
+  if(!duelMatch)return;
+  duelMatch.currentPicker=duelMatch.nextPicker;
+  closeModal();
+  startQuiz(category,'Pojedynek 1v1',{duel:true});
+}
+function openDuelCategoryPicker(){
+  if(!duelMatch)return;
+  resetMatchButton();
+  if(duelMatch.nextPicker==='invited'){
+    const cat=randomCategory(currentCategory?.id);
+    duelMatch.pendingCategoryId=cat.id;
+    showModal(`<div class="close-row"><div><div style="font-size:38px">🎲</div><h2>${escapeHtml(duelMatch.opponent)} wybiera kategorię</h2><p class="sub">Zaproszony gracz wybrał kategorię serii ${duelMatch.series}:</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><div class="card" style="text-align:center;font:700 22px 'Space Grotesk';margin:16px 0;color:var(--lime)">${cat.icon} ${escapeHtml(cat.name)}</div><button class="btn btn-primary" style="width:100%" data-action="duel-start-pending">Rozpocznij serię ${duelMatch.series} →</button>`);
+  }else{
+    const pre=randomCategory();
+    showModal(`<div class="close-row"><div><div style="font-size:38px">🎲</div><h2>Wybierz kategorię serii ${duelMatch.series}</h2><p class="sub">Jako zapraszający wybierasz kategorię. Przeciwnik zaakceptował zaproszenie.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><div class="field"><label for="duelCategorySelect">Kategoria serii ${duelMatch.series}</label><select id="duelCategorySelect">${categories.map(c=>`<option value="${c.id}"${c.id===pre.id?' selected':''}>${c.icon} ${escapeHtml(c.name)} (${getPoolCount(c)} pytań)</option>`).join('')}</select></div><button class="btn btn-ghost" style="width:100%;margin-bottom:8px" data-action="duel-random-category">🎲 Losuj kategorię</button><button class="btn btn-primary" style="width:100%" data-action="duel-confirm-category">Rozpocznij serię ${duelMatch.series} →</button>`);
+  }
+}
+function inviteDuelPlayer(opponent='SuperQuiz AI'){
+  duelPendingOpponent=opponent;
+  duelMatch={opponent,inviter:state.name,invited:opponent,series:1,currentPicker:'inviter',nextPicker:'inviter',pendingCategoryId:null,playerTotal:0,opponentTotal:0};
+  refreshDuelUI();
+  showModal(`<div class="close-row"><div><div style="font-size:38px">✉️</div><h2>Zaproszenie wysłane</h2><p class="sub">Oczekiwanie na akceptację gracza: ${escapeHtml(opponent)}…</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><button class="btn btn-primary" style="width:100%" disabled>⏳ Oczekiwanie na akceptację…</button><p class="sub" style="font-size:11px;margin-top:10px">To demonstracja lokalna: przeciwnik (AI) odpowiada automatycznie.</p>`);
+  clearTimeout(duelAcceptTimer);
+  duelAcceptTimer=setTimeout(()=>{if(!duelMatch)return;toast(`${opponent} zaakceptował zaproszenie!`);openDuelCategoryPicker()},1300);
+}
+function beginMatch(opponent='SuperQuiz AI'){
+  duelPendingOpponent=opponent;
+  let btn=$('#matchButton');if(btn){btn.disabled=true;btn.textContent='⏳ Szukamy przeciwnika...'}
+  setTimeout(()=>{resetMatchButton();showModal(`<div class="close-row"><div><div style="font-size:38px">⚔️</div><h2>Rywal znaleziony!</h2><p class="sub">${escapeHtml(opponent)} · Poziom 5</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><div style="display:flex;justify-content:center;align-items:center;gap:25px;padding:22px;background:#111521;border-radius:17px;margin:17px 0"><div style="text-align:center"><div class="avatar" style="margin:auto">${escapeHtml(state.name[0]||'?')}</div><p class="sub">Ty (zapraszający)</p></div><b style="color:var(--pink)">VS</b><div style="text-align:center"><div class="avatar" style="margin:auto;background:linear-gradient(130deg,#7ce6dd,#a98bff)">${escapeHtml(opponent[0].toUpperCase())}</div><p class="sub">${escapeHtml(opponent)} (zapraszany)</p></div></div><p class="sub" style="text-align:center;font-size:11px">Po akceptacji zaproszenia to Ty jako zapraszający wybierzesz pierwszą kategorię.</p><button class="btn btn-primary" style="width:100%" data-action="duel-invite-player">✉ Wyślij zaproszenie</button>`)},1200);
+}
+function endDuelMatch(){
+  if(!duelMatch)return;
+  const opp=duelMatch.opponent,pTotal=duelMatch.playerTotal,oTotal=duelMatch.opponentTotal;
+  duelMatch=null;refreshDuelUI();
+  const verdict=pTotal>oTotal?'🏆 Wygrywasz mecz!':pTotal<oTotal?'🤝 Przegrywasz mecz':'🤝 Remis w meczu';
+  showModal(`<div class="close-row"><div><div style="font-size:45px">${pTotal>oTotal?'🏆':'⚔️'}</div><h2>${verdict}</h2><p class="sub">Koniec meczu z graczem: ${escapeHtml(opp)}</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><div style="background:#111521;border-radius:17px;padding:20px;text-align:center;margin:15px 0"><div style="font:700 34px 'Space Grotesk'">Ty ${pTotal} : ${oTotal} ${escapeHtml(opp)}</div></div><button class="btn btn-primary" style="width:100%" data-action="matchmaking">⚔ Znajdź kolejnego przeciwnika</button><button class="btn btn-ghost" style="width:100%;margin-top:8px" data-action="close-modal">Zamknij</button>`);
+}
 function switchAdminTab(tab){
   if(!isAdmin()){toast('Brak uprawnień administratora.');return;}
   $$('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
@@ -76,7 +843,7 @@ function renderAuthUI(){
   const admin=isAdmin();
   const navBtn=$('#adminNavBtn');if(navBtn)navBtn.hidden=!admin;
   const loginTrigger=$('#adminLoginTrigger');if(loginTrigger)loginTrigger.hidden=admin;
-  const logoutBtn=$('#profileLogoutBtn');if(logoutBtn)logoutBtn.hidden=!admin;
+  const logoutBtn=$('#profileLogoutBtn');if(logoutBtn)logoutBtn.hidden=false;
   const badge=$('#adminRoleBadge');if(badge)badge.hidden=!admin;
   const sessionName=$('#adminSessionName');if(sessionName)sessionName.textContent=admin?sessionUser.nick:'—';
 }
@@ -84,7 +851,7 @@ function renderAdmin(){
   if(!isAdmin())return;
   renderAuthUI();
   renderStats();
-  switchAdminTab($$('[data-tab].active')[0]?.dataset.tab||'config');
+  const ct=$('#cfgTime'),cr=$('#cfgRounds');if(ct)ct.value=state.config?.seconds||20;if(cr)cr.value=state.config?.rounds||10;switchAdminTab($$('[data-tab].active')[0]?.dataset.tab||'config');
 }
 function findAccount(nick){
   const input=String(nick||'').trim().toLowerCase();
@@ -113,11 +880,17 @@ function setSession(user){
   else localStorage.removeItem('quizora-session');
   renderAuthUI();
 }
-function logoutAdmin(){
+function logoutAccount(){
+  const wasAdmin=isAdmin();
+  duelMatch=null;clearTimeout(duelAcceptTimer);
   setSession(null);
-  closeModal();
+  closeModal();refreshDuelUI();
   navigate('home');
-  toast('Wylogowano administratora.');
+  toast(wasAdmin?'Wylogowano administratora.':'Wylogowano pomyślnie.');
+}
+function logoutAdmin(){logoutAccount()}
+function openGoogleLogin(){
+  showModal(`<div class="close-row"><div><div style="font-size:34px">🔐</div><h2>Połącz konto Google</h2><p class="sub">Wybierz konto do połączenia z profilem (demo).</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><button class="btn btn-primary" style="width:100%" data-action="google-connect"><span style="background:#fff;color:#333;border-radius:50%;width:22px;height:22px;display:inline-grid;place-items:center;margin-right:8px;font-weight:800">G</span>${escapeHtml(state.name)}</button><p class="sub" style="font-size:10px;margin-top:10px">kuba@quizora.pl · Wersja demonstracyjna — prawdziwe logowanie Google wymaga backendu.</p>`);
 }
 async function copyInvite(){
   try{
@@ -155,9 +928,9 @@ document.addEventListener('click',e=>{
   const action=e.target.closest('[data-action]')?.dataset.action;
   if(!action)return;
   switch(action){
-    case'quick-play':startQuiz(categories[0]);break;
-    case'daily':startQuiz(categories[99],'Quiz dnia');break;
-    case'leave-quiz':clearInterval(timerId);navigate('home');break;
+    case'quick-play':startQuiz(randomCategory(currentCategory?.id),'Szybki quiz');break;
+    case'daily':startQuiz(dailyCategory(),'Quiz dnia');break;
+    case'leave-quiz':{clearInterval(timerId);const wasDuel=quizKind.startsWith('Pojedynek');const finished=quizFinished;if(wasDuel&&!finished){duelMatch=null;refreshDuelUI();toast('Pojedynek przerwany.')}navigate(wasDuel&&finished?'duel':'home');break;}
     case'edit-profile':editProfile();break;
     case'open-admin-login':openAdminLogin();break;
     case'admin-login':loginAdmin();break;
@@ -171,25 +944,35 @@ document.addEventListener('click',e=>{
       save();renderComments();toast('Komentarz dodany!');
       break;
     }
-    case'save-config':toast('Konfiguracja zapisana (demo).');break;
+    case'save-config':{const secEl=$('#cfgTime'),rndEl=$('#cfgRounds');const secs=Number(secEl?.value),rnds=Number(rndEl?.value);if(secEl&&(isNaN(secs)||secs<5||secs>60)){toast('Limit czasu: 5–60 sekund.');break}if(rndEl&&(isNaN(rnds)||rnds<5||rnds>20)){toast('Pytania w rundzie: 5–20.');break}if(secEl||rndEl){state.config={seconds:secEl?secs:(state.config?.seconds||20),rounds:rndEl?rnds:(state.config?.rounds||10)};save()}toast('Konfiguracja zapisana.');break;}
     case'matchmaking':beginMatch();break;
-    case'challenge':beginMatch('SuperQuiz AI');break;
+    case'challenge':inviteDuelPlayer('SuperQuiz AI');break;
+    case'select-duel-player':inviteDuelPlayer('SuperQuiz AI');break;
+    case'duel-invite-player':inviteDuelPlayer(duelPendingOpponent);break;
+    case'duel-random-category':{const sel=$('#duelCategorySelect');if(sel){sel.value=String(randomCategory(Number(sel.value)).id);toast('Wylosowano: '+categories[Number(sel.value)].name)}break;}
+    case'duel-confirm-category':{const sel=$('#duelCategorySelect');const cat=categories[Number(sel?.value)]||randomCategory();startDuelSeries(cat);break;}
+    case'duel-start-pending':{const cat=categories[duelMatch?.pendingCategoryId]||randomCategory();startDuelSeries(cat);break;}
+    case'duel-next-series':closeModal();openDuelCategoryPicker();break;
+    case'duel-end-match':endDuelMatch();break;
+    case'random-category':startQuiz(randomCategory(currentCategory?.id),'Losowa kategoria');break;
+    case'logout':logoutAccount();break;
+    case'google-connect':state.googleConnected=true;save();refreshHome();closeModal();toast('Połączono konto Google: '+state.name);break;
     case'invite':showModal(`<div class="close-row"><div><h2>Zaproś znajomego</h2><p class="sub">Udostępnij kod pojedynku.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><div class="card" style="text-align:center;font:700 30px 'Space Grotesk';letter-spacing:5px;margin:18px 0;color:var(--lime)">QZ-7K2P</div><button class="btn btn-primary" style="width:100%" data-action="copy-invite">⧉ Kopiuj kod</button>`);break;
     case'copy-invite':copyInvite();break;
     case'close-modal':closeModal();break;
-    case'again':closeModal();startQuiz(currentCategory,quizKind);break;
-    case'start-duel':closeModal();startQuiz(categories[0],'Pojedynek 1v1');break;
+    case'again':if(duelMatch&&quizKind.startsWith('Pojedynek')){closeModal();openDuelCategoryPicker()}else{closeModal();startQuiz(currentCategory,quizKind)}break;
+    case'start-duel':if(duelMatch)openDuelCategoryPicker();else beginMatch();break;
     case'save-profile':{
       const name=$('#editName').value.trim();
       if(!name){toast('Nick nie może być pusty.');break;}
       const pass=$('#editPassword').value;
-      if(pass&&pass.length<8){toast('Hasło powinno mieć min. 8 znaków.');break;}
+      if(pass&&pass.length<8){toast('Hasło powinno mieć min. 8 znaków.');break;}if(pass)state.hasPassword=true;
       state.name=name;
       state.username=name.toLowerCase().replace(/\s+/g,'_');
       save();refreshHome();closeModal();toast('Profil zaktualizowany!');
       break;
     }
-    case'google-login':toast('Logowanie Google wymaga backendu — to wersja demo.');break;
+    case'google-login':openGoogleLogin();break;
     case'user-action':toast('Zarządzanie użytkownikiem (demo).');break;
     case'moderate':toast('Zgłoszenie otwarte do weryfikacji.');break;
     case'category-edit':toast('Kategoria gotowa do edycji (demo).');break;
@@ -203,7 +986,7 @@ document.addEventListener('click',e=>{
       toast('Pytanie dodane do kolejki (demo).');closeModal();break;
   }
 });
-$('#nextQuestion').addEventListener('click',()=>{if(state.quizIndex===9)finishQuiz();else{state.quizIndex++;showQuestion()}});
+$('#nextQuestion').addEventListener('click',()=>{if(state.quizIndex===totalQuestions-1)finishQuiz();else{state.quizIndex++;showQuestion()}});
 $('#categorySearch')?.addEventListener('input',renderAllCategories);
 $('#categorySort')?.addEventListener('change',renderAllCategories);
 $('#allowRatings')?.addEventListener('change',e=>{state.allowRatings=e.target.checked;save();renderComments();toast(state.allowRatings?'Oceny profilu włączone.':'Oceny profilu wyłączone.')});
