@@ -16,3 +16,12 @@ screenshots/
 .opencode-web/
 
 node_modules/
+
+data/
+
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/quizora-release.keystore
+*.apk
