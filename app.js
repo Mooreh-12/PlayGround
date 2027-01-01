@@ -707,13 +707,14 @@ function dailyCategory(){
 
 const defaultState={name:'Kuba',username:'kuba',points:2460,played:24,correct:196,level:4,streak:3,allowRatings:true,allowComments:true,comments:[],ratings:[5,5,5,5,4],history:[['Geografia','Trening','8 / 10','Dziś'],['Kino','Pojedynek','Wygrana','Wczoraj'],['Nauka','Trening','9 / 10','Wczoraj'],['Historia','Szybki quiz','7 / 10','24.05']],quizIndex:0,correctNow:0,seenQuestions:{},duelWins:8,duelPlayed:12,googleConnected:false,hasPassword:false,config:{seconds:20,rounds:10}};
 function readStorage(key,fallback){try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):fallback}catch{return fallback}}
-const ADMIN_ACCOUNTS={Kuba:{password:'123456',role:'admin',displayName:'Kuba'}};
+/* Konta lokalne (demo): administrator Kuba + konta graczy. Patrz loadAccounts(). */
 let state={...defaultState,...readStorage('quizora-state',{})},sessionUser=readStorage('quizora-session',null),currentCategory=categories[0],currentQuestions=[],selected=null,timerId=null,seconds=20,quizKind='Trening',ratingGiven=0,duelMatch=null,duelPendingOpponent='SuperQuiz AI',duelAcceptTimer=null,quizFinished=false,totalQuestions=10;
 if(state.name==='Aleksandra'||state.username==='aleksandra'){state.name='Kuba';state.username='kuba';}
 const removedUsernames=['michal_krk','lena.quiz','spam_bot','aleksandra'];
 state.comments=Array.isArray(state.comments)?state.comments.filter(c=>c&&!removedUsernames.includes(c.name)).map(c=>c.name==='Ty'?{...c,name:state.name}:c):[];
 if(!state.seenQuestions||typeof state.seenQuestions!=='object')state.seenQuestions={};
 if(!state.config||typeof state.config!=='object')state.config={seconds:20,rounds:10};
+if(!Array.isArray(state.pendingQuestions))state.pendingQuestions=[];
 if(state.duelWins===undefined)state.duelWins=8;if(state.duelPlayed===undefined)state.duelPlayed=12;
 const isAdmin=()=>sessionUser?.role==='admin';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],save=()=>localStorage.setItem('quizora-state',JSON.stringify(state));
@@ -751,11 +752,11 @@ function rateProfile(value){
   renderRatingStars();
   toast(`Dziękujemy za ocenę ${value}/5!`);
 }
-function refreshHome(){renderCategories('#featuredCategories',categories.slice(0,8));$('#homePlayed').textContent=state.played;$('#homePoints').textContent=state.points.toLocaleString('pl-PL');$('#homeLevel').textContent=state.level;$('#homeAccuracy').textContent=Math.round(state.correct/Math.max(1,state.played*10)*100)+'%';$('#sideName').textContent=state.name;$('#sideAvatar').textContent=state.name[0].toUpperCase();$('#sideLevel').textContent=state.level;$('#streak').textContent=state.streak;$('#bigAvatar').textContent=state.name[0].toUpperCase();$('#profileName').textContent=state.name;$('#profileTag').textContent='@'+state.username+' · Konto od maja 2025';$('#profileLevel').textContent=state.level;const al=$('#adminUserLevel');if(al)al.textContent=state.level;const mr=$('#myRank');if(mr)mr.textContent='#1';$('#profilePoints').textContent=state.points.toLocaleString('pl-PL');$('#profileQuizzes').textContent=state.played;$('#statsPlayed').textContent=state.played;$('#statsCorrect').textContent=state.correct;$('#allowRatings').checked=state.allowRatings;$('#allowComments').checked=state.allowComments;const rl=$('#ratingLabel');if(rl)rl.textContent='Oceń '+state.name;renderComments();renderStats();const dw=$('#duelWins');if(dw){dw.textContent=state.duelWins??8;const dr=$('#duelWinrate');if(dr)dr.textContent=Math.round((state.duelWins??8)/Math.max(1,state.duelPlayed??12)*100)+'%'}const gb=document.querySelector('[data-action="google-login"]');if(gb&&state.googleConnected)gb.textContent='✓ Google: '+state.name;refreshDuelUI();}
+function refreshHome(){renderCategories('#featuredCategories',categories.slice(0,8));$('#homePlayed').textContent=state.played;$('#homePoints').textContent=state.points.toLocaleString('pl-PL');$('#homeLevel').textContent=state.level;$('#homeAccuracy').textContent=Math.round(state.correct/Math.max(1,state.played*10)*100)+'%';$('#sideName').textContent=state.name;$('#sideAvatar').textContent=state.name[0].toUpperCase();$('#sideLevel').textContent=state.level;$('#streak').textContent=state.streak;$('#bigAvatar').textContent=state.name[0].toUpperCase();$('#profileName').textContent=state.name;$('#profileTag').textContent='@'+state.username+' · Konto od maja 2025';$('#profileLevel').textContent=state.level;const al=$('#adminUserLevel');if(al)al.textContent=state.level;const mr=$('#myRank');if(mr)mr.textContent='#1';$('#profilePoints').textContent=state.points.toLocaleString('pl-PL');$('#profileQuizzes').textContent=state.played;$('#statsPlayed').textContent=state.played;$('#statsCorrect').textContent=state.correct;$('#allowRatings').checked=state.allowRatings;$('#allowComments').checked=state.allowComments;const rl=$('#ratingLabel');if(rl)rl.textContent='Oceń '+state.name;renderComments();renderStats();const dw=$('#duelWins');if(dw){dw.textContent=state.duelWins??8;const dr=$('#duelWinrate');if(dr)dr.textContent=Math.round((state.duelWins??8)/Math.max(1,state.duelPlayed??12)*100)+'%'}const gb=document.querySelector('[data-action="google-login"]');if(gb&&state.googleConnected)gb.textContent='✓ Google: '+state.name;applySessionToProfile();refreshDuelUI();}
 function renderStats(){let hs=[40,58,47,83,66,100,75];$('#chart').innerHTML=hs.map((n,i)=>`<div style="flex:1;height:${n}%;border-radius:8px 8px 3px 3px;background:${i===5?'linear-gradient(#c8f36a,#75b95b)':'linear-gradient(#a98bff,#6451a4)'};opacity:${i===5?1:.73};position:relative"><span style="position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:9px;color:#b9bfd0">${[68,74,60,82,72,96,81][i]}%</span></div>`).join('');$('#bestCategories').innerHTML=['Wiedza ogólna','Geografia','Nauka','Historia'].map((n,i)=>`<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px"><b>${n}</b><span style="color:var(--lime)">${[94,88,82,76][i]}%</span></div><div style="height:6px;border-radius:20px;background:#303549"><div style="height:100%;width:${[94,88,82,76][i]}%;background:var(--purple);border-radius:20px"></div></div></div>`).join('');$('#historyRows').innerHTML=state.history.map(r=>`<tr>${r.map(x=>`<td>${escapeHtml(x)}</td>`).join('')}</tr>`).join('');$('#leaderboard').innerHTML=[[state.username,state.points.toLocaleString('pl-PL')]].map((u,i)=>`<div class="leader-row"><span class="rank">🥇</span><div class="avatar" style="width:34px;height:34px;font-size:12px">${escapeHtml(u[0][0].toUpperCase())}</div><div class="leader-name">${escapeHtml(u[0])} <span class="badge-soft">Ty</span></div><div class="leader-score">${u[1]} pkt</div></div>`).join('');$('#adminCategories').innerHTML=categories.slice(0,10).map(c=>`<tr><td>${c.icon} ${c.name}</td><td>${getPoolCount(c)}</td><td>PL</td><td><span class="online-pill">● Aktywna</span></td><td><button class="text-link" data-action="category-edit">Edytuj</button></td></tr>`).join('');$('#adminCategory').innerHTML=categories.map(c=>`<option>${c.name}</option>`).join('')}
 function setFor(category){return questionSets[category.name]||fallbackSets[category.group]||questionSets['Wiedza ogólna'];}
 fallbackSets['Geografia']=questionSets.Geografia;fallbackSets['Nauka']=questionSets.Nauka;fallbackSets['Historia']=questionSets.Historia;fallbackSets['Sport']=questionSets['Piłka nożna'];fallbackSets['Kultura']=questionSets.Kino;fallbackSets['Wiedza ogólna']=questionSets['Wiedza ogólna'];
-function navigate(view){if(view==='admin'&&!isAdmin()){toast('Zaloguj się na konto z rangą administratora.');view='profile';setTimeout(openAdminLogin,0)}$$('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const label={home:'Start',categories:'Kategorie',duel:'Pojedynek',stats:'Statystyki',ranking:'Ranking',profile:'Profil',admin:'Panel admina',quiz:'Quiz'};$('#crumbTitle').textContent=label[view]||view;if(view==='categories')renderAllCategories();if(view==='admin')renderAdmin();window.scrollTo({top:0,behavior:'smooth'})}
+function navigate(view){if(view==='admin'&&!isAdmin()){toast('Brak dostępu do tej sekcji.');view='profile'}$$('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const label={home:'Start',categories:'Kategorie',duel:'Pojedynek',stats:'Statystyki',ranking:'Ranking',profile:'Profil',admin:'Panel admina',quiz:'Quiz'};$('#crumbTitle').textContent=label[view]||view;if(view==='categories')renderAllCategories();if(view==='admin')renderAdmin();window.scrollTo({top:0,behavior:'smooth'})}
 function renderAllCategories(){let q=$('#categorySearch').value.toLowerCase(),sort=$('#categorySort').value;let list=categories.filter(c=>c.name.toLowerCase().includes(q)||c.group.toLowerCase().includes(q));if(sort==='az')list.sort((a,b)=>a.name.localeCompare(b.name,'pl'));else if(sort==='new')list=[...list].reverse();else list.sort((a,b)=>b.plays-a.plays);$('#categoryCount').textContent=`${list.length} kategorii`;renderCategories('#allCategories',list)}
 function startQuiz(category,kind='Trening',opts={}){if(!category)category=randomCategory();currentCategory=category;quizKind=kind;const count=opts.duel?10:(state.config?.rounds||10);currentQuestions=drawQuestions(category,count,opts.duel?'duel':'solo');totalQuestions=currentQuestions.length||count;quizFinished=false;state.quizIndex=0;state.correctNow=0;selected=null;$('#quizMode').textContent=opts.duel&&duelMatch?`POJEDYNEK 1V1 · SERIA ${duelMatch.series}`:kind.toUpperCase();navigate('quiz');showQuestion()}
 function showQuestion(){clearInterval(timerId);selected=null;seconds=state.config?.seconds||20;let q=currentQuestions[state.quizIndex];if(!q){finishQuiz();return}$('#quizCategory').textContent=`${currentCategory.icon} ${currentCategory.name}`;$('#questionCount').textContent=`${state.quizIndex+1} / ${totalQuestions}`;$('#questionText').textContent=q.text;$('#progressBar').style.width=`${state.quizIndex/Math.max(1,totalQuestions)*100}%`;$('#timer').textContent=seconds;$('#answerFeedback').textContent='Wybierz jedną odpowiedź';$('#nextQuestion').disabled=true;$('#nextQuestion').textContent=state.quizIndex===totalQuestions-1?'Zobacz wynik':'Następne →';$('#answers').innerHTML=q.choices.map((a,i)=>`<button class="answer" data-answer="${i}"><span class="badge-soft" style="margin-right:9px">${String.fromCharCode(65+i)}</span>${escapeHtml(a)}</button>`).join('');timerId=setInterval(()=>{seconds--;$('#timer').textContent=seconds;if(seconds<=0){clearInterval(timerId);if(selected===null){selected=-1;markAnswer()}}},1000)}
@@ -842,7 +843,6 @@ function switchAdminTab(tab){
 function renderAuthUI(){
   const admin=isAdmin();
   const navBtn=$('#adminNavBtn');if(navBtn)navBtn.hidden=!admin;
-  const loginTrigger=$('#adminLoginTrigger');if(loginTrigger)loginTrigger.hidden=admin;
   const logoutBtn=$('#profileLogoutBtn');if(logoutBtn)logoutBtn.hidden=false;
   const badge=$('#adminRoleBadge');if(badge)badge.hidden=!admin;
   const sessionName=$('#adminSessionName');if(sessionName)sessionName.textContent=admin?sessionUser.nick:'—';
@@ -850,40 +850,71 @@ function renderAuthUI(){
 function renderAdmin(){
   if(!isAdmin())return;
   renderAuthUI();
-  renderStats();
+  renderStats();renderAdminUsers();
   const ct=$('#cfgTime'),cr=$('#cfgRounds');if(ct)ct.value=state.config?.seconds||20;if(cr)cr.value=state.config?.rounds||10;switchAdminTab($$('[data-tab].active')[0]?.dataset.tab||'config');
 }
-function findAccount(nick){
-  const input=String(nick||'').trim().toLowerCase();
-  const key=Object.keys(ADMIN_ACCOUNTS).find(k=>k.toLowerCase()===input);
-  return key?{nick:key,...ADMIN_ACCOUNTS[key]}:null;
+function hashPassword(pw){let h1=0xdeadbeef^pw.length,h2=0x41c6ce57^pw.length;for(let i=0;i<pw.length;i++){const ch=pw.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0')}
+function loadAccounts(){let a=readStorage('quizora-accounts',null);if(!Array.isArray(a))a=[];if(!a.some(x=>x&&typeof x.nick==='string'&&x.nick.toLowerCase()==='kuba'))a.unshift({nick:'Kuba',passHash:hashPassword('123456'),role:'admin',created:'2025-05'});return a}
+function saveAccounts(a){localStorage.setItem('quizora-accounts',JSON.stringify(a))}
+let accounts=loadAccounts();saveAccounts(accounts);
+function findAccount(nick){const n=String(nick||'').trim().toLowerCase();return accounts.find(a=>a&&typeof a.nick==='string'&&a.nick.toLowerCase()===n)||null}
+if(sessionUser){const acc0=findAccount(sessionUser.nick);if(acc0)sessionUser.role=acc0.role;else sessionUser=null}
+function setAuthError(msg){const e=$('#authError');if(e)e.textContent=msg||''}
+function applySessionToProfile(){
+  const logged=!!sessionUser;
+  const out=$('#profileLoggedOut'),inn=$('#profileLoggedIn');
+  if(out)out.hidden=logged;
+  if(inn)inn.hidden=!logged;
+  const sn=$('#sideName'),sa=$('#sideAvatar');
+  if(sn)sn.textContent=logged?sessionUser.nick:'Gość';
+  if(sa)sa.textContent=logged?(sessionUser.nick[0]||'?').toUpperCase():'?';
 }
-function openAdminLogin(){
-  if(isAdmin()){navigate('admin');return;}
-  showModal(`<div class="close-row"><div><div style="font-size:34px">⚙️</div><h2>Logowanie administratora</h2><p class="sub">Panel jest dostępny wyłącznie dla kont z rangą administratora.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><div id="adminLogin"><div class="field"><label for="adminNick">Nick administratora</label><input id="adminNick" autocomplete="username" placeholder="Nick"></div><div class="field"><label for="adminPass">Hasło</label><input id="adminPass" type="password" autocomplete="current-password" placeholder="Hasło"></div><button class="btn btn-primary" style="width:100%" data-action="admin-login">Zaloguj się →</button><p class="sub" style="font-size:10px;margin:12px 0 0">Dostęp demonstracyjny: Kuba / 123456. Wersja lokalna — w produkcji wymagany jest backend i bezpieczne role.</p></div>`);
-  setTimeout(()=>$('#adminNick')?.focus(),0);
+function renderAdminUsers(){
+  const tb=$('#adminUsersRows');if(!tb)return;
+  tb.innerHTML=accounts.map(a=>`<tr><td>${escapeHtml(a.nick)}${sessionUser&&a.nick===sessionUser.nick?' <span class="badge-soft">Ty</span>':''}</td><td>—</td><td>${a.role==='admin'?'<span class="badge-soft">Administrator</span>':'<span class="badge-soft">Gracz</span>'}</td><td>${sessionUser&&a.nick===sessionUser.nick?state.level:'—'}</td><td><span class="online-pill">● Aktywne</span></td><td>${a.role==='admin'?'<span class="sub">—</span>':`<button class="text-link" data-action="user-action" data-user="${escapeHtml(a.nick)}">Zarządzaj</button>`}</td></tr>`).join('');
+  const pq=$('#pendingQCount');if(pq)pq.textContent='W kolejce pytań: '+(state.pendingQuestions?.length||0);
 }
-function loginAdmin(){
-  const account=findAccount($('#adminNick')?.value);
-  const password=$('#adminPass')?.value||'';
-  if(!account||account.password!==password){toast('Nieprawidłowy nick lub hasło.');return;}
-  if(account.role!=='admin'){toast('To konto nie ma rangi administratora.');return;}
-  setSession({nick:account.nick,role:account.role});
-  closeModal();
-  renderAdmin();
-  navigate('admin');
-  toast('Zalogowano jako administrator.');
+function loginPlayer(){
+  const nick=($('#loginNick')?.value||'').trim();
+  const pass=$('#loginPass')?.value||'';
+  setAuthError('');
+  if(!nick||!pass){setAuthError('Podaj nick i hasło.');return}
+  const acc=findAccount(nick);
+  if(!acc||acc.passHash!==hashPassword(pass)){setAuthError('Nieprawidłowy nick lub hasło.');return}
+  setSession({nick:acc.nick,role:acc.role});
+  state.name=acc.nick;state.username=acc.nick.toLowerCase().replace(/\s+/g,'_');save();
+  refreshHome();applySessionToProfile();renderAuthUI();
+  toast(acc.role==='admin'?'Zalogowano jako administrator.':'Zalogowano pomyślnie.');
+}
+function registerPlayer(){
+  const nick=($('#regNick')?.value||'').trim();
+  const p1=$('#regPass')?.value||'',p2=$('#regPass2')?.value||'';
+  setAuthError('');
+  if(nick.length<3){setAuthError('Nick musi mieć co najmniej 3 znaki.');return}
+  if(!/^[a-zA-Z0-9_ąćęłńóśźżĄĆĘŁŃÓŚŹŻ -]+$/.test(nick)){setAuthError('Nick może zawierać litery, cyfry, spacje, _ i -.');return}
+  if(findAccount(nick)){setAuthError('Ten nick jest już zajęty.');return}
+  if(p1.length<8){setAuthError('Hasło musi mieć co najmniej 8 znaków.');return}
+  if(p1!==p2){setAuthError('Hasła nie są zgodne.');return}
+  const acc={nick,passHash:hashPassword(p1),role:'player',created:new Date().toISOString().slice(0,7)};
+  accounts.push(acc);saveAccounts(accounts);
+  setSession({nick:acc.nick,role:'player'});
+  state.name=acc.nick;state.username=acc.nick.toLowerCase().replace(/\s+/g,'_');save();
+  refreshHome();applySessionToProfile();renderAuthUI();
+  toast('Konto zarejestrowane. Witaj, '+acc.nick+'!');
 }
 function setSession(user){
   sessionUser=user;
   if(user)localStorage.setItem('quizora-session',JSON.stringify(user));
   else localStorage.removeItem('quizora-session');
+  applySessionToProfile();
   renderAuthUI();
+  if(isAdmin())renderAdminUsers();
 }
 function logoutAccount(){
   const wasAdmin=isAdmin();
   duelMatch=null;clearTimeout(duelAcceptTimer);
   setSession(null);
+  const lp=$('#loginPass');if(lp)lp.value='';setAuthError('');
   closeModal();refreshDuelUI();
   navigate('home');
   toast(wasAdmin?'Wylogowano administratora.':'Wylogowano pomyślnie.');
@@ -902,14 +933,16 @@ async function copyInvite(){
     toast('Nie udało się skopiować kodu. Skopiuj go ręcznie: QZ-7K2P');
   }
 }
-function handleAdminLoginEnter(e){
-  if(e.key==='Enter'&&(e.target.id==='adminNick'||e.target.id==='adminPass')){e.preventDefault();loginAdmin();}
+function handleAuthEnter(e){
+  if(e.key!=='Enter')return;
+  if(e.target.id==='loginNick'||e.target.id==='loginPass'){e.preventDefault();loginPlayer()}
+  else if(e.target.id==='regNick'||e.target.id==='regPass'||e.target.id==='regPass2'){e.preventDefault();registerPlayer()}
 }
 function handleRatingKey(e){
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-rating]')){e.preventDefault();rateProfile(Number(e.target.dataset.rating));}
 }
 document.addEventListener('keydown',e=>{
-  handleAdminLoginEnter(e);
+  handleAuthEnter(e);
   handleRatingKey(e);
   if(e.key==='Escape')closeModal();
 });
@@ -925,15 +958,17 @@ document.addEventListener('click',e=>{
   if(ans&&selected===null){clearInterval(timerId);selected=Number(ans.dataset.answer);markAnswer();return;}
   const rating=e.target.closest('[data-rating]');
   if(rating){rateProfile(Number(rating.dataset.rating));return;}
-  const action=e.target.closest('[data-action]')?.dataset.action;
+  const actionEl=e.target.closest('[data-action]');const action=actionEl?.dataset.action;
   if(!action)return;
   switch(action){
     case'quick-play':startQuiz(randomCategory(currentCategory?.id),'Szybki quiz');break;
     case'daily':startQuiz(dailyCategory(),'Quiz dnia');break;
     case'leave-quiz':{clearInterval(timerId);const wasDuel=quizKind.startsWith('Pojedynek');const finished=quizFinished;if(wasDuel&&!finished){duelMatch=null;refreshDuelUI();toast('Pojedynek przerwany.')}navigate(wasDuel&&finished?'duel':'home');break;}
     case'edit-profile':editProfile();break;
-    case'open-admin-login':openAdminLogin();break;
-    case'admin-login':loginAdmin();break;
+    
+    case'login':loginPlayer();break;
+    case'register':registerPlayer();break;
+    case'toggle-register':{const b=$('#registerBox');if(b)b.hidden=!b.hidden;break;}
     case'admin-logout':logoutAdmin();break;
     case'post-comment':{
       if(!state.allowComments){toast('Komentarze są wyłączone.');break;}
@@ -973,7 +1008,8 @@ document.addEventListener('click',e=>{
       break;
     }
     case'google-login':openGoogleLogin();break;
-    case'user-action':toast('Zarządzanie użytkownikiem (demo).');break;
+    case'user-action':{const u=actionEl?.dataset.user?findAccount(actionEl.dataset.user):null;if(!u){toast('Nie wybrano użytkownika.');break}showModal(`<div class="close-row"><div><h2>${escapeHtml(u.nick)}</h2><p class="sub">Rola: ${u.role==='admin'?'Administrator':'Gracz'} · Konto od: ${escapeHtml(u.created||'—')}</p></div><button class="icon-btn" data-action="close-modal" aria-label="Zamknij">×</button></div><p class="sub">Konto lokalne (demo) zapisane na tym urządzeniu.</p><button class="btn btn-danger" style="width:100%" data-action="user-delete" data-user="${escapeHtml(u.nick)}">Usuń konto gracza</button>`);break;}
+    case'user-delete':{if(!isAdmin()){toast('Brak uprawnień administratora.');break}const dn=actionEl?.dataset.user;accounts=accounts.filter(a=>a.nick!==dn);saveAccounts(accounts);renderAdminUsers();closeModal();toast('Usunięto konto: '+dn);break;}
     case'moderate':toast('Zgłoszenie otwarte do weryfikacji.');break;
     case'category-edit':toast('Kategoria gotowa do edycji (demo).');break;
     case'add-question':
@@ -983,7 +1019,7 @@ document.addEventListener('click',e=>{
     case'save-question':
       if(!isAdmin()){toast('Brak uprawnień administratora.');break;}
       if(!$('#newQuestion')?.value.trim()){toast('Wpisz treść pytania.');break;}
-      toast('Pytanie dodane do kolejki (demo).');closeModal();break;
+      state.pendingQuestions.push({text:($('#newQuestion')?.value||'').trim(),category:$('#newQuestionCategory')?.value||currentCategory.name});save();renderAdminUsers();toast('Pytanie dodane do kolejki moderacji.');closeModal();break;
   }
 });
 $('#nextQuestion').addEventListener('click',()=>{if(state.quizIndex===totalQuestions-1)finishQuiz();else{state.quizIndex++;showQuestion()}});
