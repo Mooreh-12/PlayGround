@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'pl.quizora.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'pl.quizora.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('../quizora-release.keystore')
+            storePassword System.getenv('QUIZORA_STORE_PASS') ?: 'quizora123'
+            keyAlias 'quizora'
+            keyPassword System.getenv('QUIZORA_KEY_PASS') ?: 'quizora123'
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
+        }
+        debug {
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [layout.buildDirectory.dir('generated/assets').get().asFile.absolutePath]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Kopiuje pliki webowe aplikacji (katalog nad projektem android/) do zasobow APK.
+def webFiles = ['index.html', 'app.js', 'sw.js', 'manifest.webmanifest', 'icon.svg']
+tasks.register('syncWebAssets', Copy) {
+    from files(webFiles.collect { "${rootDir}/../$it" })
+    into layout.buildDirectory.dir('generated/assets/www')
+}
+tasks.configureEach { t ->
+    if (t.name == 'mergeDebugAssets' || t.name == 'mergeReleaseAssets' || t.name.toLowerCase().contains('lint')) {
+        t.dependsOn('syncWebAssets')
+    }
+}
