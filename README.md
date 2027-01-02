@@ -1,18 +1,17 @@
 # PlayGround
 
 <!-- omgithub:readme:start -->
-## 🚀 Build, play, and remix with OMGithub
+<a name="game-6"></a>
 
-**Created using [OMGithub.com](https://go.ondev.store/).**
+### Magnat Kaucji · Latest
 
-[![OMGithub](https://img.shields.io/badge/OMGithub-Open%20project-orange?style=for-the-badge)](https://go.ondev.store/Mooreh-12/PlayGround)
-[![GitHub](https://img.shields.io/badge/GitHub-Source-181717?logo=github&style=for-the-badge)](https://github.com/Mooreh-12/PlayGround)
+[![Play Magnat Kaucji](https://omgithub.com/api/final-screenshots/b57991b04fe6a345af9afbfbec841a5acc57b1b935fa43c3444bc1516f259d13)](https://f.ondev.store/Mooreh-12/PlayGround/blob/03985790cecef26369ad8931ea7cca5d3172c831/)
 
-- 🎮 [Open the project](https://go.ondev.store/Mooreh-12/PlayGround).
-- ✨ [Remix this project](https://go.ondev.store/Mooreh-12/PlayGround?remix=1).
-- 💻 [Explore the source](https://github.com/Mooreh-12/PlayGround).
-- 🛠️ [Check build runs](https://github.com/Mooreh-12/PlayGround/actions).
-- 🐛 [Report an issue](https://github.com/Mooreh-12/PlayGround/issues).
-- 👤 [Explore the creator's projects](https://go.ondev.store/Mooreh-12).
-- 🌍 [Create with OMGithub](https://go.ondev.store/).
+idle clicker o zwrotach butelek
+
+**[▶ Play](https://f.ondev.store/Mooreh-12/PlayGround/blob/03985790cecef26369ad8931ea7cca5d3172c831/)** &nbsp;·&nbsp; [Remix](https://omgithub.com/?remix=Mooreh-12%2FPlayGround&commit=6fd9252a173f7c16969bdcbc49baecaa7cd789cb&issue=6) &nbsp;·&nbsp; [Source](https://github.com/Mooreh-12/PlayGround/tree/6fd9252a173f7c16969bdcbc49baecaa7cd789cb)
+
+---
+
+> PlayGround by [Mooreh-12](https://github.com/Mooreh-12) · Built with [OmGithub](https://omgithub.com)
 <!-- omgithub:readme:end -->
