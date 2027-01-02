@@ -56,7 +56,10 @@
   const dekretyCount = $('#dekretyCount'), autoAssignBtn = $('#autoAssignBtn'), comradeList = $('#comradeList');
   const polandMap = $('#polandMap'), regionList = $('#regionList'), mapBannerCount = $('#mapBannerCount');
   const statGrid = $('#statGrid'), achievementList = $('#achievementList'), achCount = $('#achCount'), logList = $('#logList');
-  const navDekretyBadge = $('#navDekretyBadge');
+  const passChip = $('#passChip'), passSummary = $('#passSummary'), passTrack = $('#passTrack');
+  const dailyTasksEl = $('#dailyTasks'), dailyBonusEl = $('#dailyBonus'), weeklyTasksEl = $('#weeklyTasks');
+  const shopChip = $('#shopChip'), shopOffer = $('#shopOffer'), crateList = $('#crateList'), relicList = $('#relicList');
+  const navDekretyBadge = $('#navDekretyBadge'), navKartaBadge = $('#navKartaBadge');
   const eventDrawer = $('#eventDrawer');
   const modalBackdrop = $('#modalBackdrop'), modalBox = $('#modalBox'), modalContent = $('#modalContent'), modalClose = $('#modalClose');
   const toastsEl = $('#toasts'), confettiLayer = $('#confettiLayer');
@@ -64,10 +67,11 @@
   /* ---------- Stan pomocniczy UI ---------- */
   const lastHtml = {};
   function setHtml(el, key, html) {
-    if (!el) return;
-    if (lastHtml[key] === html) return;
+    if (!el) return false;
+    if (lastHtml[key] === html) return false;
     lastHtml[key] = html;
     el.innerHTML = html;
+    return true;
   }
   function invalidateAll() { Object.keys(lastHtml).forEach(k => { delete lastHtml[k]; }); }
   let upgradeShowAll = false;
@@ -568,6 +572,275 @@
     setHtml(logList, 'log', logHtml);
   }
 
+  /* ---------- Karta Pracy i zadania ---------- */
+  const RARITY_LABEL = { common: 'Zwykły', uncommon: 'Dobry', rare: 'Rzadki', legendary: 'Legendarny' };
+
+  function passRewardInfo(def) {
+    if (!def) return { icon: 'gift', label: '—' };
+    switch (def.type) {
+      case 'potatoes': return { icon: 'potato', label: '+' + def.seconds + ' s plonu' };
+      case 'talons': return { icon: 'talon', label: '+' + def.amount + ' ' + plPlural(def.amount, 'Talon', 'Talony', 'Talonów') };
+      case 'xp': return { icon: 'star', label: '+' + def.amount + ' PKT' };
+      case 'boost': return { icon: 'hammer', label: '×' + String(def.mult).replace('.', ',') + ' · ' + def.seconds + ' s' };
+      case 'crate': {
+        const c = G.crateDef(def.crateId);
+        return { icon: 'box', label: (c ? c.short : 'Skrzynka') + ' ×1' };
+      }
+      default: return { icon: 'gift', label: 'Nagroda' };
+    }
+  }
+
+  function taskRewardChips(reward) {
+    const chips = [];
+    if (!reward) return '';
+    if (reward.xp) chips.push('<span class="reward-chip reward-chip--xp">' + AK.icon('star') + '+' + reward.xp + ' PKT</span>');
+    if (reward.talons) chips.push('<span class="reward-chip reward-chip--talon">' + AK.icon('talon') + '+' + reward.talons + ' ' + plPlural(reward.talons, 'Talon', 'Talony', 'Talonów') + '</span>');
+    if (reward.potatoesSeconds) chips.push('<span class="reward-chip reward-chip--potato">' + AK.icon('potato') + '+' + reward.potatoesSeconds + ' s plonu</span>');
+    if (reward.crateId) {
+      const c = G.crateDef(reward.crateId);
+      chips.push('<span class="reward-chip reward-chip--crate">' + AK.icon('box') + esc(c ? c.short : 'Skrzynka') + ' ×1</span>');
+    }
+    return chips.join('');
+  }
+
+  function passCellHtml(row, track, info, reached, premium) {
+    const st = G.state;
+    const claimed = !!(track === 'premium' ? st.pass.claimedPremium[row.tier] : st.pass.claimedFree[row.tier]);
+    const locked = !reached || (track === 'premium' && !premium);
+    const ready = !locked && !claimed;
+    const cls = 'pass-reward pass-reward--' + track + (claimed ? ' is-claimed' : (ready ? ' is-ready' : (locked ? ' is-locked' : '')));
+    const stateText = claimed ? 'Odebrane' : (track === 'premium' && !premium ? 'Karta Honorowa' : (!reached ? 'Zablokowane' : 'Odbierz'));
+    return '<button class="' + cls + '" type="button" data-claim-pass="' + row.tier + '" data-track="' + track + '"' +
+      (ready ? '' : ' disabled') + ' title="' + esc((track === 'premium' ? 'Tor honorowy' : 'Tor darmowy') + ' · poziom ' + row.tier + ': ' + info.label) + '">' +
+      '<span class="pr-track">' + (track === 'premium' ? 'Honorowy' : 'Darmowy') + '</span>' +
+      '<span class="pr-ico">' + AK.icon(info.icon) + '</span>' +
+      '<span class="pr-label">' + esc(info.label) + '</span>' +
+      '<span class="pr-state">' + stateText + '</span>' +
+    '</button>';
+  }
+
+  function renderPass(now) {
+    const st = G.state;
+    if (!st || !st.pass) return;
+    const tier = G.passTier();
+    const max = G.passMaxTier();
+    const per = G.passXpPerTier();
+    const xpIn = G.passXpInTier();
+    const premium = !!st.pass.premium;
+    const ready = G.passReadyCount();
+    const overall = Math.min(100, (tier >= max ? max * per : st.pass.xp) / (max * per) * 100);
+    setText(passChip, 'Poziom ' + tier + ' / ' + max + (ready > 0 ? ' · ' + ready + ' do odbioru' : ''));
+
+    const summaryHtml =
+      '<div class="pass-summary' + (premium ? ' is-premium' : '') + '">' +
+        '<div class="pass-level">' +
+          '<div class="pass-season">Karta Pracy · Sezon ' + st.pass.season + ' <span id="passTimeLeft"></span></div>' +
+          '<div class="pass-tierline"><b>Poziom ' + tier + '<span> / ' + max + '</span></b>' +
+            '<span class="pass-xp">' + (tier >= max ? 'Maksymalny poziom!' : xpIn + ' / ' + per + ' PKT') + '</span></div>' +
+          '<div class="pass-bar"><span style="width:' + overall.toFixed(1) + '%"></span></div>' +
+        '</div>' +
+        '<div class="pass-actions">' +
+          (premium
+            ? '<div class="pass-premium-badge">' + AK.icon('medal') + 'Karta Honorowa aktywna</div>'
+            : '<button class="btn btn--gold" type="button" data-unlock-pass>' + AK.icon('medal') + 'Karta Honorowa · ' + G.passPremiumCost() + ' talonów</button>') +
+          '<button class="btn btn--outline" type="button" data-claim-all-pass' + (ready > 0 ? '' : ' disabled') + '>' +
+            AK.icon('gift') + 'Odbierz wszystko' + (ready > 0 ? ' (' + ready + ')' : '') + '</button>' +
+        '</div>' +
+      '</div>';
+    setHtml(passSummary, 'passSummary', summaryHtml);
+
+    let trackHtml = '';
+    D.PASS_REWARDS.forEach(row => {
+      const reached = row.tier <= tier;
+      const cls = 'pass-tier' + (reached ? ' is-reached' : '') + (row.tier === tier ? ' is-current' : '') + (row.tier % 5 === 0 ? ' is-milestone' : '');
+      trackHtml += '<div class="' + cls + '">' +
+        '<div class="pass-tier-num"><span>Poz.</span><b>' + row.tier + '</b></div>' +
+        passCellHtml(row, 'free', passRewardInfo(row.free), reached, premium) +
+        passCellHtml(row, 'premium', passRewardInfo(row.premium), reached, premium) +
+      '</div>';
+    });
+    const prevScroll = passTrack ? passTrack.scrollLeft : 0;
+    const trackChanged = setHtml(passTrack, 'passTrack', trackHtml);
+    if (trackChanged && passTrack) passTrack.scrollLeft = prevScroll;
+
+    const daily = G.dailyTasks(now);
+    const dailyHtml = daily.map(item => {
+      const pct = Math.round(item.cur / item.target * 100);
+      const cls = 'task-card' + (item.claimed ? ' is-claimed' : (item.done ? ' is-done' : ''));
+      return '<div class="' + cls + '">' +
+        '<div class="task-head"><span class="task-ico">' + AK.icon(item.def.icon) + '</span>' +
+          '<div class="task-titles"><b>' + esc(item.def.name) + '</b><small>' + esc(item.def.desc) + '</small></div></div>' +
+        '<div class="task-progress"><div class="task-bar"><span style="width:' + pct + '%"></span></div><span>' + item.cur + ' / ' + item.target + '</span></div>' +
+        '<div class="task-foot"><div class="task-rewards">' + taskRewardChips(item.def.reward) + '</div>' +
+          '<button class="mini-btn' + (item.claimable ? ' mini-btn--red' : '') + '" type="button" data-claim-daily="' + item.def.id + '"' + (item.claimable ? '' : ' disabled') + '>' +
+            (item.claimed ? 'Odebrane' : 'Odbierz') + '</button></div>' +
+      '</div>';
+    }).join('');
+    setHtml(dailyTasksEl, 'dailyTasks', dailyHtml);
+
+    const bonus = G.dailyBonus(now);
+    const bonusHtml = '<div class="daily-bonus' + (bonus.claimed ? ' is-claimed' : (bonus.claimable ? ' is-ready' : '')) + '">' +
+      '<div class="db-copy">' + AK.icon('calendar') +
+        '<div><b>Pieczęć dnia</b><small>Odbierz wszystkie ' + bonus.total + ' zadania dnia: +60 PKT i +1 Talon (' + bonus.claimedCount + '/' + bonus.total + ')</small></div></div>' +
+      '<button class="btn btn--gold" type="button" data-claim-daily-bonus' + (bonus.claimable ? '' : ' disabled') + '>' +
+        (bonus.claimed ? 'Pieczęć odebrana' : 'Odbierz pieczęć') + '</button>' +
+    '</div>';
+    setHtml(dailyBonusEl, 'dailyBonus', bonusHtml);
+
+    const weekly = G.weeklyTasks(now);
+    let weeklyHtml = '<div class="weekly-meta"><span>Nowy plan tygodniowy za <b id="weeklyTimeLeft"></b></span>' +
+      '<span>' + weekly.filter(t => t.claimed).length + ' / ' + weekly.length + ' wykonanych</span></div>';
+    weekly.forEach(item => {
+      const pct = Math.round(item.cur / item.target * 100);
+      const cls = 'task-card task-card--weekly' + (item.claimed ? ' is-claimed' : (item.done ? ' is-done' : ''));
+      weeklyHtml += '<div class="' + cls + '">' +
+        '<div class="task-head"><span class="task-ico">' + AK.icon(item.def.icon) + '</span>' +
+          '<div class="task-titles"><b>' + esc(item.def.name) + '</b><small>' + esc(item.def.desc) + '</small></div></div>' +
+        '<div class="task-progress"><div class="task-bar"><span style="width:' + pct + '%"></span></div><span>' + item.cur + ' / ' + item.target + '</span></div>' +
+        '<div class="task-foot"><div class="task-rewards">' + taskRewardChips(item.def.reward) + '</div>' +
+          '<button class="mini-btn' + (item.claimable ? ' mini-btn--red' : '') + '" type="button" data-claim-weekly="' + item.def.id + '"' + (item.claimable ? '' : ' disabled') + '>' +
+            (item.claimed ? 'Odebrane' : 'Odbierz') + '</button></div>' +
+      '</div>';
+    });
+    setHtml(weeklyTasksEl, 'weeklyTasks', weeklyHtml);
+  }
+
+  function updatePassClock(now) {
+    const pEl = document.getElementById('passTimeLeft');
+    if (pEl) setText(pEl, '· koniec za ' + G.fmtDuration(G.passTimeLeft(now) / 1000));
+    const wEl = document.getElementById('weeklyTimeLeft');
+    if (wEl) setText(wEl, G.fmtDuration(G.weeklyTimeLeft(now) / 1000));
+  }
+
+  function scrollPassToCurrent() {
+    if (!passTrack) return;
+    const cur = passTrack.querySelector('.pass-tier.is-current');
+    if (cur) passTrack.scrollLeft = Math.max(0, cur.offsetLeft - passTrack.clientWidth / 2 + cur.offsetWidth / 2);
+  }
+
+  /* ---------- Sklep «Central»: skrzynki, szanse, pamiątki ---------- */
+  function renderShop(now) {
+    const st = G.state;
+    if (!st) return;
+    const stockTotal = D.CRATES.reduce((s, c) => s + (st.crates[c.id] || 0), 0);
+    const relicCount = G.relicCount();
+    setText(shopChip, 'Magazyn: ' + stockTotal + ' · Pamiątki: ' + relicCount + '/' + D.RELICS.length);
+
+    const discounted = D.CRATES.filter(c => G.crateDiscount(c.id, now) > 0);
+    const offerHtml = discounted.length
+      ? '<div class="shop-offer">' + AK.icon('star') +
+          '<div><b>Oferta dnia «Central»</b><span>' + discounted.map(c => esc(c.name)).join(', ') +
+          ' dziś taniej o 25%! Promocja zmienia się codziennie.</span></div></div>'
+      : '';
+    setHtml(shopOffer, 'shopOffer', offerHtml);
+
+    const cards = D.CRATES.map(def => {
+      const cost = G.crateCost(def.id, now);
+      const stock = st.crates[def.id] || 0;
+      const afford = cost.currency === 'talons' ? st.talons >= cost.amount : st.potatoes + 1e-9 >= cost.amount;
+      const odds = G.crateOdds(def.id);
+      const oddsHtml = odds.map(o =>
+        '<li class="odds-row odds-row--' + o.rarity + '" title="' + esc(RARITY_LABEL[o.rarity] || o.rarity) + '">' +
+          '<span class="odds-dot"></span><span class="odds-name">' + esc(o.label) + '</span>' +
+          '<span class="odds-pct">' + String(o.chance).replace('.', ',') + '%</span></li>').join('');
+      const costIcon = cost.currency === 'talons' ? 'talon' : 'potato';
+      const costShort = cost.currency === 'talons' ? cost.amount + ' ' + plPlural(cost.amount, 'Talon', 'Talony', 'Talonów') : G.fmt(cost.amount) + ' ziemniaków';
+      const oldPrice = cost.discount > 0
+        ? '<span class="crate-old">było ' + (cost.currency === 'talons' ? cost.base + ' T' : G.fmt(cost.base)) + '</span>'
+        : '';
+      const multi = Math.min(5, stock);
+      return '<div class="crate-card" style="--crate-accent:' + def.accent + '">' +
+        '<div class="crate-art">' +
+          '<span class="crate-icon">' + AK.icon(def.icon) + '</span>' +
+          '<span class="crate-stock">W magazynie: <b>' + stock + '</b></span>' +
+          (cost.discount > 0 ? '<span class="crate-sale">−25%</span>' : '') +
+        '</div>' +
+        '<div class="crate-body">' +
+          '<div class="crate-title"><h3>' + esc(def.name) + '</h3><span class="crate-tag">' + esc(def.tag) + '</span></div>' +
+          '<p class="crate-desc">' + esc(def.desc) + '</p>' +
+          '<div class="odds-head"><span>Możliwe wyniki</span><span>Szansa</span></div>' +
+          '<ul class="crate-odds">' + oddsHtml + '</ul>' +
+          '<div class="crate-buy-row">' +
+            '<button class="btn btn--gold crate-buy" type="button" data-buy-crate="' + def.id + '"' + (afford ? '' : ' disabled') + '>' +
+              AK.icon(costIcon) + '<span>Kup · ' + costShort + '</span>' + oldPrice + '</button>' +
+          '</div>' +
+          '<div class="crate-open-row">' +
+            '<button class="mini-btn' + (stock > 0 ? ' mini-btn--red' : '') + '" type="button" data-open-crate="' + def.id + '" data-count="1"' + (stock > 0 ? '' : ' disabled') + '>' +
+              AK.icon('box') + 'Otwórz ×1</button>' +
+            (stock >= 2
+              ? '<button class="mini-btn" type="button" data-open-crate="' + def.id + '" data-count="' + multi + '">Otwórz ×' + multi + '</button>'
+              : '') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    setHtml(crateList, 'crateList', cards);
+
+    const relicsHtml = D.RELICS.map(r => {
+      const owned = !!st.relics[r.id];
+      return '<div class="relic-card' + (owned ? ' is-owned' : ' is-locked') + '">' +
+        '<div class="relic-ico">' + AK.icon(r.icon) + '</div>' +
+        '<div class="relic-body"><b>' + esc(r.name) + '</b>' +
+          '<small>' + esc(owned ? r.desc : 'Do zdobycia w skrzynkach') + '</small>' +
+          '<span class="relic-bonus">' + esc(r.bonusText) + '</span></div>' +
+        '<span class="relic-mark">' + AK.icon(owned ? 'check' : 'lock') + '</span>' +
+      '</div>';
+    }).join('');
+    setHtml(relicList, 'relicList', relicsHtml);
+  }
+
+  function crateRevealFx(results) {
+    if (!results || !results.length) return;
+    const hasLegend = results.some(r => r.rarity === 'legendary');
+    const hasRare = results.some(r => r.rarity === 'rare');
+    if (hasLegend) {
+      confetti(70);
+      beep(660, 0.1, 'triangle', 0.05);
+      setTimeout(() => beep(880, 0.12, 'triangle', 0.045), 90);
+      setTimeout(() => beep(1160, 0.2, 'triangle', 0.04), 200);
+    } else if (hasRare) {
+      confetti(28);
+      beep(700, 0.09, 'triangle', 0.045);
+      setTimeout(() => beep(920, 0.13, 'triangle', 0.04), 75);
+    } else {
+      beep(520, 0.07, 'triangle', 0.04);
+      setTimeout(() => beep(660, 0.09, 'triangle', 0.035), 60);
+    }
+  }
+
+  function openCrateFromUI(id, count) {
+    const res = G.openCrate(id, count || 1, Date.now());
+    if (res && res.length) {
+      openModal('crateResult', { crateId: id, results: res, count: res.length });
+      crateRevealFx(res);
+    }
+  }
+
+  function crateResultModalHtml(data) {
+    const def = G.crateDef(data.crateId || '');
+    const stock = G.state.crates[data.crateId] || 0;
+    const cards = data.results.map((r, i) =>
+      '<div class="loot-card loot-card--' + r.rarity + (r.duplicate ? ' is-dupe' : '') + '" style="animation-delay:' + (i * 0.08).toFixed(2) + 's">' +
+        '<span class="loot-rarity">' + esc(RARITY_LABEL[r.rarity] || r.rarity) + '</span>' +
+        '<span class="loot-ico">' + AK.icon(r.icon) + '</span>' +
+        '<b class="loot-label">' + esc(r.label) + '</b>' +
+        '<span class="loot-detail">' + esc(r.detail) + '</span>' +
+      '</div>').join('');
+    const count = data.results.length;
+    return '' +
+      '<div class="modal-kicker">Sklep «Central» · otwarcie skrzynki</div>' +
+      '<h2 class="modal-title" id="modalTitle">' + esc(def ? def.name : 'Skrzynka') + '</h2>' +
+      '<p class="modal-lead">' + (count > 1 ? 'Otwarto ' + count + ' skrzynek. Oto co przydzielił plan:' : 'Plan przydzielił Ci:') + '</p>' +
+      '<div class="loot-grid loot-grid--' + Math.min(count, 5) + '">' + cards + '</div>' +
+      '<p class="plan-note" style="margin-top:12px">' + AK.icon('box') +
+        '<span>W magazynie zostało: <b>' + stock + '</b> × ' + esc(def ? def.name : 'Skrzynka') + '. Kolejne kupisz w zakładce Sklep.</span></p>' +
+      '<div class="modal-actions">' +
+        (stock >= 1 ? '<button class="btn btn--gold" type="button" data-action="open-again" data-crate="' + esc(data.crateId) + '" data-count="1">' + AK.icon('box') + 'Otwórz następną</button>' : '') +
+        (stock >= 5 && count === 1 ? '<button class="btn" type="button" data-action="open-again" data-crate="' + esc(data.crateId) + '" data-count="5">Otwórz ×5</button>' : '') +
+        '<button class="btn btn--outline" type="button" data-action="close">' + (stock >= 1 ? 'Wróć do sklepu' : 'Do sklepu') + '</button>' +
+      '</div>';
+  }
+
   /* ---------- HUD, scena, pasek akcji ---------- */
   function updateHud(now) {
     const st = G.state;
@@ -731,6 +1004,14 @@
     const ownedCount = D.GLOBAL_UPGRADES.filter(u => st.globalUpgrades[u.id]).length +
       G.BUILDING_UPGRADES.filter(u => st.upgrades[u.id]).length;
     setText(dekretyCount, ownedCount + ' ' + plPlural(ownedCount, 'ulepszenie', 'ulepszenia', 'ulepszeń'));
+    const dailyReady = G.dailyTasks(now).filter(t => t.claimable).length + (G.dailyBonus(now).claimable ? 1 : 0);
+    const weeklyReady = G.weeklyTasks(now).filter(t => t.claimable).length;
+    const passReady = G.passReadyCount();
+    const kartaTotal = passReady + dailyReady + weeklyReady;
+    if (navKartaBadge) {
+      navKartaBadge.hidden = kartaTotal <= 0;
+      navKartaBadge.textContent = kartaTotal > 99 ? '99+' : String(kartaTotal);
+    }
   }
   let lastTip = -1;
   function updateTip(now, force) {
@@ -754,6 +1035,8 @@
       ['Wydawaj talony', 'Talony zdobywasz za pięciolatki, osiągnięcia i sztandary. Kupuj za nie dekrety ogólne oraz brygady specjalne do zakładów.'],
       ['Zdobywaj regiony i sztandary', 'Zakłady odblokowują się po zbudowaniu 3 poprzednich. Gdy wszystkie zakłady regionu mają poziom 10, zdobywasz sztandar: +10% produkcji i +2 Talony.'],
       ['Pięciolatki i nowa kadencja', 'Lewa kolumna prowadzi Cię przez pięciolatki. Nowa kadencja resetuje zakłady i regiony, ale daje mandaty na stałe poprawki do konstytucji.'],
+      ['Karta Pracy i zadania', 'W zakładce Karta zdobywasz punkty pracy za każdą grę i odbierasz nagrody na 20 poziomach. Karta Honorowa odblokowuje tor premium, a zadania dnia i plan tygodniowy resetują się automatycznie.'],
+      ['Sklep «Central» i skrzynki', 'W zakładce Sklep kupujesz skrzynki za ziemniaki lub talony. Szanse są jawne, a zdobyte pamiątki PRL-u dają trwałe premie do produkcji, kliknięcia i zrywów.'],
       ['Telefon z komitetu', 'Co jakiś czas pojawia się wydarzenie z dwoma wyborami. Telefon dzwoni tylko 38 sekund — zdecyduj szybko!']
     ];
     return '' +
@@ -771,6 +1054,8 @@
           '<span>' + AK.icon('zryw') + 'Zryw regionu</span>' +
           '<span>' + AK.icon('hammer') + 'Czyn ×3</span>' +
           '<span>' + AK.icon('banner') + 'Sztandar +10%</span>' +
+          '<span>' + AK.icon('ticket') + 'Karta Pracy</span>' +
+          '<span>' + AK.icon('box') + 'Skrzynki «Central»</span>' +
           '<span>' + AK.icon('phone') + 'Telefon z komitetu</span>' +
         '</div>' +
       '</div>' +
@@ -782,13 +1067,13 @@
     return '' +
       '<div class="modal-kicker">Ustawienia</div>' +
       '<h2 class="modal-title" id="modalTitle">Pokój radiowęzła</h2>' +
-      '<p class="modal-lead">Gra zapisuje się automatycznie co kilka sekund w pamięci tej przeglądarki. Możesz też zapisać lub wyczyścić postęp ręcznie.</p>' +
+      '<p class="modal-lead">Gra zapisuje się automatycznie co 10 sekund w pamięci tej przeglądarki (oraz przy ukryciu lub zamknięciu karty). Możesz też zapisać lub wyczyścić postęp ręcznie.</p>' +
       '<div class="modal-section">' +
         '<div class="settings-row"><div><b>Dźwięk</b><div style="font-size:11px;color:var(--ink-soft)">Proste dźwięki radiowęzła przy kliknięciach i zakupach.</div></div>' +
           '<button class="mini-btn" type="button" data-action="toggle-sound">' + (st.sound ? 'Włączony' : 'Wyłączony') + '</button></div>' +
         '<div class="settings-row"><div><b>Zapis automatyczny</b><div style="font-size:11px;color:var(--ink-soft)">Ostatni zapis obejmuje: ' + G.fmt(st.potatoes) + ' ziemniaków, ' + G.fmt(st.talons) + ' talonów, kadencja ' + roman(st.terms) + '.</div></div>' +
           '<button class="mini-btn" type="button" data-action="save-now">Zapisz teraz</button></div>' +
-        '<div class="settings-row"><div><b>Nowa gra</b><div style="font-size:11px;color:var(--ink-soft)">Usuwa cały postęp: zakłady, talony, osiągnięcia, konstytucję i pięciolatki.</div></div>' +
+        '<div class="settings-row"><div><b>Nowa gra</b><div style="font-size:11px;color:var(--ink-soft)">Usuwa cały postęp: zakłady, talony, osiągnięcia, konstytucję, pięciolatki, Kartę Pracy, skrzynki i pamiątki.</div></div>' +
           (resetArmed
             ? '<span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end"><button class="mini-btn mini-btn--red" type="button" data-action="reset-confirm">Na pewno wyczyść</button><button class="mini-btn" type="button" data-action="reset-cancel">Anuluj</button></span>'
             : '<button class="mini-btn" type="button" data-action="reset-arm">Wyczyść zapis</button>') +
@@ -922,6 +1207,7 @@
       case 'assign': return assignModalHtml(data);
       case 'region': return regionModalHtml(data);
       case 'offline': return offlineModalHtml(data);
+      case 'crateResult': return crateResultModalHtml(data);
       default: return '';
     }
   }
@@ -995,6 +1281,18 @@
         G.reset(now);
         G.save(now);
         break;
+      case 'open-again': {
+        const crateId = btn.dataset.crate;
+        const count = Number(btn.dataset.count) || 1;
+        const res = G.openCrate(crateId, count, now);
+        if (res && res.length) {
+          modalKind = 'crateResult';
+          modalData = { crateId: crateId, results: res, count: res.length };
+          replaceModal();
+          crateRevealFx(res);
+        }
+        break;
+      }
     }
   }
   modalContent.addEventListener('click', function (e) {
@@ -1135,6 +1433,63 @@
         case 'eventClosed':
           hideEventDrawer();
           break;
+        case 'passTierUp':
+          toast('Karta Pracy: nowy poziom <b>' + p.tier + '</b>! Odbierz nagrody w zakładce Karta.', 'success', 'ticket');
+          beep(760, 0.09, 'triangle', 0.045);
+          setTimeout(() => beep(980, 0.12, 'triangle', 0.04), 80);
+          renderPass(now); updateBadges(now); renderPlan(now); renderStats(now);
+          break;
+        case 'passSeason':
+          toast('Rozpoczął się nowy sezon Karty Pracy nr <b>' + p.season + '</b>.', 'info', 'ticket');
+          renderPass(now); updateBadges(now); renderPlan(now);
+          break;
+        case 'passPremium':
+          toast('Karta Honorowa odblokowana! Tor premium czeka na odbiór.', 'success', 'medal');
+          confetti(45);
+          beep(660, 0.1, 'triangle', 0.05);
+          setTimeout(() => beep(860, 0.12, 'triangle', 0.045), 90);
+          renderPass(now); renderUpgrades(now); renderKronika(now); updateBadges(now);
+          break;
+        case 'passClaim':
+          if (p.bulk) {
+            toast('Odebrano <b>' + p.count + '</b> ' + plPlural(p.count, 'nagrodę', 'nagrody', 'nagród') + ' z Karty Pracy.', 'success', 'gift');
+            confetti(40);
+            beep(700, 0.1, 'triangle', 0.05);
+          } else {
+            const txt = p.result ? p.result.text : 'nagroda';
+            toast('Karta Pracy · poziom ' + p.tier + ': <b>' + esc(txt) + '</b>', 'success', p.result ? p.result.icon : 'gift');
+            confetti(18);
+            beep(620 + Math.min(300, p.tier * 12), 0.09, 'triangle', 0.045);
+          }
+          renderPass(now); renderPlan(now); renderStats(now); renderUpgrades(now); updateBadges(now);
+          break;
+        case 'dailyClaim':
+          toast((p.bonus ? 'Pieczęć dnia: ' : 'Zadanie dnia: ') + '<b>' + esc(p.text || '') + '</b>', 'success', p.bonus ? 'calendar' : 'check');
+          beep(640, 0.08, 'triangle', 0.045);
+          if (p.bonus) confetti(26);
+          renderPass(now); renderPlan(now); renderStats(now); updateBadges(now);
+          break;
+        case 'weeklyClaim':
+          toast('Plan tygodniowy: <b>' + esc(p.text || '') + '</b>', 'success', 'check');
+          confetti(22);
+          beep(680, 0.09, 'triangle', 0.045);
+          renderPass(now); renderPlan(now); renderStats(now); renderUpgrades(now); updateBadges(now);
+          break;
+        case 'crateBought':
+          toast('Kupiono <b>' + esc(p.crate.name) + '</b> (w magazynie: ' + p.stock + '). Otwórz ją poniżej!', 'success', 'box');
+          beep(520, 0.07, 'triangle', 0.045);
+          setTimeout(() => beep(680, 0.08, 'triangle', 0.04), 55);
+          renderShop(now); updateBadges(now);
+          break;
+        case 'crateOpened':
+          renderShop(now); renderPass(now); renderPlan(now); renderStats(now); renderUpgrades(now); updateBadges(now);
+          break;
+        case 'relic':
+          toast('Pamiątka PRL-u: <b>' + esc(p.relic.name) + '</b> — ' + esc(p.relic.bonusText) + '!', 'success', p.relic.icon);
+          beep(720, 0.09, 'triangle', 0.045);
+          setTimeout(() => beep(960, 0.13, 'triangle', 0.04), 80);
+          renderShop(now); renderKronika(now); updateBadges(now);
+          break;
         case 'reset':
           closeModal();
           hideEventDrawer();
@@ -1206,8 +1561,9 @@
   function setMobileView(view) {
     body.dataset.mobileView = view;
     $$('.mobile-nav button').forEach(b => b.classList.toggle('is-active', b.dataset.mview === view));
-    if (view === 'dekrety' || view === 'kadry') setDesktopTab(view);
+    if (view === 'dekrety' || view === 'kadry' || view === 'karta' || view === 'sklep') setDesktopTab(view);
     else if (view === 'wiecej') setDesktopTab('mapa');
+    if (view === 'karta') scrollPassToCurrent();
     if (window.matchMedia && window.matchMedia('(max-width:1100px)').matches) window.scrollTo(0, 0);
   }
 
@@ -1267,6 +1623,38 @@
         G.dismissEvent(Date.now(), false);
         return;
       }
+      if ((el = target.closest('[data-claim-pass]'))) {
+        G.claimPassReward(Number(el.dataset.claimPass), el.dataset.track, Date.now());
+        return;
+      }
+      if ((el = target.closest('[data-claim-all-pass]'))) {
+        G.claimAllPass(Date.now());
+        return;
+      }
+      if ((el = target.closest('[data-unlock-pass]'))) {
+        G.unlockPassPremium(Date.now());
+        return;
+      }
+      if ((el = target.closest('[data-buy-crate]'))) {
+        G.buyCrate(el.dataset.buyCrate, Date.now());
+        return;
+      }
+      if ((el = target.closest('[data-open-crate]'))) {
+        openCrateFromUI(el.dataset.openCrate, Number(el.dataset.count) || 1);
+        return;
+      }
+      if ((el = target.closest('[data-claim-daily]'))) {
+        G.claimDailyTask(el.dataset.claimDaily, Date.now());
+        return;
+      }
+      if ((el = target.closest('[data-claim-daily-bonus]'))) {
+        G.claimDailyBonus(Date.now());
+        return;
+      }
+      if ((el = target.closest('[data-claim-weekly]'))) {
+        G.claimWeeklyTask(el.dataset.claimWeekly, Date.now());
+        return;
+      }
     });
   }
 
@@ -1287,6 +1675,9 @@
     renderBuildings(now);
     renderUpgrades(now);
     renderKadry(now);
+    renderPass(now);
+    renderShop(now);
+    updatePassClock(now);
     renderMap(now);
     renderKronika(now);
     updateBadges(now);
@@ -1302,6 +1693,7 @@
     renderStats(now);
     renderPrestige(now);
     renderBuildings(now);
+    updatePassClock(now);
     if (now - lastMid > 220) {
       lastMid = now;
       renderUpgrades(now);
@@ -1310,6 +1702,8 @@
     }
     if (now - lastSlow > 700) {
       lastSlow = now;
+      renderPass(now);
+      renderShop(now);
       updateBadges(now);
       updateTip(now);
       updateLandmarks();
@@ -1323,7 +1717,7 @@
     const now = Date.now();
     G.tick(now);
     refreshLoop(now);
-    if (now - lastSave > 5000) {
+    if (now - lastSave > 10000) {
       lastSave = now;
       G.save(now);
     }

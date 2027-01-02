@@ -371,6 +371,8 @@
         <div class="tabbar" id="centerTabs" role="tablist" aria-label="Zakładki centrum">
           <button class="tab-btn" data-dtab="dekrety" role="tab" type="button"><span data-icon="scroll"></span>Dekrety</button>
           <button class="tab-btn" data-dtab="kadry" role="tab" type="button"><span data-icon="people"></span>Kadry</button>
+          <button class="tab-btn" data-dtab="karta" role="tab" type="button"><span data-icon="ticket"></span>Karta</button>
+          <button class="tab-btn" data-dtab="sklep" role="tab" type="button"><span data-icon="store"></span>Sklep</button>
           <button class="tab-btn" data-dtab="mapa" role="tab" type="button"><span data-icon="map"></span>Mapa</button>
           <button class="tab-btn" data-dtab="kronika" role="tab" type="button"><span data-icon="trophy"></span>Kronika</button>
         </div>
@@ -391,6 +393,32 @@
               <button class="mini-btn" id="autoAssignBtn" type="button" title="Przydziel każdego wolnego towarzysza do najlepszego dostępnego zakładu">Auto-przydział</button>
             </div>
             <div id="comradeList" class="comrade-grid"></div>
+          </div>
+
+          <div class="panel" id="panel-karta" data-panel="karta" role="tabpanel">
+            <div class="panel-head">
+              <div><h2>Karta Pracy</h2><p>Zdobywaj punkty pracy za każdą grę i odbieraj nagrody za kolejne poziomy. Karta Honorowa odblokowuje dodatkowy tor nagród.</p></div>
+              <span class="panel-chip" id="passChip">Poziom 0 / 20</span>
+            </div>
+            <div id="passSummary"></div>
+            <div class="section-rule"><span>Poziomy Karty Pracy</span></div>
+            <div id="passTrack" class="pass-track" aria-label="Poziomy Karty Pracy"></div>
+            <div class="section-rule"><span>Zadania dnia</span></div>
+            <div id="dailyTasks" class="daily-grid"></div>
+            <div id="dailyBonus"></div>
+            <div class="section-rule"><span>Plan tygodniowy</span></div>
+            <div id="weeklyTasks" class="weekly-grid"></div>
+          </div>
+
+          <div class="panel" id="panel-sklep" data-panel="sklep" role="tabpanel">
+            <div class="panel-head">
+              <div><h2>Sklep «Central»</h2><p>Kup skrzynki za ziemniaki lub talony, otwieraj je z jawnymi szansami i kompletuj pamiątki PRL-u z trwałymi premiami.</p></div>
+              <span class="panel-chip" id="shopChip">0 skrzynek</span>
+            </div>
+            <div id="shopOffer"></div>
+            <div id="crateList" class="crate-grid"></div>
+            <div class="section-rule"><span>Pamiątki PRL-u</span></div>
+            <div id="relicList" class="relic-grid"></div>
           </div>
 
           <div class="panel" id="panel-mapa" data-panel="mapa" role="tabpanel">
@@ -482,6 +510,8 @@
     <button type="button" data-mview="zaklady"><span data-icon="factory"></span><span>Zakłady</span></button>
     <button type="button" data-mview="dekrety"><span data-icon="scroll"></span><span>Dekrety</span><em id="navDekretyBadge" hidden></em></button>
     <button type="button" data-mview="kadry"><span data-icon="people"></span><span>Kadry</span></button>
+    <button type="button" data-mview="karta"><span data-icon="ticket"></span><span>Karta</span><em id="navKartaBadge" hidden></em></button>
+    <button type="button" data-mview="sklep"><span data-icon="store"></span><span>Sklep</span></button>
     <button type="button" data-mview="wiecej"><span data-icon="map"></span><span>Więcej</span></button>
   </nav>
 

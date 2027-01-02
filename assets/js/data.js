@@ -81,7 +81,8 @@
     2: 'Pięciolatka II · Industrializacja',
     3: 'Pięciolatka III · Stal i węgiel',
     4: 'Pięciolatka IV · Bałtyk i gwiazdy',
-    5: 'Pięciolatka V · Od Bałtyku do Tatr'
+    5: 'Pięciolatka V · Od Bałtyku do Tatr',
+    6: 'Pięciolatka VI · Karta, sklep i pamiątki'
   };
 
   const PLANS = [
@@ -116,7 +117,13 @@
     { ch: 5, title: 'Ziemniak-1', icon: 'satellite', story: 'Satelita «Ziemniak-1» nadaje z orbity. Pierwsze zdanie: «Ziemniaki rosną. Plan wykonany».', goal: { type: 'building', id: 'satelita', target: 1, text: 'Zbuduj Satelitę «Ziemniak-1»' }, reward: { talons: 6 } },
     { ch: 5, title: 'Orbita Ludowa', icon: 'station', story: 'Międzynarodowa Stacja «Orbita Ludowa» gotowa. Główny projekt badawczy: idealny ziemniak.', goal: { type: 'building', id: 'stacja', target: 1, text: 'Zbuduj Stację «Orbita Ludowa»' }, reward: { talons: 8 } },
     { ch: 5, title: 'Ostatni zryw', icon: 'zryw', story: 'Czterdzieści zrywów regionów to piękny wynik. Ktoś tu naprawdę nie boi się złotych baniek.', goal: { type: 'bubbles', target: 40, text: 'Odbierz łącznie 40 zrywów regionów' }, reward: { talons: 8 } },
-    { ch: 5, title: 'Plan wieczny', icon: 'star', story: 'Plan wieczny nie ma końca, tylko kolejne pięciolatki. Zbierz 100 miliardów ziemniaków i patrz w przyszłość.', goal: { type: 'allTime', target: 100000000000, text: 'Zbierz łącznie 100 000 000 000 ziemniaków' }, reward: { talons: 10 } }
+    { ch: 5, title: 'Plan wieczny', icon: 'star', story: 'Plan wieczny nie ma końca, tylko kolejne pięciolatki. Zbierz 100 miliardów ziemniaków i patrz w przyszłość.', goal: { type: 'allTime', target: 100000000000, text: 'Zbierz łącznie 100 000 000 000 ziemniaków' }, reward: { talons: 10 } },
+    { ch: 6, title: 'Pierwsza skrzynka', icon: 'box', story: 'Dom Towarowy «Central» otwiera podwoje. Odbierz pierwszą skrzynkę z magazynu i sprawdź, co przydzielił plan.', goal: { type: 'crates', target: 1, text: 'Otwórz 1 skrzynkę w zakładce Sklep' }, reward: { talons: 2 } },
+    { ch: 6, title: 'Karta Pracy w ruchu', icon: 'ticket', story: 'Karta Pracy to nowy obowiązek i nowa szansa. Zdobywaj punkty pracy i odbieraj nagrody za kolejne poziomy.', goal: { type: 'passTier', target: 5, text: 'Osiągnij 5 poziom Karty Pracy' }, reward: { talons: 3 } },
+    { ch: 6, title: 'Kolekcjoner minionej epoki', icon: 'tv', story: 'Maluch, Neptun, oranżada w proszku… Pamiątki PRL-u dają trwałe premie i budzą sentyment.', goal: { type: 'relics', target: 4, text: 'Zdobądź 4 pamiątki PRL-u' }, reward: { talons: 4 } },
+    { ch: 6, title: 'Codzienny rytuał', icon: 'calendar', story: 'Zadania dnia są krótkie, ale regularność buduje plan. Odbierz nagrody za pięć codziennych zadań.', goal: { type: 'dailyClaimed', target: 5, text: 'Odbierz nagrody za 5 zadań dnia' }, reward: { talons: 4 } },
+    { ch: 6, title: 'Przodownik Karty Pracy', icon: 'medal', story: 'Piętnasty poziom Karty Pracy to już nie wysiłek, to styl życia. Partia klaszcze w rytm pieczęci.', goal: { type: 'passTier', target: 15, text: 'Osiągnij 15 poziom Karty Pracy' }, reward: { talons: 5 } },
+    { ch: 6, title: 'Kuferek pełen planów', icon: 'briefcase', story: 'Dziesięć otwartych skrzynek to dziesięć historii. Niektóre kończą się talonami, inne — pamiątką na półce.', goal: { type: 'crates', target: 10, text: 'Otwórz łącznie 10 skrzynek' }, reward: { talons: 6 } }
   ];
 
   const ACHIEVEMENTS = [
@@ -131,7 +138,14 @@
     { id: 'plans10', name: 'Pięciolatka na piątkę', desc: 'Wykonaj 10 zadań planu', icon: 'scroll', metric: 'plansClaimed', target: 10, talons: 2 },
     { id: 'events5', name: 'Człowiek od telefonu', desc: 'Rozwiąż 5 wydarzeń', icon: 'phone', metric: 'events', target: 5, talons: 2 },
     { id: 'regions6', name: 'Cała Polska w planie', desc: 'Odblokuj wszystkie sześć regionów', icon: 'map', metric: 'regions', target: 6, talons: 3 },
-    { id: 'terms2', name: 'Nowa kadencja', desc: 'Rozpocznij drugą kadencję', icon: 'mandat', metric: 'terms', target: 2, talons: 3 }
+    { id: 'terms2', name: 'Nowa kadencja', desc: 'Rozpocznij drugą kadencję', icon: 'mandat', metric: 'terms', target: 2, talons: 3 },
+    { id: 'pass5', name: 'Pracownik wzorowy', desc: 'Osiągnij 5 poziom Karty Pracy', icon: 'ticket', metric: 'passTier', target: 5, talons: 2 },
+    { id: 'pass15', name: 'Przodownik pracy', desc: 'Osiągnij 15 poziom Karty Pracy', icon: 'medal', metric: 'passTier', target: 15, talons: 4 },
+    { id: 'crate5', name: 'Otwieracz skrzynek', desc: 'Otwórz 5 skrzynek', icon: 'box', metric: 'crates', target: 5, talons: 2 },
+    { id: 'crate25', name: 'Kolekcjoner zaopatrzenia', desc: 'Otwórz 25 skrzynek', icon: 'gift', metric: 'crates', target: 25, talons: 4 },
+    { id: 'relic4', name: 'Miłośnik PRL-u', desc: 'Zdobądź 4 pamiątki PRL-u', icon: 'tv', metric: 'relics', target: 4, talons: 3 },
+    { id: 'relic8', name: 'Muzeum minionej epoki', desc: 'Zdobądź wszystkie 8 pamiątek PRL-u', icon: 'star', metric: 'relics', target: 8, talons: 6 },
+    { id: 'daily7', name: 'Sumienny towarzysz', desc: 'Odbierz nagrody za 7 zadań dnia', icon: 'calendar', metric: 'dailyClaimed', target: 7, talons: 3 }
   ];
 
   const TIPS = [
@@ -146,7 +160,10 @@
     'Każdy mandat daje trwałe +10% produkcji, nawet jeśli wydasz go na poprawkę do konstytucji.',
     'Wydarzenia z komitetu mają zawsze dwie drogi. Wybierz tę, która bardziej pasuje do Twojego planu.',
     'Zakłady w regionie odblokowują się po zbudowaniu trzech poprzednich. Rozwijaj całą gałąź!',
-    'Auto-przydział w zakładce Kadry ustawi wolnych towarzyszy w najlepszych dostępnych zakładach.'
+    'Auto-przydział w zakładce Kadry ustawi wolnych towarzyszy w najlepszych dostępnych zakładach.',
+    'Karta Pracy zdobywa punkty za każdą grę: klikanie, budowę, zrywy, wydarzenia i skrzynki. Odbieraj nagrody na obu torach!',
+    'Skrzynki w Sklepie «Central» mają jawnie podane szanse. Pamiątki PRL-u dają trwałe premie na zawsze.',
+    'Zadania dnia i plan tygodniowy resetują się automatycznie. Zaloguj się codziennie po pieczęć i talony!'
   ];
 
   const EVENTS = [
@@ -224,7 +241,100 @@
       ] }
   ];
 
+  /* ---------- Karta Pracy (battle pass) ---------- */
+  const PASS_REWARDS = [
+    { tier: 1, free: { type: 'crate', crateId: 'supply' }, premium: { type: 'talons', amount: 1 } },
+    { tier: 2, free: { type: 'potatoes', seconds: 30 }, premium: { type: 'crate', crateId: 'supply' } },
+    { tier: 3, free: { type: 'xp', amount: 25 }, premium: { type: 'boost', mult: 2, seconds: 45 } },
+    { tier: 4, free: { type: 'talons', amount: 1 }, premium: { type: 'crate', crateId: 'factory' } },
+    { tier: 5, free: { type: 'crate', crateId: 'supply' }, premium: { type: 'potatoes', seconds: 60 } },
+    { tier: 6, free: { type: 'potatoes', seconds: 45 }, premium: { type: 'xp', amount: 40 } },
+    { tier: 7, free: { type: 'boost', mult: 2, seconds: 30 }, premium: { type: 'talons', amount: 2 } },
+    { tier: 8, free: { type: 'xp', amount: 30 }, premium: { type: 'crate', crateId: 'supply' } },
+    { tier: 9, free: { type: 'crate', crateId: 'supply' }, premium: { type: 'potatoes', seconds: 90 } },
+    { tier: 10, free: { type: 'crate', crateId: 'factory' }, premium: { type: 'talons', amount: 4 } },
+    { tier: 11, free: { type: 'potatoes', seconds: 60 }, premium: { type: 'crate', crateId: 'factory' } },
+    { tier: 12, free: { type: 'talons', amount: 2 }, premium: { type: 'xp', amount: 50 } },
+    { tier: 13, free: { type: 'crate', crateId: 'supply' }, premium: { type: 'boost', mult: 3, seconds: 45 } },
+    { tier: 14, free: { type: 'potatoes', seconds: 90 }, premium: { type: 'crate', crateId: 'factory' } },
+    { tier: 15, free: { type: 'xp', amount: 40 }, premium: { type: 'crate', crateId: 'committee' } },
+    { tier: 16, free: { type: 'crate', crateId: 'factory' }, premium: { type: 'potatoes', seconds: 150 } },
+    { tier: 17, free: { type: 'talons', amount: 2 }, premium: { type: 'talons', amount: 3 } },
+    { tier: 18, free: { type: 'potatoes', seconds: 120 }, premium: { type: 'crate', crateId: 'factory' } },
+    { tier: 19, free: { type: 'crate', crateId: 'supply' }, premium: { type: 'xp', amount: 60 } },
+    { tier: 20, free: { type: 'crate', crateId: 'committee' }, premium: { type: 'talons', amount: 10 } }
+  ];
+
+  /* ---------- Sklep «Central»: skrzynki i pamiątki ---------- */
+  const CRATES = [
+    { id: 'supply', name: 'Skrzynka «Prowiant»', short: 'Prowiant', tag: 'Codzienna', icon: 'box', accent: '#8a6a3a',
+      desc: 'Codzienna porcja planu: ziemniaki, punkty pracy i szansa na talon lub zryw brygady.',
+      cost: { potatoesSeconds: 35, min: 80 },
+      outcomes: [
+        { weight: 35, rarity: 'common', type: 'potatoes', icon: 'potato', label: 'Zapas ziemniaków', minSeconds: 15, maxSeconds: 35 },
+        { weight: 20, rarity: 'common', type: 'xp', icon: 'star', label: 'Punkty pracy', amount: 8 },
+        { weight: 20, rarity: 'uncommon', type: 'boost', icon: 'hammer', label: 'Zryw brygady', mult: 2, seconds: 30 },
+        { weight: 15, rarity: 'uncommon', type: 'potatoes', icon: 'potato', label: 'Dobry urodzaj', minSeconds: 40, maxSeconds: 60 },
+        { weight: 10, rarity: 'rare', type: 'talons', icon: 'talon', label: 'Talon z komitetu', amount: 1 }
+      ] },
+    { id: 'factory', name: 'Skrzynka «Zakładowa»', short: 'Zakładowa', tag: 'Premiowa', icon: 'gift', accent: '#a51d24',
+      desc: 'Premiowa paczka dla brygadzistów. Częściej trafiają się talony, premie i pamiątki PRL-u.',
+      cost: { talons: 2 },
+      outcomes: [
+        { weight: 35, rarity: 'common', type: 'potatoes', icon: 'potato', label: 'Premia ziemniaczana', minSeconds: 60, maxSeconds: 120 },
+        { weight: 20, rarity: 'common', type: 'xp', icon: 'star', label: 'Punkty pracy', amount: 25 },
+        { weight: 15, rarity: 'uncommon', type: 'boost', icon: 'hammer', label: 'Zryw brygady', mult: 2, seconds: 60 },
+        { weight: 15, rarity: 'uncommon', type: 'talons', icon: 'talon', label: 'Talon zakładowy', amount: 1 },
+        { weight: 10, rarity: 'rare', type: 'talons', icon: 'talon', label: 'Nagroda brygadzisty', amount: 2 },
+        { weight: 4, rarity: 'rare', type: 'relic', icon: 'spark', label: 'Pamiątka PRL-u' },
+        { weight: 1, rarity: 'legendary', type: 'bundle', icon: 'medal', label: 'Kuferek delegacji', talons: 5, xp: 20 }
+      ] },
+    { id: 'committee', name: 'Kuferek «Centralny»', short: 'Centralny', tag: 'Delegacja', icon: 'briefcase', accent: '#3b3a6b',
+      desc: 'Teczka z samej góry. Duże ilości plonu, worki talonów i największa szansa na legendarną pamiątkę.',
+      cost: { talons: 5 },
+      outcomes: [
+        { weight: 30, rarity: 'common', type: 'potatoes', icon: 'potato', label: 'Plan nadwyżkowy', minSeconds: 180, maxSeconds: 360 },
+        { weight: 15, rarity: 'common', type: 'xp', icon: 'star', label: 'Punkty pracy', amount: 60 },
+        { weight: 15, rarity: 'uncommon', type: 'boost', icon: 'flame', label: 'Ofensywa planowa', mult: 3, seconds: 60 },
+        { weight: 15, rarity: 'uncommon', type: 'talons', icon: 'talon', label: 'Talony delegacji', amount: 2 },
+        { weight: 12, rarity: 'rare', type: 'talons', icon: 'talon', label: 'Teczka talonów', amount: 4 },
+        { weight: 8, rarity: 'rare', type: 'relic', icon: 'spark', label: 'Pamiątka PRL-u' },
+        { weight: 5, rarity: 'legendary', type: 'bundle', icon: 'star', label: 'Gwiazda planu', talons: 8, boostMult: 3, boostSeconds: 90 }
+      ] }
+  ];
+
+  const RELICS = [
+    { id: 'maluch', name: 'Maluch z Tychów', icon: 'car', desc: 'Mały, biały, niezawodny.', bonus: { prod: 0.03 }, bonusText: '+3% produkcji' },
+    { id: 'neptun', name: 'Telewizor «Neptun»', icon: 'tv', desc: 'Dwa kanały, ale za to w kolorze wspomnień.', bonus: { click: 0.10 }, bonusText: '+10% siły kliknięcia' },
+    { id: 'oranzada', name: 'Oranżada w proszku', icon: 'bottle', desc: 'Smak dzieciństwa i szczypanie w język.', bonus: { prod: 0.03 }, bonusText: '+3% produkcji' },
+    { id: 'krysztal', name: 'Kryształ «Sudety»', icon: 'glass', desc: 'Kruchy jak obietnice planu.', bonus: { zryw: 0.10 }, bonusText: '+10% wartości zrywów' },
+    { id: 'magnetofon', name: 'Magnetofon «Kasprzak»', icon: 'radio', desc: 'Grając, wciąga taśmę i wspomnienia.', bonus: { click: 0.10 }, bonusText: '+10% siły kliknięcia' },
+    { id: 'rower', name: 'Rower «Wigry»', icon: 'bike', desc: 'Trzy biegi i wolność po zakładowej zmianie.', bonus: { zryw: 0.10 }, bonusText: '+10% wartości zrywów' },
+    { id: 'znaczek', name: 'Znaczek «Ziemniak-1»', icon: 'flag', desc: 'Seria limitowana, nakład: cały nakład.', bonus: { prod: 0.04 }, bonusText: '+4% produkcji' },
+    { id: 'glosnik', name: 'Głośnik «Echo»', icon: 'megaphone', desc: 'Słyszalny na trzech ulicach i jednym piętrze.', bonus: { boost: 0.20 }, bonusText: '+20% czasu czynu społecznego' }
+  ];
+
+  /* ---------- Zadania dnia i plan tygodniowy ---------- */
+  const DAILY_TASKS = [
+    { id: 'clicks', name: 'Rytm pracy', desc: 'Kliknij ziemniaka 60 razy', icon: 'hammer', counter: 'clicks', target: 60, reward: { xp: 25, potatoesSeconds: 15 } },
+    { id: 'buildings', name: 'Nowe moce', desc: 'Kup 10 zakładów', icon: 'factory', counter: 'buildings', target: 10, reward: { xp: 30, potatoesSeconds: 20 } },
+    { id: 'bubbles', name: 'Zbiórka zrywów', desc: 'Odbierz 3 zrywy regionów', icon: 'zryw', counter: 'bubbles', target: 3, reward: { xp: 30 } },
+    { id: 'events', name: 'Dyżur przy telefonie', desc: 'Rozwiąż 1 wydarzenie', icon: 'phone', counter: 'events', target: 1, reward: { xp: 35 } },
+    { id: 'boosts', name: 'Czyn społeczny', desc: 'Użyj Czynu społecznego 1 raz', icon: 'megaphone', counter: 'boosts', target: 1, reward: { xp: 30 } },
+    { id: 'crates', name: 'Ciekawski towarzysz', desc: 'Otwórz 1 skrzynkę', icon: 'box', counter: 'crates', target: 1, reward: { xp: 40 } }
+  ];
+
+  const WEEKLY_TASKS = [
+    { id: 'buildings', name: 'Plan budowy', desc: 'Kup 60 zakładów w tym tygodniu', icon: 'factory', counter: 'buildings', target: 60, reward: { xp: 150, talons: 1 } },
+    { id: 'bubbles', name: 'Tydzień zrywów', desc: 'Odbierz 15 zrywów regionów', icon: 'zryw', counter: 'bubbles', target: 15, reward: { xp: 150, crateId: 'factory' } },
+    { id: 'crates', name: 'Magazyn pustoszeje', desc: 'Otwórz 4 skrzynki', icon: 'box', counter: 'crates', target: 4, reward: { xp: 200, talons: 2 } },
+    { id: 'events', name: 'Gorąca linia', desc: 'Rozwiąż 5 wydarzeń', icon: 'phone', counter: 'events', target: 5, reward: { xp: 180, potatoesSeconds: 120 } }
+  ];
+
+  const RELIC_RARITY_LABEL = { common: 'Zwykły', uncommon: 'Dobry', rare: 'Rzadki', legendary: 'Legendarny' };
+
   const BUY_AMOUNTS = [1, 10, 'max'];
 
-  AK.DATA = { REGIONS, BUILDINGS, COMRADES, GLOBAL_UPGRADES, CONSTITUTION, PLAN_CHAPTERS, PLANS, ACHIEVEMENTS, TIPS, EVENTS, BUY_AMOUNTS };
+  AK.DATA = { REGIONS, BUILDINGS, COMRADES, GLOBAL_UPGRADES, CONSTITUTION, PLAN_CHAPTERS, PLANS, ACHIEVEMENTS, TIPS, EVENTS, BUY_AMOUNTS,
+    PASS_REWARDS, CRATES, RELICS, DAILY_TASKS, WEEKLY_TASKS, RELIC_RARITY_LABEL };
 })();

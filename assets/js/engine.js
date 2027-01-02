@@ -10,6 +10,11 @@
   const BUBBLE_SECONDS = 15;
   const BUBBLE_LIFE_MS = 12000;
   const BOOST_MULT = 3;
+  const PASS_XP_PER_TIER = 100;
+  const PASS_SEASON_MS = 7 * 86400000;
+  const PASS_PREMIUM_COST = 8;
+  const DAILY_TASK_COUNT = 4;
+  const WEEK_MS = 7 * 86400000;
   const listeners = [];
   let state = null;
   let checking = false;
@@ -64,6 +69,39 @@
   };
   function fmtRewardNumber(n) { return n >= 1000 ? G.fmt(n) : groupInt(n); }
   G.fmtReward = fmtRewardNumber;
+  function pl(n, one, few, many) {
+    if (n === 1) return one;
+    const m = n % 10, h = n % 100;
+    if (m >= 2 && m <= 4 && !(h >= 12 && h <= 14)) return few;
+    return many;
+  }
+
+  /* ---------- Kalendarz: dzień, tydzień, sezon Karty Pracy ---------- */
+  function dayKey(now) {
+    const d = new Date(now);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function dayNumber(now) {
+    const d = new Date(now);
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  }
+  function zeroCounters() { return { clicks: 0, buildings: 0, bubbles: 0, events: 0, boosts: 0, crates: 0, upgrades: 0 }; }
+  function pickDailyTaskIds(now) {
+    const arr = D.DAILY_TASKS.map(t => t.id);
+    let seed = (dayNumber(now) + 17) * 9301 + 49297;
+    for (let i = arr.length - 1; i > 0; i--) {
+      seed = (seed * 9301 + 49297) % 233280;
+      const j = Math.floor((seed / 233280) * (i + 1));
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr.slice(0, Math.min(DAILY_TASK_COUNT, arr.length));
+  }
+  function newDaily(now) {
+    return { date: dayKey(now), counters: zeroCounters(), claimed: {}, bonusClaimed: false, taskIds: pickDailyTaskIds(now) };
+  }
+  function newWeekly(now) {
+    return { weekStart: now, counters: zeroCounters(), claimed: {} };
+  }
 
   /* ---------- Zdarzenia wewnętrzne ---------- */
   function emit(type, payload) {
@@ -107,6 +145,13 @@
       extraBoost: { mult: 1, until: 0 },
       nextEventAt: now + 60000, lastEventId: null,
       buyAmount: 1, sound: true, lastTick: now, termStart: now,
+      cratesOpened: 0, dailyClaimed: 0, weeklyClaimed: 0, relicDupes: 0,
+      pass: { xp: 0, season: 1, seasonStart: now, premium: false, claimedFree: {}, claimedPremium: {} },
+      crates: { supply: 0, factory: 0, committee: 0 },
+      crateStats: { opened: 0, byCrate: {} },
+      relics: {},
+      daily: newDaily(now),
+      weekly: newWeekly(now),
       ui: { selectedRegion: 'mazowsze' }
     }, maps);
   }
@@ -117,8 +162,9 @@
     const s = Object.assign({}, def, loaded);
     // Pola liczbowe
     ['potatoes', 'totalEarned', 'allTimeEarned', 'talons', 'totalTalonsEarned', 'mandates', 'mandatesSpent', 'bubblesCollected',
-      'eventsResolved', 'boostsUsed', 'runUpgrades', 'upgradesBought', 'clicks', 'plansClaimed', 'bestCombo'].forEach(k => {
-      s[k] = Number.isFinite(Number(s[k])) ? Number(s[k]) : 0;
+      'eventsResolved', 'boostsUsed', 'runUpgrades', 'upgradesBought', 'clicks', 'plansClaimed', 'bestCombo',
+      'cratesOpened', 'dailyClaimed', 'weeklyClaimed', 'relicDupes'].forEach(k => {
+      s[k] = Number.isFinite(Number(s[k])) ? Math.max(0, Number(s[k])) : 0;
     });
     s.terms = Math.max(1, Math.floor(Number(s.terms) || 1));
     s.planIndex = clamp(Math.floor(Number(s.planIndex) || 0), 0, D.PLANS.length);
@@ -159,6 +205,59 @@
     s.lastEventId = loaded.lastEventId || null;
     s.lastTick = Number.isFinite(Number(loaded.lastTick)) ? Number(loaded.lastTick) : now;
     s.termStart = Number.isFinite(Number(loaded.termStart)) ? Number(loaded.termStart) : now;
+
+    // Karta Pracy (migracja starych zapisów)
+    const lp = loaded.pass && typeof loaded.pass === 'object' ? loaded.pass : {};
+    s.pass = {
+      xp: Math.max(0, Number(lp.xp) || 0),
+      season: Math.max(1, Math.floor(Number(lp.season) || 1)),
+      seasonStart: Number.isFinite(Number(lp.seasonStart)) ? Number(lp.seasonStart) : now,
+      premium: !!lp.premium,
+      claimedFree: {}, claimedPremium: {}
+    };
+    D.PASS_REWARDS.forEach(row => {
+      s.pass.claimedFree[row.tier] = !!(lp.claimedFree && lp.claimedFree[row.tier]);
+      s.pass.claimedPremium[row.tier] = !!(lp.claimedPremium && lp.claimedPremium[row.tier]);
+    });
+
+    // Skrzynki i pamiątki
+    const lc = loaded.crates && typeof loaded.crates === 'object' ? loaded.crates : {};
+    s.crates = { supply: 0, factory: 0, committee: 0 };
+    D.CRATES.forEach(c => { s.crates[c.id] = Math.max(0, Math.floor(Number(lc[c.id]) || 0)); });
+    const lcs = loaded.crateStats && typeof loaded.crateStats === 'object' ? loaded.crateStats : {};
+    s.crateStats = { opened: Math.max(0, Math.floor(Number(lcs.opened) || 0)), byCrate: Object.assign({}, lcs.byCrate || {}) };
+    s.relics = {};
+    D.RELICS.forEach(r => { s.relics[r.id] = !!(loaded.relics && loaded.relics[r.id]); });
+
+    // Zadania dnia
+    const ld = loaded.daily && typeof loaded.daily === 'object' ? loaded.daily : {};
+    if (ld.date === dayKey(now)) {
+      const validIds = Array.isArray(ld.taskIds) && ld.taskIds.length === Math.min(DAILY_TASK_COUNT, D.DAILY_TASKS.length) &&
+        new Set(ld.taskIds).size === ld.taskIds.length &&
+        ld.taskIds.every(id => D.DAILY_TASKS.some(t => t.id === id));
+      s.daily = {
+        date: ld.date,
+        counters: zeroCounters(),
+        claimed: {},
+        bonusClaimed: !!ld.bonusClaimed,
+        taskIds: validIds ? ld.taskIds.slice() : pickDailyTaskIds(now)
+      };
+      Object.keys(s.daily.counters).forEach(k => { s.daily.counters[k] = Math.max(0, Math.floor(Number(ld.counters && ld.counters[k]) || 0)); });
+      s.daily.taskIds.forEach(id => { if (ld.claimed && ld.claimed[id]) s.daily.claimed[id] = true; });
+    } else {
+      s.daily = newDaily(now);
+    }
+
+    // Plan tygodniowy
+    const lw = loaded.weekly && typeof loaded.weekly === 'object' ? loaded.weekly : {};
+    const ws = Number(lw.weekStart);
+    if (Number.isFinite(ws) && now >= ws && now - ws < WEEK_MS) {
+      s.weekly = { weekStart: ws, counters: zeroCounters(), claimed: {} };
+      Object.keys(s.weekly.counters).forEach(k => { s.weekly.counters[k] = Math.max(0, Math.floor(Number(lw.counters && lw.counters[k]) || 0)); });
+      D.WEEKLY_TASKS.forEach(t => { if (lw.claimed && lw.claimed[t.id]) s.weekly.claimed[t.id] = true; });
+    } else {
+      s.weekly = newWeekly(now);
+    }
     return s;
   }
 
@@ -196,6 +295,7 @@
     state.lastTick = now;
     lastProgressCheck = 0;
     eventCounter = 0;
+    ensureCalendars(now);
     checkProgression(now);
     return { offline, fresh, loaded: !fresh };
   };
@@ -344,9 +444,13 @@
     m *= 1 + 0.2 * (state.constitution.ziemniak || 0);
     if (state.globalUpgrades.planowanie) m *= 1.25;
     m *= 1 + 0.1 * G.bannerCount();
+    m *= 1 + G.relicBonus('prod');
     return m;
   };
-  G.boostDuration = function () { return state.globalUpgrades.glosniki ? 45000 : 30000; };
+  G.boostDuration = function () {
+    const base = state.globalUpgrades.glosniki ? 45000 : 30000;
+    return Math.round(base * (1 + G.relicBonus('boost')));
+  };
   G.boostCooldown = function () { return state.globalUpgrades.glosniki ? 90000 : 120000; };
   G.boostActive = function (now) { return (now || Date.now()) < state.boost.activeUntil; };
   G.boostReadyAt = function () { return state.boost.cooldownUntil; };
@@ -373,7 +477,7 @@
   G.comboMult = function () { return 1 + 0.05 * clamp(state.combo || 0, 0, 20); };
   G.clickMult = function () { return (state.globalUpgrades.plakat ? 2 : 1) * (1 + 0.5 * (state.constitution.mlot || 0)); };
   G.clickValue = function (now) {
-    return Math.max(1, G.coreCps() * 0.08) * G.clickMult() * G.timedMult(now) * G.comboMult();
+    return Math.max(1, G.coreCps() * 0.08) * G.clickMult() * G.timedMult(now) * G.comboMult() * (1 + G.relicBonus('click'));
   };
 
   /* ---------- Dodawanie i wydawanie zasobów ---------- */
@@ -397,6 +501,8 @@
     state.clicks += 1;
     const value = G.clickValue(now);
     addPotatoes(value, 'click');
+    trackCounter('clicks', 1, now);
+    addPassXp(1, now, true);
     emit('click', { value: value, combo: state.combo, maxCombo: state.combo >= 20 });
     return value;
   };
@@ -412,6 +518,8 @@
     state.boostsUsed += 1;
     state.boost.activeUntil = now + G.boostDuration();
     state.boost.cooldownUntil = now + G.boostCooldown();
+    trackCounter('boosts', 1, now);
+    addPassXp(8, now, true);
     emit('boost', { instant: instant, duration: G.boostDuration() });
     checkProgression(now);
     return true;
@@ -444,6 +552,8 @@
     }
     state.potatoes -= q.cost;
     state.buildings[b.id] += q.amount;
+    trackCounter('buildings', q.amount, now);
+    addPassXp(Math.min(q.amount, 5) * 2, now, true);
     emit('bought', { building: b, amount: q.amount, cost: q.cost });
     checkProgression(now);
     return true;
@@ -464,6 +574,7 @@
     state.talons -= u.cost;
     state.globalUpgrades[id] = true;
     addLog('Dekret wdrożony: ' + u.name + '.', 'upgrade', now);
+    addPassXp(10, now, true);
     emit('boughtUpgrade', { def: u, kind: 'global' });
     checkProgression(now);
     return true;
@@ -493,6 +604,8 @@
     state.runUpgrades += 1;
     state.upgradesBought += 1;
     addLog('Ulepszenie wdrożone: ' + def.name + ' (' + def.effect + ').', 'upgrade', now);
+    trackCounter('upgrades', 1, now);
+    addPassXp(6, now, true);
     emit('boughtUpgrade', { def: def, kind: 'building' });
     checkProgression(now);
     return true;
@@ -557,7 +670,7 @@
     return rand(9, 14) * (state.globalUpgrades.szlaki ? 0.75 : 1);
   }
   G.bubbleValue = function (regionId, now) {
-    return G.regionCps(regionId, now) * BUBBLE_SECONDS * (state.globalUpgrades.szlaki ? 1.5 : 1);
+    return G.regionCps(regionId, now) * BUBBLE_SECONDS * (state.globalUpgrades.szlaki ? 1.5 : 1) * (1 + G.relicBonus('zryw'));
   };
   function updateBubbles(now, dt) {
     D.REGIONS.forEach(r => {
@@ -600,6 +713,8 @@
     addPotatoes(value, 'zryw');
     state.bubblesCollected += 1;
     b.status = 'idle'; b.timer = nextBubbleInterval(); b.expiresAt = 0; b.readyAt = 0;
+    trackCounter('bubbles', 1, now);
+    addPassXp(5, now, true);
     emit('bubbleCollected', { region: r, value: value, mode: mode, factor: factor });
     checkProgression(now);
     return value;
@@ -646,6 +761,10 @@
       case 'terms': return state.terms;
       case 'plansClaimed': return state.plansClaimed;
       case 'regions': return G.unlockedRegionCount();
+      case 'crates': return state.cratesOpened;
+      case 'passTier': return passTier();
+      case 'relics': return G.relicCount();
+      case 'dailyClaimed': return state.dailyClaimed;
       default: return 0;
     }
   };
@@ -701,6 +820,10 @@
       case 'upgrades': cur = state.runUpgrades; target = g.target; label = 'Modernizacje: ' + Math.min(cur, target) + ' / ' + target; break;
       case 'assigned': cur = G.assignedCount(); target = g.target; label = 'Przydzieleni: ' + Math.min(cur, target) + ' / ' + target; break;
       case 'terms': cur = state.terms; target = g.target; label = 'Kadencje: ' + Math.min(cur, target) + ' / ' + target; break;
+      case 'crates': cur = state.cratesOpened; target = g.target; label = 'Otwarte skrzynki: ' + Math.min(cur, target) + ' / ' + target; break;
+      case 'passTier': cur = passTier(); target = g.target; label = 'Poziom Karty Pracy: ' + Math.min(cur, target) + ' / ' + target; break;
+      case 'relics': cur = G.relicCount(); target = g.target; label = 'Pamiątki PRL-u: ' + Math.min(cur, target) + ' / ' + target; break;
+      case 'dailyClaimed': cur = state.dailyClaimed; target = g.target; label = 'Zadania dnia: ' + Math.min(cur, target) + ' / ' + target; break;
       default: cur = 0; target = 1; label = '';
     }
     const done = cur >= target;
@@ -717,6 +840,7 @@
     if (reward.potatoes) addPotatoes(reward.potatoes, 'plan');
     state.planIndex += 1;
     state.plansClaimed += 1;
+    addPassXp(20, now, true);
     addLog('Pięciolatka wykonana: „' + plan.title + '”. Nagroda: ' + (reward.talons || 0) + ' Talonów' + (reward.potatoes ? ' i ' + G.fmt(reward.potatoes) + ' ziemniaków' : '') + '.', 'plan', now);
     emit('planClaimed', { plan: plan, reward: reward, index: state.planIndex });
     checkProgression(now);
@@ -766,6 +890,7 @@
     state.nextEventAt = now + 45000; state.lastEventId = null;
     state.lastTick = now; state.termStart = now;
     state.bubbles.mazowsze.timer = 6;
+    addPassXp(25, now, true);
     addLog('Nowa kadencja nr ' + state.terms + ' rozpoczęta! Zdobyto ' + gain + ' mandatów. Konstytucja i dekrety zostają z Tobą.', 'prestige', now);
     emit('prestige', { gain: gain, terms: state.terms });
     checkProgression(now);
@@ -811,11 +936,7 @@
       },
       gainSeconds: function (sec) { return addPotatoes(G.cps(now) * sec, 'event'); },
       boost: function (mult, sec) {
-        const current = G.extraBoost(now);
-        state.extraBoost.mult = current ? Math.max(current.mult, mult) : mult;
-        state.extraBoost.until = Math.max(now, state.extraBoost.until || 0) + sec * 1000;
-        emit('extraBoost', { mult: state.extraBoost.mult, seconds: sec, until: state.extraBoost.until });
-        return state.extraBoost.until;
+        return addExtraBoost(mult, sec, now);
       },
       addTalons: function (n) { addTalons(n); return n; },
       roll: function (p) { return Math.random() < p; }
@@ -829,6 +950,8 @@
     if (!opt) return null;
     const result = opt.apply(eventApi(now));
     state.eventsResolved += 1;
+    trackCounter('events', 1, now);
+    addPassXp(10, now, true);
     state.lastEventId = ce.def.id;
     G.currentEvent = null;
     state.nextEventAt = now + rand(65000, 100000);
@@ -848,10 +971,450 @@
     emit('eventClosed', { silent: !!silent, def: ce.def });
   };
 
+  /* ======================================================================
+     KARTA PRACY, SKLEP «CENTRAL», SKRZYNKI, PAMIĄTKI, ZADANIA DNIA
+     ====================================================================== */
+  function ensureDaily(now) {
+    if (!state) return;
+    if (!state.daily || state.daily.date !== dayKey(now)) state.daily = newDaily(now);
+  }
+  function ensureWeekly(now) {
+    if (!state) return;
+    const ws = state.weekly && Number(state.weekly.weekStart);
+    if (!state.weekly || !Number.isFinite(ws) || now < ws || now - ws >= WEEK_MS) state.weekly = newWeekly(now);
+  }
+  function ensurePass(now) {
+    if (!state || !state.pass) return;
+    const ss = Number(state.pass.seasonStart);
+    if (!Number.isFinite(ss) || now < ss || now - ss >= PASS_SEASON_MS) {
+      state.pass.season = Math.max(1, Math.floor(Number(state.pass.season) || 1)) + 1;
+      state.pass.seasonStart = now;
+      state.pass.xp = 0;
+      state.pass.premium = false;
+      state.pass.claimedFree = {};
+      state.pass.claimedPremium = {};
+      addLog('Nowy sezon Karty Pracy nr ' + state.pass.season + ' rozpoczęty. Punkty pracy i nagrody czekają!', 'pass', now);
+      emit('passSeason', { season: state.pass.season });
+    }
+  }
+  function ensureCalendars(now) { ensureDaily(now); ensureWeekly(now); ensurePass(now); }
+
+  function trackCounter(kind, amount, now) {
+    if (!state) return;
+    ensureDaily(now); ensureWeekly(now);
+    if (state.daily.counters && state.daily.counters[kind] != null) state.daily.counters[kind] += amount;
+    if (state.weekly.counters && state.weekly.counters[kind] != null) state.weekly.counters[kind] += amount;
+  }
+
+  /* ---------- Pamiątki PRL-u ---------- */
+  function relicBonus(key) {
+    let sum = 0;
+    if (!state || !state.relics) return 0;
+    for (let i = 0; i < D.RELICS.length; i++) {
+      const r = D.RELICS[i];
+      if (state.relics[r.id] && r.bonus && r.bonus[key]) sum += r.bonus[key];
+    }
+    return sum;
+  }
+  G.relicBonus = relicBonus;
+  G.relicCount = function () { return D.RELICS.filter(r => state.relics && state.relics[r.id]).length; };
+  G.relic = id => D.RELICS.find(r => r.id === id) || null;
+
+  /* ---------- Karta Pracy ---------- */
+  function passTierForXp(xp) { return clamp(Math.floor((Number(xp) || 0) / PASS_XP_PER_TIER), 0, D.PASS_REWARDS.length); }
+  function passTier() { return state && state.pass ? passTierForXp(state.pass.xp) : 0; }
+  G.passTier = () => passTier();
+  G.passMaxTier = () => D.PASS_REWARDS.length;
+  G.passXpPerTier = () => PASS_XP_PER_TIER;
+  G.passPremiumCost = () => PASS_PREMIUM_COST;
+  G.passTimeLeft = function (now) {
+    now = now || Date.now();
+    ensurePass(now);
+    return Math.max(0, PASS_SEASON_MS - (now - state.pass.seasonStart));
+  };
+  G.passXpInTier = function () {
+    if (passTier() >= D.PASS_REWARDS.length) return PASS_XP_PER_TIER;
+    return state.pass.xp % PASS_XP_PER_TIER;
+  };
+  G.passReward = function (tier, track) {
+    const row = D.PASS_REWARDS.find(r => r.tier === tier);
+    if (!row) return null;
+    return track === 'premium' ? row.premium : row.free;
+  };
+  G.passReadyCount = function () {
+    let n = 0;
+    const t = passTier();
+    D.PASS_REWARDS.forEach(row => {
+      if (row.tier > t) return;
+      if (!state.pass.claimedFree[row.tier]) n++;
+      if (state.pass.premium && !state.pass.claimedPremium[row.tier]) n++;
+    });
+    return n;
+  };
+  function addPassXp(amount, now, silent) {
+    if (!state || !Number.isFinite(amount) || amount <= 0) return 0;
+    now = now || Date.now();
+    ensurePass(now);
+    const prev = passTier();
+    state.pass.xp += amount;
+    const next = passTier();
+    if (next > prev) {
+      addLog('Karta Pracy: osiągnięto poziom ' + next + '. Odbierz nagrody w zakładce Karta.', 'pass', now);
+      emit('passTierUp', { tier: next, prev: prev });
+    }
+    if (!silent) checkProgression(now);
+    return amount;
+  }
+  G.addPassXp = addPassXp;
+
+  function crateDef(id) { return D.CRATES.find(c => c.id === id) || null; }
+  G.crateDef = crateDef;
+  G.crateIndex = id => D.CRATES.findIndex(c => c.id === id);
+
+  function addExtraBoost(mult, seconds, now) {
+    now = now || Date.now();
+    const current = G.extraBoost(now);
+    state.extraBoost.mult = current ? Math.max(current.mult, mult) : mult;
+    state.extraBoost.until = Math.max(now, state.extraBoost.until || 0) + seconds * 1000;
+    emit('extraBoost', { mult: state.extraBoost.mult, seconds: seconds, until: state.extraBoost.until });
+    return state.extraBoost.until;
+  }
+
+  function grantReward(def, now) {
+    if (!def) return null;
+    switch (def.type) {
+      case 'potatoes': {
+        const amount = Math.max(20, Math.round(G.coreCps() * (def.seconds || 30)));
+        addPotatoes(amount, 'pass');
+        return { type: 'potatoes', icon: 'potato', text: '+' + G.fmt(amount) + ' ziemniaków' };
+      }
+      case 'talons': {
+        const amt = def.amount || 1;
+        addTalons(amt);
+        return { type: 'talons', icon: 'talon', text: '+' + amt + ' ' + pl(amt, 'Talon', 'Talony', 'Talonów') };
+      }
+      case 'xp': {
+        const amt = def.amount || 20;
+        addPassXp(amt, now, true);
+        return { type: 'xp', icon: 'star', text: '+' + amt + ' PKT' };
+      }
+      case 'boost': {
+        const m = def.mult || 2, sec = def.seconds || 30;
+        addExtraBoost(m, sec, now);
+        return { type: 'boost', icon: 'hammer', text: 'Produkcja ×' + String(m).replace('.', ',') + ' na ' + sec + ' s' };
+      }
+      case 'crate': {
+        const id = def.crateId || 'supply';
+        state.crates[id] = (state.crates[id] || 0) + 1;
+        const cd = crateDef(id);
+        return { type: 'crate', icon: 'box', text: (cd ? cd.name : 'Skrzynka') + ' ×1' };
+      }
+      default: return null;
+    }
+  }
+
+  G.claimPassReward = function (tier, track, now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    track = track === 'premium' ? 'premium' : 'free';
+    const def = G.passReward(tier, track);
+    if (!def) return null;
+    const claimedMap = track === 'premium' ? state.pass.claimedPremium : state.pass.claimedFree;
+    if (claimedMap[tier]) return null;
+    if (passTier() < tier) { emit('denied', { reason: 'passLocked', message: 'Ten poziom Karty Pracy nie jest jeszcze osiągnięty.' }); return null; }
+    if (track === 'premium' && !state.pass.premium) { emit('denied', { reason: 'premium', message: 'Najpierw odblokuj Kartę Honorową.' }); return null; }
+    claimedMap[tier] = true;
+    const res = grantReward(def, now);
+    addLog('Karta Pracy: odebrano nagrodę poziomu ' + tier + ' (' + (track === 'premium' ? 'Karta Honorowa' : 'tor darmowy') + ') — ' + (res ? res.text : '') + '.', 'pass', now);
+    emit('passClaim', { tier: tier, track: track, reward: def, result: res, bulk: false });
+    checkProgression(now);
+    return res;
+  };
+
+  G.claimAllPass = function (now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    let count = 0;
+    const results = [];
+    let guard = 0, progressed = true;
+    while (progressed && guard++ < 30) {
+      progressed = false;
+      const tNow = passTier();
+      for (let i = 0; i < D.PASS_REWARDS.length; i++) {
+        const row = D.PASS_REWARDS[i];
+        if (row.tier > tNow) break;
+        const tracks = state.pass.premium ? ['free', 'premium'] : ['free'];
+        for (let j = 0; j < tracks.length; j++) {
+          const track = tracks[j];
+          const map = track === 'premium' ? state.pass.claimedPremium : state.pass.claimedFree;
+          if (map[row.tier]) continue;
+          map[row.tier] = true;
+          const res = grantReward(track === 'premium' ? row.premium : row.free, now);
+          if (res) { results.push({ tier: row.tier, track: track, result: res }); count++; }
+          progressed = true;
+        }
+      }
+    }
+    if (!count) { emit('denied', { reason: 'passNone', message: 'Brak nagród do odebrania na Karcie Pracy.' }); return 0; }
+    addLog('Karta Pracy: odebrano ' + count + ' ' + pl(count, 'nagrodę', 'nagrody', 'nagród') + '.', 'pass', now);
+    emit('passClaim', { bulk: true, count: count, results: results });
+    checkProgression(now);
+    return count;
+  };
+
+  G.unlockPassPremium = function (now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    if (state.pass.premium) return false;
+    if (state.talons < PASS_PREMIUM_COST) {
+      emit('denied', { reason: 'premiumCost', message: 'Brakuje talonów na Kartę Honorową (potrzeba ' + PASS_PREMIUM_COST + ').' });
+      return false;
+    }
+    state.talons -= PASS_PREMIUM_COST;
+    state.pass.premium = true;
+    addLog('Karta Honorowa odblokowana! Nagrody z toru premium do poziomu ' + passTier() + ' czekają na odbiór.', 'pass', now);
+    emit('passPremium', { season: state.pass.season });
+    checkProgression(now);
+    return true;
+  };
+
+  /* ---------- Sklep «Central»: koszty, szanse, otwieranie ---------- */
+  G.crateDiscount = function (id, now) {
+    const i = G.crateIndex(id);
+    if (i < 0) return 0;
+    return (dayNumber(now || Date.now()) % D.CRATES.length) === i ? 0.25 : 0;
+  };
+  G.crateCost = function (id, now) {
+    const def = crateDef(id);
+    if (!def) return null;
+    const nowMs = now || Date.now();
+    const disc = G.crateDiscount(id, nowMs);
+    if (def.cost.talons != null) {
+      const base = def.cost.talons;
+      return { currency: 'talons', base: base, discount: disc, amount: Math.max(1, Math.ceil(base * (1 - disc))) };
+    }
+    const base = Math.max(def.cost.min, Math.ceil(G.coreCps() * def.cost.potatoesSeconds));
+    return { currency: 'potatoes', base: base, discount: disc, amount: Math.max(1, Math.ceil(base * (1 - disc))) };
+  };
+  G.crateOdds = function (id) {
+    const def = crateDef(id);
+    if (!def) return [];
+    const total = def.outcomes.reduce((s, o) => s + o.weight, 0);
+    return def.outcomes.map(o => Object.assign({ chance: Math.round(o.weight / total * 1000) / 10 }, o));
+  };
+
+  G.buyCrate = function (id, now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    const def = crateDef(id);
+    if (!def) return null;
+    const cost = G.crateCost(id, now);
+    const afford = cost.currency === 'talons' ? state.talons >= cost.amount : state.potatoes + 1e-9 >= cost.amount;
+    if (!afford) {
+      emit('denied', { reason: cost.currency === 'talons' ? 'talons' : 'poor', message: 'Brakuje ' + (cost.currency === 'talons' ? 'talonów' : 'ziemniaków') + ' na ' + def.name + '.' });
+      return null;
+    }
+    if (cost.currency === 'talons') state.talons -= cost.amount; else state.potatoes -= cost.amount;
+    state.crates[id] = (state.crates[id] || 0) + 1;
+    emit('crateBought', { crate: def, cost: cost, stock: state.crates[id] });
+    return { crate: def, cost: cost, stock: state.crates[id] };
+  };
+
+  function grantRelic(now) {
+    const missing = D.RELICS.filter(r => !state.relics[r.id]);
+    let relic;
+    if (missing.length && Math.random() < 0.7) relic = missing[Math.floor(Math.random() * missing.length)];
+    else relic = D.RELICS[Math.floor(Math.random() * D.RELICS.length)];
+    if (!state.relics[relic.id]) {
+      state.relics[relic.id] = true;
+      addLog('Pamiątka PRL-u zdobyta: ' + relic.name + ' (' + relic.bonusText + ').', 'relic', now);
+      emit('relic', { relic: relic });
+      return { relic: relic, duplicate: false, icon: relic.icon, text: relic.name, detail: relic.bonusText };
+    }
+    state.relicDupes += 1;
+    addTalons(2);
+    return { relic: relic, duplicate: true, icon: relic.icon, text: relic.name, detail: 'Duplikat → +2 Talony' };
+  }
+
+  function rollCrateOutcome(crate, now) {
+    const total = crate.outcomes.reduce((s, o) => s + o.weight, 0);
+    let r = Math.random() * total;
+    let picked = crate.outcomes[crate.outcomes.length - 1];
+    for (let i = 0; i < crate.outcomes.length; i++) {
+      r -= crate.outcomes[i].weight;
+      if (r < 0) { picked = crate.outcomes[i]; break; }
+    }
+    const res = { rarity: picked.rarity, label: picked.label, icon: picked.icon || crate.icon, type: picked.type, detail: '' };
+    if (picked.type === 'potatoes') {
+      const sec = rand(picked.minSeconds, picked.maxSeconds);
+      const amount = Math.max(15, Math.round(Math.max(G.coreCps(), 1) * sec));
+      addPotatoes(amount, 'crate');
+      res.amount = amount;
+      res.detail = '+' + G.fmt(amount) + ' ziemniaków';
+    } else if (picked.type === 'xp') {
+      addPassXp(picked.amount, now, true);
+      res.amount = picked.amount;
+      res.detail = '+' + picked.amount + ' PKT Karty Pracy';
+    } else if (picked.type === 'boost') {
+      addExtraBoost(picked.mult, picked.seconds, now);
+      res.mult = picked.mult; res.seconds = picked.seconds;
+      res.detail = 'Produkcja ×' + String(picked.mult).replace('.', ',') + ' na ' + picked.seconds + ' s';
+    } else if (picked.type === 'talons') {
+      addTalons(picked.amount);
+      res.amount = picked.amount;
+      res.detail = '+' + picked.amount + ' ' + pl(picked.amount, 'Talon', 'Talony', 'Talonów');
+    } else if (picked.type === 'relic') {
+      const rr = grantRelic(now);
+      res.relic = rr.relic.id;
+      res.duplicate = rr.duplicate;
+      res.icon = rr.icon;
+      res.label = rr.duplicate ? ('Duplikat: ' + rr.text) : rr.text;
+      res.detail = rr.detail;
+    } else if (picked.type === 'bundle') {
+      const parts = [];
+      if (picked.talons) { addTalons(picked.talons); res.talons = picked.talons; parts.push('+' + picked.talons + ' ' + pl(picked.talons, 'Talon', 'Talony', 'Talonów')); }
+      if (picked.xp) { addPassXp(picked.xp, now, true); res.xp = picked.xp; parts.push('+' + picked.xp + ' PKT'); }
+      if (picked.boostMult) { addExtraBoost(picked.boostMult, picked.boostSeconds || 60, now); parts.push('Produkcja ×' + String(picked.boostMult).replace('.', ',') + ' na ' + (picked.boostSeconds || 60) + ' s'); }
+      res.detail = parts.join(' · ');
+    }
+    return res;
+  }
+
+  G.openCrate = function (id, count, now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    const def = crateDef(id);
+    if (!def) return null;
+    count = clamp(Math.floor(Number(count) || 1), 1, 10);
+    if ((state.crates[id] || 0) < count) {
+      emit('denied', { reason: 'crateStock', message: 'Brak skrzynek w magazynie. Najpierw kup skrzynkę w Sklepie.' });
+      return null;
+    }
+    state.crates[id] -= count;
+    state.cratesOpened += count;
+    state.crateStats.opened = (state.crateStats.opened || 0) + count;
+    state.crateStats.byCrate = state.crateStats.byCrate || {};
+    state.crateStats.byCrate[id] = (state.crateStats.byCrate[id] || 0) + count;
+    trackCounter('crates', count, now);
+    addPassXp(3 * count, now, true);
+    const results = [];
+    for (let i = 0; i < count; i++) results.push(rollCrateOutcome(def, now));
+    addLog('Otwarto ' + count + ' × ' + def.name + '. Wyniki: ' + results.map(r => r.label + ' (' + r.detail + ')').join('; ') + '.', 'crate', now);
+    emit('crateOpened', { crate: def, count: count, results: results });
+    checkProgression(now);
+    return results;
+  };
+
+  /* ---------- Zadania dnia i plan tygodniowy ---------- */
+  function grantMultiReward(reward, now) {
+    const parts = [];
+    const result = {};
+    if (!reward) return { text: '', result: result };
+    if (reward.xp) { addPassXp(reward.xp, now, true); result.xp = reward.xp; parts.push('+' + reward.xp + ' PKT'); }
+    if (reward.talons) { addTalons(reward.talons); result.talons = reward.talons; parts.push('+' + reward.talons + ' ' + pl(reward.talons, 'Talon', 'Talony', 'Talonów')); }
+    if (reward.potatoesSeconds) {
+      const amount = Math.max(20, Math.round(G.coreCps() * reward.potatoesSeconds));
+      addPotatoes(amount, 'task');
+      result.potatoes = amount;
+      parts.push('+' + G.fmt(amount) + ' ziemniaków');
+    }
+    if (reward.crateId) {
+      state.crates[reward.crateId] = (state.crates[reward.crateId] || 0) + 1;
+      const cd = crateDef(reward.crateId);
+      result.crateId = reward.crateId;
+      parts.push((cd ? cd.name : 'Skrzynka') + ' ×1');
+    }
+    result.text = parts.join(' · ');
+    return { text: result.text, result: result };
+  }
+
+  G.dailyTasks = function (now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    return state.daily.taskIds.map(id => {
+      const def = D.DAILY_TASKS.find(t => t.id === id);
+      if (!def) return null;
+      const cur = Math.min(state.daily.counters[def.counter] || 0, def.target);
+      const done = cur >= def.target;
+      const claimed = !!state.daily.claimed[id];
+      return { def: def, cur: cur, target: def.target, done: done, claimed: claimed, claimable: done && !claimed };
+    }).filter(Boolean);
+  };
+  G.dailyBonus = function (now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    const tasks = G.dailyTasks(now);
+    const allDone = tasks.length > 0 && tasks.every(t => t.claimed);
+    return { total: tasks.length, claimedCount: tasks.filter(t => t.claimed).length, claimable: allDone && !state.daily.bonusClaimed, claimed: !!state.daily.bonusClaimed };
+  };
+  G.claimDailyTask = function (id, now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    if (!state.daily.taskIds.includes(id)) return null;
+    const def = D.DAILY_TASKS.find(t => t.id === id);
+    if (!def || state.daily.claimed[id]) return null;
+    if ((state.daily.counters[def.counter] || 0) < def.target) {
+      emit('denied', { reason: 'daily', message: 'To zadanie dnia nie jest jeszcze wykonane.' });
+      return null;
+    }
+    state.daily.claimed[id] = true;
+    state.dailyClaimed += 1;
+    const rw = grantMultiReward(def.reward, now);
+    addLog('Zadanie dnia wykonane: „' + def.name + '” — ' + rw.text + '.', 'daily', now);
+    emit('dailyClaim', { task: def, result: rw.result, text: rw.text });
+    checkProgression(now);
+    return rw.result;
+  };
+  G.claimDailyBonus = function (now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    const bonus = G.dailyBonus(now);
+    if (!bonus.claimable) {
+      emit('denied', { reason: 'dailyBonus', message: bonus.claimed ? 'Pieczęć dnia jest już odebrana.' : 'Odbierz najpierw wszystkie zadania dnia.' });
+      return null;
+    }
+    state.daily.bonusClaimed = true;
+    const rw = grantMultiReward({ xp: 60, talons: 1 }, now);
+    addLog('Pieczęć dnia: wszystkie zadania wykonane — ' + rw.text + '.', 'daily', now);
+    emit('dailyClaim', { bonus: true, result: rw.result, text: rw.text });
+    checkProgression(now);
+    return rw.result;
+  };
+  G.weeklyTasks = function (now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    return D.WEEKLY_TASKS.map(def => {
+      const cur = Math.min(state.weekly.counters[def.counter] || 0, def.target);
+      const done = cur >= def.target;
+      const claimed = !!state.weekly.claimed[def.id];
+      return { def: def, cur: cur, target: def.target, done: done, claimed: claimed, claimable: done && !claimed };
+    });
+  };
+  G.weeklyTimeLeft = function (now) {
+    now = now || Date.now();
+    ensureWeekly(now);
+    return Math.max(0, WEEK_MS - (now - state.weekly.weekStart));
+  };
+  G.claimWeeklyTask = function (id, now) {
+    now = now || Date.now();
+    ensureCalendars(now);
+    const task = G.weeklyTasks(now).find(t => t.def.id === id);
+    if (!task || task.claimed) return null;
+    if (!task.done) { emit('denied', { reason: 'weekly', message: 'Plan tygodniowy nie jest jeszcze wykonany.' }); return null; }
+    state.weekly.claimed[id] = true;
+    state.weeklyClaimed += 1;
+    const rw = grantMultiReward(task.def.reward, now);
+    addLog('Plan tygodniowy wykonany: „' + task.def.name + '” — ' + rw.text + '.', 'weekly', now);
+    emit('weeklyClaim', { task: task.def, result: rw.result, text: rw.text });
+    checkProgression(now);
+    return rw.result;
+  };
+
   /* ---------- Główna pętla ---------- */
   G.tick = function (now) {
     now = now || Date.now();
     if (!state) return;
+    ensureCalendars(now);
     let dt = (now - state.lastTick) / 1000;
     if (!Number.isFinite(dt) || dt < 0) dt = 0;
     if (dt > 8) dt = 8; // po uśpieniu komputera offline liczy się przy powrocie
