@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#a51d24">
+  <meta name="description" content="Adventure Komunizm: Polska Ludowa — satyryczna gra idle o budowie ziemniaczanej potęgi od Bałtyku do Tatr.">
+  <title>Adventure Komunizm: Polska Ludowa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23a51d24'/%3E%3Cellipse cx='32' cy='34' rx='16' ry='12' fill='%23f0b84b' stroke='%23241a12' stroke-width='3'/%3E%3Ccircle cx='26' cy='33' r='2' fill='%23241a12'/%3E%3Ccircle cx='38' cy='33' r='2' fill='%23241a12'/%3E%3Cpath d='M27 39c3 3 7 3 10 0' fill='none' stroke='%23241a12' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/Oswald-normal-700-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="components.css">
+</head>
+<body data-mobile-view="centrum" data-desktop-tab="dekrety">
+  <a class="skip-link" href="#sceneWrap">Przejdź do gry</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="30" fill="#a51d24"/>
+        <g stroke="#f3c34f" stroke-width="2.2" stroke-linecap="round">
+          <path d="M32 5v6M32 53v6M5 32h6M53 32h6M13 13l4 4M47 47l4 4M51 13l-4 4M17 47l-4 4"/>
+        </g>
+        <ellipse cx="32" cy="34" rx="16" ry="12" fill="#f0b84b" stroke="#241a12" stroke-width="2.4"/>
+        <path d="M24 22c3-6 9-8 14-5" fill="none" stroke="#f7edd8" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="26" cy="33" r="1.8" fill="#241a12"/><circle cx="38" cy="33" r="1.8" fill="#241a12"/>
+        <path d="M27 39c3 3 7 3 10 0" fill="none" stroke="#241a12" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <div class="brand-text">
+        <h1>ADVENTURE <em>KOMUNIZM</em></h1>
+        <p>POLSKA LUDOWA <span>•</span> gra satyryczna</p>
+      </div>
+    </div>
+
+    <div class="hud" aria-label="Stan planu">
+      <div class="hud-pill hud-potato" title="Ziemniaki — główna waluta planu">
+        <span class="hud-ico" data-icon="potato"></span>
+        <div class="hud-copy"><span class="hud-label">Ziemniaki</span><strong id="hudPotatoes">0</strong></div>
+        <span class="hud-rate" id="hudCps">+0/s</span>
+      </div>
+      <div class="hud-pill hud-talon" title="Talony — waluta na dekrety i brygady specjalne">
+        <span class="hud-ico" data-icon="talon"></span>
+        <div class="hud-copy"><span class="hud-label">Talony</span><strong id="hudTalons">0</strong></div>
+      </div>
+      <div class="hud-pill hud-mandat" title="Mandaty — zdobywasz je za nową kadencję">
+        <span class="hud-ico" data-icon="mandat"></span>
+        <div class="hud-copy"><span class="hud-label">Mandaty</span><strong id="hudMandates">0</strong><small id="hudMandatesFree">wolne: 0</small></div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="icon-btn" id="soundBtn" type="button" aria-label="Dźwięk włączony" title="Dźwięk"><span data-icon="sound"></span></button>
+      <button class="icon-btn" id="helpBtn" type="button" aria-label="Pomoc i zasady" title="Pomoc"><span data-icon="help"></span></button>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="Ustawienia" title="Ustawienia"><span data-icon="gear"></span></button>
+    </div>
+  </header>
+
+  <main class="game-layout">
+    <!-- ====================== CENTRUM: SCENA + ZAKŁADKI ====================== -->
+    <section class="col col-center" aria-label="Centrum planu">
+      <section class="scene-card" id="sceneCard">
+        <div class="scene-wrap" id="sceneWrap">
+          <svg class="scene-svg" id="sceneSvg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Panorama Polski Ludowej: morze, wsie, fabryki, góry i orbita">
+            <defs>
+              <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#f7e8c7"/><stop offset=".55" stop-color="#f1d7a4"/><stop offset="1" stop-color="#e7c489"/>
+              </linearGradient>
+              <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#7fa9b2"/><stop offset="1" stop-color="#5d8d9c"/>
+              </linearGradient>
+              <linearGradient id="fieldGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#d9b25a"/><stop offset="1" stop-color="#c18a38"/>
+              </linearGradient>
+              <radialGradient id="sunGrad" cx=".45" cy=".4" r=".7">
+                <stop offset="0" stop-color="#f6cf72"/><stop offset="1" stop-color="#e3a03c"/>
+              </radialGradient>
+              <pattern id="halftone" width="9" height="9" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1.1" fill="#3a2414" opacity=".2"/>
+              </pattern>
+              <pattern id="fieldRows" width="18" height="12" patternUnits="userSpaceOnUse" patternTransform="skewX(-18)">
+                <rect width="18" height="12" fill="#d7ac4e"/><rect width="8" height="12" fill="#c8943b"/>
+              </pattern>
+              <pattern id="fieldGreen" width="16" height="10" patternUnits="userSpaceOnUse" patternTransform="skewX(20)">
+                <rect width="16" height="10" fill="#7f8f4c"/><rect width="7" height="10" fill="#6a7c3f"/>
+              </pattern>
+              <filter id="paperShadow" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#2a180d" flood-opacity=".28"/>
+              </filter>
+            </defs>
+
+            <!-- Niebo -->
+            <rect width="1000" height="500" fill="url(#skyGrad)"/>
+            <g class="sun-rays" transform="translate(770 98)">
+              <g stroke="#d98f35" stroke-width="5" stroke-linecap="round" opacity=".55">
+                <path d="M0-100V-82M0 100V82M-100 0H-82M100 0H82M-71-71l13 13M71 71l-13-13M71-71L58-58M-71 71l13-13"/>
+                <path d="M-39-92l7 16M39 92l-7-16M-92-39l16 7M92 39l-16-7M-92 39l16-7M92-39l-16 7M-39 92l7-16M39-92l-7 16"/>
+              </g>
+            </g>
+            <circle cx="770" cy="98" r="68" fill="#e8ad45" opacity=".35"/>
+            <circle cx="770" cy="98" r="55" fill="url(#sunGrad)" stroke="#bd742c" stroke-width="3"/>
+            <path d="M728 86c22-26 64-34 88-8M735 116c22 18 55 19 78 0" fill="none" stroke="#f8dd9d" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+
+            <!-- Chmury -->
+            <g class="cloud cloud-1" fill="#fff8e8" opacity=".86">
+              <ellipse cx="120" cy="74" rx="38" ry="15"/><ellipse cx="150" cy="64" rx="28" ry="18"/><ellipse cx="184" cy="76" rx="34" ry="13"/><rect x="88" y="76" width="126" height="12" rx="6"/>
+            </g>
+            <g class="cloud cloud-2" fill="#fff8e8" opacity=".72">
+              <ellipse cx="430" cy="56" rx="32" ry="12"/><ellipse cx="458" cy="47" rx="25" ry="15"/><ellipse cx="486" cy="58" rx="30" ry="11"/><rect x="404" y="57" width="108" height="10" rx="5"/>
+            </g>
+            <g class="cloud cloud-3" fill="#fff8e8" opacity=".62">
+              <ellipse cx="620" cy="92" rx="26" ry="10"/><ellipse cx="644" cy="84" rx="21" ry="13"/><ellipse cx="668" cy="94" rx="27" ry="9"/><rect x="598" y="93" width="94" height="8" rx="4"/>
+            </g>
+
+            <!-- Tatry -->
+            <g class="tatry">
+              <path d="M655 292 745 164l34 46 22-24 42 64 36-40 62 76 39-32 30 36v20H655z" fill="#7b8b7e"/>
+              <path d="M745 164l17 23-15 6-13-8zM801 186l11 15-13 5-8-9zM879 210l17 23-16 6-13-13zM968 226l13 15-11 4-10-8z" fill="#f9f0dc"/>
+              <path d="M655 292 745 164l34 46-22 54-42 30z" fill="#68796d" opacity=".55"/>
+              <path d="M845 298l36-52 35 52z" fill="#5f7166" opacity=".55"/>
+            </g>
+
+            <!-- Morze Bałtyckie -->
+            <path d="M0 252h255c-28 22-64 30-118 33C78 290 36 300 0 318z" fill="url(#seaGrad)"/>
+            <g class="waves" stroke="#d9eee9" stroke-width="3" stroke-linecap="round" fill="none" opacity=".75">
+              <path d="M18 286c14-7 26-7 40 0s26 7 40 0"/><path d="M92 305c12-6 22-6 34 0s22 6 34 0"/><path d="M20 316c10-5 20-5 30 0s20 5 30 0"/><path d="M140 322c10-5 18-5 28 0s18 5 28 0"/>
+            </g>
+
+            <!-- Wzgórza i ziemia -->
+            <path d="M0 300c130-32 250-22 370-10 150 15 260-24 410-10 86 8 160 12 220-4v224H0z" fill="#bfa35d"/>
+            <path d="M0 324c170-30 300-6 460-6 160 0 300-34 540-8v190H0z" fill="#cfa64e"/>
+
+            <!-- Wisła -->
+            <path class="wisla" d="M566 246c-26 46 34 84-6 126-30 32-86 48-104 128h70c16-60 64-76 92-112 42-52-22-92-12-142z" fill="#86b3bc"/>
+            <path d="M570 260c-16 38 22 72-12 108-28 30-64 46-82 106" fill="none" stroke="#c9e4e2" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+            <path d="M563 330c10 14 2 24-8 34M585 354c8 10 2 20-6 28" fill="none" stroke="#eef8f2" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+
+            <!-- Pola -->
+            <g class="fields">
+              <path d="M0 356c120-22 240 4 352-4-8 36-2 68 14 100L0 470z" fill="url(#fieldGreen)"/>
+              <path d="M230 372c130-16 250-22 350-2 42 26 70 72 86 130H252c-28-42-36-88-22-128z" fill="url(#fieldRows)" opacity=".9"/>
+              <path d="M600 364c110-30 250-30 400-8v144H566c-6-52 2-102 34-136z" fill="url(#fieldGreen)" opacity=".92"/>
+              <path d="M0 446c130-26 260-26 390 0 110 22 180-8 300-12 110-4 210 12 310 22v44H0z" fill="#a97836"/>
+              <g stroke="#8a5d28" stroke-width="3" opacity=".5" fill="none">
+                <path d="M20 480c150-30 290-24 420 2"/><path d="M560 470c140-28 280-22 430 4"/>
+              </g>
+            </g>
+
+            <!-- ===== POMORZE: latarnia, statek, dźwig ===== -->
+            <g class="landmark landmark-pomorze" data-region="pomorze">
+              <g class="ship">
+                <path d="M112 276h92l-14 26h-66z" fill="#f2e6cd" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M118 291h80" stroke="#a51d24" stroke-width="7"/>
+                <rect x="142" y="252" width="36" height="24" fill="#f2e6cd" stroke="#2a1c12" stroke-width="3"/>
+                <rect x="148" y="258" width="7" height="8" fill="#5d8d9c"/><rect x="159" y="258" width="7" height="8" fill="#5d8d9c"/><rect x="170" y="258" width="5" height="8" fill="#5d8d9c"/>
+                <path d="M178 246v30M155 238v38" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M178 246l22 12-22 6z" fill="#a51d24"/>
+                <path d="M155 238l-18 9 18 6z" fill="#f3c34f"/>
+              </g>
+              <g class="crane">
+                <path d="M196 296V206h8v90zM208 296V206h8v90z" fill="#d79a37" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M176 212h74l-10-14h-52z" fill="#d79a37" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M196 232l18 24 18-24M200 296h12" fill="none" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M222 198v34" stroke="#2a1c12" stroke-width="2.5"/>
+                <rect x="211" y="232" width="22" height="17" fill="#a51d24" stroke="#2a1c12" stroke-width="2.5"/>
+              </g>
+              <g class="lighthouse">
+                <path d="M48 296l8-86h22l8 86z" fill="#f4ead6" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M55 242h28l3 24H52zM49 290h38l1 8H48z" fill="#b5252b"/>
+                <rect x="52" y="190" width="30" height="22" rx="3" fill="#2a1c12"/>
+                <rect x="57" y="194" width="20" height="14" fill="#f6cf72"/>
+                <path d="M50 190l17-18 17 18z" fill="#a51d24" stroke="#2a1c12" stroke-width="3"/>
+                <circle cx="67" cy="178" r="4" fill="#f3c34f" stroke="#2a1c12" stroke-width="2"/>
+              </g>
+            </g>
+
+            <!-- ===== MAZOWSZE: spółdzielnia, silos, Pałac Kultury ===== -->
+            <g class="landmark landmark-mazowsze" data-region="mazowsze">
+              <g class="palace">
+                <path d="M404 256V168h16v88zM398 192h28v-12h-28zM392 214h40v-10h-40z" fill="#e3d4b6" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M404 150l8-16 8 16z" fill="#a51d24" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M412 134v-12" stroke="#2a1c12" stroke-width="2.5"/><path d="M412 122l6 3-6 3z" fill="#a51d24"/>
+              </g>
+              <g class="barn">
+                <rect x="264" y="272" width="98" height="54" fill="#f2e5cb" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M254 274l58-44 60 44z" fill="#b5252b" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M284 326v-34h30v34z" fill="#8a4b2a" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M284 326l15-34h15v34" fill="none" stroke="#2a1c12" stroke-width="2.5"/>
+                <rect x="323" y="286" width="22" height="18" fill="#86b3bc" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M334 286v18M323 295h22" stroke="#2a1c12" stroke-width="2"/>
+                <path class="flag" d="M370 256v-34l24 8-24 9" fill="#a51d24" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M370 256V218" stroke="#2a1c12" stroke-width="3"/>
+              </g>
+              <g class="silo">
+                <rect x="373" y="242" width="28" height="84" rx="12" fill="#d9c8a8" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M373 266h28M373 294h28" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M373 250c8-14 20-14 28 0" fill="#b5252b" stroke="#2a1c12" stroke-width="3"/>
+              </g>
+              <g class="tractor">
+                <rect x="232" y="310" width="34" height="16" rx="4" fill="#b5252b" stroke="#2a1c12" stroke-width="2.5"/>
+                <rect x="244" y="298" width="18" height="16" rx="3" fill="#f3c34f" stroke="#2a1c12" stroke-width="2.5"/>
+                <circle cx="240" cy="328" r="9" fill="#2a1c12"/><circle cx="240" cy="328" r="3.5" fill="#f2e5cb"/>
+                <circle cx="263" cy="328" r="6" fill="#2a1c12"/><circle cx="263" cy="328" r="2" fill="#f2e5cb"/>
+                <path d="M242 298v-10h8" fill="none" stroke="#2a1c12" stroke-width="2.5"/>
+              </g>
+            </g>
+
+            <!-- ===== WIELKOPOLSKA: mleczarnia / cukrownia ===== -->
+            <g class="landmark landmark-wielkopolska" data-region="wielkopolska">
+              <g class="smoke smoke-a" fill="#f4ead6" opacity=".8">
+                <circle cx="505" cy="204" r="8"/><circle cx="514" cy="184" r="11"/><circle cx="504" cy="162" r="13"/>
+              </g>
+              <g class="smoke smoke-b" fill="#f4ead6" opacity=".65">
+                <circle cx="528" cy="214" r="6"/><circle cx="536" cy="198" r="8"/><circle cx="530" cy="180" r="10"/>
+              </g>
+              <rect x="490" y="222" width="16" height="78" fill="#9d3a2c" stroke="#2a1c12" stroke-width="3"/>
+              <rect x="488" y="214" width="20" height="10" fill="#2a1c12"/>
+              <rect x="442" y="268" width="94" height="48" fill="#b0523b" stroke="#2a1c12" stroke-width="3"/>
+              <path d="M442 268l12-18h20l-8 18zM474 268l12-18h20l-8 18zM506 268l10-14h14l-6 14z" fill="#8e3d2f" stroke="#2a1c12" stroke-width="3"/>
+              <rect x="452" y="282" width="15" height="15" fill="#f6cf72" stroke="#2a1c12" stroke-width="2.3"/>
+              <rect x="474" y="282" width="15" height="15" fill="#f6cf72" stroke="#2a1c12" stroke-width="2.3"/>
+              <rect x="496" y="282" width="26" height="34" fill="#f2e5cb" stroke="#2a1c12" stroke-width="2.5"/>
+              <path d="M509 282v34" stroke="#2a1c12" stroke-width="2"/>
+              <g class="milk-can">
+                <path d="M430 300h16l4 16h-24z" fill="#e8dcc3" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M432 300c0-8 12-8 12 0" fill="none" stroke="#2a1c12" stroke-width="2.5"/>
+              </g>
+            </g>
+
+            <!-- ===== ŚLĄSK: kopalnia i huta ===== -->
+            <g class="landmark landmark-slask" data-region="slask">
+              <g class="smoke smoke-c" fill="#e9dcc4" opacity=".72">
+                <circle cx="672" cy="204" r="9"/><circle cx="683" cy="182" r="12"/><circle cx="672" cy="158" r="15"/>
+              </g>
+              <g class="mine">
+                <path d="M596 316l24-96h8l24 96zM604 292h40M611 266h26M618 240h12" fill="none" stroke="#2a1c12" stroke-width="5" stroke-linejoin="round"/>
+                <circle cx="624" cy="208" r="18" fill="none" stroke="#2a1c12" stroke-width="5"/>
+                <circle cx="624" cy="208" r="5" fill="#f3c34f"/>
+                <path d="M624 208l12-10M624 208l-12 10M624 208l10 12M624 208l-10-12" stroke="#2a1c12" stroke-width="3"/>
+                <rect x="602" y="304" width="46" height="14" fill="#33302b" stroke="#2a1c12" stroke-width="2.5"/>
+              </g>
+              <g class="huta">
+                <rect x="660" y="226" width="18" height="90" fill="#6d5648" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M656 226h26l-4-10h-18z" fill="#2a1c12"/>
+                <path d="M680 276h38l-8 40h-22z" fill="#4f4a45" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M692 300h16l8 16h-32z" fill="#e8872f"/>
+                <path d="M696 286h8l5 14h-18z" fill="#f6cf72"/>
+                <path d="M686 262c8-10 22-10 30 0" fill="none" stroke="#2a1c12" stroke-width="3"/>
+              </g>
+              <g class="coal">
+                <circle cx="600" cy="322" r="7" fill="#2c2925"/><circle cx="612" cy="318" r="8" fill="#3a3631"/><circle cx="624" cy="324" r="6" fill="#2c2925"/>
+              </g>
+            </g>
+
+            <!-- ===== MAŁOPOLSKA: Wawel, góral, oscypek ===== -->
+            <g class="landmark landmark-malopolska" data-region="malopolska">
+              <path d="M748 324c18-24 50-34 86-30 34 4 66 14 92 34z" fill="#7f8f4c" stroke="#2a1c12" stroke-width="3"/>
+              <g class="wawel">
+                <rect x="792" y="268" width="92" height="46" fill="#efe1c4" stroke="#2a1c12" stroke-width="3"/>
+                <rect x="784" y="252" width="26" height="62" fill="#e6d5b5" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M782 252l15-24 15 24z" fill="#a51d24" stroke="#2a1c12" stroke-width="3"/>
+                <rect x="820" y="238" width="24" height="76" fill="#e6d5b5" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M818 238l14-24 14 24z" fill="#a51d24" stroke="#2a1c12" stroke-width="3"/>
+                <rect x="856" y="256" width="22" height="58" fill="#e6d5b5" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M854 256l13-22 13 22z" fill="#a51d24" stroke="#2a1c12" stroke-width="3"/>
+                <rect x="792" y="280" width="9" height="13" fill="#5d8d9c"/><rect x="808" y="280" width="9" height="13" fill="#5d8d9c"/>
+                <rect x="826" y="270" width="11" height="16" fill="#5d8d9c"/><rect x="826" y="292" width="11" height="16" fill="#5d8d9c"/>
+                <rect x="862" y="284" width="9" height="13" fill="#5d8d9c"/>
+                <path d="M832 262h12M800 266h10M866 270h10" stroke="#2a1c12" stroke-width="3"/>
+              </g>
+              <g class="oscypek-sign">
+                <path d="M902 318l10-40h20l10 40z" fill="#d79a37" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M908 296h28M912 306h20M906 312h32" stroke="#8a5d28" stroke-width="3"/>
+                <path d="M922 278v-16" stroke="#2a1c12" stroke-width="3"/>
+              </g>
+              <g class="sheep">
+                <ellipse cx="770" cy="336" rx="12" ry="8" fill="#f6efe0" stroke="#2a1c12" stroke-width="2.5"/>
+                <circle cx="783" cy="332" r="5.5" fill="#3a332c"/><path d="M764 342v6M772 343v6M778 342v6" stroke="#2a1c12" stroke-width="2.5"/>
+              </g>
+            </g>
+
+            <!-- ===== ORBITA: satelita, rakieta, gwiazdy ===== -->
+            <g class="landmark landmark-orbita" data-region="orbita">
+              <g fill="#f6cf72">
+                <path d="M706 46l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/><path d="M932 132l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+                <path d="M884 36l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"/><path d="M974 82l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"/>
+              </g>
+              <g class="satellite">
+                <rect x="850" y="56" width="54" height="22" rx="3" fill="#a51d24" stroke="#2a1c12" stroke-width="3"/>
+                <rect x="856" y="60" width="16" height="14" fill="#86b3bc" stroke="#2a1c12" stroke-width="2"/>
+                <rect x="882" y="60" width="16" height="14" fill="#86b3bc" stroke="#2a1c12" stroke-width="2"/>
+                <rect x="812" y="52" width="34" height="30" fill="#d79a37" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M820 52v30M829 52v30M838 52v30M812 62h34M812 72h34" stroke="#8a5d28" stroke-width="2"/>
+                <rect x="908" y="52" width="34" height="30" fill="#d79a37" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M916 52v30M925 52v30M934 52v30M908 62h34M908 72h34" stroke="#8a5d28" stroke-width="2"/>
+                <path d="M877 44v-12" stroke="#2a1c12" stroke-width="3"/><circle cx="877" cy="28" r="4" fill="#f3c34f" stroke="#2a1c12" stroke-width="2"/>
+              </g>
+              <g class="rocket">
+                <path d="M948 170c-8-24 6-42 16-50 10 8 24 26 16 50l-8 12h-16z" fill="#f2e5cb" stroke="#2a1c12" stroke-width="3"/>
+                <path d="M948 156c-12 2-16 10-16 20l18-8zM980 156c12 2 16 10 16 20l-18-8z" fill="#b5252b" stroke="#2a1c12" stroke-width="3"/>
+                <circle cx="964" cy="148" r="6" fill="#86b3bc" stroke="#2a1c12" stroke-width="2.5"/>
+                <path d="M964 120v-10" stroke="#2a1c12" stroke-width="3"/>
+                <path class="flame" d="M956 182c2 14 6 20 8 28 2-8 6-14 8-28z" fill="#f39a38"/>
+              </g>
+            </g>
+
+            <!-- Nakładka drukarska -->
+            <rect width="1000" height="500" fill="url(#halftone)" opacity=".55" pointer-events="none"/>
+            <rect x="6" y="6" width="988" height="488" fill="none" stroke="#231911" stroke-width="12" opacity=".08" pointer-events="none"/>
+          </svg>
+
+          <div class="scene-plaque">
+            <span class="plaque-top">POLSKA LUDOWA</span>
+            <strong id="sceneTerm">Kadencja I</strong>
+            <span class="plaque-sub" id="sceneRegion">Region: Mazowsze</span>
+          </div>
+
+          <div class="scene-status" id="sceneStatus" hidden>
+            <span data-icon="hammer"></span><span id="sceneStatusText">Czyn społeczny ×3</span>
+          </div>
+
+          <div class="scene-hint" id="sceneHint">
+            <span class="hint-dot"></span> Kliknij ziemniaka albo odbieraj zrywy regionów!
+          </div>
+
+          <div id="sceneBubbles" class="scene-bubbles" aria-live="polite"></div>
+          <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
+
+          <button id="mascotBtn" class="mascot-btn" type="button" aria-label="Uprawiaj ziemniaki — kliknij, by zebrać plon">
+            <span class="mascot-burst" aria-hidden="true"></span>
+            <span class="mascot-disc">
+              <svg viewBox="0 0 140 140" aria-hidden="true">
+                <ellipse cx="70" cy="126" rx="46" ry="8" fill="#2a180d" opacity=".28"/>
+                <path d="M36 75c-7-32 20-50 49-46 27 3 45 26 39 55-6 28-33 43-60 37-17-4-25-24-28-46z" fill="#e0a844" stroke="#3a2414" stroke-width="5"/>
+                <path d="M48 48c10-12 25-16 38-12" fill="none" stroke="#f4cf7c" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+                <g fill="#8c5a24" opacity=".7"><ellipse cx="47" cy="68" rx="4" ry="2.5"/><ellipse cx="104" cy="84" rx="4" ry="2.5"/><ellipse cx="78" cy="108" rx="3.5" ry="2.2"/><ellipse cx="55" cy="96" rx="3" ry="2"/></g>
+                <path d="M104 63c6-10 16-14 18-8 2 6-4 15-12 19" fill="#e0a844" stroke="#3a2414" stroke-width="5" stroke-linecap="round"/>
+                <path d="M36 76c-7-3-13-1-17 5-4 6-1 13 6 13 6 0 11-4 14-9" fill="#e0a844" stroke="#3a2414" stroke-width="5" stroke-linecap="round"/>
+                <ellipse cx="58" cy="79" rx="4.5" ry="5.5" fill="#2a1c12"/><ellipse cx="86" cy="78" rx="4.5" ry="5.5" fill="#2a1c12"/>
+                <circle cx="59.5" cy="77" r="1.7" fill="#fff8e8"/><circle cx="87.5" cy="76" r="1.7" fill="#fff8e8"/>
+                <path d="M64 91c4 5 11 6 17 2" fill="none" stroke="#2a1c12" stroke-width="4" stroke-linecap="round"/>
+                <ellipse cx="49" cy="90" rx="6" ry="3.5" fill="#c84b33" opacity=".55"/><ellipse cx="97" cy="88" rx="6" ry="3.5" fill="#c84b33" opacity=".55"/>
+                <path d="M40 54c2-18 26-30 50-24 18 4 27 14 28 24-20-8-54-8-78 0z" fill="#b5252b" stroke="#2a1c12" stroke-width="5" stroke-linejoin="round"/>
+                <path d="M36 54c26-6 58-6 86 0" fill="none" stroke="#2a1c12" stroke-width="8" stroke-linecap="round"/>
+                <circle cx="72" cy="39" r="7" fill="#f3c34f" stroke="#2a1c12" stroke-width="3.5"/>
+                <path d="M69 39l2 3 5-6" fill="none" stroke="#2a1c12" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="mascot-plate"><span class="plate-title">UPRAWA</span><span class="plate-value" id="clickYield">+1</span></span>
+          </button>
+        </div>
+
+        <div class="hero-bar">
+          <div class="hero-stat">
+            <span class="hero-label">Plon za kliknięcie</span>
+            <strong id="heroClick">+1</strong>
+            <div class="combo-wrap" title="Klikaj rytmicznie, by zwiększyć zryw nawet do ×2">
+              <div class="combo-head"><span>Zryw</span><b id="comboMult">×1,0</b></div>
+              <div class="combo-track"><span id="comboFill"></span></div>
+            </div>
+          </div>
+          <div class="hero-spacer" aria-hidden="true"></div>
+          <button id="boostBtn" class="boost-btn" type="button" title="Czyn społeczny: natychmiastowy plon i produkcja ×3">
+            <span class="boost-ico" data-icon="hammer"></span>
+            <span class="boost-copy"><b>Czyn społeczny</b><small id="boostSub">Gotowy do pracy</small></span>
+            <span class="boost-pill" id="boostPill">×3</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="center-shell" id="centerShell" aria-label="Zarządzanie planem">
+        <div class="tabbar" id="centerTabs" role="tablist" aria-label="Zakładki centrum">
+          <button class="tab-btn" data-dtab="dekrety" role="tab" type="button"><span data-icon="scroll"></span>Dekrety</button>
+          <button class="tab-btn" data-dtab="kadry" role="tab" type="button"><span data-icon="people"></span>Kadry</button>
+          <button class="tab-btn" data-dtab="mapa" role="tab" type="button"><span data-icon="map"></span>Mapa</button>
+          <button class="tab-btn" data-dtab="kronika" role="tab" type="button"><span data-icon="trophy"></span>Kronika</button>
+        </div>
+        <div class="tab-panels">
+          <div class="panel" id="panel-dekrety" data-panel="dekrety" role="tabpanel">
+            <div class="panel-head">
+              <div><h2>Dekrety i modernizacje</h2><p>Wydawaj talony i ziemniaki na trwałe ulepszenia planu.</p></div>
+              <span class="panel-chip" id="dekretyCount">0 ulepszeń</span>
+            </div>
+            <div id="globalUpgrades" class="upgrade-grid"></div>
+            <div class="section-rule"><span>Modernizacje zakładów</span></div>
+            <div id="buildingUpgrades" class="upgrade-grid upgrade-grid--building"></div>
+          </div>
+
+          <div class="panel" id="panel-kadry" data-panel="kadry" role="tabpanel">
+            <div class="panel-head">
+              <div><h2>Kadry kierownicze</h2><p>Przydziel towarzyszy do zakładów. Dają premię do produkcji i sami odbierają zrywy w swoim regionie.</p></div>
+              <button class="mini-btn" id="autoAssignBtn" type="button" title="Przydziel każdego wolnego towarzysza do najlepszego dostępnego zakładu">Auto-przydział</button>
+            </div>
+            <div id="comradeList" class="comrade-grid"></div>
+          </div>
+
+          <div class="panel" id="panel-mapa" data-panel="mapa" role="tabpanel">
+            <div class="panel-head">
+              <div><h2>Mapa Polski Ludowej</h2><p>Od Bałtyku do Tatr, a potem jeszcze wyżej. Rozwijaj regiony, by zdobywać sztandary.</p></div>
+              <span class="panel-chip" id="mapBannerCount">0 / 6 sztandarów</span>
+            </div>
+            <div class="map-layout">
+              <div class="map-card"><div id="polandMap"></div></div>
+              <div id="regionList" class="region-list"></div>
+            </div>
+          </div>
+
+          <div class="panel" id="panel-kronika" data-panel="kronika" role="tabpanel">
+            <div class="panel-head">
+              <div><h2>Kronika kadencji</h2><p>Statystyki, osiągnięcia i najnowsze wieści z terenu.</p></div>
+              <span class="panel-chip" id="achCount">0 / 12 osiągnięć</span>
+            </div>
+            <div class="stat-grid" id="statGrid"></div>
+            <div class="section-rule"><span>Osiągnięcia</span></div>
+            <div id="achievementList" class="achievement-grid"></div>
+            <div class="section-rule"><span>Wieści z terenu</span></div>
+            <ul id="logList" class="log-list"></ul>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ====================== LEWA KOLUMNA: PLAN, WSKAŹNIKI, KADENCJA ====================== -->
+    <aside class="col col-left" aria-label="Plan i wskaźniki">
+      <section class="card plan-card" id="planCard">
+        <div class="plan-ribbon"><span>PIĘCIOLATKA</span><b id="planCounter">1 / 32</b></div>
+        <div class="plan-body" id="planBody"><!-- render --></div>
+      </section>
+
+      <section class="card stats-card">
+        <div class="card-kicker">Wskaźniki planu</div>
+        <div class="quick-stats">
+          <div class="qstat"><span class="qstat-ico" data-icon="potato"></span><small>Produkcja</small><b id="statCps">0/s</b></div>
+          <div class="qstat"><span class="qstat-ico" data-icon="hammer"></span><small>Kliknięcie</small><b id="statClick">+1</b></div>
+          <div class="qstat"><span class="qstat-ico" data-icon="zryw"></span><small>Zrywy</small><b id="statBubbles">0</b></div>
+          <div class="qstat"><span class="qstat-ico" data-icon="banner"></span><small>Sztandary</small><b id="statBanners">0/6</b></div>
+        </div>
+        <div class="region-progress">
+          <div class="region-progress-head"><span>Postęp regionów</span><b id="statRegions">1 / 6</b></div>
+          <div class="region-pips" id="regionPips"></div>
+        </div>
+      </section>
+
+      <section class="card prestige-card" id="prestigeCard">
+        <div class="prestige-crest" data-icon="mandat"></div>
+        <div class="prestige-copy">
+          <div class="card-kicker">Nowa kadencja</div>
+          <h3 id="prestigeTitle">Zbierz 10 mln ziemniaków</h3>
+          <p id="prestigeDesc">Rozpocznij nową kadencję, by zdobyć mandaty i trwałe premie do produkcji.</p>
+          <div class="prestige-meta"><span>Mandaty do zdobycia:</span><b id="prestigeGain">0</b></div>
+          <button class="btn btn--outline" id="prestigeBtn" type="button" disabled>Nowa kadencja</button>
+        </div>
+      </section>
+
+      <section class="card tip-card">
+        <div class="tip-stamp" data-icon="star"></div>
+        <div><div class="card-kicker">Gazetka zakładowa</div><p id="tipText">Klikaj rytmicznie, by podkręcić Zryw do ×2. Każdy ziemniak się liczy!</p></div>
+      </section>
+    </aside>
+
+    <!-- ====================== PRAWA KOLUMNA: ZAKŁADY ====================== -->
+    <aside class="col col-right" aria-label="Zakłady pracy">
+      <section class="card buildings-card">
+        <div class="buildings-head">
+          <div>
+            <div class="card-kicker">Zakłady pracy</div>
+            <h2>Plan produkcji</h2>
+          </div>
+          <div class="buy-toggle" role="group" aria-label="Ile zakładów kupić">
+            <button type="button" data-buy="1" class="is-active">×1</button>
+            <button type="button" data-buy="10">×10</button>
+            <button type="button" data-buy="max">Max</button>
+          </div>
+        </div>
+        <div id="buildingList" class="building-list"></div>
+        <div class="buildings-foot"><span data-icon="info"></span> Zakłady odblokowują się wraz z rozwojem regionów. Ikonę <b>zrywu</b> kliknij na mapie sceny.</div>
+      </section>
+    </aside>
+  </main>
+
+  <nav class="mobile-nav" aria-label="Nawigacja główna">
+    <button type="button" data-mview="centrum" class="is-active"><span data-icon="home"></span><span>Centrum</span></button>
+    <button type="button" data-mview="zaklady"><span data-icon="factory"></span><span>Zakłady</span></button>
+    <button type="button" data-mview="dekrety"><span data-icon="scroll"></span><span>Dekrety</span><em id="navDekretyBadge" hidden></em></button>
+    <button type="button" data-mview="kadry"><span data-icon="people"></span><span>Kadry</span></button>
+    <button type="button" data-mview="wiecej"><span data-icon="map"></span><span>Więcej</span></button>
+  </nav>
+
+  <div id="eventDrawer" class="event-drawer" hidden aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" id="modalBox">
+      <button class="modal-close" id="modalClose" type="button" aria-label="Zamknij"><span data-icon="close"></span></button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+  <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
+
+  <noscript><div class="noscript">Ta gra wymaga włączonego JavaScriptu. Włącz go, towarzyszu!</div></noscript>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/engine.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
